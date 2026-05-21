@@ -21,15 +21,16 @@ export class PlayerRenderer {
   constructor(private scene: Scene, private network: NetworkClient, private models: AssetContainer[]) {}
 
   private playAnim(remote: RemotePlayer, name: string): void {
-    // Stop current
     const current = remote.anims.get(remote.currentAnim);
-    if (current) current.stop();
+    if (current) {
+      current.stop();
+      current.reset();
+    }
 
-    // Play new
     const next = remote.anims.get(name);
     if (next) {
       const loop = name !== 'die';
-      next.start(loop);
+      next.start(loop, 1.0, next.from, next.to, false);
     }
     remote.currentAnim = name;
   }
