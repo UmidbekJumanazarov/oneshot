@@ -24,6 +24,7 @@ interface Player {
   lastShootTime: number; // anti-cheat: fire rate limit
   packetCount: number;   // anti-cheat: rate limit
   packetResetTime: number;
+  spawnProtectedUntil: number;
   input: { forward: boolean; backward: boolean; left: boolean; right: boolean; jump: boolean; sprint: boolean; crouch: boolean };
 }
 
@@ -141,6 +142,7 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
   for (const target of players.values()) {
     if (target.id === shooter.id) continue;
     if (target.hp <= 0) continue;
+    if (Date.now() < target.spawnProtectedUntil) continue;
 
     // Use historical position if available
     const pos = getHistoricalPosition(target.id, rewindTime) || target.position;
@@ -203,6 +205,7 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
         if (!players.has(closestHit!.id)) return;
         closestHit!.hp = MAX_HP;
         closestHit!.position = randomSpawn();
+        closestHit!.spawnProtectedUntil = Date.now() + 2000;
         const spawnPacket: PlayerSpawnedPacket = {
           type: PacketType.PlayerSpawned,
           player: { id: closestHit!.id, position: closestHit!.position, rotationY: closestHit!.rotationY, hp: closestHit!.hp },
@@ -226,6 +229,7 @@ app.ws<PlayerData>('/*', {
       id, ws, position: spawn, rotationY: 0, hp: MAX_HP,
       velocityY: 0, grounded: true, lastSeq: 0, lastPingTime: 50,
       lastShootTime: 0, packetCount: 0, packetResetTime: Date.now(),
+      spawnProtectedUntil: Date.now() + 2000,
       input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false },
     };
     players.set(id, player);
