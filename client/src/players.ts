@@ -1,9 +1,14 @@
-import { Scene, MeshBuilder, StandardMaterial, Color3, Vector3, Mesh, DynamicTexture, Plane } from '@babylonjs/core';
+import { Scene, SceneLoader, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, AbstractMesh, TransformNode } from '@babylonjs/core';
+import '@babylonjs/core/Loading/loadingScreen';
+import '@babylonjs/core/Loading/Plugins/babylonFileLoader';
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
 
+// Import GLB loader
+import '@babylonjs/loaders/glTF';
+
 interface RemotePlayer {
-  mesh: Mesh;
+  root: TransformNode;
   namePlane: Mesh;
   hpBarBg: Mesh;
   hpBarFill: Mesh;
@@ -11,16 +16,15 @@ interface RemotePlayer {
   targetPos: Vector3;
   targetRotY: number;
   hp: number;
+  loaded: boolean;
 }
+
+const MODEL_URLS = ['/models/character-a.glb', '/models/character-b.glb'];
 
 export class PlayerRenderer {
   private remotePlayers = new Map<string, RemotePlayer>();
-  private material: StandardMaterial;
 
-  constructor(private scene: Scene, private network: NetworkClient) {
-    this.material = new StandardMaterial('playerMat', scene);
-    this.material.diffuseColor = new Color3(0.8, 0.2, 0.2);
-  }
+  constructor(private scene: Scene, private network: NetworkClient) {}
 
   private createNameLabel(id: string): Mesh {
     const tex = new DynamicTexture(`nameTex_${id}`, { width: 256, height: 64 }, this.scene, false);
@@ -63,9 +67,19 @@ export class PlayerRenderer {
     fillMat.backFaceCulling = false;
     fill.material = fillMat;
     fill.parent = bg;
-    fill.position.z = -0.001; // slightly in front
+    fill.position.z = -0.001;
 
     return { bg, fill, mat: fillMat };
+  }
+
+  private async loadModel(id: string, team: number, root: TransformNode): Promise<void> {
+    const url = MODEL_URLS[team] || MODEL_URLS[0];
+    const result = await SceneLoader.ImportMeshAsync('', url, '', this.scene);
+    for (const mesh of result.meshes) {
+      mesh.parent = root;
+    }
+    // Scale model to fit player height (~1.8 units)
+    root.scaling.setAll(0.9);
   }
 
   update(): void {
@@ -75,22 +89,25 @@ export class PlayerRenderer {
     for (const [id, state] of this.network.players) {
       let remote = this.remotePlayers.get(id);
       if (!remote) {
-        const mesh = MeshBuilder.CreateCapsule(`player_${id}`, { height: PLAYER_HEIGHT, radius: 0.4 }, this.scene);
-        mesh.material = this.material;
-        mesh.position.set(state.position.x, state.position.y - PLAYER_HEIGHT / 2, state.position.z);
+        const root = new TransformNode(`playerRoot_${id}`, this.scene);
+        root.position.set(state.position.x, state.position.y - PLAYER_HEIGHT, state.position.z);
 
         const namePlane = this.createNameLabel(id);
         const { bg, fill, mat } = this.createHpBar(id);
 
         remote = {
-          mesh, namePlane, hpBarBg: bg, hpBarFill: fill, hpBarMat: mat,
-          targetPos: new Vector3(state.position.x, state.position.y - PLAYER_HEIGHT / 2, state.position.z),
+          root, namePlane, hpBarBg: bg, hpBarFill: fill, hpBarMat: mat,
+          targetPos: new Vector3(state.position.x, state.position.y - PLAYER_HEIGHT, state.position.z),
           targetRotY: state.rotationY,
           hp: state.hp,
+          loaded: false,
         };
         this.remotePlayers.set(id, remote);
+
+        // Load model async
+        this.loadModel(id, state.team, root).then(() => { remote!.loaded = true; });
       } else {
-        remote.targetPos.set(state.position.x, state.position.y - PLAYER_HEIGHT / 2, state.position.z);
+        remote.targetPos.set(state.position.x, state.position.y - PLAYER_HEIGHT, state.position.z);
         remote.targetRotY = state.rotationY;
         remote.hp = state.hp;
       }
@@ -99,7 +116,7 @@ export class PlayerRenderer {
     // Remove disconnected
     for (const [id, remote] of this.remotePlayers) {
       if (!this.network.players.has(id)) {
-        remote.mesh.dispose();
+        remote.root.dispose(false, true);
         remote.namePlane.dispose();
         remote.hpBarBg.dispose();
         remote.hpBarFill.dispose();
@@ -109,36 +126,32 @@ export class PlayerRenderer {
 
     // Update positions
     for (const remote of this.remotePlayers.values()) {
-      // Snap if too far off (teleport/respawn), otherwise lerp
-      const dx = remote.targetPos.x - remote.mesh.position.x;
-      const dy = remote.targetPos.y - remote.mesh.position.y;
-      const dz = remote.targetPos.z - remote.mesh.position.z;
+      const dx = remote.targetPos.x - remote.root.position.x;
+      const dy = remote.targetPos.y - remote.root.position.y;
+      const dz = remote.targetPos.z - remote.root.position.z;
       const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
       if (dist > 5) {
-        // Snap immediately
-        remote.mesh.position.copyFrom(remote.targetPos);
+        remote.root.position.copyFrom(remote.targetPos);
       } else {
-        remote.mesh.position.x += dx * lerpFactor;
-        remote.mesh.position.y += dy * lerpFactor;
-        remote.mesh.position.z += dz * lerpFactor;
+        remote.root.position.x += dx * lerpFactor;
+        remote.root.position.y += dy * lerpFactor;
+        remote.root.position.z += dz * lerpFactor;
       }
-      remote.mesh.rotation.y += (remote.targetRotY - remote.mesh.rotation.y) * lerpFactor;
+      remote.root.rotation.y = remote.targetRotY + Math.PI; // face movement direction
 
       // Name above head
-      remote.namePlane.position.copyFrom(remote.mesh.position);
-      remote.namePlane.position.y += PLAYER_HEIGHT / 2 + 0.4;
+      remote.namePlane.position.copyFrom(remote.root.position);
+      remote.namePlane.position.y += PLAYER_HEIGHT + 0.3;
 
-      // HP bar below name
-      remote.hpBarBg.position.copyFrom(remote.mesh.position);
-      remote.hpBarBg.position.y += PLAYER_HEIGHT / 2 + 0.15;
+      // HP bar
+      remote.hpBarBg.position.copyFrom(remote.root.position);
+      remote.hpBarBg.position.y += PLAYER_HEIGHT + 0.05;
 
-      // Scale HP bar fill by health percentage (shrink from right)
       const hpPct = Math.max(0, remote.hp / MAX_HP);
       remote.hpBarFill.scaling.x = hpPct;
       remote.hpBarFill.position.x = -(1 - hpPct) * 0.38;
 
-      // Color: green > yellow > red
       if (hpPct > 0.5) {
         remote.hpBarMat.diffuseColor.set(0.2, 0.9, 0.2);
         remote.hpBarMat.emissiveColor.set(0.2, 0.9, 0.2);

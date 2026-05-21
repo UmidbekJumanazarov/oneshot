@@ -17,6 +17,7 @@ interface Player {
   position: Vec3;
   rotationY: number;
   hp: number;
+  team: number;
   velocityY: number;
   grounded: boolean;
   lastSeq: number;
@@ -104,7 +105,7 @@ function tick(): void {
     type: PacketType.GameState,
     tick: Date.now(),
     players: Array.from(players.values()).map(p => ({
-      id: p.id, position: p.position, rotationY: p.rotationY, hp: p.hp, seq: p.lastSeq,
+      id: p.id, position: p.position, rotationY: p.rotationY, hp: p.hp, team: p.team, seq: p.lastSeq,
     })),
   };
   broadcast(state);
@@ -215,7 +216,7 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
         closestHit!.spawnProtectedUntil = Date.now() + 2000;
         const spawnPacket: PlayerSpawnedPacket = {
           type: PacketType.PlayerSpawned,
-          player: { id: closestHit!.id, position: closestHit!.position, rotationY: closestHit!.rotationY, hp: closestHit!.hp },
+          player: { id: closestHit!.id, position: closestHit!.position, rotationY: closestHit!.rotationY, hp: closestHit!.hp, team: closestHit!.team },
         };
         broadcast(spawnPacket);
       }, 3000);
@@ -233,7 +234,7 @@ app.ws<PlayerData>('/*', {
 
     const spawn = randomSpawn();
     const player: Player = {
-      id, ws, position: spawn, rotationY: 0, hp: MAX_HP,
+      id, ws, position: spawn, rotationY: 0, hp: MAX_HP, team: Number(id) % 2,
       velocityY: 0, grounded: true, lastSeq: 0, lastPingTime: 50,
       lastShootTime: 0, packetCount: 0, packetResetTime: Date.now(),
       spawnProtectedUntil: Date.now() + 2000,
@@ -242,7 +243,7 @@ app.ws<PlayerData>('/*', {
     players.set(id, player);
 
     // Tell this player their id
-    const joinPacket: PlayerJoinedPacket = { type: PacketType.PlayerJoined, player: { id, position: spawn, rotationY: 0, hp: MAX_HP } };
+    const joinPacket: PlayerJoinedPacket = { type: PacketType.PlayerJoined, player: { id, position: spawn, rotationY: 0, hp: MAX_HP, team: player.team } };
     send(ws, joinPacket);
 
     // Tell others
