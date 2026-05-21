@@ -3,7 +3,7 @@ import {
   PacketType, ClientPacket, PlayerState, GameStatePacket,
   PlayerJoinedPacket, PlayerLeftPacket, HitConfirmPacket, PlayerDiedPacket, PlayerSpawnedPacket,
   Vec3, TICK_MS, PLAYER_SPEED, PLAYER_SPRINT_SPEED, PLAYER_CROUCH_SPEED, PLAYER_JUMP_FORCE, GRAVITY, PLAYER_HEIGHT, PLAYER_CROUCH_HEIGHT, MAX_HP, WEAPONS,
-  loadBoxes, resolveCollisions,
+  loadBoxes, resolveCollisions, raycastWalls,
 } from 'shared';
 import { readFileSync } from 'fs';
 
@@ -175,6 +175,14 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
     if (dist < 0.5 && dot < closestDist) {
       closestDist = dot;
       closestHit = target;
+    }
+  }
+
+  // Check if a wall blocks the shot before the target
+  if (closestHit) {
+    const wallDist = raycastWalls(origin, direction, closestDist, mapBoxes);
+    if (wallDist < closestDist) {
+      closestHit = null; // wall is closer, shot blocked
     }
   }
 

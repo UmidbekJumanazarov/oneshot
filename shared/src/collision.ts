@@ -65,3 +65,50 @@ export function resolveCollisions(pos: Vec3, boxes: AABB[]): void {
   pos.x = Math.max(-bound, Math.min(bound, pos.x));
   pos.z = Math.max(-bound, Math.min(bound, pos.z));
 }
+
+// Returns distance to nearest wall hit, or Infinity if no hit
+export function raycastWalls(origin: Vec3, direction: Vec3, maxDist: number, boxes: AABB[]): number {
+  let nearest = maxDist;
+
+  for (const box of boxes) {
+    let tmin = -Infinity;
+    let tmax = Infinity;
+
+    // X slab
+    if (direction.x !== 0) {
+      const t1 = (box.minX - origin.x) / direction.x;
+      const t2 = (box.maxX - origin.x) / direction.x;
+      tmin = Math.max(tmin, Math.min(t1, t2));
+      tmax = Math.min(tmax, Math.max(t1, t2));
+    } else if (origin.x < box.minX || origin.x > box.maxX) {
+      continue;
+    }
+
+    // Y slab
+    if (direction.y !== 0) {
+      const t1 = (box.minY - origin.y) / direction.y;
+      const t2 = (box.maxY - origin.y) / direction.y;
+      tmin = Math.max(tmin, Math.min(t1, t2));
+      tmax = Math.min(tmax, Math.max(t1, t2));
+    } else if (origin.y < box.minY || origin.y > box.maxY) {
+      continue;
+    }
+
+    // Z slab
+    if (direction.z !== 0) {
+      const t1 = (box.minZ - origin.z) / direction.z;
+      const t2 = (box.maxZ - origin.z) / direction.z;
+      tmin = Math.max(tmin, Math.min(t1, t2));
+      tmax = Math.min(tmax, Math.max(t1, t2));
+    } else if (origin.z < box.minZ || origin.z > box.maxZ) {
+      continue;
+    }
+
+    if (tmin <= tmax && tmax > 0 && tmin < nearest) {
+      const hitDist = tmin > 0 ? tmin : 0;
+      if (hitDist < nearest) nearest = hitDist;
+    }
+  }
+
+  return nearest;
+}
