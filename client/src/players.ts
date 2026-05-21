@@ -18,7 +18,7 @@ interface RemotePlayer {
 export class PlayerRenderer {
   private remotePlayers = new Map<string, RemotePlayer>();
 
-  constructor(private scene: Scene, private network: NetworkClient, private models: AssetContainer[]) {}
+  constructor(private scene: Scene, private network: NetworkClient, private models: AssetContainer[], private weaponModel: AssetContainer) {}
 
   private playAnim(remote: RemotePlayer, name: string): void {
     const current = remote.anims.get(remote.currentAnim);
@@ -92,6 +92,20 @@ export class PlayerRenderer {
       node.parent = root;
     }
     root.scaling.setAll(0.9);
+
+    // Attach weapon to right arm
+    const allNodes = root.getChildTransformNodes(false);
+    const armRight = allNodes.find(n => n.name.includes('arm-right'));
+    if (armRight) {
+      const weaponInstance = this.weaponModel.instantiateModelsToScene(
+        (name) => `${name}_weapon_${root.name}`, false, { doNotInstantiate: false }
+      );
+      for (const node of weaponInstance.rootNodes) {
+        (node as TransformNode).parent = armRight;
+        (node as TransformNode).position.set(0, 0.15, 0);
+        (node as TransformNode).scaling.setAll(1.1);
+      }
+    }
 
     // Map animation groups by name
     const anims = new Map<string, AnimationGroup>();

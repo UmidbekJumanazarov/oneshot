@@ -29,6 +29,7 @@ async function main() {
   loading.textContent = 'Loading models...';
   const modelA = await SceneLoader.LoadAssetContainerAsync('/models/', 'character-a.glb', scene);
   const modelB = await SceneLoader.LoadAssetContainerAsync('/models/', 'character-b.glb', scene);
+  const weaponModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'blaster-a.glb', scene);
   const models = [modelA, modelB];
 
   // Hide loading screen
@@ -37,7 +38,7 @@ async function main() {
   // Networking
   const network = new NetworkClient();
   const input = new InputManager(camera, network);
-  const playerRenderer = new PlayerRenderer(scene, network, models);
+  const playerRenderer = new PlayerRenderer(scene, network, models, weaponModel);
   const shooting = new ShootingManager(scene, camera, network);
   const hud = new HUD(network);
 
