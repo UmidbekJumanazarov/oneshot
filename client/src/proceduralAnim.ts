@@ -1,9 +1,11 @@
-import { TransformNode, Quaternion } from '@babylonjs/core';
+import { TransformNode, Quaternion, Vector3 } from '@babylonjs/core';
 
-// Find bone node by name in descendants
 function findBone(root: TransformNode, name: string): TransformNode | null {
   const all = root.getDescendants(false);
-  const node = all.find(n => n.name.includes(name) && !n.name.includes('_end') && !n.name.includes('Ctrl') && !n.name.includes('IK'));
+  const node = all.find(n => {
+    const baseName = n.name.split('_')[0];
+    return baseName === name;
+  });
   return node as TransformNode | null;
 }
 
@@ -12,82 +14,73 @@ export interface ProceduralAnimState {
   rightUpLeg: TransformNode | null;
   leftLeg: TransformNode | null;
   rightLeg: TransformNode | null;
-  leftArm: TransformNode | null;
-  rightArm: TransformNode | null;
-  spine: TransformNode | null;
-  hips: TransformNode | null;
+  // Store rest poses
+  leftUpLegRest: Quaternion;
+  rightUpLegRest: Quaternion;
+  leftLegRest: Quaternion;
+  rightLegRest: Quaternion;
   phase: number;
 }
 
+const TMP = Quaternion.Identity();
+
 export function setupProceduralAnim(root: TransformNode): ProceduralAnimState {
+  const leftUpLeg = findBone(root, 'LeftUpLeg');
+  const rightUpLeg = findBone(root, 'RightUpLeg');
+  const leftLeg = findBone(root, 'LeftLeg');
+  const rightLeg = findBone(root, 'RightLeg');
+
   return {
-    leftUpLeg: findBone(root, 'LeftUpLeg'),
-    rightUpLeg: findBone(root, 'RightUpLeg'),
-    leftLeg: findBone(root, 'LeftLeg'),
-    rightLeg: findBone(root, 'RightLeg'),
-    leftArm: findBone(root, 'LeftArm'),
-    rightArm: findBone(root, 'RightArm'),
-    spine: findBone(root, 'Spine'),
-    hips: findBone(root, 'Hips'),
+    leftUpLeg,
+    rightUpLeg,
+    leftLeg,
+    rightLeg,
+    leftUpLegRest: leftUpLeg?.rotationQuaternion?.clone() || Quaternion.Identity(),
+    rightUpLegRest: rightUpLeg?.rotationQuaternion?.clone() || Quaternion.Identity(),
+    leftLegRest: leftLeg?.rotationQuaternion?.clone() || Quaternion.Identity(),
+    rightLegRest: rightLeg?.rotationQuaternion?.clone() || Quaternion.Identity(),
     phase: 0,
   };
 }
 
 export function updateProceduralAnim(state: ProceduralAnimState, anim: string, dt: number): void {
-  if (anim === 'die') {
-    // Fall forward
-    if (state.spine) {
-      Quaternion.RotationYawPitchRollToRef(0, 1.2, 0, state.spine.rotationQuaternion!);
-    }
+  // Only animate legs for walk/sprint
+  let speed = 0;
+  let amplitude = 0;
+
+  if (anim === 'walk') { speed = 8; amplitude = 0.35; }
+  else if (anim === 'sprint') { speed = 14; amplitude = 0.55; }
+  else {
+    // Reset to rest pose
+    if (state.leftUpLeg?.rotationQuaternion) state.leftUpLeg.rotationQuaternion.copyFrom(state.leftUpLegRest);
+    if (state.rightUpLeg?.rotationQuaternion) state.rightUpLeg.rotationQuaternion.copyFrom(state.rightUpLegRest);
+    if (state.leftLeg?.rotationQuaternion) state.leftLeg.rotationQuaternion.copyFrom(state.leftLegRest);
+    if (state.rightLeg?.rotationQuaternion) state.rightLeg.rotationQuaternion.copyFrom(state.rightLegRest);
     return;
   }
 
-  // Speed based on animation
-  let speed = 0;
-  let amplitude = 0;
-  if (anim === 'walk') { speed = 8; amplitude = 0.4; }
-  else if (anim === 'sprint') { speed = 14; amplitude = 0.7; }
-  else if (anim === 'holding-both-shoot') { speed = 0; amplitude = 0; }
-  else { speed = 0; amplitude = 0; } // idle
-
-  // Advance phase
   state.phase += speed * dt;
   const s = Math.sin(state.phase);
-  const c = Math.cos(state.phase);
 
-  // Legs swing forward/back (rotation around X axis relative to rest pose)
-  if (state.leftUpLeg) {
-    const swing = s * amplitude;
-    Quaternion.RotationYawPitchRollToRef(0, 0, swing, state.leftUpLeg.rotationQuaternion!);
+  // Upper legs: swing forward/back (X rotation)
+  if (state.leftUpLeg?.rotationQuaternion) {
+    Quaternion.RotationAxisToRef(Vector3.Right(), s * amplitude, TMP);
+    state.leftUpLegRest.multiplyToRef(TMP, state.leftUpLeg.rotationQuaternion);
   }
-  if (state.rightUpLeg) {
-    const swing = -s * amplitude;
-    Quaternion.RotationYawPitchRollToRef(0, 0, swing, state.rightUpLeg.rotationQuaternion!);
-  }
-
-  // Knee bend (only when leg is back)
-  if (state.leftLeg) {
-    const bend = Math.max(0, -s) * amplitude * 0.6;
-    Quaternion.RotationYawPitchRollToRef(0, 0, bend, state.leftLeg.rotationQuaternion!);
-  }
-  if (state.rightLeg) {
-    const bend = Math.max(0, s) * amplitude * 0.6;
-    Quaternion.RotationYawPitchRollToRef(0, 0, bend, state.rightLeg.rotationQuaternion!);
+  if (state.rightUpLeg?.rotationQuaternion) {
+    Quaternion.RotationAxisToRef(Vector3.Right(), -s * amplitude, TMP);
+    state.rightUpLegRest.multiplyToRef(TMP, state.rightUpLeg.rotationQuaternion);
   }
 
-  // Arms swing opposite to legs
-  if (state.leftArm) {
-    const swing = -s * amplitude * 0.5;
-    Quaternion.RotationYawPitchRollToRef(0, 0, swing, state.leftArm.rotationQuaternion!);
+  // Lower legs: bend knee when leg goes back
+  if (state.leftLeg?.rotationQuaternion) {
+    const bend = Math.max(0, -s) * amplitude * 0.8;
+    Quaternion.RotationAxisToRef(Vector3.Right(), bend, TMP);
+    state.leftLegRest.multiplyToRef(TMP, state.leftLeg.rotationQuaternion);
   }
-  if (state.rightArm) {
-    const swing = s * amplitude * 0.5;
-    Quaternion.RotationYawPitchRollToRef(0, 0, swing, state.rightArm.rotationQuaternion!);
-  }
-
-  // Slight body bob
-  if (state.hips && speed > 0) {
-    const bob = Math.abs(c) * 0.01;
-    state.hips.position.y += bob;
+  if (state.rightLeg?.rotationQuaternion) {
+    const bend = Math.max(0, s) * amplitude * 0.8;
+    Quaternion.RotationAxisToRef(Vector3.Right(), bend, TMP);
+    state.rightLegRest.multiplyToRef(TMP, state.rightLeg.rotationQuaternion);
   }
 }
