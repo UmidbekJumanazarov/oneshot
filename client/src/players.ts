@@ -1,11 +1,7 @@
 import { Scene, SceneLoader, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, AbstractMesh, TransformNode } from '@babylonjs/core';
-import '@babylonjs/core/Loading/loadingScreen';
-import '@babylonjs/core/Loading/Plugins/babylonFileLoader';
+import '@babylonjs/loaders/glTF';
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
-
-// Import GLB loader
-import '@babylonjs/loaders/glTF';
 
 interface RemotePlayer {
   root: TransformNode;
@@ -19,7 +15,7 @@ interface RemotePlayer {
   loaded: boolean;
 }
 
-const MODEL_URLS = ['/models/character-a.glb', '/models/character-b.glb'];
+const MODEL_FILES = ['character-a.glb', 'character-b.glb'];
 
 export class PlayerRenderer {
   private remotePlayers = new Map<string, RemotePlayer>();
@@ -73,13 +69,16 @@ export class PlayerRenderer {
   }
 
   private async loadModel(id: string, team: number, root: TransformNode): Promise<void> {
-    const url = MODEL_URLS[team] || MODEL_URLS[0];
-    const result = await SceneLoader.ImportMeshAsync('', url, '', this.scene);
-    for (const mesh of result.meshes) {
-      mesh.parent = root;
+    const file = team === 1 ? 'character-b.glb' : 'character-a.glb';
+    try {
+      const result = await SceneLoader.ImportMeshAsync('', '/models/', file, this.scene);
+      for (const mesh of result.meshes) {
+        mesh.parent = root;
+      }
+      root.scaling.setAll(0.9);
+    } catch (e) {
+      console.error('Failed to load model:', file, e);
     }
-    // Scale model to fit player height (~1.8 units)
-    root.scaling.setAll(0.9);
   }
 
   update(): void {
