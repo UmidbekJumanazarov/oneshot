@@ -186,7 +186,7 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
       (pos.z - pz) ** 2
     );
 
-    if (dist < 0.5 && dot < closestDist) {
+    if (dist < 0.35 && dot < closestDist) {
       closestDist = dot;
       closestHit = target;
     }
