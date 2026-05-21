@@ -1,6 +1,7 @@
 import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup } from '@babylonjs/core';
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
+import { ProceduralAnimState, setupProceduralAnim, updateProceduralAnim } from './proceduralAnim.js';
 
 interface RemotePlayer {
   root: TransformNode;
@@ -13,6 +14,7 @@ interface RemotePlayer {
   hp: number;
   anims: Map<string, AnimationGroup>;
   currentAnim: string;
+  procAnim: ProceduralAnimState;
 }
 
 export class PlayerRenderer {
@@ -136,6 +138,7 @@ export class PlayerRenderer {
           hp: state.hp,
           anims,
           currentAnim: '',
+          procAnim: setupProceduralAnim(root),
         };
         this.remotePlayers.set(id, remote);
 
@@ -180,6 +183,9 @@ export class PlayerRenderer {
         remote.root.position.z += dz * lerpFactor;
       }
       remote.root.rotation.y = remote.targetRotY;
+
+      // Procedural animation
+      updateProceduralAnim(remote.procAnim, remote.currentAnim, dt);
 
       // Name above head
       remote.namePlane.position.copyFrom(remote.root.position);
