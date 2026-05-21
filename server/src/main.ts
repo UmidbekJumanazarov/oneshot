@@ -57,6 +57,17 @@ function broadcast(data: object): void {
   }
 }
 
+function getAnim(p: Player): string {
+  if (p.hp <= 0) return 'die';
+  if (!p.grounded) return 'idle';
+  const { input } = p;
+  const moving = input.forward || input.backward || input.left || input.right;
+  if (!moving) return 'idle';
+  if (input.sprint) return 'sprint';
+  if (input.crouch) return 'walk';
+  return 'walk';
+}
+
 // Tick loop
 function tick(): void {
   const dt = TICK_MS / 1000;
@@ -105,7 +116,7 @@ function tick(): void {
     type: PacketType.GameState,
     tick: Date.now(),
     players: Array.from(players.values()).map(p => ({
-      id: p.id, position: p.position, rotationY: p.rotationY, hp: p.hp, team: p.team, seq: p.lastSeq,
+      id: p.id, position: p.position, rotationY: p.rotationY, hp: p.hp, team: p.team, anim: getAnim(p), seq: p.lastSeq,
     })),
   };
   broadcast(state);
@@ -216,7 +227,7 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
         closestHit!.spawnProtectedUntil = Date.now() + 2000;
         const spawnPacket: PlayerSpawnedPacket = {
           type: PacketType.PlayerSpawned,
-          player: { id: closestHit!.id, position: closestHit!.position, rotationY: closestHit!.rotationY, hp: closestHit!.hp, team: closestHit!.team },
+          player: { id: closestHit!.id, position: closestHit!.position, rotationY: closestHit!.rotationY, hp: closestHit!.hp, team: closestHit!.team, anim: 'idle' },
         };
         broadcast(spawnPacket);
       }, 3000);
@@ -243,7 +254,7 @@ app.ws<PlayerData>('/*', {
     players.set(id, player);
 
     // Tell this player their id
-    const joinPacket: PlayerJoinedPacket = { type: PacketType.PlayerJoined, player: { id, position: spawn, rotationY: 0, hp: MAX_HP, team: player.team } };
+    const joinPacket: PlayerJoinedPacket = { type: PacketType.PlayerJoined, player: { id, position: spawn, rotationY: 0, hp: MAX_HP, team: player.team, anim: 'idle' } };
     send(ws, joinPacket);
 
     // Tell others

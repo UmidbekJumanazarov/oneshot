@@ -1,4 +1,4 @@
-import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, TransformNode, AssetContainer } from '@babylonjs/core';
+import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup } from '@babylonjs/core';
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
 
@@ -11,12 +11,28 @@ interface RemotePlayer {
   targetPos: Vector3;
   targetRotY: number;
   hp: number;
+  anims: Map<string, AnimationGroup>;
+  currentAnim: string;
 }
 
 export class PlayerRenderer {
   private remotePlayers = new Map<string, RemotePlayer>();
 
   constructor(private scene: Scene, private network: NetworkClient, private models: AssetContainer[]) {}
+
+  private playAnim(remote: RemotePlayer, name: string): void {
+    // Stop current
+    const current = remote.anims.get(remote.currentAnim);
+    if (current) current.stop();
+
+    // Play new
+    const next = remote.anims.get(name);
+    if (next) {
+      const loop = name !== 'die';
+      next.start(loop);
+    }
+    remote.currentAnim = name;
+  }
 
   private createNameLabel(id: string): Mesh {
     const tex = new DynamicTexture(`nameTex_${id}`, { width: 256, height: 64 }, this.scene, false);
@@ -64,13 +80,21 @@ export class PlayerRenderer {
     return { bg, fill, mat: fillMat };
   }
 
-  private instantiateModel(team: number, root: TransformNode): void {
+  private instantiateModel(team: number, root: TransformNode): Map<string, AnimationGroup> {
     const container = this.models[team] || this.models[0];
     const instance = container.instantiateModelsToScene(undefined, false, { doNotInstantiate: false });
     for (const node of instance.rootNodes) {
       node.parent = root;
     }
     root.scaling.setAll(0.9);
+
+    // Map animation groups by name
+    const anims = new Map<string, AnimationGroup>();
+    for (const ag of instance.animationGroups) {
+      anims.set(ag.name, ag);
+      ag.stop();
+    }
+    return anims;
   }
 
   update(): void {
@@ -83,7 +107,7 @@ export class PlayerRenderer {
         const root = new TransformNode(`playerRoot_${id}`, this.scene);
         root.position.set(state.position.x, state.position.y - PLAYER_HEIGHT, state.position.z);
 
-        this.instantiateModel(state.team, root);
+        const anims = this.instantiateModel(state.team, root);
 
         const namePlane = this.createNameLabel(id);
         const { bg, fill, mat } = this.createHpBar(id);
@@ -93,12 +117,23 @@ export class PlayerRenderer {
           targetPos: new Vector3(state.position.x, state.position.y - PLAYER_HEIGHT, state.position.z),
           targetRotY: state.rotationY,
           hp: state.hp,
+          anims,
+          currentAnim: '',
         };
         this.remotePlayers.set(id, remote);
+
+        // Start idle
+        this.playAnim(remote, 'idle');
       } else {
         remote.targetPos.set(state.position.x, state.position.y - PLAYER_HEIGHT, state.position.z);
         remote.targetRotY = state.rotationY;
         remote.hp = state.hp;
+
+        // Switch animation if changed
+        const targetAnim = state.anim || 'idle';
+        if (remote.currentAnim !== targetAnim) {
+          this.playAnim(remote, targetAnim);
+        }
       }
     }
 

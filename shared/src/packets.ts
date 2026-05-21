@@ -45,7 +45,8 @@ export interface PlayerState {
   position: Vec3;
   rotationY: number;
   hp: number;
-  team: number; // 0 = team A, 1 = team B
+  team: number;
+  anim: string; // current animation name
   seq?: number;
 }
 
