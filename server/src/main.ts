@@ -160,33 +160,30 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
     // Use historical position if available
     const pos = getHistoricalPosition(target.id, rewindTime) || target.position;
 
-    // Capsule hitbox: line segment from feet to head
-    // pos.y = eye level (PLAYER_HEIGHT), body center = pos.y - PLAYER_HEIGHT/2
-    const bodyCenter = { x: pos.x, y: pos.y - PLAYER_HEIGHT / 2, z: pos.z };
+    // Capsule hitbox: vertical line from feet (pos.y - PLAYER_HEIGHT) to head (pos.y)
+    // Find closest point on ray to capsule axis
+    const capsuleTop = pos.y;
+    const capsuleBottom = pos.y - PLAYER_HEIGHT;
 
-    const dx = bodyCenter.x - origin.x;
-    const dy = bodyCenter.y - origin.y;
-    const dz = bodyCenter.z - origin.z;
-
-    const dot = dx * direction.x + dy * direction.y + dz * direction.z;
+    // Project ray to find closest approach in XZ
+    const toTarget_x = pos.x - origin.x;
+    const toTarget_z = pos.z - origin.z;
+    const dot = toTarget_x * direction.x + toTarget_z * direction.z;
     if (dot < 0 || dot > weapon.range) continue;
 
+    // Point on ray at closest XZ approach
     const px = origin.x + direction.x * dot;
     const py = origin.y + direction.y * dot;
     const pz = origin.z + direction.z * dot;
 
-    // Distance from ray point to capsule axis (clamp Y to body range)
-    const capsuleTop = pos.y;
-    const capsuleBottom = pos.y - PLAYER_HEIGHT;
-    const clampedY = Math.max(capsuleBottom, Math.min(capsuleTop, py));
+    // XZ distance from capsule axis
+    const distXZ = Math.sqrt((pos.x - px) ** 2 + (pos.z - pz) ** 2);
+    if (distXZ > 0.35) continue;
 
-    const dist = Math.sqrt(
-      (pos.x - px) ** 2 +
-      (clampedY - py) ** 2 +
-      (pos.z - pz) ** 2
-    );
+    // Check Y is within capsule height
+    if (py < capsuleBottom || py > capsuleTop) continue;
 
-    if (dist < 0.35 && dot < closestDist) {
+    if (dot < closestDist) {
       closestDist = dot;
       closestHit = target;
     }
