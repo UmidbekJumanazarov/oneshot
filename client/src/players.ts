@@ -102,7 +102,7 @@ export class PlayerRenderer {
 
     // Scale entire player to match game height (~1.8 units)
     // Model Root has scale 1.23, so total height needs adjustment
-    root.scaling.setAll(0.39);
+    root.scaling.setAll(1.0);
 
     // Map animation groups by name (if model has animations)
     const anims = new Map<string, AnimationGroup>();
