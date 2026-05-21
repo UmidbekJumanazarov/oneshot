@@ -59,6 +59,16 @@ async function main() {
 
   window.addEventListener('resize', () => engine.resize());
   canvas.addEventListener('click', () => canvas.requestPointerLock());
+
+  // F1 = open Babylon.js Inspector (visual editor)
+  window.addEventListener('keydown', async (e) => {
+    if (e.key === 'F1') {
+      e.preventDefault();
+      document.exitPointerLock();
+      await import('@babylonjs/inspector');
+      scene.debugLayer.show();
+    }
+  });
 }
 
 main();
