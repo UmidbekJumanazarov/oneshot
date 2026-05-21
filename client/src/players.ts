@@ -88,12 +88,21 @@ export class PlayerRenderer {
       false,
       { doNotInstantiate: false }
     );
+
+    // Create a wrapper to normalize the model's built-in transforms
+    const wrapper = new TransformNode(`modelWrapper_${root.name}`, this.scene);
+    wrapper.parent = root;
+    wrapper.position.setAll(0);
+    wrapper.rotation.setAll(0);
+    wrapper.scaling.setAll(1);
+
     for (const node of instance.rootNodes) {
-      node.parent = root;
-      (node as TransformNode).position.setAll(0);
-      (node as TransformNode).rotation.setAll(0);
+      node.parent = wrapper;
     }
-    root.scaling.setAll(0.9);
+
+    // Scale entire player to match game height (~1.8 units)
+    // Model Root has scale 1.23, so total height needs adjustment
+    root.scaling.setAll(0.7);
 
     // Map animation groups by name (if model has animations)
     const anims = new Map<string, AnimationGroup>();
