@@ -90,6 +90,8 @@ export class PlayerRenderer {
     );
     for (const node of instance.rootNodes) {
       node.parent = root;
+      (node as TransformNode).position.setAll(0);
+      (node as TransformNode).rotation.setAll(0);
     }
     root.scaling.setAll(0.9);
 
