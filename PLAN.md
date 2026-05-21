@@ -19,10 +19,10 @@
 
 ### Этап 2 — Movement (TODO)
 - [x] Коллизии с объектами карты (capsule vs box) на сервере
-- [ ] Серверная валидация позиций
+- [x] Серверная валидация позиций
 - [x] Client-side prediction с reconciliation
-- [ ] Crouch
-- [ ] Slide
+- [x] Crouch
+- [x] Slide
 
 ### Этап 3 — Стрельба и оружие (TODO)
 - [x] Визуальные эффекты выстрела (muzzle flash)
@@ -33,16 +33,16 @@
 
 ### Этап 4 — Плавность и оптимизация (TODO)
 - [x] Client-side prediction с reconciliation
-- [ ] Lag compensation на сервере
+- [x] Lag compensation на сервере
 - [x] FPS counter UI
-- [ ] Ping display
-- [ ] Оптимизация пакетов (throttle input)
+- [x] Ping display
+- [x] Оптимизация пакетов (throttle input)
 
 ### Этап 5 — Аудио и эффекты (TODO)
 - [x] Звук выстрела (WebAudio)
 - [x] Звук попадания
 - [x] Звук шагов
-- [ ] Damage indicator (направление урона)
+- [x] Damage indicator (направление урона)
 
 ### Этап 6 — Тестирование (TODO)
 - [ ] Тест при высоком ping
