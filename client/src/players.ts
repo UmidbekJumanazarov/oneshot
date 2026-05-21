@@ -102,7 +102,7 @@ export class PlayerRenderer {
       );
       for (const node of weaponInstance.rootNodes) {
         (node as TransformNode).parent = torso;
-        (node as TransformNode).position.set(0, 0.5, 0.3);
+        (node as TransformNode).position.set(0, 0.5, 0.6);
         (node as TransformNode).scaling.setAll(0.7);
         (node as TransformNode).rotation.set(0, 0, 0);
       }
