@@ -9,7 +9,10 @@ export class NetworkClient {
   public onReconcile: ReconcileCallback | null = null;
   public onHit: ((targetId: string, damage: number) => void) | null = null;
   public onKill: ((killerId: string, victimId: string) => void) | null = null;
+  public onDamaged: ((fromX: number, fromZ: number) => void) | null = null;
   public myHp: number = 100;
+  public ping: number = 0;
+  private pingInterval: number = 0;
 
   constructor() {
     this.connect();
@@ -19,12 +22,19 @@ export class NetworkClient {
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     this.ws = new WebSocket(`${protocol}//${location.hostname}:9001`);
 
+    this.ws.onopen = () => {
+      this.pingInterval = window.setInterval(() => {
+        this.send({ type: PacketType.Ping, t: performance.now() } as any);
+      }, 1000);
+    };
+
     this.ws.onmessage = (ev) => {
       const packet: ServerPacket = JSON.parse(ev.data);
       this.handlePacket(packet);
     };
 
     this.ws.onclose = () => {
+      clearInterval(this.pingInterval);
       setTimeout(() => this.connect(), 2000);
     };
   }
@@ -54,6 +64,12 @@ export class NetworkClient {
         break;
       case PacketType.PlayerDied:
         this.onKill?.(packet.killerId, packet.id);
+        break;
+      case PacketType.Pong:
+        this.ping = Math.round(performance.now() - packet.t);
+        break;
+      case PacketType.Damaged:
+        this.onDamaged?.(packet.fromX, packet.fromZ);
         break;
     }
   }

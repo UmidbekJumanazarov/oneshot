@@ -2,6 +2,7 @@ export enum PacketType {
   // Client -> Server
   PlayerInput = 'player_input',
   Shoot = 'shoot',
+  Ping = 'ping',
 
   // Server -> Client
   GameState = 'game_state',
@@ -10,6 +11,8 @@ export enum PacketType {
   HitConfirm = 'hit_confirm',
   PlayerDied = 'player_died',
   PlayerSpawned = 'player_spawned',
+  Pong = 'pong',
+  Damaged = 'damaged',
 }
 
 export interface Vec3 {
@@ -27,6 +30,7 @@ export interface PlayerInputPacket {
   right: boolean;
   jump: boolean;
   sprint: boolean;
+  crouch: boolean;
   rotationY: number;
 }
 
@@ -67,6 +71,13 @@ export interface HitConfirmPacket {
   targetHp: number;
 }
 
+export interface DamagedPacket {
+  type: PacketType.Damaged;
+  fromX: number;
+  fromZ: number;
+  damage: number;
+}
+
 export interface PlayerDiedPacket {
   type: PacketType.PlayerDied;
   id: string;
@@ -78,5 +89,15 @@ export interface PlayerSpawnedPacket {
   player: PlayerState;
 }
 
-export type ClientPacket = PlayerInputPacket | ShootPacket;
-export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket;
+export interface PingPacket {
+  type: PacketType.Ping;
+  t: number;
+}
+
+export interface PongPacket {
+  type: PacketType.Pong;
+  t: number;
+}
+
+export type ClientPacket = PlayerInputPacket | ShootPacket | PingPacket;
+export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket;

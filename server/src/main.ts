@@ -2,7 +2,7 @@ import uWS from 'uWebSockets.js';
 import {
   PacketType, ClientPacket, PlayerState, GameStatePacket,
   PlayerJoinedPacket, PlayerLeftPacket, HitConfirmPacket, PlayerDiedPacket, PlayerSpawnedPacket,
-  Vec3, TICK_MS, PLAYER_SPEED, PLAYER_SPRINT_SPEED, PLAYER_JUMP_FORCE, GRAVITY, PLAYER_HEIGHT, MAX_HP, WEAPONS,
+  Vec3, TICK_MS, PLAYER_SPEED, PLAYER_SPRINT_SPEED, PLAYER_CROUCH_SPEED, PLAYER_JUMP_FORCE, GRAVITY, PLAYER_HEIGHT, PLAYER_CROUCH_HEIGHT, MAX_HP, WEAPONS,
   loadBoxes, resolveCollisions,
 } from 'shared';
 import { readFileSync } from 'fs';
@@ -20,12 +20,20 @@ interface Player {
   velocityY: number;
   grounded: boolean;
   lastSeq: number;
-  input: { forward: boolean; backward: boolean; left: boolean; right: boolean; jump: boolean; sprint: boolean };
+  lastPingTime: number; // for lag compensation
+  input: { forward: boolean; backward: boolean; left: boolean; right: boolean; jump: boolean; sprint: boolean; crouch: boolean };
+}
+
+interface PositionSnapshot {
+  time: number;
+  positions: Map<string, Vec3>;
 }
 
 interface PlayerData { id: string; }
 
 const players = new Map<string, Player>();
+const positionHistory: PositionSnapshot[] = [];
+const MAX_HISTORY = 30; // ~1 second at 30Hz
 let nextId = 1;
 
 function randomSpawn(): Vec3 {
@@ -50,7 +58,8 @@ function tick(): void {
 
   for (const player of players.values()) {
     const { input } = player;
-    const speed = input.sprint ? PLAYER_SPRINT_SPEED : PLAYER_SPEED;
+    const speed = input.crouch ? PLAYER_CROUCH_SPEED : (input.sprint ? PLAYER_SPRINT_SPEED : PLAYER_SPEED);
+    const currentHeight = input.crouch ? PLAYER_CROUCH_HEIGHT : PLAYER_HEIGHT;
 
     // Direction based on rotationY
     const sin = Math.sin(player.rotationY);
@@ -76,8 +85,8 @@ function tick(): void {
     player.velocityY += GRAVITY * dt;
     player.position.y += player.velocityY * dt;
 
-    if (player.position.y <= PLAYER_HEIGHT) {
-      player.position.y = PLAYER_HEIGHT;
+    if (player.position.y <= currentHeight) {
+      player.position.y = currentHeight;
       player.velocityY = 0;
       player.grounded = true;
     }
@@ -95,38 +104,59 @@ function tick(): void {
     })),
   };
   broadcast(state);
+
+  // Save position history for lag compensation
+  const snapshot: PositionSnapshot = { time: Date.now(), positions: new Map() };
+  for (const p of players.values()) {
+    snapshot.positions.set(p.id, { ...p.position });
+  }
+  positionHistory.push(snapshot);
+  if (positionHistory.length > MAX_HISTORY) positionHistory.shift();
 }
 
 setInterval(tick, TICK_MS);
 
-// Hitscan
+// Hitscan with lag compensation
+function getHistoricalPosition(playerId: string, time: number): Vec3 | null {
+  // Find closest snapshot to target time
+  for (let i = positionHistory.length - 1; i >= 0; i--) {
+    if (positionHistory[i].time <= time) {
+      return positionHistory[i].positions.get(playerId) || null;
+    }
+  }
+  return null;
+}
+
 function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
   const weapon = WEAPONS.rifle;
   let closestHit: Player | null = null;
   let closestDist = weapon.range;
 
+  // Lag compensation: rewind targets to shooter's perceived time
+  const rewindTime = Date.now() - shooter.lastPingTime;
+
   for (const target of players.values()) {
     if (target.id === shooter.id) continue;
     if (target.hp <= 0) continue;
 
-    // Simple sphere intersection for hit detection
-    const dx = target.position.x - origin.x;
-    const dy = target.position.y - origin.y;
-    const dz = target.position.z - origin.z;
+    // Use historical position if available
+    const pos = getHistoricalPosition(target.id, rewindTime) || target.position;
 
-    // Project target onto ray
+    const dx = pos.x - origin.x;
+    const dy = pos.y - origin.y;
+    const dz = pos.z - origin.z;
+
     const dot = dx * direction.x + dy * direction.y + dz * direction.z;
     if (dot < 0 || dot > weapon.range) continue;
 
-    // Distance from ray
     const px = origin.x + direction.x * dot;
     const py = origin.y + direction.y * dot;
     const pz = origin.z + direction.z * dot;
 
     const dist = Math.sqrt(
-      (target.position.x - px) ** 2 +
-      (target.position.y - py) ** 2 +
-      (target.position.z - pz) ** 2
+      (pos.x - px) ** 2 +
+      (pos.y - py) ** 2 +
+      (pos.z - pz) ** 2
     );
 
     if (dist < 0.5 && dot < closestDist) { // 0.5 = player hitbox radius
@@ -144,6 +174,9 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
       targetHp: Math.max(0, closestHit.hp),
     };
     send(shooter.ws, hitPacket);
+
+    // Tell victim where damage came from
+    send(closestHit.ws, { type: PacketType.Damaged, fromX: shooter.position.x, fromZ: shooter.position.z, damage: weapon.damage });
 
     if (closestHit.hp <= 0) {
       const deathPacket: PlayerDiedPacket = {
@@ -179,8 +212,8 @@ app.ws<PlayerData>('/*', {
     const spawn = randomSpawn();
     const player: Player = {
       id, ws, position: spawn, rotationY: 0, hp: MAX_HP,
-      velocityY: 0, grounded: true, lastSeq: 0,
-      input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false },
+      velocityY: 0, grounded: true, lastSeq: 0, lastPingTime: 50,
+      input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false },
     };
     players.set(id, player);
 
@@ -205,12 +238,16 @@ app.ws<PlayerData>('/*', {
 
     switch (packet.type) {
       case PacketType.PlayerInput:
-        player.input = { forward: packet.forward, backward: packet.backward, left: packet.left, right: packet.right, jump: packet.jump, sprint: packet.sprint };
+        player.input = { forward: packet.forward, backward: packet.backward, left: packet.left, right: packet.right, jump: packet.jump, sprint: packet.sprint, crouch: packet.crouch };
         player.rotationY = packet.rotationY;
         player.lastSeq = packet.seq;
         break;
       case PacketType.Shoot:
         handleShoot(player, packet.origin, packet.direction);
+        break;
+      case PacketType.Ping:
+        player.lastPingTime = Date.now() - packet.t > 0 ? Date.now() - packet.t : 50;
+        send(ws, { type: PacketType.Pong, t: packet.t });
         break;
     }
   },

@@ -24,10 +24,12 @@ const playerRenderer = new PlayerRenderer(scene, network);
 const shooting = new ShootingManager(scene, camera, network);
 const hud = new HUD(network);
 
-// Wire up reconciliation
+// Wire up callbacks
 network.onReconcile = (pos) => input.reconcile(pos);
 network.onHit = () => hud.showHitMarker();
 network.onKill = (killerId, victimId) => hud.addKill(killerId, victimId);
+network.onDamaged = (fromX, fromZ) => hud.showDamageIndicator(fromX, fromZ);
+hud.setCamera(camera);
 
 engine.runRenderLoop(() => {
   input.update();

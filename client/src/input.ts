@@ -1,6 +1,6 @@
 import { UniversalCamera } from '@babylonjs/core';
 import { NetworkClient } from './network.js';
-import { PacketType, PlayerInputPacket, Vec3, PLAYER_SPEED, PLAYER_SPRINT_SPEED, PLAYER_JUMP_FORCE, GRAVITY, PLAYER_HEIGHT, TICK_MS, loadBoxes, resolveCollisions, AABB } from 'shared';
+import { PacketType, PlayerInputPacket, Vec3, PLAYER_SPEED, PLAYER_SPRINT_SPEED, PLAYER_CROUCH_SPEED, PLAYER_SLIDE_SPEED, PLAYER_SLIDE_DURATION, PLAYER_JUMP_FORCE, GRAVITY, PLAYER_HEIGHT, PLAYER_CROUCH_HEIGHT, TICK_MS, loadBoxes, resolveCollisions, AABB } from 'shared';
 import { playStep } from './audio.js';
 import mapData from '../../maps/test_map.json';
 
@@ -13,6 +13,10 @@ export class InputManager {
   private grounded = true;
   private stepTimer = 0;
   private sendTimer = 0;
+  private crouching = false;
+  private sliding = false;
+  private slideTimer = 0;
+  private slideDir = { x: 0, z: 0 };
 
   constructor(private camera: UniversalCamera, private network: NetworkClient) {
     window.addEventListener('keydown', (e) => {
@@ -31,20 +35,67 @@ export class InputManager {
     const right = this.keys['KeyD'] || false;
     const jump = this.keys['Space'] || false;
     const sprint = this.keys['ShiftLeft'] || false;
+    const crouch = this.keys['KeyC'] || this.keys['ControlLeft'] || false;
 
-    const speed = sprint ? PLAYER_SPRINT_SPEED : PLAYER_SPEED;
+    // Crouch / slide logic
+    const wasSliding = this.sliding;
+    if (crouch && sprint && this.grounded && !this.sliding && (forward || backward || left || right)) {
+      // Initiate slide
+      this.sliding = true;
+      this.slideTimer = PLAYER_SLIDE_DURATION;
+      const sinY = Math.sin(this.camera.rotation.y);
+      const cosY = Math.cos(this.camera.rotation.y);
+      let sdx = 0, sdz = 0;
+      if (forward) { sdx += sinY; sdz += cosY; }
+      if (backward) { sdx -= sinY; sdz -= cosY; }
+      if (left) { sdx -= cosY; sdz += sinY; }
+      if (right) { sdx += cosY; sdz -= sinY; }
+      const slen = Math.sqrt(sdx * sdx + sdz * sdz);
+      if (slen > 0) { this.slideDir = { x: sdx / slen, z: sdz / slen }; }
+    }
+
+    if (this.sliding) {
+      this.slideTimer -= dt;
+      if (this.slideTimer <= 0 || jump) { this.sliding = false; }
+    }
+
+    this.crouching = crouch && !this.sliding;
+
+    // Target camera height
+    const targetHeight = (this.crouching || this.sliding) ? PLAYER_CROUCH_HEIGHT : PLAYER_HEIGHT;
+    const heightDiff = targetHeight - this.camera.position.y;
+    if (this.grounded) {
+      this.camera.position.y += heightDiff * Math.min(1, dt * 12);
+    }
+
+    // Speed
+    let speed: number;
+    if (this.sliding) {
+      speed = PLAYER_SLIDE_SPEED * (this.slideTimer / PLAYER_SLIDE_DURATION);
+    } else if (this.crouching) {
+      speed = PLAYER_CROUCH_SPEED;
+    } else if (sprint) {
+      speed = PLAYER_SPRINT_SPEED;
+    } else {
+      speed = PLAYER_SPEED;
+    }
+
     const rotY = this.camera.rotation.y;
     const sinY = Math.sin(rotY);
     const cosY = Math.cos(rotY);
 
-    // Movement direction
     let dx = 0, dz = 0;
-    if (forward) { dx += sinY; dz += cosY; }
-    if (backward) { dx -= sinY; dz -= cosY; }
-    if (left) { dx -= cosY; dz += sinY; }
-    if (right) { dx += cosY; dz -= sinY; }
-    const len = Math.sqrt(dx * dx + dz * dz);
-    if (len > 0) { dx /= len; dz /= len; }
+    if (this.sliding) {
+      dx = this.slideDir.x;
+      dz = this.slideDir.z;
+    } else {
+      if (forward) { dx += sinY; dz += cosY; }
+      if (backward) { dx -= sinY; dz -= cosY; }
+      if (left) { dx -= cosY; dz += sinY; }
+      if (right) { dx += cosY; dz -= sinY; }
+      const len = Math.sqrt(dx * dx + dz * dz);
+      if (len > 0) { dx /= len; dz /= len; }
+    }
 
     // Apply movement
     this.camera.position.x += dx * speed * dt;
@@ -58,8 +109,8 @@ export class InputManager {
     this.velocityY += GRAVITY * dt;
     this.camera.position.y += this.velocityY * dt;
 
-    if (this.camera.position.y <= PLAYER_HEIGHT) {
-      this.camera.position.y = PLAYER_HEIGHT;
+    if (this.camera.position.y <= targetHeight) {
+      this.camera.position.y = targetHeight;
       this.velocityY = 0;
       this.grounded = true;
     }
@@ -87,7 +138,7 @@ export class InputManager {
       const packet: PlayerInputPacket = {
         type: PacketType.PlayerInput,
         seq: this.seq,
-        forward, backward, left, right, jump, sprint,
+        forward, backward, left, right, jump, sprint, crouch,
         rotationY: rotY,
       };
       this.network.send(packet);
