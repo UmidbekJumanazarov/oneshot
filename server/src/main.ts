@@ -59,12 +59,12 @@ function broadcast(data: object): void {
 
 function getAnim(p: Player): string {
   if (p.hp <= 0) return 'die';
+  if (Date.now() - p.lastShootTime < 300) return 'holding-right-shoot';
   if (!p.grounded) return 'idle';
   const { input } = p;
   const moving = input.forward || input.backward || input.left || input.right;
   if (!moving) return 'idle';
   if (input.sprint) return 'sprint';
-  if (input.crouch) return 'walk';
   return 'walk';
 }
 
