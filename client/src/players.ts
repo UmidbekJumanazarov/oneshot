@@ -70,7 +70,7 @@ export class PlayerRenderer {
 
   update(): void {
     const dt = this.scene.getEngine().getDeltaTime() / 1000;
-    const lerpFactor = Math.min(1, dt * 20);
+    const lerpFactor = Math.min(1, dt * 25);
 
     for (const [id, state] of this.network.players) {
       let remote = this.remotePlayers.get(id);
@@ -109,9 +109,20 @@ export class PlayerRenderer {
 
     // Update positions
     for (const remote of this.remotePlayers.values()) {
-      remote.mesh.position.x += (remote.targetPos.x - remote.mesh.position.x) * lerpFactor;
-      remote.mesh.position.y += (remote.targetPos.y - remote.mesh.position.y) * lerpFactor;
-      remote.mesh.position.z += (remote.targetPos.z - remote.mesh.position.z) * lerpFactor;
+      // Snap if too far off (teleport/respawn), otherwise lerp
+      const dx = remote.targetPos.x - remote.mesh.position.x;
+      const dy = remote.targetPos.y - remote.mesh.position.y;
+      const dz = remote.targetPos.z - remote.mesh.position.z;
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+      if (dist > 5) {
+        // Snap immediately
+        remote.mesh.position.copyFrom(remote.targetPos);
+      } else {
+        remote.mesh.position.x += dx * lerpFactor;
+        remote.mesh.position.y += dy * lerpFactor;
+        remote.mesh.position.z += dz * lerpFactor;
+      }
       remote.mesh.rotation.y += (remote.targetRotY - remote.mesh.rotation.y) * lerpFactor;
 
       // Name above head
