@@ -104,7 +104,7 @@ export class PlayerRenderer {
         (node as TransformNode).parent = armRight;
         (node as TransformNode).position.set(0, -0.6, 0.1);
         (node as TransformNode).scaling.setAll(1.2);
-        (node as TransformNode).rotation.set(Math.PI / 2, 0, 0);
+        (node as TransformNode).rotation.set(-Math.PI / 2, 0, 0);
       }
     }
 
