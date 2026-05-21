@@ -1,4 +1,4 @@
-import { PLAYER_RADIUS } from './constants.js';
+import { PLAYER_RADIUS, PLAYER_HEIGHT } from './constants.js';
 import { Vec3 } from './packets.js';
 
 export interface AABB {
@@ -25,7 +25,15 @@ export function loadBoxes(mapData: { objects: { type: string; position?: number[
 
 export function resolveCollisions(pos: Vec3, boxes: AABB[]): void {
   const r = PLAYER_RADIUS;
+  // Player vertical range: feet = pos.y - PLAYER_HEIGHT, head = pos.y
+  const feetY = pos.y - PLAYER_HEIGHT;
+  const headY = pos.y;
+
   for (const box of boxes) {
+    // Check Y overlap: player [feetY, headY] vs box [minY, maxY]
+    if (feetY >= box.maxY || headY <= box.minY) continue;
+
+    // Closest point on box XZ to player
     const cx = Math.max(box.minX, Math.min(pos.x, box.maxX));
     const cz = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
 
@@ -34,13 +42,12 @@ export function resolveCollisions(pos: Vec3, boxes: AABB[]): void {
     const distSq = dx * dx + dz * dz;
 
     if (distSq < r * r && distSq > 0) {
-      if (pos.y > box.maxY + 0.1 || pos.y - 1.8 < box.minY - 0.1) continue;
       const dist = Math.sqrt(distSq);
       const overlap = r - dist;
       pos.x += (dx / dist) * overlap;
       pos.z += (dz / dist) * overlap;
     } else if (distSq === 0) {
-      if (pos.y > box.maxY + 0.1 || pos.y - 1.8 < box.minY - 0.1) continue;
+      // Player center inside box — push out shortest axis
       const pushX1 = box.maxX - pos.x + r;
       const pushX2 = pos.x - box.minX + r;
       const pushZ1 = box.maxZ - pos.z + r;
