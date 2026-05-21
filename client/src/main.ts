@@ -1,4 +1,5 @@
 import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3 } from '@babylonjs/core';
+import '@babylonjs/loaders/glTF';
 import { createFPSCamera } from './camera.js';
 import { createMap } from './map.js';
 import { NetworkClient } from './network.js';
