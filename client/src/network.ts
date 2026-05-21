@@ -23,6 +23,9 @@ export class NetworkClient {
     this.ws = new WebSocket(`${protocol}//${location.hostname}:9001`);
 
     this.ws.onopen = () => {
+      // Clear old state on reconnect
+      this.players.clear();
+      this.myId = '';
       this.pingInterval = window.setInterval(() => {
         this.send({ type: PacketType.Ping, t: performance.now() } as any);
       }, 1000);
@@ -42,6 +45,7 @@ export class NetworkClient {
   private handlePacket(packet: ServerPacket): void {
     switch (packet.type) {
       case PacketType.GameState:
+        if (!this.myId) break; // wait for PlayerJoined first
         for (const p of packet.players) {
           if (p.id === this.myId) {
             this.myHp = p.hp;
@@ -51,6 +55,11 @@ export class NetworkClient {
           } else {
             this.players.set(p.id, p);
           }
+        }
+        // Remove players no longer in state
+        const activeIds = new Set(packet.players.map(p => p.id));
+        for (const id of this.players.keys()) {
+          if (!activeIds.has(id)) this.players.delete(id);
         }
         break;
       case PacketType.PlayerJoined:
