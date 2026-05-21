@@ -93,16 +93,16 @@ export class PlayerRenderer {
     }
     root.scaling.setAll(0.9);
 
-    // Attach weapon to torso (held with both hands)
+    // Attach weapon to right hand
     const allNodes = root.getChildTransformNodes(false);
-    const torso = allNodes.find(n => n.name.includes('torso'));
-    if (torso) {
+    const armRight = allNodes.find(n => n.name.includes('arm-right'));
+    if (armRight) {
       const weaponInstance = this.weaponModel.instantiateModelsToScene(
         (name) => `${name}_weapon_${root.name}`, false, { doNotInstantiate: false }
       );
       for (const node of weaponInstance.rootNodes) {
-        (node as TransformNode).parent = torso;
-        (node as TransformNode).position.set(0, 0.5, 0.6);
+        (node as TransformNode).parent = armRight;
+        (node as TransformNode).position.set(0, -0.6, 0.1);
         (node as TransformNode).scaling.setAll(1.2);
         (node as TransformNode).rotation.set(0, 0, 0);
       }
