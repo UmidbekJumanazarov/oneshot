@@ -100,11 +100,12 @@ export class PlayerRenderer {
       const weaponInstance = this.weaponModel.instantiateModelsToScene(
         (name) => `${name}_weapon_${root.name}`, false, { doNotInstantiate: false }
       );
-      for (const node of weaponInstance.rootNodes) {
-        (node as TransformNode).parent = armRight;
-        (node as TransformNode).position.set(0, -0.3, 0.15);
-        (node as TransformNode).scaling.setAll(1.2);
-        (node as TransformNode).rotation.set(0, Math.PI / 2, 0);
+      for (const wNode of weaponInstance.rootNodes) {
+        const w = wNode as TransformNode;
+        w.parent = armRight;
+        w.position.set(0.15, -0.4, 0);
+        w.scaling.setAll(1.0);
+        w.rotation.set(0, 0, Math.PI / 2);
       }
     } else {
       console.warn('arm-right not found');
