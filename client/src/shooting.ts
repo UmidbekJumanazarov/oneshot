@@ -46,8 +46,8 @@ export class ShootingManager {
     setTimeout(() => { this.weaponMesh.position.z += 0.05; }, 60);
 
     // Camera recoil
-    this.camera.rotation.x -= 0.015 + Math.random() * 0.01;
-    this.camera.rotation.y += (Math.random() - 0.5) * 0.005;
+    this.camera.rotation.x -= 0.008 + Math.random() * 0.005;
+    this.camera.rotation.y += (Math.random() - 0.5) * 0.003;
 
     // Send shoot packet
     const dir = this.camera.getForwardRay().direction;

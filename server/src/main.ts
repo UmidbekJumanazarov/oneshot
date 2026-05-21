@@ -20,7 +20,10 @@ interface Player {
   velocityY: number;
   grounded: boolean;
   lastSeq: number;
-  lastPingTime: number; // for lag compensation
+  lastPingTime: number;
+  lastShootTime: number; // anti-cheat: fire rate limit
+  packetCount: number;   // anti-cheat: rate limit
+  packetResetTime: number;
   input: { forward: boolean; backward: boolean; left: boolean; right: boolean; jump: boolean; sprint: boolean; crouch: boolean };
 }
 
@@ -213,6 +216,7 @@ app.ws<PlayerData>('/*', {
     const player: Player = {
       id, ws, position: spawn, rotationY: 0, hp: MAX_HP,
       velocityY: 0, grounded: true, lastSeq: 0, lastPingTime: 50,
+      lastShootTime: 0, packetCount: 0, packetResetTime: Date.now(),
       input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false },
     };
     players.set(id, player);
@@ -234,6 +238,15 @@ app.ws<PlayerData>('/*', {
     const player = players.get(id);
     if (!player) return;
 
+    // Anti-cheat: packet rate limit (max 100 packets/sec)
+    const now = Date.now();
+    if (now - player.packetResetTime > 1000) {
+      player.packetCount = 0;
+      player.packetResetTime = now;
+    }
+    player.packetCount++;
+    if (player.packetCount > 100) return; // drop excess packets
+
     const packet: ClientPacket = JSON.parse(Buffer.from(message).toString());
 
     switch (packet.type) {
@@ -242,11 +255,23 @@ app.ws<PlayerData>('/*', {
         player.rotationY = packet.rotationY;
         player.lastSeq = packet.seq;
         break;
-      case PacketType.Shoot:
-        handleShoot(player, packet.origin, packet.direction);
+      case PacketType.Shoot: {
+        // Anti-cheat: fire rate limit
+        const minInterval = 1000 / WEAPONS.rifle.fireRate - 10; // 10ms tolerance
+        if (now - player.lastShootTime < minInterval) break;
+        player.lastShootTime = now;
+
+        // Anti-cheat: validate direction is normalized
+        const d = packet.direction;
+        const dLen = Math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+        if (dLen < 0.9 || dLen > 1.1) break;
+
+        // Anti-cheat: use server position as origin (don't trust client origin)
+        handleShoot(player, player.position, { x: d.x / dLen, y: d.y / dLen, z: d.z / dLen });
         break;
+      }
       case PacketType.Ping:
-        player.lastPingTime = Date.now() - packet.t > 0 ? Date.now() - packet.t : 50;
+        player.lastPingTime = now - packet.t > 0 ? now - packet.t : 50;
         send(ws, { type: PacketType.Pong, t: packet.t });
         break;
     }

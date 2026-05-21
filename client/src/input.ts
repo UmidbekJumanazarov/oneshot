@@ -152,7 +152,7 @@ export class InputManager {
     const dist = Math.sqrt(dx * dx + dz * dz);
 
     // Only correct if server says we're way off (cheating or major desync)
-    if (dist > 3.0) {
+    if (dist > 1.5) {
       this.camera.position.x = serverPos.x;
       this.camera.position.y = serverPos.y;
       this.camera.position.z = serverPos.z;
