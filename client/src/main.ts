@@ -65,6 +65,10 @@ async function main() {
     if (e.key === 'F1') {
       e.preventDefault();
       document.exitPointerLock();
+      // Spawn a test dummy in front of camera for tuning
+      const dummyState = { id: 'dummy', position: { x: camera.position.x + Math.sin(camera.rotation.y) * 3, y: 1.8, z: camera.position.z + Math.cos(camera.rotation.y) * 3 }, rotationY: camera.rotation.y + Math.PI, hp: 100, team: 0, anim: 'holding-both' };
+      network.players.set('dummy', dummyState as any);
+      playerRenderer.update();
       await import('@babylonjs/inspector');
       scene.debugLayer.show();
     }
