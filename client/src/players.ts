@@ -124,7 +124,7 @@ export class PlayerRenderer {
       let remote = this.remotePlayers.get(id);
       if (!remote) {
         const root = new TransformNode(`playerRoot_${id}`, this.scene);
-        root.position.set(state.position.x, state.position.y - PLAYER_HEIGHT, state.position.z);
+        root.position.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
 
         const anims = this.instantiateModel(state.team, root);
 
@@ -133,7 +133,7 @@ export class PlayerRenderer {
 
         remote = {
           root, namePlane, hpBarBg: bg, hpBarFill: fill, hpBarMat: mat,
-          targetPos: new Vector3(state.position.x, state.position.y - PLAYER_HEIGHT, state.position.z),
+          targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z),
           targetRotY: state.rotationY,
           hp: state.hp,
           anims,
@@ -145,7 +145,7 @@ export class PlayerRenderer {
         // Start idle
         this.playAnim(remote, 'idle');
       } else {
-        remote.targetPos.set(state.position.x, state.position.y - PLAYER_HEIGHT, state.position.z);
+        remote.targetPos.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
         remote.targetRotY = state.rotationY;
         remote.hp = state.hp;
 
