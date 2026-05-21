@@ -145,9 +145,13 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
     // Use historical position if available
     const pos = getHistoricalPosition(target.id, rewindTime) || target.position;
 
-    const dx = pos.x - origin.x;
-    const dy = pos.y - origin.y;
-    const dz = pos.z - origin.z;
+    // Capsule hitbox: line segment from feet to head
+    // pos.y = eye level (PLAYER_HEIGHT), body center = pos.y - PLAYER_HEIGHT/2
+    const bodyCenter = { x: pos.x, y: pos.y - PLAYER_HEIGHT / 2, z: pos.z };
+
+    const dx = bodyCenter.x - origin.x;
+    const dy = bodyCenter.y - origin.y;
+    const dz = bodyCenter.z - origin.z;
 
     const dot = dx * direction.x + dy * direction.y + dz * direction.z;
     if (dot < 0 || dot > weapon.range) continue;
@@ -156,13 +160,18 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
     const py = origin.y + direction.y * dot;
     const pz = origin.z + direction.z * dot;
 
+    // Distance from ray point to capsule axis (clamp Y to body range)
+    const capsuleTop = pos.y;
+    const capsuleBottom = pos.y - PLAYER_HEIGHT;
+    const clampedY = Math.max(capsuleBottom, Math.min(capsuleTop, py));
+
     const dist = Math.sqrt(
       (pos.x - px) ** 2 +
-      (pos.y - py) ** 2 +
+      (clampedY - py) ** 2 +
       (pos.z - pz) ** 2
     );
 
-    if (dist < 0.5 && dot < closestDist) { // 0.5 = player hitbox radius
+    if (dist < 0.5 && dot < closestDist) {
       closestDist = dot;
       closestHit = target;
     }
