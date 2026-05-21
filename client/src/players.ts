@@ -62,7 +62,8 @@ export class PlayerRenderer {
     fillMat.disableLighting = true;
     fillMat.backFaceCulling = false;
     fill.material = fillMat;
-    fill.billboardMode = Mesh.BILLBOARDMODE_ALL;
+    fill.parent = bg;
+    fill.position.z = -0.001; // slightly in front
 
     return { bg, fill, mat: fillMat };
   }
@@ -121,10 +122,10 @@ export class PlayerRenderer {
       remote.hpBarBg.position.copyFrom(remote.mesh.position);
       remote.hpBarBg.position.y += PLAYER_HEIGHT / 2 + 0.15;
 
-      // Scale HP bar fill by health percentage
+      // Scale HP bar fill by health percentage (shrink from right)
       const hpPct = Math.max(0, remote.hp / MAX_HP);
       remote.hpBarFill.scaling.x = hpPct;
-      remote.hpBarFill.position.copyFrom(remote.hpBarBg.position);
+      remote.hpBarFill.position.x = -(1 - hpPct) * 0.38;
 
       // Color: green > yellow > red
       if (hpPct > 0.5) {
