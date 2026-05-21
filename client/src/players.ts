@@ -70,10 +70,8 @@ export class PlayerRenderer {
 
   private async loadModel(id: string, team: number, root: TransformNode): Promise<void> {
     const file = team === 1 ? 'character-b.glb' : 'character-a.glb';
-    console.log(`Loading model for player ${id}, team ${team}, file: ${file}`);
     try {
-      const result = await SceneLoader.ImportMeshAsync('', '/models/', file, this.scene);
-      console.log(`Model loaded: ${result.meshes.length} meshes`);
+      const result = await SceneLoader.ImportMeshAsync(null, '/models/', file, this.scene);
       const glbRoot = result.meshes[0];
       if (glbRoot) {
         glbRoot.parent = root;
