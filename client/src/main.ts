@@ -27,10 +27,9 @@ async function main() {
 
   // Preload character models
   loading.textContent = 'Loading models...';
-  const modelA = await SceneLoader.LoadAssetContainerAsync('/models/', 'character-a.glb', scene);
-  const modelB = await SceneLoader.LoadAssetContainerAsync('/models/', 'character-b.glb', scene);
+  const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
+  const models = [playerModel, playerModel]; // same model for both teams for now
   const weaponModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'blaster-a.glb', scene);
-  const models = [modelA, modelB];
 
   // Hide loading screen
   loading.style.display = 'none';

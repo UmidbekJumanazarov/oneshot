@@ -95,27 +95,23 @@ export class PlayerRenderer {
 
     // Attach weapon to right hand
     const allDescendants = root.getDescendants(false);
-    const armRight = allDescendants.find(n => n.name.includes('arm-right')) as TransformNode | undefined;
-    if (armRight) {
+    const rightHand = allDescendants.find(n => n.name.includes('RightHand') && !n.name.includes('Index') && !n.name.includes('Thumb')) as TransformNode | undefined;
+    if (rightHand) {
       const weaponInstance = this.weaponModel.instantiateModelsToScene(
         (name) => `${name}_weapon_${root.name}`, false, { doNotInstantiate: false }
       );
       for (const wNode of weaponInstance.rootNodes) {
         const w = wNode as TransformNode;
-        w.parent = armRight;
-        w.position.set(0.15, -0.4, 0);
+        w.parent = rightHand;
+        w.position.set(0, 0, 0);
         w.scaling.setAll(1.0);
-        w.rotation.set(0, 0, Math.PI / 2);
+        w.rotation.set(0, 0, 0);
       }
-    } else {
-      console.warn('arm-right not found');
     }
 
-    // Map animation groups by name
+    // Map animation groups by name (if model has animations)
     const anims = new Map<string, AnimationGroup>();
-    console.log('Animation groups:', instance.animationGroups.map(ag => ag.name));
     for (const ag of instance.animationGroups) {
-      // Name format: "holding-both-shoot_playerRoot_29" -> "holding-both-shoot"
       const baseName = ag.name.split('_playerRoot')[0];
       anims.set(baseName, ag);
       ag.stop();
