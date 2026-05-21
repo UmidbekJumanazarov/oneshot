@@ -94,9 +94,9 @@ export class PlayerRenderer {
     root.scaling.setAll(0.9);
 
     // Attach weapon to right hand
-    const allNodes = root.getChildTransformNodes(true);
-    console.log('Player nodes:', allNodes.map(n => n.name));
-    const armRight = allNodes.find(n => n.name.includes('arm-right'));
+    const allDescendants = root.getDescendants(false);
+    const armRight = allDescendants.find(n => n.name.includes('arm-right'));
+    console.log('All descendants:', allDescendants.map(n => n.name));
     if (armRight) {
       const weaponInstance = this.weaponModel.instantiateModelsToScene(
         (name) => `${name}_weapon_${root.name}`, false, { doNotInstantiate: false }
