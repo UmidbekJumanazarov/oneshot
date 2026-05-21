@@ -102,9 +102,9 @@ export class PlayerRenderer {
       );
       for (const node of weaponInstance.rootNodes) {
         (node as TransformNode).parent = armRight;
-        (node as TransformNode).position.set(0, -0.6, 0.1);
+        (node as TransformNode).position.set(0, -0.3, 0.15);
         (node as TransformNode).scaling.setAll(1.2);
-        (node as TransformNode).rotation.set(0, 0, -Math.PI / 2);
+        (node as TransformNode).rotation.set(0, Math.PI / 2, 0);
       }
     } else {
       console.warn('arm-right not found');
