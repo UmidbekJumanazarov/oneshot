@@ -120,12 +120,11 @@ export class PlayerRenderer {
       // HP bar below name
       remote.hpBarBg.position.copyFrom(remote.mesh.position);
       remote.hpBarBg.position.y += PLAYER_HEIGHT / 2 + 0.15;
-      remote.hpBarFill.position.copyFrom(remote.hpBarBg.position);
 
       // Scale HP bar fill by health percentage
       const hpPct = Math.max(0, remote.hp / MAX_HP);
       remote.hpBarFill.scaling.x = hpPct;
-      remote.hpBarFill.position.x += (hpPct - 1) * 0.38; // offset to left-align
+      remote.hpBarFill.position.copyFrom(remote.hpBarBg.position);
 
       // Color: green > yellow > red
       if (hpPct > 0.5) {

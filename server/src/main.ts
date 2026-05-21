@@ -179,12 +179,12 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
   }
 
   if (closestHit) {
-    closestHit.hp -= weapon.damage;
+    closestHit.hp = Math.max(0, closestHit.hp - weapon.damage);
     const hitPacket: HitConfirmPacket = {
       type: PacketType.HitConfirm,
       targetId: closestHit.id,
       damage: weapon.damage,
-      targetHp: Math.max(0, closestHit.hp),
+      targetHp: closestHit.hp,
     };
     send(shooter.ws, hitPacket);
 
