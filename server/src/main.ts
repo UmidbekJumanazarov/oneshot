@@ -142,7 +142,6 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
   for (const target of players.values()) {
     if (target.id === shooter.id) continue;
     if (target.hp <= 0) continue;
-    if (Date.now() < target.spawnProtectedUntil) continue;
 
     // Use historical position if available
     const pos = getHistoricalPosition(target.id, rewindTime) || target.position;
