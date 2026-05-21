@@ -1,0 +1,233 @@
+import uWS from 'uWebSockets.js';
+import {
+  PacketType, ClientPacket, PlayerState, GameStatePacket,
+  PlayerJoinedPacket, PlayerLeftPacket, HitConfirmPacket, PlayerDiedPacket, PlayerSpawnedPacket,
+  Vec3, TICK_MS, PLAYER_SPEED, PLAYER_SPRINT_SPEED, PLAYER_JUMP_FORCE, GRAVITY, PLAYER_HEIGHT, MAX_HP, WEAPONS,
+  loadBoxes, resolveCollisions,
+} from 'shared';
+import { readFileSync } from 'fs';
+
+// Load map
+const mapData = JSON.parse(readFileSync(new URL('../../maps/test_map.json', import.meta.url), 'utf-8'));
+const mapBoxes = loadBoxes(mapData);
+
+interface Player {
+  id: string;
+  ws: uWS.WebSocket<PlayerData>;
+  position: Vec3;
+  rotationY: number;
+  hp: number;
+  velocityY: number;
+  grounded: boolean;
+  lastSeq: number;
+  input: { forward: boolean; backward: boolean; left: boolean; right: boolean; jump: boolean; sprint: boolean };
+}
+
+interface PlayerData { id: string; }
+
+const players = new Map<string, Player>();
+let nextId = 1;
+
+function randomSpawn(): Vec3 {
+  const sp = mapData.spawnPoints[Math.floor(Math.random() * mapData.spawnPoints.length)];
+  return { x: sp[0], y: sp[1], z: sp[2] };
+}
+
+function send(ws: uWS.WebSocket<PlayerData>, data: object): void {
+  ws.send(JSON.stringify(data), false);
+}
+
+function broadcast(data: object): void {
+  const msg = JSON.stringify(data);
+  for (const p of players.values()) {
+    p.ws.send(msg, false);
+  }
+}
+
+// Tick loop
+function tick(): void {
+  const dt = TICK_MS / 1000;
+
+  for (const player of players.values()) {
+    const { input } = player;
+    const speed = input.sprint ? PLAYER_SPRINT_SPEED : PLAYER_SPEED;
+
+    // Direction based on rotationY
+    const sin = Math.sin(player.rotationY);
+    const cos = Math.cos(player.rotationY);
+
+    let dx = 0, dz = 0;
+    if (input.forward) { dx += sin; dz += cos; }
+    if (input.backward) { dx -= sin; dz -= cos; }
+    if (input.left) { dx -= cos; dz += sin; }
+    if (input.right) { dx += cos; dz -= sin; }
+
+    const len = Math.sqrt(dx * dx + dz * dz);
+    if (len > 0) { dx /= len; dz /= len; }
+
+    player.position.x += dx * speed * dt;
+    player.position.z += dz * speed * dt;
+
+    // Jump / gravity
+    if (input.jump && player.grounded) {
+      player.velocityY = PLAYER_JUMP_FORCE;
+      player.grounded = false;
+    }
+    player.velocityY += GRAVITY * dt;
+    player.position.y += player.velocityY * dt;
+
+    if (player.position.y <= PLAYER_HEIGHT) {
+      player.position.y = PLAYER_HEIGHT;
+      player.velocityY = 0;
+      player.grounded = true;
+    }
+
+    // Collisions with map objects
+    resolveCollisions(player.position, mapBoxes);
+  }
+
+  // Broadcast game state
+  const state: GameStatePacket = {
+    type: PacketType.GameState,
+    tick: Date.now(),
+    players: Array.from(players.values()).map(p => ({
+      id: p.id, position: p.position, rotationY: p.rotationY, hp: p.hp, seq: p.lastSeq,
+    })),
+  };
+  broadcast(state);
+}
+
+setInterval(tick, TICK_MS);
+
+// Hitscan
+function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
+  const weapon = WEAPONS.rifle;
+  let closestHit: Player | null = null;
+  let closestDist = weapon.range;
+
+  for (const target of players.values()) {
+    if (target.id === shooter.id) continue;
+    if (target.hp <= 0) continue;
+
+    // Simple sphere intersection for hit detection
+    const dx = target.position.x - origin.x;
+    const dy = target.position.y - origin.y;
+    const dz = target.position.z - origin.z;
+
+    // Project target onto ray
+    const dot = dx * direction.x + dy * direction.y + dz * direction.z;
+    if (dot < 0 || dot > weapon.range) continue;
+
+    // Distance from ray
+    const px = origin.x + direction.x * dot;
+    const py = origin.y + direction.y * dot;
+    const pz = origin.z + direction.z * dot;
+
+    const dist = Math.sqrt(
+      (target.position.x - px) ** 2 +
+      (target.position.y - py) ** 2 +
+      (target.position.z - pz) ** 2
+    );
+
+    if (dist < 0.5 && dot < closestDist) { // 0.5 = player hitbox radius
+      closestDist = dot;
+      closestHit = target;
+    }
+  }
+
+  if (closestHit) {
+    closestHit.hp -= weapon.damage;
+    const hitPacket: HitConfirmPacket = {
+      type: PacketType.HitConfirm,
+      targetId: closestHit.id,
+      damage: weapon.damage,
+      targetHp: Math.max(0, closestHit.hp),
+    };
+    send(shooter.ws, hitPacket);
+
+    if (closestHit.hp <= 0) {
+      const deathPacket: PlayerDiedPacket = {
+        type: PacketType.PlayerDied,
+        id: closestHit.id,
+        killerId: shooter.id,
+      };
+      broadcast(deathPacket);
+
+      // Respawn after 3s
+      setTimeout(() => {
+        if (!players.has(closestHit!.id)) return;
+        closestHit!.hp = MAX_HP;
+        closestHit!.position = randomSpawn();
+        const spawnPacket: PlayerSpawnedPacket = {
+          type: PacketType.PlayerSpawned,
+          player: { id: closestHit!.id, position: closestHit!.position, rotationY: closestHit!.rotationY, hp: closestHit!.hp },
+        };
+        broadcast(spawnPacket);
+      }, 3000);
+    }
+  }
+}
+
+// WebSocket server
+const app = uWS.App();
+
+app.ws<PlayerData>('/*', {
+  open: (ws) => {
+    const id = String(nextId++);
+    ws.getUserData().id = id;
+
+    const spawn = randomSpawn();
+    const player: Player = {
+      id, ws, position: spawn, rotationY: 0, hp: MAX_HP,
+      velocityY: 0, grounded: true, lastSeq: 0,
+      input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false },
+    };
+    players.set(id, player);
+
+    // Tell this player their id
+    const joinPacket: PlayerJoinedPacket = { type: PacketType.PlayerJoined, player: { id, position: spawn, rotationY: 0, hp: MAX_HP } };
+    send(ws, joinPacket);
+
+    // Tell others
+    for (const p of players.values()) {
+      if (p.id !== id) send(p.ws, joinPacket);
+    }
+
+    console.log(`Player ${id} connected (${players.size} total)`);
+  },
+
+  message: (ws, message) => {
+    const id = ws.getUserData().id;
+    const player = players.get(id);
+    if (!player) return;
+
+    const packet: ClientPacket = JSON.parse(Buffer.from(message).toString());
+
+    switch (packet.type) {
+      case PacketType.PlayerInput:
+        player.input = { forward: packet.forward, backward: packet.backward, left: packet.left, right: packet.right, jump: packet.jump, sprint: packet.sprint };
+        player.rotationY = packet.rotationY;
+        player.lastSeq = packet.seq;
+        break;
+      case PacketType.Shoot:
+        handleShoot(player, packet.origin, packet.direction);
+        break;
+    }
+  },
+
+  close: (ws) => {
+    const id = ws.getUserData().id;
+    players.delete(id);
+    const leftPacket: PlayerLeftPacket = { type: PacketType.PlayerLeft, id };
+    broadcast(leftPacket);
+    console.log(`Player ${id} disconnected (${players.size} total)`);
+  },
+});
+
+app.listen('0.0.0.0', 9001, (token) => {
+  if (token) {
+    console.log('Server running on ws://0.0.0.0:9001');
+  } else {
+    console.error('Failed to start server');
+  }
+});

@@ -1,0 +1,9 @@
+export const TICK_RATE = 30;
+export const TICK_MS = 1000 / TICK_RATE;
+export const PLAYER_SPEED = 8;
+export const PLAYER_SPRINT_SPEED = 12;
+export const PLAYER_JUMP_FORCE = 8;
+export const GRAVITY = -20;
+export const PLAYER_HEIGHT = 1.8;
+export const PLAYER_RADIUS = 0.4;
+export const MAX_HP = 100;

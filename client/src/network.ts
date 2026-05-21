@@ -1,0 +1,66 @@
+import { ClientPacket, ServerPacket, PacketType, PlayerState, Vec3 } from 'shared';
+
+export type ReconcileCallback = (pos: Vec3) => void;
+
+export class NetworkClient {
+  private ws: WebSocket | null = null;
+  public players: Map<string, PlayerState> = new Map();
+  public myId: string = '';
+  public onReconcile: ReconcileCallback | null = null;
+  public onHit: ((targetId: string, damage: number) => void) | null = null;
+  public onKill: ((killerId: string, victimId: string) => void) | null = null;
+  public myHp: number = 100;
+
+  constructor() {
+    this.connect();
+  }
+
+  private connect(): void {
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    this.ws = new WebSocket(`${protocol}//${location.hostname}:9001`);
+
+    this.ws.onmessage = (ev) => {
+      const packet: ServerPacket = JSON.parse(ev.data);
+      this.handlePacket(packet);
+    };
+
+    this.ws.onclose = () => {
+      setTimeout(() => this.connect(), 2000);
+    };
+  }
+
+  private handlePacket(packet: ServerPacket): void {
+    switch (packet.type) {
+      case PacketType.GameState:
+        for (const p of packet.players) {
+          if (p.id === this.myId) {
+            this.myHp = p.hp;
+            if (this.onReconcile) {
+              this.onReconcile(p.position);
+            }
+          } else {
+            this.players.set(p.id, p);
+          }
+        }
+        break;
+      case PacketType.PlayerJoined:
+        if (!this.myId) this.myId = packet.player.id;
+        break;
+      case PacketType.PlayerLeft:
+        this.players.delete(packet.id);
+        break;
+      case PacketType.HitConfirm:
+        this.onHit?.(packet.targetId, packet.damage);
+        break;
+      case PacketType.PlayerDied:
+        this.onKill?.(packet.killerId, packet.id);
+        break;
+    }
+  }
+
+  send(packet: ClientPacket): void {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(packet));
+    }
+  }
+}
