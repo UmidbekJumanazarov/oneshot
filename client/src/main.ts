@@ -28,8 +28,7 @@ async function main() {
   // Preload character models
   loading.textContent = 'Loading models...';
   const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
-  const models = [playerModel, playerModel]; // same model for both teams for now
-  const weaponModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'blaster-a.glb', scene);
+  const models = [playerModel, playerModel];
 
   // Hide loading screen
   loading.style.display = 'none';
@@ -37,7 +36,7 @@ async function main() {
   // Networking
   const network = new NetworkClient();
   const input = new InputManager(camera, network);
-  const playerRenderer = new PlayerRenderer(scene, network, models, weaponModel);
+  const playerRenderer = new PlayerRenderer(scene, network, models);
   const shooting = new ShootingManager(scene, camera, network);
   const hud = new HUD(network);
 
