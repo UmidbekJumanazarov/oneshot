@@ -127,7 +127,7 @@ export class PlayerRenderer {
         remote.root.position.y += dy * lerpFactor;
         remote.root.position.z += dz * lerpFactor;
       }
-      remote.root.rotation.y = remote.targetRotY + Math.PI;
+      remote.root.rotation.y = remote.targetRotY;
 
       // Name above head
       remote.namePlane.position.copyFrom(remote.root.position);
