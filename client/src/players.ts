@@ -82,7 +82,11 @@ export class PlayerRenderer {
 
   private instantiateModel(team: number, root: TransformNode): Map<string, AnimationGroup> {
     const container = this.models[team] || this.models[0];
-    const instance = container.instantiateModelsToScene(undefined, false, { doNotInstantiate: false });
+    const instance = container.instantiateModelsToScene(
+      (name) => `${name}_${root.name}`,
+      false,
+      { doNotInstantiate: false }
+    );
     for (const node of instance.rootNodes) {
       node.parent = root;
     }
@@ -90,8 +94,11 @@ export class PlayerRenderer {
 
     // Map animation groups by name
     const anims = new Map<string, AnimationGroup>();
+    console.log('Animation groups:', instance.animationGroups.map(ag => ag.name));
     for (const ag of instance.animationGroups) {
-      anims.set(ag.name, ag);
+      // Get base name (before any suffix)
+      const baseName = ag.name.split('_')[0] || ag.name;
+      anims.set(baseName, ag);
       ag.stop();
     }
     return anims;
