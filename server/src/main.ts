@@ -63,6 +63,8 @@ function getAnim(p: Player): string {
   if (!p.grounded) return 'holding-both';
   const { input } = p;
   const moving = input.forward || input.backward || input.left || input.right;
+  if (input.crouch && moving) return 'crouch-walk';
+  if (input.crouch) return 'crouch';
   if (!moving) return 'holding-both';
   if (input.sprint) return 'sprint';
   return 'walk';

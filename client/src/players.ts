@@ -188,12 +188,11 @@ export class PlayerRenderer {
       updateProceduralAnim(remote.procAnim, remote.currentAnim, dt);
 
       // Name above head
-      remote.namePlane.position.copyFrom(remote.root.position);
-      remote.namePlane.position.y += PLAYER_HEIGHT + 0.3;
+      const headY = remote.root.position.y + PLAYER_HEIGHT - 0.2;
+      remote.namePlane.position.set(remote.root.position.x, headY + 0.3, remote.root.position.z);
 
       // HP bar
-      remote.hpBarBg.position.copyFrom(remote.root.position);
-      remote.hpBarBg.position.y += PLAYER_HEIGHT + 0.05;
+      remote.hpBarBg.position.set(remote.root.position.x, headY + 0.05, remote.root.position.z);
 
       const hpPct = Math.max(0, remote.hp / MAX_HP);
       remote.hpBarFill.scaling.x = hpPct;

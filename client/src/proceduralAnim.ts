@@ -50,6 +50,33 @@ export function updateProceduralAnim(state: ProceduralAnimState, anim: string, d
 
   if (anim === 'walk') { speed = 8; amplitude = 0.35; }
   else if (anim === 'sprint') { speed = 14; amplitude = 0.55; }
+  else if (anim === 'crouch' || anim === 'crouch-walk') {
+    // Crouch: bend both knees
+    const walkSpeed = anim === 'crouch-walk' ? 6 : 0;
+    state.phase += walkSpeed * dt;
+    const sw = Math.sin(state.phase);
+    const crouchBend = 0.8;
+
+    if (state.leftUpLeg?.rotationQuaternion) {
+      const swing = anim === 'crouch-walk' ? sw * 0.2 : 0;
+      Quaternion.RotationAxisToRef(Vector3.Right(), crouchBend + swing, TMP);
+      state.leftUpLegRest.multiplyToRef(TMP, state.leftUpLeg.rotationQuaternion);
+    }
+    if (state.rightUpLeg?.rotationQuaternion) {
+      const swing = anim === 'crouch-walk' ? -sw * 0.2 : 0;
+      Quaternion.RotationAxisToRef(Vector3.Right(), crouchBend + swing, TMP);
+      state.rightUpLegRest.multiplyToRef(TMP, state.rightUpLeg.rotationQuaternion);
+    }
+    if (state.leftLeg?.rotationQuaternion) {
+      Quaternion.RotationAxisToRef(Vector3.Right(), -crouchBend * 1.2, TMP);
+      state.leftLegRest.multiplyToRef(TMP, state.leftLeg.rotationQuaternion);
+    }
+    if (state.rightLeg?.rotationQuaternion) {
+      Quaternion.RotationAxisToRef(Vector3.Right(), -crouchBend * 1.2, TMP);
+      state.rightLegRest.multiplyToRef(TMP, state.rightLeg.rotationQuaternion);
+    }
+    return;
+  }
   else {
     // Reset to rest pose
     if (state.leftUpLeg?.rotationQuaternion) state.leftUpLeg.rotationQuaternion.copyFrom(state.leftUpLegRest);
