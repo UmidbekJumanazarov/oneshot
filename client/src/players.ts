@@ -1,5 +1,4 @@
-import { Scene, SceneLoader, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, AbstractMesh, TransformNode } from '@babylonjs/core';
-import '@babylonjs/loaders/glTF';
+import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, TransformNode, AssetContainer } from '@babylonjs/core';
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
 
@@ -12,15 +11,12 @@ interface RemotePlayer {
   targetPos: Vector3;
   targetRotY: number;
   hp: number;
-  loaded: boolean;
 }
-
-const MODEL_FILES = ['character-a.glb', 'character-b.glb'];
 
 export class PlayerRenderer {
   private remotePlayers = new Map<string, RemotePlayer>();
 
-  constructor(private scene: Scene, private network: NetworkClient) {}
+  constructor(private scene: Scene, private network: NetworkClient, private models: AssetContainer[]) {}
 
   private createNameLabel(id: string): Mesh {
     const tex = new DynamicTexture(`nameTex_${id}`, { width: 256, height: 64 }, this.scene, false);
@@ -68,19 +64,13 @@ export class PlayerRenderer {
     return { bg, fill, mat: fillMat };
   }
 
-  private async loadModel(id: string, team: number, root: TransformNode): Promise<void> {
-    const file = team === 1 ? 'character-b.glb' : 'character-a.glb';
-    try {
-      const result = await SceneLoader.ImportMeshAsync(null, '/models/', file, this.scene);
-      const glbRoot = result.meshes[0];
-      if (glbRoot) {
-        glbRoot.parent = root;
-        glbRoot.position.setAll(0);
-      }
-      root.scaling.setAll(0.9);
-    } catch (e) {
-      console.error('Failed to load model:', file, e);
+  private instantiateModel(team: number, root: TransformNode): void {
+    const container = this.models[team] || this.models[0];
+    const instance = container.instantiateModelsToScene(undefined, false, { doNotInstantiate: false });
+    for (const node of instance.rootNodes) {
+      node.parent = root;
     }
+    root.scaling.setAll(0.9);
   }
 
   update(): void {
@@ -93,6 +83,8 @@ export class PlayerRenderer {
         const root = new TransformNode(`playerRoot_${id}`, this.scene);
         root.position.set(state.position.x, state.position.y - PLAYER_HEIGHT, state.position.z);
 
+        this.instantiateModel(state.team, root);
+
         const namePlane = this.createNameLabel(id);
         const { bg, fill, mat } = this.createHpBar(id);
 
@@ -101,12 +93,8 @@ export class PlayerRenderer {
           targetPos: new Vector3(state.position.x, state.position.y - PLAYER_HEIGHT, state.position.z),
           targetRotY: state.rotationY,
           hp: state.hp,
-          loaded: false,
         };
         this.remotePlayers.set(id, remote);
-
-        // Load model async
-        this.loadModel(id, state.team, root).then(() => { remote!.loaded = true; });
       } else {
         remote.targetPos.set(state.position.x, state.position.y - PLAYER_HEIGHT, state.position.z);
         remote.targetRotY = state.rotationY;
@@ -139,7 +127,7 @@ export class PlayerRenderer {
         remote.root.position.y += dy * lerpFactor;
         remote.root.position.z += dz * lerpFactor;
       }
-      remote.root.rotation.y = remote.targetRotY + Math.PI; // face movement direction
+      remote.root.rotation.y = remote.targetRotY + Math.PI;
 
       // Name above head
       remote.namePlane.position.copyFrom(remote.root.position);
