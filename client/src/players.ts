@@ -107,25 +107,28 @@ export class PlayerRenderer {
     // Map animation groups by name
     const anims = new Map<string, AnimationGroup>();
     const nameMap: Record<string, string> = {
-      'idle': 'Root|Idle',
-      'walk': 'Root|Run',
-      'sprint': 'Root|Run',
-      'crouch': 'Root|Idle',
-      'crouch-walk': 'Root|Run',
-      'holding-both': 'Root|Idle',
-      'holding-both-shoot': 'Root|Idle',
-      'die': 'Root|Idle',
-      'jump': 'Root|Jump',
+      'idle': 'Idle',
+      'walk': 'Run',
+      'sprint': 'Run',
+      'crouch': 'Idle',
+      'crouch-walk': 'Run',
+      'holding-both': 'Idle',
+      'holding-both-shoot': 'Idle',
+      'die': 'Idle',
+      'jump': 'Jump',
     };
+    console.log('Anim groups:', instance.animationGroups.map(ag => ag.name));
     for (const ag of instance.animationGroups) {
       ag.stop();
-      // Map by original GLB name
-      for (const [gameAnim, glbName] of Object.entries(nameMap)) {
-        if (ag.name.includes(glbName)) {
+      for (const [gameAnim, keyword] of Object.entries(nameMap)) {
+        if (ag.name.includes(keyword) && !anims.has(gameAnim)) {
           anims.set(gameAnim, ag);
         }
       }
     }
+    // Start idle by default
+    const idleAg = anims.get('idle');
+    if (idleAg) idleAg.start(true);
     return anims;
   }
 
