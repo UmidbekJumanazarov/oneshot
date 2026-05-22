@@ -34,6 +34,9 @@ export class PlayerRenderer {
     const next = remote.anims.get(name);
     if (next) {
       next.loopAnimation = true;
+      // Speed: walk normal, sprint faster
+      const speedRatio = name === 'sprint' ? 2.0 : (name === 'walk' || name === 'crouch-walk' ? 1.5 : 1.0);
+      next.speedRatio = speedRatio;
       next.play(true);
     }
     remote.currentAnim = name;
@@ -108,11 +111,11 @@ export class PlayerRenderer {
     const anims = new Map<string, AnimationGroup>();
     for (const ag of instance.animationGroups) {
       ag.stop();
-      // Disable root motion - remove translation animations on root/hips bones
+      // Disable root motion - remove ONLY HipsCtrl translation
       const toRemove = ag.targetedAnimations.filter(ta => {
-        const targetName = (ta.target?.name || '').toLowerCase();
+        const targetName = (ta.target?.name || '');
         return ta.animation.targetProperty === 'position' &&
-          (targetName.includes('hipsctrl') || targetName === 'root' || targetName.startsWith('root_'));
+          targetName.startsWith('HipsCtrl');
       });
       for (const ta of toRemove) {
         ag.removeTargetedAnimation(ta.animation);
