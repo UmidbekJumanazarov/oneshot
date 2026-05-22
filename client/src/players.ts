@@ -11,8 +11,7 @@ interface RemotePlayer {
   targetPos: Vector3;
   targetRotY: number;
   hp: number;
-  runAnim: AnimationGroup | null;
-  isPlaying: boolean;
+  anims: Map<string, AnimationGroup>;
   currentAnim: string;
 }
 
@@ -22,14 +21,19 @@ export class PlayerRenderer {
   constructor(private scene: Scene, private network: NetworkClient, private models: AssetContainer[]) {}
 
   private playAnim(remote: RemotePlayer, name: string): void {
-    const shouldPlay = (name === 'walk' || name === 'sprint' || name === 'crouch-walk');
-    if (shouldPlay && !remote.isPlaying && remote.runAnim) {
-      remote.runAnim.start(true);
-      remote.isPlaying = true;
-    } else if (!shouldPlay && remote.isPlaying && remote.runAnim) {
-      remote.runAnim.stop();
-      remote.runAnim.reset();
-      remote.isPlaying = false;
+    if (remote.currentAnim === name) return;
+
+    // Stop current
+    const current = remote.anims.get(remote.currentAnim);
+    if (current) {
+      current.stop();
+      current.reset();
+    }
+
+    // Start new
+    const next = remote.anims.get(name);
+    if (next) {
+      next.start(true);
     }
     remote.currentAnim = name;
   }
@@ -80,7 +84,7 @@ export class PlayerRenderer {
     return { bg, fill, mat: fillMat };
   }
 
-  private instantiateModel(team: number, root: TransformNode): AnimationGroup | null {
+  private instantiateModel(team: number, root: TransformNode): Map<string, AnimationGroup> {
     const container = this.models[team] || this.models[0];
     const instance = container.instantiateModelsToScene(
       (name) => `${name}_${root.name}`,
@@ -99,13 +103,40 @@ export class PlayerRenderer {
     }
     root.scaling.setAll(1.0);
 
-    // Get the run/walk animation
-    let runAnim: AnimationGroup | null = null;
+    // Map all animations
+    const anims = new Map<string, AnimationGroup>();
     for (const ag of instance.animationGroups) {
       ag.stop();
-      if (!runAnim) runAnim = ag; // take first animation
     }
-    return runAnim;
+    // Find best matching anim for each game state
+    const findAnim = (...keywords: string[]): AnimationGroup | null => {
+      for (const kw of keywords) {
+        for (const ag of instance.animationGroups) {
+          if (ag.name.includes(kw)) return ag;
+        }
+      }
+      return null;
+    };
+    const idleAnim = findAnim('Idle', 'idle');
+    const runAnim = findAnim('run', 'Run');
+    const jumpAnim = findAnim('Jump', 'jump');
+
+    if (idleAnim) {
+      anims.set('idle', idleAnim);
+      anims.set('holding-both', idleAnim);
+      anims.set('holding-both-shoot', idleAnim);
+      anims.set('crouch', idleAnim);
+      anims.set('die', idleAnim);
+    }
+    if (runAnim) {
+      anims.set('walk', runAnim);
+      anims.set('sprint', runAnim);
+      anims.set('crouch-walk', runAnim);
+    }
+    if (jumpAnim) {
+      anims.set('jump', jumpAnim);
+    }
+    return anims;
   }
 
   update(): void {
@@ -118,7 +149,7 @@ export class PlayerRenderer {
         const root = new TransformNode(`playerRoot_${id}`, this.scene);
         root.position.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
 
-        const runAnim = this.instantiateModel(state.team, root);
+        const anims = this.instantiateModel(state.team, root);
 
         const namePlane = this.createNameLabel(id);
         const { bg, fill, mat } = this.createHpBar(id);
@@ -128,11 +159,11 @@ export class PlayerRenderer {
           targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z),
           targetRotY: state.rotationY,
           hp: state.hp,
-          runAnim,
-          isPlaying: false,
+          anims,
           currentAnim: '',
         };
         this.remotePlayers.set(id, remote);
+        this.playAnim(remote, 'idle');
       } else {
         remote.targetPos.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
         remote.targetRotY = state.rotationY;
