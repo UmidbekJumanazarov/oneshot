@@ -11,7 +11,8 @@ interface RemotePlayer {
   targetPos: Vector3;
   targetRotY: number;
   hp: number;
-  anims: Map<string, AnimationGroup>;
+  runAnim: AnimationGroup | null;
+  isPlaying: boolean;
   currentAnim: string;
 }
 
@@ -21,16 +22,14 @@ export class PlayerRenderer {
   constructor(private scene: Scene, private network: NetworkClient, private models: AssetContainer[]) {}
 
   private playAnim(remote: RemotePlayer, name: string): void {
-    const current = remote.anims.get(remote.currentAnim);
-    if (current) {
-      current.stop();
-      current.reset();
-    }
-
-    const next = remote.anims.get(name);
-    if (next) {
-      const loop = name !== 'die';
-      next.start(loop, 1.0, next.from, next.to, false);
+    const shouldPlay = (name === 'walk' || name === 'sprint' || name === 'crouch-walk');
+    if (shouldPlay && !remote.isPlaying && remote.runAnim) {
+      remote.runAnim.start(true);
+      remote.isPlaying = true;
+    } else if (!shouldPlay && remote.isPlaying && remote.runAnim) {
+      remote.runAnim.stop();
+      remote.runAnim.reset();
+      remote.isPlaying = false;
     }
     remote.currentAnim = name;
   }
@@ -81,7 +80,7 @@ export class PlayerRenderer {
     return { bg, fill, mat: fillMat };
   }
 
-  private instantiateModel(team: number, root: TransformNode): Map<string, AnimationGroup> {
+  private instantiateModel(team: number, root: TransformNode): AnimationGroup | null {
     const container = this.models[team] || this.models[0];
     const instance = container.instantiateModelsToScene(
       (name) => `${name}_${root.name}`,
@@ -89,7 +88,6 @@ export class PlayerRenderer {
       { doNotInstantiate: false }
     );
 
-    // Create a wrapper to normalize the model's built-in transforms
     const wrapper = new TransformNode(`modelWrapper_${root.name}`, this.scene);
     wrapper.parent = root;
     wrapper.position.setAll(0);
@@ -99,24 +97,15 @@ export class PlayerRenderer {
     for (const node of instance.rootNodes) {
       node.parent = wrapper;
     }
-
-    // Scale entire player to match game height (~1.8 units)
-    // Model Root has scale 1.23, so total height needs adjustment
     root.scaling.setAll(1.0);
 
-    // Map animation groups by name
-    const anims = new Map<string, AnimationGroup>();
-    console.log('Anim groups:', instance.animationGroups.map(ag => ag.name));
+    // Get the run/walk animation
+    let runAnim: AnimationGroup | null = null;
     for (const ag of instance.animationGroups) {
       ag.stop();
-      // Use the single animation for walk/sprint
-      if (ag.name.includes('Animation')) {
-        anims.set('walk', ag);
-        anims.set('sprint', ag);
-        anims.set('crouch-walk', ag);
-      }
+      if (!runAnim) runAnim = ag; // take first animation
     }
-    return anims;
+    return runAnim;
   }
 
   update(): void {
@@ -129,7 +118,7 @@ export class PlayerRenderer {
         const root = new TransformNode(`playerRoot_${id}`, this.scene);
         root.position.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
 
-        const anims = this.instantiateModel(state.team, root);
+        const runAnim = this.instantiateModel(state.team, root);
 
         const namePlane = this.createNameLabel(id);
         const { bg, fill, mat } = this.createHpBar(id);
@@ -139,13 +128,11 @@ export class PlayerRenderer {
           targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z),
           targetRotY: state.rotationY,
           hp: state.hp,
-          anims,
+          runAnim,
+          isPlaying: false,
           currentAnim: '',
         };
         this.remotePlayers.set(id, remote);
-
-        // Start idle
-        this.playAnim(remote, 'idle');
       } else {
         remote.targetPos.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
         remote.targetRotY = state.rotationY;
