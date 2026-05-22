@@ -33,7 +33,8 @@ export class PlayerRenderer {
     // Start new
     const next = remote.anims.get(name);
     if (next) {
-      next.start(true);
+      next.loopAnimation = true;
+      next.play(true);
     }
     remote.currentAnim = name;
   }
@@ -107,6 +108,15 @@ export class PlayerRenderer {
     const anims = new Map<string, AnimationGroup>();
     for (const ag of instance.animationGroups) {
       ag.stop();
+      // Disable root motion - remove translation animations on root/hips bones
+      const toRemove = ag.targetedAnimations.filter(ta => {
+        const targetName = (ta.target?.name || '').toLowerCase();
+        return ta.animation.targetProperty === 'position' &&
+          (targetName.includes('hipsctrl') || targetName === 'root' || targetName.startsWith('root_'));
+      });
+      for (const ta of toRemove) {
+        ag.removeTargetedAnimation(ta.animation);
+      }
     }
     // Find best matching anim for each game state
     const findAnim = (...keywords: string[]): AnimationGroup | null => {
