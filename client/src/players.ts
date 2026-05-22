@@ -1,7 +1,6 @@
 import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup } from '@babylonjs/core';
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
-import { ProceduralAnimState, setupProceduralAnim, updateProceduralAnim } from './proceduralAnim.js';
 
 interface RemotePlayer {
   root: TransformNode;
@@ -14,7 +13,6 @@ interface RemotePlayer {
   hp: number;
   anims: Map<string, AnimationGroup>;
   currentAnim: string;
-  procAnim: ProceduralAnimState;
 }
 
 export class PlayerRenderer {
@@ -106,12 +104,27 @@ export class PlayerRenderer {
     // Model Root has scale 1.23, so total height needs adjustment
     root.scaling.setAll(1.0);
 
-    // Map animation groups by name (if model has animations)
+    // Map animation groups by name
     const anims = new Map<string, AnimationGroup>();
+    const nameMap: Record<string, string> = {
+      'idle': 'Root|Idle',
+      'walk': 'Root|Run',
+      'sprint': 'Root|Run',
+      'crouch': 'Root|Idle',
+      'crouch-walk': 'Root|Run',
+      'holding-both': 'Root|Idle',
+      'holding-both-shoot': 'Root|Idle',
+      'die': 'Root|Idle',
+      'jump': 'Root|Jump',
+    };
     for (const ag of instance.animationGroups) {
-      const baseName = ag.name.split('_playerRoot')[0];
-      anims.set(baseName, ag);
       ag.stop();
+      // Map by original GLB name
+      for (const [gameAnim, glbName] of Object.entries(nameMap)) {
+        if (ag.name.includes(glbName)) {
+          anims.set(gameAnim, ag);
+        }
+      }
     }
     return anims;
   }
@@ -138,7 +151,6 @@ export class PlayerRenderer {
           hp: state.hp,
           anims,
           currentAnim: '',
-          procAnim: setupProceduralAnim(root),
         };
         this.remotePlayers.set(id, remote);
 
@@ -183,9 +195,6 @@ export class PlayerRenderer {
         remote.root.position.z += dz * lerpFactor;
       }
       remote.root.rotation.y = remote.targetRotY;
-
-      // Procedural animation
-      updateProceduralAnim(remote.procAnim, remote.currentAnim, dt);
 
       // Name above head
       const headY = remote.root.position.y + PLAYER_HEIGHT + 0.2;
