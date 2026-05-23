@@ -105,7 +105,7 @@ export class PlayerRenderer {
     for (const node of instance.rootNodes) {
       node.parent = wrapper;
     }
-    root.scaling.setAll(1.0);
+    root.scaling.setAll(0.48);
 
     // Map all animations
     const anims = new Map<string, AnimationGroup>();
