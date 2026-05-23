@@ -131,7 +131,7 @@ export class PlayerRenderer {
       return null;
     };
     const idleAnim = findAnim('Idle', 'idle');
-    const runAnim = findAnim('run', 'Run');
+    const runAnim = findAnim('mixamo', 'run', 'Run');
     const jumpAnim = findAnim('Jump', 'jump');
 
     if (idleAnim) {
