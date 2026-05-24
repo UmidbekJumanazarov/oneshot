@@ -8,6 +8,7 @@ interface RemotePlayer {
   hpBarBg: Mesh;
   hpBarFill: Mesh;
   hpBarMat: StandardMaterial;
+  hitboxDebug: Mesh | null;
   targetPos: Vector3;
   targetRotY: number;
   hp: number;
@@ -15,10 +16,23 @@ interface RemotePlayer {
   currentAnim: string;
 }
 
+let DEBUG_HITBOXES = false;
+
 export class PlayerRenderer {
   private remotePlayers = new Map<string, RemotePlayer>();
 
-  constructor(private scene: Scene, private network: NetworkClient, private models: AssetContainer[]) {}
+  constructor(private scene: Scene, private network: NetworkClient, private models: AssetContainer[]) {
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'F2') {
+        e.preventDefault();
+        DEBUG_HITBOXES = !DEBUG_HITBOXES;
+        for (const r of this.remotePlayers.values()) {
+          if (r.hitboxDebug) r.hitboxDebug.isVisible = DEBUG_HITBOXES;
+        }
+        console.log('Debug hitboxes:', DEBUG_HITBOXES);
+      }
+    });
+  }
 
   private playAnim(remote: RemotePlayer, name: string): void {
     if (remote.currentAnim === name) return;
@@ -163,8 +177,17 @@ export class PlayerRenderer {
         const namePlane = this.createNameLabel(id);
         const { bg, fill, mat } = this.createHpBar(id);
 
+        // Hitbox debug capsule (matches server hitbox: radius 0.35, height PLAYER_HEIGHT)
+        const hitboxDebug = MeshBuilder.CreateCapsule(`hitbox_${id}`, { height: PLAYER_HEIGHT, radius: 0.35 }, this.scene);
+        const hbMat = new StandardMaterial(`hbMat_${id}`, this.scene);
+        hbMat.wireframe = true;
+        hbMat.emissiveColor = new Color3(0, 1, 0);
+        hbMat.disableLighting = true;
+        hitboxDebug.material = hbMat;
+        hitboxDebug.isVisible = DEBUG_HITBOXES;
+
         remote = {
-          root, namePlane, hpBarBg: bg, hpBarFill: fill, hpBarMat: mat,
+          root, namePlane, hpBarBg: bg, hpBarFill: fill, hpBarMat: mat, hitboxDebug,
           targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z),
           targetRotY: state.rotationY,
           hp: state.hp,
@@ -200,6 +223,7 @@ export class PlayerRenderer {
         remote.namePlane.dispose();
         remote.hpBarBg.dispose();
         remote.hpBarFill.dispose();
+        remote.hitboxDebug?.dispose();
         this.remotePlayers.delete(id);
       }
     }
@@ -219,6 +243,17 @@ export class PlayerRenderer {
         remote.root.position.z += dz * lerpFactor;
       }
       remote.root.rotation.y = remote.targetRotY;
+
+      // Update hitbox debug position (matches server: capsule from feet to head)
+      if (remote.hitboxDebug) {
+        // Server hitbox: pos.x, pos.z, capsule from (pos.y - PLAYER_HEIGHT) to pos.y
+        // We use targetPos which represents server pos.y - PLAYER_HEIGHT (feet level)
+        remote.hitboxDebug.position.set(
+          remote.targetPos.x,
+          remote.targetPos.y + PLAYER_HEIGHT / 2,
+          remote.targetPos.z
+        );
+      }
 
       // Name above head
       const headY = remote.root.position.y + PLAYER_HEIGHT + 0.2;
