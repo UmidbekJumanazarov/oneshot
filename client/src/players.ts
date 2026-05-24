@@ -120,6 +120,13 @@ export class PlayerRenderer {
         ag.removeTargetedAnimation(ta.animation);
       }
     }
+
+    // FORCE: Start the first non-T animation immediately to test
+    const firstAnim = instance.animationGroups.find(a => !a.name.startsWith('T_') && a.name !== 'T');
+    if (firstAnim) {
+      console.log('Force starting:', firstAnim.name);
+      firstAnim.start(true);
+    }
     // Find best matching anim for each game state
     const findAnim = (...keywords: string[]): AnimationGroup | null => {
       for (const kw of keywords) {
