@@ -124,7 +124,10 @@ export class PlayerRenderer {
       return null;
     };
     const idleAnim = findAnim('idle', 'Idle');
-    const runAnim = findAnim('run_forward', 'mixamo', 'run', 'Run');
+    const runForward = findAnim('run_forward');
+    const runBackward = findAnim('run_backward');
+    const runLeft = findAnim('run_left');
+    const runRight = findAnim('run_right');
     const dieAnim = findAnim('death', 'die');
 
     if (idleAnim) {
@@ -135,11 +138,15 @@ export class PlayerRenderer {
     }
     if (dieAnim) anims.set('die', dieAnim);
     else if (idleAnim) anims.set('die', idleAnim);
-    if (runAnim) {
-      anims.set('walk', runAnim);
-      anims.set('sprint', runAnim);
-      anims.set('crouch-walk', runAnim);
+    if (runForward) {
+      anims.set('run_forward', runForward);
+      anims.set('walk', runForward);
+      anims.set('sprint', runForward);
+      anims.set('crouch-walk', runForward);
     }
+    if (runBackward) anims.set('run_backward', runBackward);
+    if (runLeft) anims.set('run_left', runLeft);
+    if (runRight) anims.set('run_right', runRight);
     return anims;
   }
 

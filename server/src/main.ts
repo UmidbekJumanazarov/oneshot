@@ -66,8 +66,13 @@ function getAnim(p: Player): string {
   if (input.crouch && moving) return 'crouch-walk';
   if (input.crouch) return 'crouch';
   if (!moving) return 'holding-both';
-  if (input.sprint) return 'sprint';
-  return 'walk';
+  // Directional run
+  if (input.forward) return 'run_forward';
+  if (input.backward) return 'run_backward';
+  if (input.left) return 'run_left';
+  if (input.right) return 'run_right';
+  if (input.sprint) return 'run_forward';
+  return 'run_forward';
 }
 
 // Tick loop
