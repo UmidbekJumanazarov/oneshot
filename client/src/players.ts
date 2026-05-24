@@ -8,7 +8,9 @@ interface RemotePlayer {
   hpBarBg: Mesh;
   hpBarFill: Mesh;
   hpBarMat: StandardMaterial;
-  hitboxDebug: Mesh | null;
+  hitboxHead: Mesh | null;
+  hitboxTorso: Mesh | null;
+  hitboxLegs: Mesh | null;
   targetPos: Vector3;
   targetRotY: number;
   hp: number;
@@ -27,7 +29,9 @@ export class PlayerRenderer {
         e.preventDefault();
         DEBUG_HITBOXES = !DEBUG_HITBOXES;
         for (const r of this.remotePlayers.values()) {
-          if (r.hitboxDebug) r.hitboxDebug.isVisible = DEBUG_HITBOXES;
+          if (r.hitboxHead) r.hitboxHead.isVisible = DEBUG_HITBOXES;
+          if (r.hitboxTorso) r.hitboxTorso.isVisible = DEBUG_HITBOXES;
+          if (r.hitboxLegs) r.hitboxLegs.isVisible = DEBUG_HITBOXES;
         }
         console.log('Debug hitboxes:', DEBUG_HITBOXES);
       }
@@ -179,17 +183,29 @@ export class PlayerRenderer {
         const namePlane = this.createNameLabel(id);
         const { bg, fill, mat } = this.createHpBar(id);
 
-        // Hitbox debug capsule (matches server hitbox: radius 0.35, height PLAYER_HEIGHT)
-        const hitboxDebug = MeshBuilder.CreateCapsule(`hitbox_${id}`, { height: PLAYER_HEIGHT, radius: 0.4 }, this.scene);
-        const hbMat = new StandardMaterial(`hbMat_${id}`, this.scene);
-        hbMat.wireframe = true;
-        hbMat.emissiveColor = new Color3(0, 1, 0);
-        hbMat.disableLighting = true;
-        hitboxDebug.material = hbMat;
-        hitboxDebug.isVisible = DEBUG_HITBOXES;
+        // Hitbox debug: 3 parts matching server (head sphere, torso capsule, legs capsule)
+        const makeMat = (color: Color3, name: string) => {
+          const m = new StandardMaterial(name, this.scene);
+          m.wireframe = true;
+          m.emissiveColor = color;
+          m.disableLighting = true;
+          return m;
+        };
+        const hitboxHead = MeshBuilder.CreateSphere(`hbHead_${id}`, { diameter: 0.36 }, this.scene);
+        hitboxHead.material = makeMat(new Color3(1, 0, 0), `hbHeadMat_${id}`);
+        hitboxHead.isVisible = DEBUG_HITBOXES;
+
+        const hitboxTorso = MeshBuilder.CreateCapsule(`hbTorso_${id}`, { height: 0.7, radius: 0.3 }, this.scene);
+        hitboxTorso.material = makeMat(new Color3(1, 1, 0), `hbTorsoMat_${id}`);
+        hitboxTorso.isVisible = DEBUG_HITBOXES;
+
+        const hitboxLegs = MeshBuilder.CreateCapsule(`hbLegs_${id}`, { height: 1.0, radius: 0.25 }, this.scene);
+        hitboxLegs.material = makeMat(new Color3(0, 1, 0), `hbLegsMat_${id}`);
+        hitboxLegs.isVisible = DEBUG_HITBOXES;
 
         remote = {
-          root, namePlane, hpBarBg: bg, hpBarFill: fill, hpBarMat: mat, hitboxDebug,
+          root, namePlane, hpBarBg: bg, hpBarFill: fill, hpBarMat: mat,
+          hitboxHead, hitboxTorso, hitboxLegs,
           targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z),
           targetRotY: state.rotationY,
           hp: state.hp,
@@ -225,7 +241,9 @@ export class PlayerRenderer {
         remote.namePlane.dispose();
         remote.hpBarBg.dispose();
         remote.hpBarFill.dispose();
-        remote.hitboxDebug?.dispose();
+        remote.hitboxHead?.dispose();
+        remote.hitboxTorso?.dispose();
+        remote.hitboxLegs?.dispose();
         this.remotePlayers.delete(id);
       }
     }
@@ -246,14 +264,19 @@ export class PlayerRenderer {
       }
       remote.root.rotation.y = remote.targetRotY;
 
-      // Update hitbox debug position (matches server: capsule from feet to head)
-      if (remote.hitboxDebug) {
-        // Use root.position (visual position) so hitbox matches model
-        remote.hitboxDebug.position.set(
-          remote.root.position.x,
-          remote.root.position.y + PLAYER_HEIGHT / 2,
-          remote.root.position.z
-        );
+      // Update hitbox debug positions (matches server: head sphere, torso/legs capsules)
+      // Server uses pos.y = eye level. root.position.y = pos.y - PLAYER_HEIGHT (feet level)
+      const eyeY = remote.root.position.y + PLAYER_HEIGHT; // 1.8 above feet
+      if (remote.hitboxHead) {
+        remote.hitboxHead.position.set(remote.root.position.x, eyeY - 0.1, remote.root.position.z);
+      }
+      if (remote.hitboxTorso) {
+        // Center between waistY (eyeY-1.0) and neckY (eyeY-0.3) = eyeY - 0.65
+        remote.hitboxTorso.position.set(remote.root.position.x, eyeY - 0.65, remote.root.position.z);
+      }
+      if (remote.hitboxLegs) {
+        // Center between feetY (eyeY-1.8) and waistY (eyeY-1.0) = eyeY - 1.4
+        remote.hitboxLegs.position.set(remote.root.position.x, eyeY - 1.4, remote.root.position.z);
       }
 
       // Name above head

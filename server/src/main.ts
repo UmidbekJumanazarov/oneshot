@@ -154,43 +154,65 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
   const weapon = WEAPONS.rifle;
   let closestHit: Player | null = null;
   let closestDist = weapon.range;
+  let damageMultiplier = 1.0;
 
-  // Lag compensation: rewind targets to shooter's perceived time
   const rewindTime = Date.now() - shooter.lastPingTime;
+
+  // Ray-sphere intersection (returns hit distance or Infinity)
+  const raySphere = (cx: number, cy: number, cz: number, r: number): number => {
+    const ox = cx - origin.x, oy = cy - origin.y, oz = cz - origin.z;
+    const t = ox * direction.x + oy * direction.y + oz * direction.z;
+    if (t < 0 || t > weapon.range) return Infinity;
+    const px = origin.x + direction.x * t;
+    const py = origin.y + direction.y * t;
+    const pz = origin.z + direction.z * t;
+    const dist2 = (cx - px) ** 2 + (cy - py) ** 2 + (cz - pz) ** 2;
+    return dist2 < r * r ? t : Infinity;
+  };
+
+  // Ray-capsule (vertical, from y1 to y2 at xz)
+  const rayCapsule = (cx: number, cz: number, y1: number, y2: number, r: number): number => {
+    const toX = cx - origin.x;
+    const toZ = cz - origin.z;
+    const t = toX * direction.x + toZ * direction.z;
+    if (t < 0 || t > weapon.range) return Infinity;
+    const px = origin.x + direction.x * t;
+    const py = origin.y + direction.y * t;
+    const pz = origin.z + direction.z * t;
+    const distXZ = Math.sqrt((cx - px) ** 2 + (cz - pz) ** 2);
+    if (distXZ > r) return Infinity;
+    if (py < y1 || py > y2) return Infinity;
+    return t;
+  };
 
   for (const target of players.values()) {
     if (target.id === shooter.id) continue;
     if (target.hp <= 0) continue;
 
-    // Use historical position if available
     const pos = getHistoricalPosition(target.id, rewindTime) || target.position;
+    // Body parts:
+    // - Head: sphere at top of head (radius 0.15) - 4x damage
+    // - Torso: capsule from waist to neck (radius 0.3) - 1x damage
+    // - Legs: capsule from feet to waist (radius 0.25) - 0.5x damage
+    const headY = pos.y;            // 1.8
+    const neckY = pos.y - 0.3;      // 1.5
+    const waistY = pos.y - 1.0;     // 0.8
+    const feetY = pos.y - 1.8;      // 0
 
-    // Capsule hitbox: vertical line from feet (pos.y - PLAYER_HEIGHT) to head (pos.y)
-    // Find closest point on ray to capsule axis
-    const capsuleTop = pos.y;
-    const capsuleBottom = pos.y - PLAYER_HEIGHT;
+    const headDist = raySphere(pos.x, headY - 0.1, pos.z, 0.18);
+    const torsoDist = rayCapsule(pos.x, pos.z, waistY, neckY, 0.3);
+    const legsDist = rayCapsule(pos.x, pos.z, feetY, waistY, 0.25);
 
-    // Project ray to find closest approach in XZ
-    const toTarget_x = pos.x - origin.x;
-    const toTarget_z = pos.z - origin.z;
-    const dot = toTarget_x * direction.x + toTarget_z * direction.z;
-    if (dot < 0 || dot > weapon.range) continue;
+    let bestDist = Infinity;
+    let bestMult = 0;
+    if (headDist < bestDist) { bestDist = headDist; bestMult = 4.0; }
+    if (torsoDist < bestDist) { bestDist = torsoDist; bestMult = 1.0; }
+    if (legsDist < bestDist) { bestDist = legsDist; bestMult = 0.5; }
 
-    // Point on ray at closest XZ approach
-    const px = origin.x + direction.x * dot;
-    const py = origin.y + direction.y * dot;
-    const pz = origin.z + direction.z * dot;
-
-    // XZ distance from capsule axis
-    const distXZ = Math.sqrt((pos.x - px) ** 2 + (pos.z - pz) ** 2);
-    if (distXZ > 0.4) continue;
-
-    // Check Y is within capsule height
-    if (py < capsuleBottom || py > capsuleTop) continue;
-
-    if (dot < closestDist) {
-      closestDist = dot;
+    if (bestDist < closestDist) {
+      closestDist = bestDist;
       closestHit = target;
+      damageMultiplier = bestMult;
     }
   }
 
@@ -198,22 +220,23 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
   if (closestHit) {
     const wallDist = raycastWalls(origin, direction, closestDist, mapBoxes);
     if (wallDist < closestDist) {
-      closestHit = null; // wall is closer, shot blocked
+      closestHit = null;
     }
   }
 
   if (closestHit) {
-    closestHit.hp = Math.max(0, closestHit.hp - weapon.damage);
+    const dmg = Math.round(weapon.damage * damageMultiplier);
+    closestHit.hp = Math.max(0, closestHit.hp - dmg);
     const hitPacket: HitConfirmPacket = {
       type: PacketType.HitConfirm,
       targetId: closestHit.id,
-      damage: weapon.damage,
+      damage: dmg,
       targetHp: closestHit.hp,
     };
     send(shooter.ws, hitPacket);
 
     // Tell victim where damage came from
-    send(closestHit.ws, { type: PacketType.Damaged, fromX: shooter.position.x, fromZ: shooter.position.z, damage: weapon.damage });
+    send(closestHit.ws, { type: PacketType.Damaged, fromX: shooter.position.x, fromZ: shooter.position.z, damage: dmg });
 
     if (closestHit.hp <= 0) {
       const deathPacket: PlayerDiedPacket = {
