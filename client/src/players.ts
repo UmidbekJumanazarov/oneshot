@@ -18,7 +18,7 @@ export interface RemotePlayer {
   currentAnim: string;
 }
 
-let DEBUG_HITBOXES = false;
+let DEBUG_HITBOXES = true;
 
 export class PlayerRenderer {
   private remotePlayers = new Map<string, RemotePlayer>();
@@ -245,8 +245,9 @@ export class PlayerRenderer {
             const m = new StandardMaterial(`hbMat_${id}_${Math.random()}`, this.scene);
             m.diffuseColor = color;
             m.emissiveColor = color;
-            m.alpha = 0.5;
             m.disableLighting = true;
+            m.wireframe = true;
+            m.backFaceCulling = false;
             return m;
           };
 
