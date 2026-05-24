@@ -23,20 +23,20 @@ export class PlayerRenderer {
   private playAnim(remote: RemotePlayer, name: string): void {
     if (remote.currentAnim === name) return;
 
+    const next = remote.anims.get(name);
+    if (!next) {
+      // Animation not loaded yet - don't update currentAnim so we retry
+      return;
+    }
+
     // Stop current
     const current = remote.anims.get(remote.currentAnim);
     if (current) {
       current.stop();
     }
 
-    // Start new
-    const next = remote.anims.get(name);
-    if (next) {
-      const speedRatio = name === 'sprint' ? 2.0 : (name === 'walk' || name === 'crouch-walk' ? 1.5 : 1.0);
-      next.start(true, speedRatio);
-    } else {
-      console.warn('No anim for:', name, 'available:', Array.from(remote.anims.keys()));
-    }
+    const speedRatio = name === 'sprint' ? 2.0 : (name === 'walk' || name === 'crouch-walk' ? 1.5 : 1.0);
+    next.start(true, speedRatio);
     remote.currentAnim = name;
   }
 
