@@ -178,7 +178,7 @@ export class PlayerRenderer {
         const { bg, fill, mat } = this.createHpBar(id);
 
         // Hitbox debug capsule (matches server hitbox: radius 0.35, height PLAYER_HEIGHT)
-        const hitboxDebug = MeshBuilder.CreateCapsule(`hitbox_${id}`, { height: PLAYER_HEIGHT, radius: 0.85 }, this.scene);
+        const hitboxDebug = MeshBuilder.CreateCapsule(`hitbox_${id}`, { height: PLAYER_HEIGHT, radius: 0.4 }, this.scene);
         const hbMat = new StandardMaterial(`hbMat_${id}`, this.scene);
         hbMat.wireframe = true;
         hbMat.emissiveColor = new Color3(0, 1, 0);
