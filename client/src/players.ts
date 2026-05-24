@@ -92,6 +92,29 @@ export class PlayerRenderer {
     }
     root.scaling.setAll(0.48);
 
+    // Auto-center: find combined bounding box of all meshes, offset to put feet at (0,0,0) and center XZ
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, minY = Infinity;
+    for (const mesh of result.meshes) {
+      if (!mesh.getBoundingInfo) continue;
+      const bb = mesh.getHierarchyBoundingVectors();
+      if (bb.min.x < minX) minX = bb.min.x;
+      if (bb.max.x > maxX) maxX = bb.max.x;
+      if (bb.min.z < minZ) minZ = bb.min.z;
+      if (bb.max.z > maxZ) maxZ = bb.max.z;
+      if (bb.min.y < minY) minY = bb.min.y;
+      break; // only first mesh which has full hierarchy
+    }
+    const centerX = (minX + maxX) / 2;
+    const centerZ = (minZ + maxZ) / 2;
+    // Offset all root meshes
+    for (const mesh of result.meshes) {
+      if (!mesh.parent || mesh.parent === root) {
+        mesh.position.x -= centerX;
+        mesh.position.z -= centerZ;
+        mesh.position.y -= minY;
+      }
+    }
+
     const anims = new Map<string, AnimationGroup>();
     for (const ag of result.animationGroups) {
       ag.stop();
