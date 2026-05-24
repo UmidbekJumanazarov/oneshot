@@ -1,4 +1,4 @@
-import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup } from '@babylonjs/core';
+import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, SceneLoader } from '@babylonjs/core';
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
 
@@ -86,33 +86,21 @@ export class PlayerRenderer {
     return { bg, fill, mat: fillMat };
   }
 
-  private instantiateModel(team: number, root: TransformNode): Map<string, AnimationGroup> {
-    const container = this.models[team] || this.models[0];
-    const instance = container.instantiateModelsToScene(
-      (name) => `${name}_${root.name}`,
-      false,
-      { doNotInstantiate: false }
-    );
+  private async instantiateModel(team: number, root: TransformNode): Promise<Map<string, AnimationGroup>> {
+    const result = await SceneLoader.ImportMeshAsync(null, '/models/', 'player.glb', this.scene);
 
-    const wrapper = new TransformNode(`modelWrapper_${root.name}`, this.scene);
-    wrapper.parent = root;
-    wrapper.position.setAll(0);
-    wrapper.rotation.setAll(0);
-    wrapper.scaling.setAll(1);
-
-    for (const node of instance.rootNodes) {
-      node.parent = wrapper;
+    for (const mesh of result.meshes) {
+      if (!mesh.parent) {
+        mesh.parent = root;
+      }
     }
     root.scaling.setAll(0.48);
 
-    // Map all animations
     const anims = new Map<string, AnimationGroup>();
-    for (const ag of instance.animationGroups) {
+    for (const ag of result.animationGroups) {
       ag.stop();
-      // Skip T-pose
-      if (ag.name.startsWith('T_') || ag.name === 'T') continue;
-      // Disable root motion
-      const toRemove = ag.targetedAnimations.filter(ta => {
+      if (ag.name === 'T' || ag.name.startsWith('T_')) continue;
+      const toRemove = ag.targetedAnimations.filter((ta: any) => {
         const targetName = (ta.target?.name || '');
         return ta.animation.targetProperty === 'position' && targetName.startsWith('HipsCtrl');
       });
@@ -121,17 +109,10 @@ export class PlayerRenderer {
       }
     }
 
-    // FORCE: Start the first non-T animation immediately to test
-    const firstAnim = instance.animationGroups.find(a => !a.name.startsWith('T_') && a.name !== 'T');
-    if (firstAnim) {
-      console.log('Force starting:', firstAnim.name);
-      firstAnim.start(true);
-    }
-    // Find best matching anim for each game state
     const findAnim = (...keywords: string[]): AnimationGroup | null => {
       for (const kw of keywords) {
-        for (const ag of instance.animationGroups) {
-          if (ag.name.startsWith('T_') || ag.name === 'T') continue;
+        for (const ag of result.animationGroups) {
+          if (ag.name === 'T' || ag.name.startsWith('T_')) continue;
           if (ag.name.includes(kw)) return ag;
         }
       }
@@ -139,8 +120,7 @@ export class PlayerRenderer {
     };
     const idleAnim = findAnim('idle', 'Idle');
     const runAnim = findAnim('run_forward', 'mixamo', 'run', 'Run');
-    const jumpAnim = findAnim('Jump', 'jump');
-    const dieAnim = findAnim('death', 'die', 'Die');
+    const dieAnim = findAnim('death', 'die');
 
     if (idleAnim) {
       anims.set('idle', idleAnim);
@@ -148,18 +128,12 @@ export class PlayerRenderer {
       anims.set('holding-both-shoot', idleAnim);
       anims.set('crouch', idleAnim);
     }
-    if (dieAnim) {
-      anims.set('die', dieAnim);
-    } else if (idleAnim) {
-      anims.set('die', idleAnim);
-    }
+    if (dieAnim) anims.set('die', dieAnim);
+    else if (idleAnim) anims.set('die', idleAnim);
     if (runAnim) {
       anims.set('walk', runAnim);
       anims.set('sprint', runAnim);
       anims.set('crouch-walk', runAnim);
-    }
-    if (jumpAnim) {
-      anims.set('jump', jumpAnim);
     }
     return anims;
   }
@@ -174,8 +148,6 @@ export class PlayerRenderer {
         const root = new TransformNode(`playerRoot_${id}`, this.scene);
         root.position.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
 
-        const anims = this.instantiateModel(state.team, root);
-
         const namePlane = this.createNameLabel(id);
         const { bg, fill, mat } = this.createHpBar(id);
 
@@ -184,11 +156,18 @@ export class PlayerRenderer {
           targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z),
           targetRotY: state.rotationY,
           hp: state.hp,
-          anims,
+          anims: new Map(),
           currentAnim: '',
         };
         this.remotePlayers.set(id, remote);
-        this.playAnim(remote, 'idle');
+
+        // Load model async
+        this.instantiateModel(state.team, root).then(anims => {
+          if (remote) {
+            remote.anims = anims;
+            this.playAnim(remote, 'idle');
+          }
+        });
       } else {
         remote.targetPos.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
         remote.targetRotY = state.rotationY;
