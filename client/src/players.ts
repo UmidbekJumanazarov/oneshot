@@ -106,6 +106,24 @@ export class PlayerRenderer {
     }
     root.scaling.setAll(0.48);
 
+    // Debug: log bounding box of model after attaching
+    setTimeout(() => {
+      try {
+        const bb = result.meshes[0]?.getHierarchyBoundingVectors(true);
+        if (bb) {
+          console.log('Model BB (world):',
+            'min:', `(${bb.min.x.toFixed(2)}, ${bb.min.y.toFixed(2)}, ${bb.min.z.toFixed(2)})`,
+            'max:', `(${bb.max.x.toFixed(2)}, ${bb.max.y.toFixed(2)}, ${bb.max.z.toFixed(2)})`
+          );
+          console.log('Root position:', `(${root.position.x.toFixed(2)}, ${root.position.y.toFixed(2)}, ${root.position.z.toFixed(2)})`);
+          const cx = (bb.min.x + bb.max.x) / 2;
+          const cz = (bb.min.z + bb.max.z) / 2;
+          console.log('Model center XZ:', `(${cx.toFixed(2)}, ${cz.toFixed(2)})`);
+          console.log('Offset from root:', `(${(cx - root.position.x).toFixed(2)}, ${(cz - root.position.z).toFixed(2)})`);
+        }
+      } catch (e) { console.error(e); }
+    }, 200);
+
     const anims = new Map<string, AnimationGroup>();
     for (const ag of result.animationGroups) {
       ag.stop();
