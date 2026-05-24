@@ -285,6 +285,7 @@ export class PlayerRenderer {
         if (remote.bones.head) {
           const p = remote.bones.head.getAbsolutePosition();
           remote.hitboxHead.position.copyFrom(p);
+          remote.hitboxHead.position.y += 0.12; // head bone is at neck base, shift up
         } else {
           remote.hitboxHead.position.set(remote.root.position.x, eyeY - 0.1, remote.root.position.z);
         }
