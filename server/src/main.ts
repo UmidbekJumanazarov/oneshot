@@ -183,7 +183,7 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
 
     // XZ distance from capsule axis
     const distXZ = Math.sqrt((pos.x - px) ** 2 + (pos.z - pz) ** 2);
-    if (distXZ > 0.35) continue;
+    if (distXZ > 0.85) continue;
 
     // Check Y is within capsule height
     if (py < capsuleBottom || py > capsuleTop) continue;
