@@ -11,6 +11,7 @@ interface RemotePlayer {
   hitboxHead: Mesh | null;
   hitboxTorso: Mesh | null;
   hitboxLegs: Mesh | null;
+  bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null };
   targetPos: Vector3;
   targetRotY: number;
   hp: number;
@@ -100,7 +101,7 @@ export class PlayerRenderer {
     return { bg, fill, mat: fillMat };
   }
 
-  private async instantiateModel(team: number, root: TransformNode): Promise<Map<string, AnimationGroup>> {
+  private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null } }> {
     const result = await SceneLoader.ImportMeshAsync(null, '/models/', 'player.glb', this.scene);
 
     for (const mesh of result.meshes) {
@@ -167,7 +168,19 @@ export class PlayerRenderer {
     if (runBackward) anims.set('run_backward', runBackward);
     if (runLeft) anims.set('run_left', runLeft);
     if (runRight) anims.set('run_right', runRight);
-    return anims;
+    // Find bones for hitbox attachment
+    const allDescendants = root.getDescendants(false);
+    const findBone = (kw: string) => {
+      const node = allDescendants.find(n => n.name.includes(kw)) as TransformNode | undefined;
+      return node || null;
+    };
+    const bones = {
+      head: findBone('Head'),
+      spine: findBone('Spine2') || findBone('Spine1') || findBone('Spine'),
+      hips: findBone('Hips'),
+    };
+
+    return { anims, bones };
   }
 
   update(): void {
@@ -206,6 +219,7 @@ export class PlayerRenderer {
         remote = {
           root, namePlane, hpBarBg: bg, hpBarFill: fill, hpBarMat: mat,
           hitboxHead, hitboxTorso, hitboxLegs,
+          bones: { head: null, spine: null, hips: null },
           targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z),
           targetRotY: state.rotationY,
           hp: state.hp,
@@ -214,10 +228,11 @@ export class PlayerRenderer {
         };
         this.remotePlayers.set(id, remote);
 
-        // Load model async
-        this.instantiateModel(state.team, root).then(anims => {
+        // Load model async, then attach hitboxes to bones
+        this.instantiateModel(state.team, root).then(({ anims, bones }) => {
           if (remote) {
             remote.anims = anims;
+            remote.bones = bones;
             this.playAnim(remote, 'idle');
           }
         });
@@ -264,19 +279,32 @@ export class PlayerRenderer {
       }
       remote.root.rotation.y = remote.targetRotY;
 
-      // Update hitbox debug positions (matches server: head sphere, torso/legs capsules)
-      // Server uses pos.y = eye level. root.position.y = pos.y - PLAYER_HEIGHT (feet level)
-      const eyeY = remote.root.position.y + PLAYER_HEIGHT; // 1.8 above feet
+      // Update hitbox positions from bones if available, else fallback to static
+      const eyeY = remote.root.position.y + PLAYER_HEIGHT;
       if (remote.hitboxHead) {
-        remote.hitboxHead.position.set(remote.root.position.x, eyeY - 0.1, remote.root.position.z);
+        if (remote.bones.head) {
+          const p = remote.bones.head.getAbsolutePosition();
+          remote.hitboxHead.position.copyFrom(p);
+        } else {
+          remote.hitboxHead.position.set(remote.root.position.x, eyeY - 0.1, remote.root.position.z);
+        }
       }
       if (remote.hitboxTorso) {
-        // Center between waistY (eyeY-1.0) and neckY (eyeY-0.3) = eyeY - 0.65
-        remote.hitboxTorso.position.set(remote.root.position.x, eyeY - 0.65, remote.root.position.z);
+        if (remote.bones.spine) {
+          const p = remote.bones.spine.getAbsolutePosition();
+          remote.hitboxTorso.position.copyFrom(p);
+        } else {
+          remote.hitboxTorso.position.set(remote.root.position.x, eyeY - 0.65, remote.root.position.z);
+        }
       }
       if (remote.hitboxLegs) {
-        // Center between feetY (eyeY-1.8) and waistY (eyeY-1.0) = eyeY - 1.4
-        remote.hitboxLegs.position.set(remote.root.position.x, eyeY - 1.4, remote.root.position.z);
+        if (remote.bones.hips) {
+          const p = remote.bones.hips.getAbsolutePosition();
+          remote.hitboxLegs.position.copyFrom(p);
+          remote.hitboxLegs.position.y -= 0.4; // legs are below hips
+        } else {
+          remote.hitboxLegs.position.set(remote.root.position.x, eyeY - 1.4, remote.root.position.z);
+        }
       }
 
       // Name above head
