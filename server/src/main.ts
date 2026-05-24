@@ -302,8 +302,15 @@ app.ws<PlayerData>('/*', {
         const dLen = Math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
         if (dLen < 0.9 || dLen > 1.1) break;
 
-        // Anti-cheat: use server position as origin (don't trust client origin)
-        handleShoot(player, player.position, { x: d.x / dLen, y: d.y / dLen, z: d.z / dLen });
+        // Use client origin but validate it's close to server position (anti-teleport)
+        const o = packet.origin;
+        const dx = o.x - player.position.x;
+        const dy = o.y - player.position.y;
+        const dz = o.z - player.position.z;
+        const distSq = dx * dx + dy * dy + dz * dz;
+        const validOrigin = distSq < 4 ? o : player.position; // max 2 units off
+
+        handleShoot(player, validOrigin, { x: d.x / dLen, y: d.y / dLen, z: d.z / dLen });
         break;
       }
       case PacketType.Ping:
