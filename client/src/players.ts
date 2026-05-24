@@ -111,6 +111,7 @@ export class PlayerRenderer {
     const anims = new Map<string, AnimationGroup>();
     for (const ag of instance.animationGroups) {
       ag.stop();
+      ag.reset();
       // Disable root motion - remove ONLY HipsCtrl translation
       const toRemove = ag.targetedAnimations.filter(ta => {
         const targetName = (ta.target?.name || '');
@@ -121,6 +122,7 @@ export class PlayerRenderer {
         ag.removeTargetedAnimation(ta.animation);
       }
     }
+    console.log('Available anims:', instance.animationGroups.map(a => a.name));
     // Find best matching anim for each game state
     const findAnim = (...keywords: string[]): AnimationGroup | null => {
       for (const kw of keywords) {
