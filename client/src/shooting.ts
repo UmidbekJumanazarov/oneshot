@@ -47,24 +47,18 @@ export class ShootingManager {
     const dir = this.camera.getForwardRay().direction;
     const origin = this.camera.position;
 
-    // Client-side raycast against all bone-attached hitboxes
+    // Client-side raycast against hitbox meshes (filter by isHitbox flag)
     const ray = new Ray(origin, dir, WEAPONS.rifle.range);
-    let bestHit: { dist: number; targetId: string; bodyPart: 'head' | 'torso' | 'legs' } | null = null;
+    const pickInfo = this.scene.pickWithRay(ray, (mesh) => (mesh as any).isHitbox === true);
 
-    for (const [id, remote] of this.playerRenderer.getRemotePlayers()) {
-      if (remote.hp <= 0) continue;
-      for (const hb of remote.hitboxes) {
-        const hit = ray.intersectsMesh(hb.mesh, false);
-        if (hit.hit) {
-          const d: number = hit.distance;
-          if (!bestHit || d < bestHit.dist) {
-            bestHit = { dist: d, targetId: id, bodyPart: hb.bodyPart };
-          }
-        }
+    let claimedHit: { targetId: string; bodyPart: 'head' | 'torso' | 'legs' } | null = null;
+    if (pickInfo?.hit && pickInfo.pickedMesh) {
+      const m = pickInfo.pickedMesh as any;
+      if (m.targetId && m.bodyPart) {
+        claimedHit = { targetId: m.targetId, bodyPart: m.bodyPart };
       }
     }
 
-    const claimedHit = bestHit as { dist: number; targetId: string; bodyPart: 'head' | 'torso' | 'legs' } | null;
     const packet: ShootPacket = {
       type: PacketType.Shoot,
       origin: { x: origin.x, y: origin.y, z: origin.z },

@@ -31,7 +31,7 @@ export class PlayerRenderer {
         e.preventDefault();
         DEBUG_HITBOXES = !DEBUG_HITBOXES;
         for (const r of this.remotePlayers.values()) {
-          for (const hb of r.hitboxes) hb.mesh.isVisible = DEBUG_HITBOXES;
+          for (const hb of r.hitboxes) hb.mesh.visibility = DEBUG_HITBOXES ? 1 : 0;
         }
         console.log('Debug hitboxes:', DEBUG_HITBOXES);
       }
@@ -100,20 +100,23 @@ export class PlayerRenderer {
     return { bg, fill, mat: fillMat };
   }
 
-  private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null }; bodyMeshes: Mesh[] }> {
+  private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null }> {
     const result = await SceneLoader.ImportMeshAsync(null, '/models/', 'player.glb', this.scene);
 
     const bodyMeshes: Mesh[] = [];
+    let mainMesh: Mesh | null = null;
     for (const mesh of result.meshes) {
       if (!mesh.parent) {
         mesh.parent = root;
       }
-      // Collect actual visible meshes (have geometry) for hit detection
       if (mesh.getTotalVertices && mesh.getTotalVertices() > 0) {
         bodyMeshes.push(mesh as Mesh);
+        if (!mainMesh) mainMesh = mesh as Mesh;
       }
     }
     root.scaling.setAll(0.48);
+
+    const skeleton = result.skeletons[0] || null;
 
     const anims = new Map<string, AnimationGroup>();
     for (const ag of result.animationGroups) {
@@ -184,7 +187,7 @@ export class PlayerRenderer {
       hips: findBone('Hips'),
     };
 
-    return { anims, bones, bodyMeshes };
+    return { anims, bones, bodyMeshes, skeleton, mainMesh };
   }
 
   update(): void {
@@ -217,18 +220,16 @@ export class PlayerRenderer {
         this.remotePlayers.set(id, remote);
 
         // Load model async, then attach hitboxes to bones
-        this.instantiateModel(state.team, root).then(({ anims, bones, bodyMeshes }) => {
+        this.instantiateModel(state.team, root).then(({ anims, bones, bodyMeshes, skeleton, mainMesh }) => {
           if (!remote) return;
           remote.anims = anims;
           remote.bones = bones;
           remote.bodyMeshes = bodyMeshes;
           this.playAnim(remote, 'idle');
 
-          // Find all bones for hitbox creation
-          const allDescendants = root.getDescendants(false);
-          const findBone = (kw: string) => {
-            return (allDescendants.find(n => n.name.includes(kw)) as TransformNode | undefined) || null;
-          };
+          if (!skeleton || !mainMesh) return;
+
+          const findBoneByKw = (kw: string) => skeleton.bones.find((b: any) => b.name.includes(kw));
 
           const makeMat = (color: Color3) => {
             const m = new StandardMaterial(`hbMat_${id}_${Math.random()}`, this.scene);
@@ -239,33 +240,43 @@ export class PlayerRenderer {
           };
 
           const addCapsule = (boneKw: string, childKw: string, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3) => {
-            const bone = findBone(boneKw);
-            const childBone = findBone(childKw);
+            const bone = findBoneByKw(boneKw);
+            const childBone = findBoneByKw(childKw);
             if (!bone) return;
-            // Compute height from bone to child (or default if no child)
+            // Compute height from bone to child
             let height = 0.3;
             if (childBone) {
-              const a = bone.getAbsolutePosition();
-              const b = childBone.getAbsolutePosition();
+              const a = bone.getAbsolutePosition(mainMesh);
+              const b = childBone.getAbsolutePosition(mainMesh);
               height = Vector3.Distance(a, b);
             }
             const mesh = MeshBuilder.CreateCapsule(`hb_${id}_${boneKw}`, { height, radius }, this.scene);
             mesh.material = makeMat(color);
-            mesh.isVisible = DEBUG_HITBOXES;
-            // Store the child bone for orientation
-            remote!.hitboxes.push({ mesh, bone, bodyPart, childBone });
+            mesh.visibility = DEBUG_HITBOXES ? 1 : 0;
+            (mesh as any).isHitbox = true;
+            (mesh as any).bodyPart = bodyPart;
+            (mesh as any).targetId = id;
+            // Attach to bone with offset to center capsule between bone and child
+            mesh.attachToBone(bone, mainMesh);
+            mesh.position = new Vector3(0, height / 2, 0);
+            remote!.hitboxes.push({ mesh, bone: null, bodyPart });
           };
 
           const addSphere = (boneKw: string, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3, offsetY = 0) => {
-            const bone = findBone(boneKw);
+            const bone = findBoneByKw(boneKw);
             if (!bone) return;
             const mesh = MeshBuilder.CreateSphere(`hb_${id}_${boneKw}`, { diameter: radius * 2 }, this.scene);
             mesh.material = makeMat(color);
-            mesh.isVisible = DEBUG_HITBOXES;
-            remote!.hitboxes.push({ mesh, bone, bodyPart, offsetY });
+            mesh.visibility = DEBUG_HITBOXES ? 1 : 0;
+            (mesh as any).isHitbox = true;
+            (mesh as any).bodyPart = bodyPart;
+            (mesh as any).targetId = id;
+            mesh.attachToBone(bone, mainMesh);
+            mesh.position = new Vector3(0, offsetY, 0);
+            remote!.hitboxes.push({ mesh, bone: null, bodyPart });
           };
 
-          // Head (red, 4x damage)
+          // Head (red, 4x)
           addSphere('Head', 0.13, 'head', new Color3(1, 0, 0), 0.13);
 
           // Torso (yellow, 1x)
@@ -325,28 +336,7 @@ export class PlayerRenderer {
       }
       remote.root.rotation.y = remote.targetRotY;
 
-      // Update hitbox positions from bones
-      for (const hb of remote.hitboxes) {
-        if (!hb.bone) continue;
-        const a = hb.bone.getAbsolutePosition();
-        if (hb.childBone) {
-          // Capsule between two bones - position at midpoint, orient along axis
-          const b = hb.childBone.getAbsolutePosition();
-          hb.mesh.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-          // Orient capsule along bone direction (default capsule axis is Y)
-          const dir = b.subtract(a).normalize();
-          const yAxis = new Vector3(0, 1, 0);
-          const angle = Math.acos(Vector3.Dot(yAxis, dir));
-          if (Math.abs(angle) > 0.001) {
-            const rotAxis = Vector3.Cross(yAxis, dir).normalize();
-            hb.mesh.rotation = new Vector3(0, 0, 0);
-            hb.mesh.rotationQuaternion = Quaternion.RotationAxis(rotAxis, angle);
-          }
-        } else {
-          // Sphere or static - just position
-          hb.mesh.position.set(a.x, a.y + (hb.offsetY ?? 0), a.z);
-        }
-      }
+      // Hitboxes auto-update via attachToBone
 
       // Name above head
       const headY = remote.root.position.y + PLAYER_HEIGHT + 0.2;
