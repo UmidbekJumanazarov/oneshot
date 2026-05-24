@@ -110,6 +110,8 @@ export class PlayerRenderer {
     for (const ag of result.animationGroups) {
       ag.stop();
       if (ag.name === 'T' || ag.name.startsWith('T_')) continue;
+      // Keep root motion for death (model needs to fall to ground)
+      if (ag.name.includes('death') || ag.name.includes('die')) continue;
       const toRemove = ag.targetedAnimations.filter((ta: any) => {
         const targetName = (ta.target?.name || '');
         return ta.animation.targetProperty === 'position' && (
@@ -204,9 +206,7 @@ export class PlayerRenderer {
           }
         });
       } else {
-        // When dead, drop model to ground
-        const targetY = state.hp <= 0 ? 0 : Math.max(0, state.position.y - PLAYER_HEIGHT);
-        remote.targetPos.set(state.position.x, targetY, state.position.z);
+        remote.targetPos.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
         remote.targetRotY = state.rotationY;
         remote.hp = state.hp;
 
