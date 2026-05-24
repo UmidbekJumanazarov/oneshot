@@ -1,4 +1,4 @@
-import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, SceneLoader } from '@babylonjs/core';
+import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, SceneLoader, Quaternion } from '@babylonjs/core';
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
 
@@ -8,7 +8,7 @@ export interface RemotePlayer {
   hpBarBg: Mesh;
   hpBarFill: Mesh;
   hpBarMat: StandardMaterial;
-  hitboxes: { mesh: Mesh; bone: TransformNode | null; bodyPart: 'head' | 'torso' | 'legs'; offsetY?: number }[];
+  hitboxes: { mesh: Mesh; bone: TransformNode | null; bodyPart: 'head' | 'torso' | 'legs'; offsetY?: number; childBone?: TransformNode | null }[];
   bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null };
   bodyMeshes: Mesh[];
   targetPos: Vector3;
@@ -238,13 +238,22 @@ export class PlayerRenderer {
             return m;
           };
 
-          const addCapsule = (boneKw: string, height: number, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3, offsetY = 0) => {
+          const addCapsule = (boneKw: string, childKw: string, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3) => {
             const bone = findBone(boneKw);
+            const childBone = findBone(childKw);
             if (!bone) return;
+            // Compute height from bone to child (or default if no child)
+            let height = 0.3;
+            if (childBone) {
+              const a = bone.getAbsolutePosition();
+              const b = childBone.getAbsolutePosition();
+              height = Vector3.Distance(a, b);
+            }
             const mesh = MeshBuilder.CreateCapsule(`hb_${id}_${boneKw}`, { height, radius }, this.scene);
             mesh.material = makeMat(color);
             mesh.isVisible = DEBUG_HITBOXES;
-            remote!.hitboxes.push({ mesh, bone, bodyPart, offsetY });
+            // Store the child bone for orientation
+            remote!.hitboxes.push({ mesh, bone, bodyPart, childBone });
           };
 
           const addSphere = (boneKw: string, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3, offsetY = 0) => {
@@ -259,23 +268,21 @@ export class PlayerRenderer {
           // Head (red, 4x damage)
           addSphere('Head', 0.13, 'head', new Color3(1, 0, 0), 0.13);
 
-          // Torso parts (yellow, 1x damage)
-          addCapsule('Spine2', 0.4, 0.22, 'torso', new Color3(1, 1, 0));
-          addCapsule('Spine1', 0.3, 0.2, 'torso', new Color3(1, 1, 0));
+          // Torso (yellow, 1x)
+          addCapsule('Spine2', 'Neck', 0.22, 'torso', new Color3(1, 1, 0));
+          addCapsule('Spine', 'Spine1', 0.20, 'torso', new Color3(1, 1, 0));
 
-          // Arms (yellow, 1x)
-          addCapsule('LeftArm', 0.3, 0.08, 'torso', new Color3(1, 0.5, 0));
-          addCapsule('LeftForeArm', 0.3, 0.07, 'torso', new Color3(1, 0.5, 0));
-          addCapsule('LeftHand', 0.18, 0.07, 'torso', new Color3(1, 0.5, 0));
-          addCapsule('RightArm', 0.3, 0.08, 'torso', new Color3(1, 0.5, 0));
-          addCapsule('RightForeArm', 0.3, 0.07, 'torso', new Color3(1, 0.5, 0));
-          addCapsule('RightHand', 0.18, 0.07, 'torso', new Color3(1, 0.5, 0));
+          // Arms (orange, 1x)
+          addCapsule('LeftArm', 'LeftForeArm', 0.08, 'torso', new Color3(1, 0.5, 0));
+          addCapsule('LeftForeArm', 'LeftHand', 0.07, 'torso', new Color3(1, 0.5, 0));
+          addCapsule('RightArm', 'RightForeArm', 0.08, 'torso', new Color3(1, 0.5, 0));
+          addCapsule('RightForeArm', 'RightHand', 0.07, 'torso', new Color3(1, 0.5, 0));
 
-          // Legs (green, 0.5x damage)
-          addCapsule('LeftUpLeg', 0.45, 0.12, 'legs', new Color3(0, 1, 0));
-          addCapsule('LeftLeg', 0.45, 0.1, 'legs', new Color3(0, 1, 0));
-          addCapsule('RightUpLeg', 0.45, 0.12, 'legs', new Color3(0, 1, 0));
-          addCapsule('RightLeg', 0.45, 0.1, 'legs', new Color3(0, 1, 0));
+          // Legs (green, 0.5x)
+          addCapsule('LeftUpLeg', 'LeftLeg', 0.12, 'legs', new Color3(0, 1, 0));
+          addCapsule('LeftLeg', 'LeftFoot', 0.10, 'legs', new Color3(0, 1, 0));
+          addCapsule('RightUpLeg', 'RightLeg', 0.12, 'legs', new Color3(0, 1, 0));
+          addCapsule('RightLeg', 'RightFoot', 0.10, 'legs', new Color3(0, 1, 0));
         });
       } else {
         remote.targetPos.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
@@ -321,12 +328,24 @@ export class PlayerRenderer {
       // Update hitbox positions from bones
       for (const hb of remote.hitboxes) {
         if (!hb.bone) continue;
-        const p = hb.bone.getAbsolutePosition();
-        hb.mesh.position.set(p.x, p.y + (hb.offsetY ?? 0), p.z);
-        // Match bone rotation for capsule alignment
-        const m = hb.bone.getWorldMatrix();
-        const rotQ = new Vector3();
-        m.decompose(undefined, hb.mesh.rotationQuaternion ?? undefined, undefined);
+        const a = hb.bone.getAbsolutePosition();
+        if (hb.childBone) {
+          // Capsule between two bones - position at midpoint, orient along axis
+          const b = hb.childBone.getAbsolutePosition();
+          hb.mesh.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+          // Orient capsule along bone direction (default capsule axis is Y)
+          const dir = b.subtract(a).normalize();
+          const yAxis = new Vector3(0, 1, 0);
+          const angle = Math.acos(Vector3.Dot(yAxis, dir));
+          if (Math.abs(angle) > 0.001) {
+            const rotAxis = Vector3.Cross(yAxis, dir).normalize();
+            hb.mesh.rotation = new Vector3(0, 0, 0);
+            hb.mesh.rotationQuaternion = Quaternion.RotationAxis(rotAxis, angle);
+          }
+        } else {
+          // Sphere or static - just position
+          hb.mesh.position.set(a.x, a.y + (hb.offsetY ?? 0), a.z);
+        }
       }
 
       // Name above head
