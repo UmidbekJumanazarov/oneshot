@@ -27,17 +27,15 @@ export class PlayerRenderer {
     const current = remote.anims.get(remote.currentAnim);
     if (current) {
       current.stop();
-      current.reset();
     }
 
     // Start new
     const next = remote.anims.get(name);
     if (next) {
-      next.loopAnimation = true;
-      // Speed: walk normal, sprint faster
       const speedRatio = name === 'sprint' ? 2.0 : (name === 'walk' || name === 'crouch-walk' ? 1.5 : 1.0);
-      next.speedRatio = speedRatio;
-      next.play(true);
+      next.start(true, speedRatio);
+    } else {
+      console.warn('No anim for:', name, 'available:', Array.from(remote.anims.keys()));
     }
     remote.currentAnim = name;
   }
