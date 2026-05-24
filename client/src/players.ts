@@ -204,7 +204,9 @@ export class PlayerRenderer {
           }
         });
       } else {
-        remote.targetPos.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
+        // When dead, drop model to ground
+        const targetY = state.hp <= 0 ? 0 : Math.max(0, state.position.y - PLAYER_HEIGHT);
+        remote.targetPos.set(state.position.x, targetY, state.position.z);
         remote.targetRotY = state.rotationY;
         remote.hp = state.hp;
 
