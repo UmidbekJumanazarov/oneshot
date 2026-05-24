@@ -12,6 +12,7 @@ export interface RemotePlayer {
   hitboxTorso: Mesh | null;
   hitboxLegs: Mesh | null;
   bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null };
+  bodyMeshes: Mesh[];
   targetPos: Vector3;
   targetRotY: number;
   hp: number;
@@ -103,12 +104,17 @@ export class PlayerRenderer {
     return { bg, fill, mat: fillMat };
   }
 
-  private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null } }> {
+  private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null }; bodyMeshes: Mesh[] }> {
     const result = await SceneLoader.ImportMeshAsync(null, '/models/', 'player.glb', this.scene);
 
+    const bodyMeshes: Mesh[] = [];
     for (const mesh of result.meshes) {
       if (!mesh.parent) {
         mesh.parent = root;
+      }
+      // Collect actual visible meshes (have geometry) for hit detection
+      if (mesh.getTotalVertices && mesh.getTotalVertices() > 0) {
+        bodyMeshes.push(mesh as Mesh);
       }
     }
     root.scaling.setAll(0.48);
@@ -182,7 +188,7 @@ export class PlayerRenderer {
       hips: findBone('Hips'),
     };
 
-    return { anims, bones };
+    return { anims, bones, bodyMeshes };
   }
 
   update(): void {
@@ -222,6 +228,7 @@ export class PlayerRenderer {
           root, namePlane, hpBarBg: bg, hpBarFill: fill, hpBarMat: mat,
           hitboxHead, hitboxTorso, hitboxLegs,
           bones: { head: null, spine: null, hips: null },
+          bodyMeshes: [],
           targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z),
           targetRotY: state.rotationY,
           hp: state.hp,
@@ -231,10 +238,11 @@ export class PlayerRenderer {
         this.remotePlayers.set(id, remote);
 
         // Load model async, then attach hitboxes to bones
-        this.instantiateModel(state.team, root).then(({ anims, bones }) => {
+        this.instantiateModel(state.team, root).then(({ anims, bones, bodyMeshes }) => {
           if (remote) {
             remote.anims = anims;
             remote.bones = bones;
+            remote.bodyMeshes = bodyMeshes;
             this.playAnim(remote, 'idle');
           }
         });

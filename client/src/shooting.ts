@@ -47,25 +47,30 @@ export class ShootingManager {
     const dir = this.camera.getForwardRay().direction;
     const origin = this.camera.position;
 
-    // Client-side raycast against visual hitboxes (head/torso/legs)
+    // Client-side raycast against real model meshes
     const ray = new Ray(origin, dir, WEAPONS.rifle.range);
     let bestHit: { dist: number; targetId: string; bodyPart: 'head' | 'torso' | 'legs' } | null = null;
 
     for (const [id, remote] of this.playerRenderer.getRemotePlayers()) {
       if (remote.hp <= 0) continue;
-      const checkMesh = (mesh: Mesh | null, bodyPart: 'head' | 'torso' | 'legs') => {
-        if (!mesh) return;
+      // Raycast against actual body meshes
+      for (const mesh of remote.bodyMeshes) {
         const hit = ray.intersectsMesh(mesh, false);
-        if (hit.hit) {
+        if (hit.hit && hit.pickedPoint) {
           const d: number = hit.distance;
           if (!bestHit || d < bestHit.dist) {
+            // Determine body part by Y position relative to bones
+            let bodyPart: 'head' | 'torso' | 'legs' = 'torso';
+            const hitY = hit.pickedPoint.y;
+            const headY = remote.bones.head?.getAbsolutePosition().y ?? (remote.root.position.y + 1.6);
+            const hipsY = remote.bones.hips?.getAbsolutePosition().y ?? (remote.root.position.y + 0.9);
+            if (hitY > headY - 0.1) bodyPart = 'head';
+            else if (hitY < hipsY) bodyPart = 'legs';
+            else bodyPart = 'torso';
             bestHit = { dist: d, targetId: id, bodyPart };
           }
         }
-      };
-      checkMesh(remote.hitboxHead, 'head');
-      checkMesh(remote.hitboxTorso, 'torso');
-      checkMesh(remote.hitboxLegs, 'legs');
+      }
     }
 
     const claimedHit = bestHit as { dist: number; targetId: string; bodyPart: 'head' | 'torso' | 'legs' } | null;
