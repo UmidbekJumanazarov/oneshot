@@ -170,9 +170,9 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
     const cosY = Math.cos(target.rotationY);
     const sinY = Math.sin(target.rotationY);
     const pos = {
-      x: rawPos.x + cosY * offset,
+      x: rawPos.x - cosY * offset,
       y: rawPos.y,
-      z: rawPos.z - sinY * offset,
+      z: rawPos.z + sinY * offset,
     };
 
     // Capsule hitbox: vertical line from feet (pos.y - PLAYER_HEIGHT) to head (pos.y)
