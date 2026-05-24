@@ -130,15 +130,20 @@ export class PlayerRenderer {
       }
       return null;
     };
-    const idleAnim = findAnim('Idle', 'idle');
-    const runAnim = findAnim('mixamo', 'run', 'Run');
+    const idleAnim = findAnim('idle', 'Idle');
+    const runAnim = findAnim('run_forward', 'mixamo', 'run', 'Run');
     const jumpAnim = findAnim('Jump', 'jump');
+    const dieAnim = findAnim('death', 'die', 'Die');
 
     if (idleAnim) {
       anims.set('idle', idleAnim);
       anims.set('holding-both', idleAnim);
       anims.set('holding-both-shoot', idleAnim);
       anims.set('crouch', idleAnim);
+    }
+    if (dieAnim) {
+      anims.set('die', dieAnim);
+    } else if (idleAnim) {
       anims.set('die', idleAnim);
     }
     if (runAnim) {
