@@ -98,8 +98,17 @@ export class PlayerRenderer {
       if (ag.name === 'T' || ag.name.startsWith('T_')) continue;
       const toRemove = ag.targetedAnimations.filter((ta: any) => {
         const targetName = (ta.target?.name || '');
-        return ta.animation.targetProperty === 'position' && targetName.startsWith('HipsCtrl');
+        return ta.animation.targetProperty === 'position' && (
+          targetName.startsWith('HipsCtrl') ||
+          targetName === 'Hips' ||
+          targetName.startsWith('mixamorig:Hips') ||
+          targetName.endsWith(':Hips') ||
+          targetName === 'Armature'
+        );
       });
+      if (toRemove.length > 0) {
+        console.log(`Removed ${toRemove.length} root motion tracks from ${ag.name}:`, toRemove.map((t: any) => t.target?.name));
+      }
       for (const ta of toRemove) {
         ag.removeTargetedAnimation(ta.animation);
       }
