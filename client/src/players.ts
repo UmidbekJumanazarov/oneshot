@@ -111,22 +111,22 @@ export class PlayerRenderer {
     const anims = new Map<string, AnimationGroup>();
     for (const ag of instance.animationGroups) {
       ag.stop();
-      ag.reset();
-      // Disable root motion - remove ONLY HipsCtrl translation
+      // Skip T-pose
+      if (ag.name.startsWith('T_') || ag.name === 'T') continue;
+      // Disable root motion
       const toRemove = ag.targetedAnimations.filter(ta => {
         const targetName = (ta.target?.name || '');
-        return ta.animation.targetProperty === 'position' &&
-          targetName.startsWith('HipsCtrl');
+        return ta.animation.targetProperty === 'position' && targetName.startsWith('HipsCtrl');
       });
       for (const ta of toRemove) {
         ag.removeTargetedAnimation(ta.animation);
       }
     }
-    console.log('Available anims:', instance.animationGroups.map(a => a.name));
     // Find best matching anim for each game state
     const findAnim = (...keywords: string[]): AnimationGroup | null => {
       for (const kw of keywords) {
         for (const ag of instance.animationGroups) {
+          if (ag.name.startsWith('T_') || ag.name === 'T') continue;
           if (ag.name.includes(kw)) return ag;
         }
       }
