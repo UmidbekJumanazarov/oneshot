@@ -248,14 +248,11 @@ export class PlayerRenderer {
 
       // Update hitbox debug position (matches server: capsule from feet to head)
       if (remote.hitboxDebug) {
-        // Offset slightly left relative to model facing direction
-        const offset = 0.2;
-        const cosY = Math.cos(remote.targetRotY);
-        const sinY = Math.sin(remote.targetRotY);
+        // Use root.position (visual position) so hitbox matches model
         remote.hitboxDebug.position.set(
-          remote.root.position.x - cosY * offset,
+          remote.root.position.x,
           remote.root.position.y + PLAYER_HEIGHT / 2,
-          remote.root.position.z + sinY * offset
+          remote.root.position.z
         );
       }
 

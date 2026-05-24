@@ -163,17 +163,7 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
     if (target.hp <= 0) continue;
 
     // Use historical position if available
-    const rawPos = getHistoricalPosition(target.id, rewindTime) || target.position;
-
-    // Apply hitbox offset (left of model relative to its facing direction)
-    const offset = 0.2;
-    const cosY = Math.cos(target.rotationY);
-    const sinY = Math.sin(target.rotationY);
-    const pos = {
-      x: rawPos.x - cosY * offset,
-      y: rawPos.y,
-      z: rawPos.z + sinY * offset,
-    };
+    const pos = getHistoricalPosition(target.id, rewindTime) || target.position;
 
     // Capsule hitbox: vertical line from feet (pos.y - PLAYER_HEIGHT) to head (pos.y)
     // Find closest point on ray to capsule axis
