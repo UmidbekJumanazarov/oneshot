@@ -34,11 +34,16 @@ export class PlayerRenderer {
         for (const r of this.remotePlayers.values()) {
           for (const hb of r.hitboxes) {
             hb.mesh.visibility = DEBUG_HITBOXES ? 1 : 0;
-            hb.mesh.isVisible = true; // keep mesh enabled for raycast
+            hb.mesh.isVisible = true;
+            if (DEBUG_HITBOXES && count < 3) {
+              const p = hb.mesh.getAbsolutePosition();
+              const s = hb.mesh.scaling;
+              console.log(`hitbox ${hb.mesh.name}: pos(${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}) scale(${s.x.toFixed(2)})`);
+            }
             count++;
           }
         }
-        console.log('Debug hitboxes:', DEBUG_HITBOXES, 'total hitboxes:', count, 'players:', this.remotePlayers.size);
+        console.log('Debug hitboxes:', DEBUG_HITBOXES, 'total:', count, 'players:', this.remotePlayers.size);
       }
     });
   }
