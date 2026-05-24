@@ -99,42 +99,12 @@ export class PlayerRenderer {
   private async instantiateModel(team: number, root: TransformNode): Promise<Map<string, AnimationGroup>> {
     const result = await SceneLoader.ImportMeshAsync(null, '/models/', 'player.glb', this.scene);
 
-    // Wrapper to apply offset only to mesh visual, not to root
-    const wrapper = new TransformNode(`meshWrapper_${root.name}`, this.scene);
-    wrapper.parent = root;
-
     for (const mesh of result.meshes) {
       if (!mesh.parent) {
-        mesh.parent = wrapper;
+        mesh.parent = root;
       }
     }
     root.scaling.setAll(0.48);
-
-    // Auto-center mesh visually so it appears at root position
-    setTimeout(() => {
-      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, minY = Infinity;
-      for (const mesh of result.meshes) {
-        if (!mesh.getBoundingInfo) continue;
-        try {
-          const bb = mesh.getHierarchyBoundingVectors(true);
-          if (bb.min.x < minX) minX = bb.min.x;
-          if (bb.max.x > maxX) maxX = bb.max.x;
-          if (bb.min.z < minZ) minZ = bb.min.z;
-          if (bb.max.z > maxZ) maxZ = bb.max.z;
-          if (bb.min.y < minY) minY = bb.min.y;
-          break;
-        } catch {}
-      }
-      if (isFinite(minX)) {
-        const centerX = (minX + maxX) / 2;
-        const centerZ = (minZ + maxZ) / 2;
-        // Convert world offset to local offset on wrapper (account for root scaling)
-        const invScale = 1 / 0.48;
-        wrapper.position.x = -(centerX - root.position.x) * invScale;
-        wrapper.position.z = -(centerZ - root.position.z) * invScale;
-        wrapper.position.y = -(minY - root.position.y) * invScale;
-      }
-    }, 100);
 
     const anims = new Map<string, AnimationGroup>();
     for (const ag of result.animationGroups) {
