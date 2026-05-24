@@ -246,12 +246,11 @@ export class PlayerRenderer {
 
       // Update hitbox debug position (matches server: capsule from feet to head)
       if (remote.hitboxDebug) {
-        // Server hitbox: pos.x, pos.z, capsule from (pos.y - PLAYER_HEIGHT) to pos.y
-        // We use targetPos which represents server pos.y - PLAYER_HEIGHT (feet level)
+        // Use root.position (visual position) so hitbox matches model
         remote.hitboxDebug.position.set(
-          remote.targetPos.x,
-          remote.targetPos.y + PLAYER_HEIGHT / 2,
-          remote.targetPos.z
+          remote.root.position.x,
+          remote.root.position.y + PLAYER_HEIGHT / 2,
+          remote.root.position.z
         );
       }
 
