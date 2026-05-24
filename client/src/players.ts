@@ -30,10 +30,15 @@ export class PlayerRenderer {
       if (e.key === 'F2') {
         e.preventDefault();
         DEBUG_HITBOXES = !DEBUG_HITBOXES;
+        let count = 0;
         for (const r of this.remotePlayers.values()) {
-          for (const hb of r.hitboxes) hb.mesh.visibility = DEBUG_HITBOXES ? 1 : 0;
+          for (const hb of r.hitboxes) {
+            hb.mesh.visibility = DEBUG_HITBOXES ? 1 : 0;
+            hb.mesh.isVisible = true; // keep mesh enabled for raycast
+            count++;
+          }
         }
-        console.log('Debug hitboxes:', DEBUG_HITBOXES);
+        console.log('Debug hitboxes:', DEBUG_HITBOXES, 'total hitboxes:', count, 'players:', this.remotePlayers.size);
       }
     });
   }
