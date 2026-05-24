@@ -238,8 +238,9 @@ export class PlayerRenderer {
 
           const makeMat = (color: Color3) => {
             const m = new StandardMaterial(`hbMat_${id}_${Math.random()}`, this.scene);
-            m.wireframe = true;
+            m.diffuseColor = color;
             m.emissiveColor = color;
+            m.alpha = 0.5;
             m.disableLighting = true;
             return m;
           };
