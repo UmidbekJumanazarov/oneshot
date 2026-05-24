@@ -8,9 +8,7 @@ export interface RemotePlayer {
   hpBarBg: Mesh;
   hpBarFill: Mesh;
   hpBarMat: StandardMaterial;
-  hitboxHead: Mesh | null;
-  hitboxTorso: Mesh | null;
-  hitboxLegs: Mesh | null;
+  hitboxes: { mesh: Mesh; bone: TransformNode | null; bodyPart: 'head' | 'torso' | 'legs'; offsetY?: number }[];
   bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null };
   bodyMeshes: Mesh[];
   targetPos: Vector3;
@@ -33,9 +31,7 @@ export class PlayerRenderer {
         e.preventDefault();
         DEBUG_HITBOXES = !DEBUG_HITBOXES;
         for (const r of this.remotePlayers.values()) {
-          if (r.hitboxHead) r.hitboxHead.isVisible = DEBUG_HITBOXES;
-          if (r.hitboxTorso) r.hitboxTorso.isVisible = DEBUG_HITBOXES;
-          if (r.hitboxLegs) r.hitboxLegs.isVisible = DEBUG_HITBOXES;
+          for (const hb of r.hitboxes) hb.mesh.isVisible = DEBUG_HITBOXES;
         }
         console.log('Debug hitboxes:', DEBUG_HITBOXES);
       }
@@ -204,29 +200,12 @@ export class PlayerRenderer {
         const namePlane = this.createNameLabel(id);
         const { bg, fill, mat } = this.createHpBar(id);
 
-        // Hitbox debug: 3 parts matching server (head sphere, torso capsule, legs capsule)
-        const makeMat = (color: Color3, name: string) => {
-          const m = new StandardMaterial(name, this.scene);
-          m.wireframe = true;
-          m.emissiveColor = color;
-          m.disableLighting = true;
-          return m;
-        };
-        const hitboxHead = MeshBuilder.CreateSphere(`hbHead_${id}`, { diameter: 0.36 }, this.scene);
-        hitboxHead.material = makeMat(new Color3(1, 0, 0), `hbHeadMat_${id}`);
-        hitboxHead.isVisible = DEBUG_HITBOXES;
-
-        const hitboxTorso = MeshBuilder.CreateCapsule(`hbTorso_${id}`, { height: 0.7, radius: 0.3 }, this.scene);
-        hitboxTorso.material = makeMat(new Color3(1, 1, 0), `hbTorsoMat_${id}`);
-        hitboxTorso.isVisible = DEBUG_HITBOXES;
-
-        const hitboxLegs = MeshBuilder.CreateCapsule(`hbLegs_${id}`, { height: 1.0, radius: 0.25 }, this.scene);
-        hitboxLegs.material = makeMat(new Color3(0, 1, 0), `hbLegsMat_${id}`);
-        hitboxLegs.isVisible = DEBUG_HITBOXES;
+        // Hitbox debug: empty for now, populated after model loads with bones
+        const hitboxes: { mesh: Mesh; bone: TransformNode | null; bodyPart: 'head' | 'torso' | 'legs'; offsetY?: number }[] = [];
 
         remote = {
           root, namePlane, hpBarBg: bg, hpBarFill: fill, hpBarMat: mat,
-          hitboxHead, hitboxTorso, hitboxLegs,
+          hitboxes,
           bones: { head: null, spine: null, hips: null },
           bodyMeshes: [],
           targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z),
@@ -239,12 +218,64 @@ export class PlayerRenderer {
 
         // Load model async, then attach hitboxes to bones
         this.instantiateModel(state.team, root).then(({ anims, bones, bodyMeshes }) => {
-          if (remote) {
-            remote.anims = anims;
-            remote.bones = bones;
-            remote.bodyMeshes = bodyMeshes;
-            this.playAnim(remote, 'idle');
-          }
+          if (!remote) return;
+          remote.anims = anims;
+          remote.bones = bones;
+          remote.bodyMeshes = bodyMeshes;
+          this.playAnim(remote, 'idle');
+
+          // Find all bones for hitbox creation
+          const allDescendants = root.getDescendants(false);
+          const findBone = (kw: string) => {
+            return (allDescendants.find(n => n.name.includes(kw)) as TransformNode | undefined) || null;
+          };
+
+          const makeMat = (color: Color3) => {
+            const m = new StandardMaterial(`hbMat_${id}_${Math.random()}`, this.scene);
+            m.wireframe = true;
+            m.emissiveColor = color;
+            m.disableLighting = true;
+            return m;
+          };
+
+          const addCapsule = (boneKw: string, height: number, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3, offsetY = 0) => {
+            const bone = findBone(boneKw);
+            if (!bone) return;
+            const mesh = MeshBuilder.CreateCapsule(`hb_${id}_${boneKw}`, { height, radius }, this.scene);
+            mesh.material = makeMat(color);
+            mesh.isVisible = DEBUG_HITBOXES;
+            remote!.hitboxes.push({ mesh, bone, bodyPart, offsetY });
+          };
+
+          const addSphere = (boneKw: string, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3, offsetY = 0) => {
+            const bone = findBone(boneKw);
+            if (!bone) return;
+            const mesh = MeshBuilder.CreateSphere(`hb_${id}_${boneKw}`, { diameter: radius * 2 }, this.scene);
+            mesh.material = makeMat(color);
+            mesh.isVisible = DEBUG_HITBOXES;
+            remote!.hitboxes.push({ mesh, bone, bodyPart, offsetY });
+          };
+
+          // Head (red, 4x damage)
+          addSphere('Head', 0.13, 'head', new Color3(1, 0, 0), 0.13);
+
+          // Torso parts (yellow, 1x damage)
+          addCapsule('Spine2', 0.4, 0.22, 'torso', new Color3(1, 1, 0));
+          addCapsule('Spine1', 0.3, 0.2, 'torso', new Color3(1, 1, 0));
+
+          // Arms (yellow, 1x)
+          addCapsule('LeftArm', 0.3, 0.08, 'torso', new Color3(1, 0.5, 0));
+          addCapsule('LeftForeArm', 0.3, 0.07, 'torso', new Color3(1, 0.5, 0));
+          addCapsule('LeftHand', 0.18, 0.07, 'torso', new Color3(1, 0.5, 0));
+          addCapsule('RightArm', 0.3, 0.08, 'torso', new Color3(1, 0.5, 0));
+          addCapsule('RightForeArm', 0.3, 0.07, 'torso', new Color3(1, 0.5, 0));
+          addCapsule('RightHand', 0.18, 0.07, 'torso', new Color3(1, 0.5, 0));
+
+          // Legs (green, 0.5x damage)
+          addCapsule('LeftUpLeg', 0.45, 0.12, 'legs', new Color3(0, 1, 0));
+          addCapsule('LeftLeg', 0.45, 0.1, 'legs', new Color3(0, 1, 0));
+          addCapsule('RightUpLeg', 0.45, 0.12, 'legs', new Color3(0, 1, 0));
+          addCapsule('RightLeg', 0.45, 0.1, 'legs', new Color3(0, 1, 0));
         });
       } else {
         remote.targetPos.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
@@ -266,9 +297,7 @@ export class PlayerRenderer {
         remote.namePlane.dispose();
         remote.hpBarBg.dispose();
         remote.hpBarFill.dispose();
-        remote.hitboxHead?.dispose();
-        remote.hitboxTorso?.dispose();
-        remote.hitboxLegs?.dispose();
+        for (const hb of remote.hitboxes) hb.mesh.dispose();
         this.remotePlayers.delete(id);
       }
     }
@@ -289,33 +318,15 @@ export class PlayerRenderer {
       }
       remote.root.rotation.y = remote.targetRotY;
 
-      // Update hitbox positions from bones if available, else fallback to static
-      const eyeY = remote.root.position.y + PLAYER_HEIGHT;
-      if (remote.hitboxHead) {
-        if (remote.bones.head) {
-          const p = remote.bones.head.getAbsolutePosition();
-          remote.hitboxHead.position.copyFrom(p);
-          remote.hitboxHead.position.y += 0.12; // head bone is at neck base, shift up
-        } else {
-          remote.hitboxHead.position.set(remote.root.position.x, eyeY - 0.1, remote.root.position.z);
-        }
-      }
-      if (remote.hitboxTorso) {
-        if (remote.bones.spine) {
-          const p = remote.bones.spine.getAbsolutePosition();
-          remote.hitboxTorso.position.copyFrom(p);
-        } else {
-          remote.hitboxTorso.position.set(remote.root.position.x, eyeY - 0.65, remote.root.position.z);
-        }
-      }
-      if (remote.hitboxLegs) {
-        if (remote.bones.hips) {
-          const p = remote.bones.hips.getAbsolutePosition();
-          remote.hitboxLegs.position.copyFrom(p);
-          remote.hitboxLegs.position.y -= 0.4; // legs are below hips
-        } else {
-          remote.hitboxLegs.position.set(remote.root.position.x, eyeY - 1.4, remote.root.position.z);
-        }
+      // Update hitbox positions from bones
+      for (const hb of remote.hitboxes) {
+        if (!hb.bone) continue;
+        const p = hb.bone.getAbsolutePosition();
+        hb.mesh.position.set(p.x, p.y + (hb.offsetY ?? 0), p.z);
+        // Match bone rotation for capsule alignment
+        const m = hb.bone.getWorldMatrix();
+        const rotQ = new Vector3();
+        m.decompose(undefined, hb.mesh.rotationQuaternion ?? undefined, undefined);
       }
 
       // Name above head
