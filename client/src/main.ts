@@ -37,7 +37,7 @@ async function main() {
   const network = new NetworkClient();
   const input = new InputManager(camera, network);
   const playerRenderer = new PlayerRenderer(scene, network, models);
-  const shooting = new ShootingManager(scene, camera, network);
+  const shooting = new ShootingManager(scene, camera, network, playerRenderer);
   const hud = new HUD(network);
 
   // Wire up callbacks

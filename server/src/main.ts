@@ -150,6 +150,69 @@ function getHistoricalPosition(playerId: string, time: number): Vec3 | null {
   return null;
 }
 
+function applyDamage(shooter: Player, target: Player, multiplier: number): void {
+  const weapon = WEAPONS.rifle;
+  const dmg = Math.round(weapon.damage * multiplier);
+  target.hp = Math.max(0, target.hp - dmg);
+
+  const hitPacket: HitConfirmPacket = {
+    type: PacketType.HitConfirm,
+    targetId: target.id,
+    damage: dmg,
+    targetHp: target.hp,
+  };
+  send(shooter.ws, hitPacket);
+
+  send(target.ws, { type: PacketType.Damaged, fromX: shooter.position.x, fromZ: shooter.position.z, damage: dmg });
+
+  if (target.hp <= 0) {
+    const deathPacket: PlayerDiedPacket = {
+      type: PacketType.PlayerDied,
+      id: target.id,
+      killerId: shooter.id,
+    };
+    broadcast(deathPacket);
+
+    setTimeout(() => {
+      if (!players.has(target.id)) return;
+      target.hp = MAX_HP;
+      target.position = randomSpawn();
+      const spawnPacket: PlayerSpawnedPacket = {
+        type: PacketType.PlayerSpawned,
+        player: { id: target.id, position: target.position, rotationY: target.rotationY, hp: target.hp, team: target.team, anim: 'idle' },
+      };
+      broadcast(spawnPacket);
+    }, 3000);
+  }
+}
+
+// Validates client-claimed hit (sees target, target valid, range ok, no walls)
+function handleClientHit(shooter: Player, origin: Vec3, direction: Vec3, targetId: string, bodyPart: 'head' | 'torso' | 'legs'): void {
+  const weapon = WEAPONS.rifle;
+  const target = players.get(targetId);
+  if (!target || target.id === shooter.id || target.hp <= 0) return;
+
+  // Check range
+  const dx = target.position.x - origin.x;
+  const dy = target.position.y - origin.y;
+  const dz = target.position.z - origin.z;
+  const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (dist > weapon.range) return;
+
+  // Check direction roughly points at target (anti-cheat: shooter must be aiming at target)
+  const toTargetLen = dist;
+  const dotProduct = (dx * direction.x + dy * direction.y + dz * direction.z) / toTargetLen;
+  if (dotProduct < 0.85) return; // cos(~32°) — must face target
+
+  // Check no wall between shooter and target
+  const wallDist = raycastWalls(origin, direction, dist, mapBoxes);
+  if (wallDist < dist) return;
+
+  // Apply damage with body part multiplier
+  const multiplier = bodyPart === 'head' ? 4.0 : bodyPart === 'torso' ? 1.0 : 0.5;
+  applyDamage(shooter, target, multiplier);
+}
+
 function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
   const weapon = WEAPONS.rifle;
   let closestHit: Player | null = null;
@@ -331,9 +394,16 @@ app.ws<PlayerData>('/*', {
         const dy = o.y - player.position.y;
         const dz = o.z - player.position.z;
         const distSq = dx * dx + dy * dy + dz * dz;
-        const validOrigin = distSq < 4 ? o : player.position; // max 2 units off
+        const validOrigin = distSq < 4 ? o : player.position;
+        const validDir = { x: d.x / dLen, y: d.y / dLen, z: d.z / dLen };
 
-        handleShoot(player, validOrigin, { x: d.x / dLen, y: d.y / dLen, z: d.z / dLen });
+        // If client claims a hit, validate it
+        if (packet.targetId && packet.bodyPart) {
+          handleClientHit(player, validOrigin, validDir, packet.targetId, packet.bodyPart);
+        } else {
+          // No hit claim - still let server check (might catch something)
+          handleShoot(player, validOrigin, validDir);
+        }
         break;
       }
       case PacketType.Ping:

@@ -38,6 +38,8 @@ export interface ShootPacket {
   type: PacketType.Shoot;
   origin: Vec3;
   direction: Vec3;
+  targetId?: string;
+  bodyPart?: 'head' | 'torso' | 'legs';
 }
 
 export interface PlayerState {

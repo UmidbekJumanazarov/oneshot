@@ -2,7 +2,7 @@ import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, 
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
 
-interface RemotePlayer {
+export interface RemotePlayer {
   root: TransformNode;
   namePlane: Mesh;
   hpBarBg: Mesh;
@@ -23,6 +23,8 @@ let DEBUG_HITBOXES = false;
 
 export class PlayerRenderer {
   private remotePlayers = new Map<string, RemotePlayer>();
+
+  getRemotePlayers() { return this.remotePlayers; }
 
   constructor(private scene: Scene, private network: NetworkClient, private models: AssetContainer[]) {
     window.addEventListener('keydown', (e) => {
