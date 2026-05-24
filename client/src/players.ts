@@ -24,10 +24,7 @@ export class PlayerRenderer {
     if (remote.currentAnim === name) return;
 
     const next = remote.anims.get(name);
-    console.log(`playAnim: ${name}, found: ${!!next}, available:`, Array.from(remote.anims.keys()));
-    if (!next) {
-      return;
-    }
+    if (!next) return;
 
     const current = remote.anims.get(remote.currentAnim);
     if (current) {
