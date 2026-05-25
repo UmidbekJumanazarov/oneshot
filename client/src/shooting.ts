@@ -33,6 +33,7 @@ export class ShootingManager {
     this.fpRoot.position = new Vector3(0, -0.5, 0.3);
     this.fpRoot.rotation = new Vector3(0, Math.PI, 0);
     this.fpRoot.scaling.setAll(0.48);
+    console.log('fpRoot parent:', this.fpRoot.parent?.name, 'camera:', this.camera.name);
 
     // Parent the GLB root transform node to fpRoot
     for (const node of result.transformNodes) {
