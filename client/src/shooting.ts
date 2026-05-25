@@ -39,7 +39,8 @@ export class ShootingManager {
     for (const node of result.transformNodes) {
       if (!node.parent) {
         node.parent = this.fpRoot;
-        console.log('Parented transform node:', node.name);
+        node.position.setAll(0);
+        node.rotation.setAll(0);
       }
     }
     // Make all meshes visible
