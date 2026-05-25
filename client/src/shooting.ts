@@ -41,10 +41,9 @@ export class ShootingManager {
       if (!mesh.parent) {
         mesh.parent = this.fpRoot;
       }
-      // Hide everything except arms and weapon
-      const name = mesh.name.toLowerCase();
-      const keep = visibleBones.some(b => name.includes(b.toLowerCase()));
-      mesh.isVisible = keep;
+      // Show all meshes for now, log names
+      console.log('FP mesh:', mesh.name, 'vertices:', mesh.getTotalVertices?.() ?? 0);
+      mesh.isVisible = true;
     }
 
     // Map animations
