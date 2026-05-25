@@ -35,14 +35,15 @@ export class ShootingManager {
     this.fpRoot.scaling.setAll(0.48);
     console.log('fpRoot parent:', this.fpRoot.parent?.name, 'camera:', this.camera.name);
 
-    // Parent the GLB root transform node to fpRoot
-    for (const node of result.transformNodes) {
-      if (!node.parent) {
-        node.parent = this.fpRoot;
-        node.position.setAll(0);
-        node.rotation.setAll(0);
-      }
+    // GLB root is meshes[0] (__root__) - parent it directly to camera
+    const glbRoot = result.meshes[0];
+    if (glbRoot) {
+      glbRoot.parent = this.camera;
+      glbRoot.position = new Vector3(0, -0.5, 0.3);
+      glbRoot.rotation = new Vector3(0, Math.PI, 0);
+      glbRoot.scaling.setAll(0.48);
     }
+
     // Make all meshes visible
     for (const mesh of result.meshes) {
       if (mesh.getTotalVertices?.() > 0) mesh.isVisible = true;
