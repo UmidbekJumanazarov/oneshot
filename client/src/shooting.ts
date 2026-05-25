@@ -34,16 +34,17 @@ export class ShootingManager {
     this.fpRoot.rotation = new Vector3(0, Math.PI, 0);
     this.fpRoot.scaling.setAll(0.48);
 
-    for (const mesh of result.meshes) {
-      // Only parent the GLB root node
-      if (mesh.name === '__root__') {
-        mesh.parent = this.fpRoot;
-      }
-      if (mesh.getTotalVertices?.() > 0) {
-        mesh.isVisible = true;
+    // Parent the GLB root transform node to fpRoot
+    for (const node of result.transformNodes) {
+      if (!node.parent) {
+        node.parent = this.fpRoot;
+        console.log('Parented transform node:', node.name);
       }
     }
-    console.log('fpRoot abs pos:', this.fpRoot?.getAbsolutePosition());
+    // Make all meshes visible
+    for (const mesh of result.meshes) {
+      if (mesh.getTotalVertices?.() > 0) mesh.isVisible = true;
+    }
 
     // Map animations
     for (const ag of result.animationGroups) {
