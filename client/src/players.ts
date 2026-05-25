@@ -18,7 +18,7 @@ export interface RemotePlayer {
   currentAnim: string;
 }
 
-let DEBUG_HITBOXES = true;
+let DEBUG_HITBOXES = false;
 
 export class PlayerRenderer {
   private remotePlayers = new Map<string, RemotePlayer>();
