@@ -26,23 +26,18 @@ export class ShootingManager {
   }
 
   private async loadFPArms(): Promise<void> {
-    const result = await SceneLoader.ImportMeshAsync(null, '/models/', 'player.glb', this.scene);
+    const result = await SceneLoader.ImportMeshAsync(null, '/models/', 'arms.glb', this.scene);
 
-    // Create root attached to camera
     this.fpRoot = new TransformNode('fpRoot', this.scene);
     this.fpRoot.parent = this.camera;
-    this.fpRoot.position = new Vector3(0, -1.4, 0.5);
+    this.fpRoot.position = new Vector3(0, -0.5, 0.3);
     this.fpRoot.rotation = new Vector3(0, Math.PI, 0);
     this.fpRoot.scaling.setAll(0.48);
-
-    // Arm bone names to keep visible
-    const visibleBones = ['RightArm', 'RightForeArm', 'RightHand', 'LeftArm', 'LeftForeArm', 'LeftHand', 'GSS', 'magazine', 'scope', 'blaster', 'weapon', 'gun', 'rifle'];
 
     for (const mesh of result.meshes) {
       if (!mesh.parent) {
         mesh.parent = this.fpRoot;
       }
-      // Show character and weapon meshes
       mesh.isVisible = mesh.getTotalVertices?.() > 0;
     }
 
