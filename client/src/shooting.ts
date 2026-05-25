@@ -38,8 +38,11 @@ export class ShootingManager {
       if (!mesh.parent) {
         mesh.parent = this.fpRoot;
       }
-      mesh.isVisible = mesh.getTotalVertices?.() > 0;
+      const v = mesh.getTotalVertices?.() ?? 0;
+      mesh.isVisible = v > 0;
+      console.log('arms mesh:', mesh.name, 'v:', v, 'visible:', mesh.isVisible, 'pos:', mesh.getAbsolutePosition());
     }
+    console.log('fpRoot pos:', this.fpRoot?.getAbsolutePosition());
 
     // Map animations
     for (const ag of result.animationGroups) {
