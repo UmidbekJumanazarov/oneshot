@@ -241,7 +241,11 @@ export class PlayerRenderer {
 
           if (!skeleton || !mainMesh) return;
 
-          const findBoneByKw = (kw: string) => skeleton.bones.find((b: any) => b.name.includes(kw));
+          // Use TransformNodes (not Bones) - they have correct world positions
+          const allNodes = root.getDescendants(false);
+          const findNode = (kw: string) => {
+            return (allNodes.find(n => n.name.includes(kw)) as TransformNode | undefined) || null;
+          };
 
           const makeMat = (color: Color3) => {
             const m = new StandardMaterial(`hbMat_${id}_${Math.random()}`, this.scene);
@@ -254,10 +258,9 @@ export class PlayerRenderer {
           };
 
           const addCapsule = (boneKw: string, childKw: string, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3) => {
-            const bone = findBoneByKw(boneKw);
-            const childBone = findBoneByKw(childKw);
+            const bone = findNode(boneKw);
+            const childBone = findNode(childKw);
             if (!bone) return;
-            // Height = world distance between bones (after scaling)
             let height = 0.15;
             if (childBone) {
               const a = bone.getAbsolutePosition();
@@ -270,14 +273,11 @@ export class PlayerRenderer {
             (mesh as any).isHitbox = true;
             (mesh as any).bodyPart = bodyPart;
             (mesh as any).targetId = id;
-            // Store bone as TransformNode for per-frame update
-            const boneNode = bone as unknown as TransformNode;
-            const childNode = childBone as unknown as TransformNode | null;
-            remote!.hitboxes.push({ mesh, bone: boneNode, bodyPart, childBone: childNode });
+            remote!.hitboxes.push({ mesh, bone, bodyPart, childBone });
           };
 
           const addSphere = (boneKw: string, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3) => {
-            const bone = findBoneByKw(boneKw);
+            const bone = findNode(boneKw);
             if (!bone) return;
             const mesh = MeshBuilder.CreateSphere(`hb_${id}_${boneKw}`, { diameter: radius * 2 }, this.scene);
             mesh.material = makeMat(color);
@@ -285,8 +285,7 @@ export class PlayerRenderer {
             (mesh as any).isHitbox = true;
             (mesh as any).bodyPart = bodyPart;
             (mesh as any).targetId = id;
-            const boneNode = bone as unknown as TransformNode;
-            remote!.hitboxes.push({ mesh, bone: boneNode, bodyPart });
+            remote!.hitboxes.push({ mesh, bone, bodyPart });
           };
 
           // Head (red, 4x)
