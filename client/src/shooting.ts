@@ -31,7 +31,7 @@ export class ShootingManager {
     // Create root parented to camera
     this.fpRoot = new TransformNode('fpRoot', this.scene);
     this.fpRoot.parent = this.camera;
-    this.fpRoot.position = new Vector3(0.2, -1.8, 0.4);
+    this.fpRoot.position = new Vector3(0.3, -2.5, 0.3);
     this.fpRoot.scaling.setAll(0.48);
 
     // Parent all root nodes to fpRoot
