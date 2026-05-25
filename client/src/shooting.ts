@@ -31,7 +31,8 @@ export class ShootingManager {
     // Create root attached to camera
     this.fpRoot = new TransformNode('fpRoot', this.scene);
     this.fpRoot.parent = this.camera;
-    this.fpRoot.position = new Vector3(0.3, -0.6, 0.4);
+    this.fpRoot.position = new Vector3(0, -0.8, 0.3);
+    this.fpRoot.rotation = new Vector3(0, Math.PI, 0); // face forward
     this.fpRoot.scaling.setAll(0.48);
 
     // Arm bone names to keep visible
