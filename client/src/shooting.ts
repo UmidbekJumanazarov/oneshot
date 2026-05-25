@@ -24,25 +24,20 @@ export class ShootingManager {
   }
 
   private async loadArms(): Promise<void> {
-    const result = await SceneLoader.ImportMeshAsync(null, '/models/', 'arms.glb', this.scene);
+    const container = await SceneLoader.LoadAssetContainerAsync('/models/', 'arms.glb', this.scene);
+    const instance = container.instantiateModelsToScene();
 
-    // Create root attached to camera (like original weapon box)
     this.armsRoot = new TransformNode('armsRoot', this.scene);
     this.armsRoot.parent = this.camera;
     this.armsRoot.position = new Vector3(0.15, -2.3, 0.4);
-    this.armsRoot.rotation = new Vector3(0, 0, 0);
-    this.armsRoot.scaling.setAll(1.0); // model already in meters
+    this.armsRoot.scaling.setAll(1.0);
 
-    // Parent all root meshes/nodes to armsRoot
-    for (const mesh of result.meshes) {
-      if (!mesh.parent || mesh.parent.name === '__root__') {
-        mesh.parent = this.armsRoot;
-        mesh.isVisible = true;
-      }
+    for (const node of instance.rootNodes) {
+      node.parent = this.armsRoot;
     }
 
     // Start idle animation
-    const idleAg = result.animationGroups.find(ag => ag.name.includes('idle'));
+    const idleAg = instance.animationGroups.find(ag => ag.name.toLowerCase().includes('idle'));
     if (idleAg) idleAg.start(true);
   }
 
