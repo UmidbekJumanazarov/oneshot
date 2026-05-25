@@ -38,10 +38,11 @@ export class ShootingManager {
     // GLB root is meshes[0] (__root__) - parent it directly to camera
     const glbRoot = result.meshes[0];
     if (glbRoot) {
-      glbRoot.parent = this.camera;
-      glbRoot.position = new Vector3(0, 0, 2); // right in front
+      glbRoot.setParent(this.camera);
+      glbRoot.position = new Vector3(0, 0, 2);
       glbRoot.rotation = new Vector3(0, Math.PI, 0);
-      glbRoot.scaling.setAll(1.0); // full size
+      glbRoot.scaling.setAll(1.0);
+      console.log('glbRoot parent:', glbRoot.parent?.name);
     }
 
     // Make all meshes visible
