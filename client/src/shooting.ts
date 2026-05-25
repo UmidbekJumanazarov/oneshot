@@ -53,9 +53,9 @@ export class ShootingManager {
     const charMesh = result.meshes.find(m => m.name.includes('characterMedium'));
     if (charMesh) {
       charMesh.parent = this.camera;
-      charMesh.position = new Vector3(0, 0, 2);
-      charMesh.rotation = new Vector3(0, Math.PI, 0);
-      charMesh.scaling.setAll(1.0);
+      charMesh.position = new Vector3(0.3, -0.5, 0.5);
+      charMesh.rotation = new Vector3(0, 0, 0);
+      charMesh.scaling.setAll(0.48);
     }
 
     // Make all meshes visible
