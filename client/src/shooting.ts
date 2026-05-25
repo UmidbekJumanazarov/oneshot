@@ -49,13 +49,17 @@ export class ShootingManager {
       rootNode.scaling.setAll(1.0);
       console.log('rootNode:', rootNode.name, 'children:', rootNode.getChildTransformNodes(false).length);
     }
-    // Also parent the mesh directly to camera as fallback
-    const charMesh = result.meshes.find(m => m.name.includes('characterMedium'));
-    if (charMesh) {
-      charMesh.parent = this.camera;
-      charMesh.position = new Vector3(0.2, -1.8, 0.4);
-      charMesh.rotation = new Vector3(0, 0, 0);
-      charMesh.scaling.setAll(0.48);
+    // Parent Armature (contains skeleton + mesh) to camera
+    if (rootNode) {
+      rootNode.parent = this.camera;
+      rootNode.position = new Vector3(0.2, -1.8, 0.4);
+      rootNode.rotation = new Vector3(0, 0, 0);
+      rootNode.scaling.setAll(0.48);
+    }
+
+    // Make all meshes visible
+    for (const mesh of result.meshes) {
+      if (mesh.getTotalVertices?.() > 0) mesh.isVisible = true;
     }
 
     // Make all meshes visible
