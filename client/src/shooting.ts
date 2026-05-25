@@ -42,9 +42,8 @@ export class ShootingManager {
       if (!mesh.parent) {
         mesh.parent = this.fpRoot;
       }
-      // Show all meshes for now, log names
-      console.log('FP mesh:', mesh.name, 'vertices:', mesh.getTotalVertices?.() ?? 0);
-      mesh.isVisible = true;
+      // Show character and weapon meshes
+      mesh.isVisible = mesh.getTotalVertices?.() > 0;
     }
 
     // Map animations
