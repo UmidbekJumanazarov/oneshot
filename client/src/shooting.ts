@@ -35,14 +35,15 @@ export class ShootingManager {
     this.fpRoot.scaling.setAll(0.48);
 
     for (const mesh of result.meshes) {
-      if (!mesh.parent) {
+      // Only parent the GLB root node
+      if (mesh.name === '__root__') {
         mesh.parent = this.fpRoot;
       }
-      const v = mesh.getTotalVertices?.() ?? 0;
-      mesh.isVisible = v > 0;
-      console.log('arms mesh:', mesh.name, 'v:', v, 'visible:', mesh.isVisible, 'pos:', mesh.getAbsolutePosition());
+      if (mesh.getTotalVertices?.() > 0) {
+        mesh.isVisible = true;
+      }
     }
-    console.log('fpRoot pos:', this.fpRoot?.getAbsolutePosition());
+    console.log('fpRoot abs pos:', this.fpRoot?.getAbsolutePosition());
 
     // Map animations
     for (const ag of result.animationGroups) {
