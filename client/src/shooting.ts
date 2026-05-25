@@ -47,7 +47,11 @@ export class ShootingManager {
 
     // Make all meshes visible
     for (const mesh of result.meshes) {
-      if (mesh.getTotalVertices?.() > 0) mesh.isVisible = true;
+      if (mesh.getTotalVertices?.() > 0) {
+        mesh.isVisible = true;
+        const p = mesh.getAbsolutePosition();
+        console.log(`mesh ${mesh.name}: visible=${mesh.isVisible} pos=(${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)})`);
+      }
     }
 
     // Map animations
