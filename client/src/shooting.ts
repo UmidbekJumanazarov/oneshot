@@ -36,13 +36,17 @@ export class ShootingManager {
     console.log('fpRoot parent:', this.fpRoot.parent?.name, 'camera:', this.camera.name);
 
     // GLB root is meshes[0] (__root__) - parent it directly to camera
-    const glbRoot = result.meshes[0];
-    if (glbRoot) {
-      glbRoot.setParent(this.camera);
-      glbRoot.position = new Vector3(0, 0, 2);
-      glbRoot.rotation = new Vector3(0, Math.PI, 0);
-      glbRoot.scaling.setAll(1.0);
-      console.log('glbRoot parent:', glbRoot.parent?.name);
+    // Find the actual root transform node (not __root__ mesh)
+    // In GLB, the hierarchy is: __root__(mesh) -> actual_root(TransformNode) -> bones/meshes
+    const rootTransform = result.transformNodes.find(n => !n.parent) || result.transformNodes[0];
+    if (rootTransform) {
+      rootTransform.parent = this.camera;
+      rootTransform.position = new Vector3(0, 0, 2);
+      rootTransform.rotation = new Vector3(0, Math.PI, 0);
+      rootTransform.scaling.setAll(1.0);
+      console.log('rootTransform:', rootTransform.name, 'parent:', rootTransform.parent?.name);
+    } else {
+      console.warn('No root transform found, nodes:', result.transformNodes.map(n => n.name));
     }
 
     // Make all meshes visible
