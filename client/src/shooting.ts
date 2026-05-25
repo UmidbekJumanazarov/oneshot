@@ -29,9 +29,9 @@ export class ShootingManager {
     // Create root attached to camera (like original weapon box)
     this.armsRoot = new TransformNode('armsRoot', this.scene);
     this.armsRoot.parent = this.camera;
-    this.armsRoot.position = new Vector3(0.15, -0.25, 0.5);
+    this.armsRoot.position = new Vector3(0.15, -0.35, 0.5);
     this.armsRoot.rotation = new Vector3(0, 0, 0);
-    this.armsRoot.scaling.setAll(0.012); // model is in cm, convert to meters
+    this.armsRoot.scaling.setAll(0.007); // model is in cm, convert to meters
 
     // Parent all root meshes/nodes to armsRoot
     for (const mesh of result.meshes) {
