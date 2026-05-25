@@ -1,4 +1,5 @@
-import { Scene, UniversalCamera, MeshBuilder, StandardMaterial, Color3, Vector3, Mesh, PointLight, Ray } from '@babylonjs/core';
+import { Scene, UniversalCamera, MeshBuilder, StandardMaterial, Color3, Vector3, Mesh, PointLight, Ray, SceneLoader, TransformNode, AnimationGroup } from '@babylonjs/core';
+import '@babylonjs/loaders/glTF';
 import { NetworkClient } from './network.js';
 import { PacketType, ShootPacket, WEAPONS } from 'shared';
 import { playShoot } from './audio.js';
@@ -6,17 +7,12 @@ import { PlayerRenderer } from './players.js';
 
 export class ShootingManager {
   private canShoot = true;
-  private weaponMesh: Mesh;
   private muzzleLight: PointLight;
+  private fpRoot: TransformNode | null = null;
+  private shootAnim: AnimationGroup | null = null;
+  private idleAnim: AnimationGroup | null = null;
 
   constructor(private scene: Scene, private camera: UniversalCamera, private network: NetworkClient, private playerRenderer: PlayerRenderer) {
-    this.weaponMesh = MeshBuilder.CreateBox('weapon', { width: 0.08, height: 0.08, depth: 0.5 }, scene);
-    const mat = new StandardMaterial('weaponMat', scene);
-    mat.diffuseColor = new Color3(0.2, 0.2, 0.2);
-    this.weaponMesh.material = mat;
-    this.weaponMesh.parent = camera;
-    this.weaponMesh.position = new Vector3(0.3, -0.2, 0.6);
-
     this.muzzleLight = new PointLight('muzzle', new Vector3(0.3, -0.1, 1.0), scene);
     this.muzzleLight.parent = camera;
     this.muzzleLight.intensity = 0;
@@ -25,6 +21,45 @@ export class ShootingManager {
     window.addEventListener('mousedown', (e) => {
       if (e.button === 0 && document.pointerLockElement) this.shoot();
     });
+
+    this.loadFPArms();
+  }
+
+  private async loadFPArms(): Promise<void> {
+    const result = await SceneLoader.ImportMeshAsync(null, '/models/', 'player.glb', this.scene);
+
+    // Create root attached to camera
+    this.fpRoot = new TransformNode('fpRoot', this.scene);
+    this.fpRoot.parent = this.camera;
+    this.fpRoot.position = new Vector3(0.3, -0.6, 0.4);
+    this.fpRoot.scaling.setAll(0.48);
+
+    // Arm bone names to keep visible
+    const visibleBones = ['RightArm', 'RightForeArm', 'RightHand', 'LeftArm', 'LeftForeArm', 'LeftHand', 'GSS', 'magazine', 'scope', 'blaster', 'weapon', 'gun', 'rifle'];
+
+    for (const mesh of result.meshes) {
+      if (!mesh.parent) {
+        mesh.parent = this.fpRoot;
+      }
+      // Hide everything except arms and weapon
+      const name = mesh.name.toLowerCase();
+      const keep = visibleBones.some(b => name.includes(b.toLowerCase()));
+      mesh.isVisible = keep;
+    }
+
+    // Map animations
+    for (const ag of result.animationGroups) {
+      ag.stop();
+      const n = ag.name.toLowerCase();
+      if (n.includes('holding-both-shoot') || n.includes('shoot') || n.includes('fire')) {
+        this.shootAnim = ag;
+      } else if (n.includes('holding-both') || n.includes('idle')) {
+        this.idleAnim = ag;
+      }
+    }
+
+    // Start idle
+    if (this.idleAnim) this.idleAnim.start(true);
   }
 
   private shoot(): void {
@@ -34,20 +69,31 @@ export class ShootingManager {
     const fireInterval = 1000 / WEAPONS.rifle.fireRate;
     setTimeout(() => { this.canShoot = true; }, fireInterval);
 
+    // Muzzle flash
     this.muzzleLight.intensity = 2;
     setTimeout(() => { this.muzzleLight.intensity = 0; }, 50);
     playShoot();
 
-    this.weaponMesh.position.z -= 0.05;
-    setTimeout(() => { this.weaponMesh.position.z += 0.05; }, 60);
+    // Shoot animation
+    if (this.shootAnim && this.idleAnim) {
+      this.idleAnim.stop();
+      this.shootAnim.start(false);
+      this.shootAnim.onAnimationEndObservable.addOnce(() => {
+        this.idleAnim?.start(true);
+      });
+    } else if (this.fpRoot) {
+      // Fallback recoil
+      this.fpRoot.position.z -= 0.05;
+      setTimeout(() => { if (this.fpRoot) this.fpRoot.position.z += 0.05; }, 60);
+    }
 
+    // Camera recoil
     this.camera.rotation.x -= 0.008 + Math.random() * 0.005;
     this.camera.rotation.y += (Math.random() - 0.5) * 0.003;
 
+    // Raycast
     const dir = this.camera.getForwardRay().direction;
     const origin = this.camera.position;
-
-    // Client-side raycast against hitbox meshes (filter by isHitbox flag)
     const ray = new Ray(origin, dir, WEAPONS.rifle.range);
     const pickInfo = this.scene.pickWithRay(ray, (mesh) => (mesh as any).isHitbox === true);
 
