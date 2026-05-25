@@ -257,12 +257,12 @@ export class PlayerRenderer {
             const bone = findBoneByKw(boneKw);
             const childBone = findBoneByKw(childKw);
             if (!bone) return;
-            // Compute height from bone to child
-            let height = 0.3;
+            // Height = world distance between bones (after scaling)
+            let height = 0.15;
             if (childBone) {
-              const a = bone.getAbsolutePosition(mainMesh);
-              const b = childBone.getAbsolutePosition(mainMesh);
-              height = Vector3.Distance(a, b);
+              const a = bone.getAbsolutePosition();
+              const b = childBone.getAbsolutePosition();
+              height = Math.max(0.05, Vector3.Distance(a, b));
             }
             const mesh = MeshBuilder.CreateCapsule(`hb_${id}_${boneKw}`, { height, radius }, this.scene);
             mesh.material = makeMat(color);
@@ -270,13 +270,13 @@ export class PlayerRenderer {
             (mesh as any).isHitbox = true;
             (mesh as any).bodyPart = bodyPart;
             (mesh as any).targetId = id;
-            // Attach to bone with offset to center capsule between bone and child
-            mesh.attachToBone(bone, mainMesh);
-            mesh.position = new Vector3(0, height / 2, 0);
-            remote!.hitboxes.push({ mesh, bone: null, bodyPart });
+            // Store bone as TransformNode for per-frame update
+            const boneNode = bone as unknown as TransformNode;
+            const childNode = childBone as unknown as TransformNode | null;
+            remote!.hitboxes.push({ mesh, bone: boneNode, bodyPart, childBone: childNode });
           };
 
-          const addSphere = (boneKw: string, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3, offsetY = 0) => {
+          const addSphere = (boneKw: string, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3) => {
             const bone = findBoneByKw(boneKw);
             if (!bone) return;
             const mesh = MeshBuilder.CreateSphere(`hb_${id}_${boneKw}`, { diameter: radius * 2 }, this.scene);
@@ -285,13 +285,12 @@ export class PlayerRenderer {
             (mesh as any).isHitbox = true;
             (mesh as any).bodyPart = bodyPart;
             (mesh as any).targetId = id;
-            mesh.attachToBone(bone, mainMesh);
-            mesh.position = new Vector3(0, offsetY, 0);
-            remote!.hitboxes.push({ mesh, bone: null, bodyPart });
+            const boneNode = bone as unknown as TransformNode;
+            remote!.hitboxes.push({ mesh, bone: boneNode, bodyPart });
           };
 
           // Head (red, 4x)
-          addSphere('Head', 0.13, 'head', new Color3(1, 0, 0), 0.13);
+          addSphere('Head', 0.13, 'head', new Color3(1, 0, 0));
 
           // Torso (yellow, 1x)
           addCapsule('Spine2', 'Neck', 0.22, 'torso', new Color3(1, 1, 0));
@@ -350,7 +349,28 @@ export class PlayerRenderer {
       }
       remote.root.rotation.y = remote.targetRotY;
 
-      // Hitboxes auto-update via attachToBone
+      // Update hitbox positions from bone world positions
+      for (const hb of remote.hitboxes) {
+        if (!hb.bone) continue;
+        const a = hb.bone.getAbsolutePosition();
+        if (hb.childBone) {
+          const b = hb.childBone.getAbsolutePosition();
+          // Center between bone and child
+          hb.mesh.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+          // Orient along bone axis
+          const dir = b.subtract(a).normalize();
+          const yAxis = Vector3.Up();
+          const angle = Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(yAxis, dir))));
+          if (angle > 0.01) {
+            const rotAxis = Vector3.Cross(yAxis, dir).normalize();
+            hb.mesh.rotationQuaternion = Quaternion.RotationAxis(rotAxis, angle);
+          } else {
+            hb.mesh.rotationQuaternion = Quaternion.Identity();
+          }
+        } else {
+          hb.mesh.position.copyFrom(a);
+        }
+      }
 
       // Name above head
       const headY = remote.root.position.y + PLAYER_HEIGHT + 0.2;
