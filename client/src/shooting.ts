@@ -39,9 +39,9 @@ export class ShootingManager {
     const glbRoot = result.meshes[0];
     if (glbRoot) {
       glbRoot.parent = this.camera;
-      glbRoot.position = new Vector3(0, -0.5, 0.3);
+      glbRoot.position = new Vector3(0, 0, 2); // right in front
       glbRoot.rotation = new Vector3(0, Math.PI, 0);
-      glbRoot.scaling.setAll(0.48);
+      glbRoot.scaling.setAll(1.0); // full size
     }
 
     // Make all meshes visible
