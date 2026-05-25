@@ -167,6 +167,7 @@ export class PlayerRenderer {
     const runLeft = findAnim('run_left');
     const runRight = findAnim('run_right');
     const dieAnim = findAnim('death', 'die');
+    const jumpAnim = findAnim('Jump', 'jump');
 
     if (idleAnim) {
       anims.set('idle', idleAnim);
@@ -185,6 +186,7 @@ export class PlayerRenderer {
     if (runBackward) anims.set('run_backward', runBackward);
     if (runLeft) anims.set('run_left', runLeft);
     if (runRight) anims.set('run_right', runRight);
+    if (jumpAnim) anims.set('Jump', jumpAnim);
     // Find bones for hitbox attachment
     const allDescendants = root.getDescendants(false);
     const findBone = (kw: string) => {

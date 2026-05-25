@@ -60,13 +60,12 @@ function broadcast(data: object): void {
 function getAnim(p: Player): string {
   if (p.hp <= 0) return 'die';
   if (Date.now() - p.lastShootTime < 300) return 'holding-both-shoot';
-  if (!p.grounded) return 'holding-both';
+  if (!p.grounded) return 'Jump';
   const { input } = p;
   const moving = input.forward || input.backward || input.left || input.right;
   if (input.crouch && moving) return 'crouch-walk';
   if (input.crouch) return 'crouch';
   if (!moving) return 'holding-both';
-  // Directional run
   if (input.forward) return 'run_forward';
   if (input.backward) return 'run_backward';
   if (input.left) return 'run_left';
