@@ -1,4 +1,4 @@
-import { Scene, UniversalCamera, MeshBuilder, StandardMaterial, Color3, Vector3, Mesh, PointLight, Ray, SceneLoader, TransformNode, AnimationGroup } from '@babylonjs/core';
+import { Scene, UniversalCamera, Vector3, PointLight, Color3, Ray, SceneLoader, TransformNode, AnimationGroup } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { NetworkClient } from './network.js';
 import { PacketType, ShootPacket, WEAPONS } from 'shared';
@@ -9,7 +9,6 @@ export class ShootingManager {
   private canShoot = true;
   private muzzleLight: PointLight;
   private fpRoot: TransformNode | null = null;
-  private shootAnim: AnimationGroup | null = null;
   private idleAnim: AnimationGroup | null = null;
 
   constructor(private scene: Scene, private camera: UniversalCamera, private network: NetworkClient, private playerRenderer: PlayerRenderer) {
@@ -26,96 +25,45 @@ export class ShootingManager {
   }
 
   private async loadFPArms(): Promise<void> {
-    const result = await SceneLoader.ImportMeshAsync(null, '/models/', 'arms.glb', this.scene);
+    const container = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', this.scene);
+    const instance = container.instantiateModelsToScene();
 
+    // Create root parented to camera
     this.fpRoot = new TransformNode('fpRoot', this.scene);
     this.fpRoot.parent = this.camera;
-    this.fpRoot.position = new Vector3(0, -0.5, 0.3);
-    this.fpRoot.rotation = new Vector3(0, Math.PI, 0);
+    this.fpRoot.position = new Vector3(0.2, -1.8, 0.4);
     this.fpRoot.scaling.setAll(0.48);
-    console.log('fpRoot parent:', this.fpRoot.parent?.name, 'camera:', this.camera.name);
 
-    // GLB root is meshes[0] (__root__) - parent it directly to camera
-    // Find Armature or Root - the top-level node that contains everything
-    const armature = result.transformNodes.find(n => 
-      n.name === 'Armature' || n.name === 'Root' || n.name === 'root' || 
-      n.name.includes('Armature') || (!n.parent && n.getChildTransformNodes(false).length > 0)
-    );
-    const rootNode = armature || result.transformNodes[0];
-    if (rootNode) {
-      rootNode.parent = this.camera;
-      rootNode.position = new Vector3(0, 0, 2);
-      rootNode.rotation = new Vector3(0, Math.PI, 0);
-      rootNode.scaling.setAll(1.0);
-      console.log('rootNode:', rootNode.name, 'children:', rootNode.getChildTransformNodes(false).length);
-    }
-    // Parent Armature (contains skeleton + mesh) to camera
-    if (rootNode) {
-      rootNode.parent = this.camera;
-      rootNode.position = new Vector3(0.2, -1.8, 0.4);
-      rootNode.rotation = new Vector3(0, 0, 0);
-      rootNode.scaling.setAll(0.48);
+    // Parent all root nodes to fpRoot
+    for (const node of instance.rootNodes) {
+      node.parent = this.fpRoot;
     }
 
-    // Make all meshes visible
-    for (const mesh of result.meshes) {
-      if (mesh.getTotalVertices?.() > 0) mesh.isVisible = true;
-    }
-
-    // Make all meshes visible
-    for (const mesh of result.meshes) {
-      if (mesh.getTotalVertices?.() > 0) {
-        mesh.isVisible = true;
-        const p = mesh.getAbsolutePosition();
-        console.log(`mesh ${mesh.name}: visible=${mesh.isVisible} pos=(${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)})`);
-      }
-    }
-
-    // Map animations
-    for (const ag of result.animationGroups) {
+    // Show all meshes
+    for (const ag of instance.animationGroups) {
       ag.stop();
-      const n = ag.name.toLowerCase();
-      if (n.includes('holding-both-shoot') || n.includes('shoot') || n.includes('fire')) {
-        this.shootAnim = ag;
-      } else if (n.includes('holding-both') || n.includes('idle')) {
-        this.idleAnim = ag;
-      }
+      if (ag.name.toLowerCase().includes('idle')) this.idleAnim = ag;
     }
-
-    // Start idle
     if (this.idleAnim) this.idleAnim.start(true);
   }
 
   private shoot(): void {
     if (!this.canShoot) return;
     this.canShoot = false;
+    setTimeout(() => { this.canShoot = true; }, 1000 / WEAPONS.rifle.fireRate);
 
-    const fireInterval = 1000 / WEAPONS.rifle.fireRate;
-    setTimeout(() => { this.canShoot = true; }, fireInterval);
-
-    // Muzzle flash
     this.muzzleLight.intensity = 2;
     setTimeout(() => { this.muzzleLight.intensity = 0; }, 50);
     playShoot();
 
-    // Shoot animation
-    if (this.shootAnim && this.idleAnim) {
-      this.idleAnim.stop();
-      this.shootAnim.start(false);
-      this.shootAnim.onAnimationEndObservable.addOnce(() => {
-        this.idleAnim?.start(true);
-      });
-    } else if (this.fpRoot) {
-      // Fallback recoil
-      this.fpRoot.position.z -= 0.05;
-      setTimeout(() => { if (this.fpRoot) this.fpRoot.position.z += 0.05; }, 60);
+    if (this.fpRoot) {
+      this.fpRoot.position.z -= 0.03;
+      setTimeout(() => { if (this.fpRoot) this.fpRoot.position.z += 0.03; }, 60);
     }
 
-    // Camera recoil
     this.camera.rotation.x -= 0.008 + Math.random() * 0.005;
     this.camera.rotation.y += (Math.random() - 0.5) * 0.003;
 
-    // Raycast
     const dir = this.camera.getForwardRay().direction;
     const origin = this.camera.position;
     const ray = new Ray(origin, dir, WEAPONS.rifle.range);
@@ -124,9 +72,7 @@ export class ShootingManager {
     let claimedHit: { targetId: string; bodyPart: 'head' | 'torso' | 'legs' } | null = null;
     if (pickInfo?.hit && pickInfo.pickedMesh) {
       const m = pickInfo.pickedMesh as any;
-      if (m.targetId && m.bodyPart) {
-        claimedHit = { targetId: m.targetId, bodyPart: m.bodyPart };
-      }
+      if (m.targetId && m.bodyPart) claimedHit = { targetId: m.targetId, bodyPart: m.bodyPart };
     }
 
     const packet: ShootPacket = {
