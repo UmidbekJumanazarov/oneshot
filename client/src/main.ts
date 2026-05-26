@@ -351,7 +351,6 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void, onCrosshai
   overlay.style.cssText = `position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:50;background:rgba(0,0,0,0.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-family:'JetBrains Mono',monospace;`;
 
   const sensPercent = Math.round((cameraSettings.sensitivity / 0.002) * 100);
-  const fovDeg = Math.round(cameraSettings.fov * 180 / Math.PI);
 
   overlay.innerHTML = `
     <div style="display:flex;flex-direction:column;gap:14px;align-items:stretch;background:rgba(19,19,24,0.92);border:1px solid rgba(255,255,255,0.08);padding:36px 44px;min-width:380px;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
@@ -369,14 +368,6 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void, onCrosshai
             <span id="sens-value" style="color:#c3f400;font-weight:700;">${sensPercent}%</span>
           </div>
           <input id="sens-slider" type="range" min="20" max="300" value="${sensPercent}" style="width:100%;accent-color:#c3f400;cursor:pointer;" />
-        </div>
-
-        <div style="margin-bottom:8px;">
-          <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
-            <span>FIELD OF VIEW</span>
-            <span id="fov-value" style="color:#c3f400;font-weight:700;">${fovDeg}°</span>
-          </div>
-          <input id="fov-slider" type="range" min="60" max="120" value="${fovDeg}" style="width:100%;accent-color:#c3f400;cursor:pointer;" />
         </div>
 
         <div style="margin-bottom:8px;">
@@ -408,15 +399,6 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void, onCrosshai
     cameraSettings.sensitivity = (pct / 100) * 0.002;
     localStorage.setItem('cam_sens', String(cameraSettings.sensitivity));
     sensValue.textContent = `${pct}%`;
-  });
-
-  const fovSlider = overlay.querySelector('#fov-slider') as HTMLInputElement;
-  const fovValue = overlay.querySelector('#fov-value') as HTMLElement;
-  fovSlider.addEventListener('input', () => {
-    const deg = parseInt(fovSlider.value);
-    cameraSettings.fov = deg * Math.PI / 180;
-    localStorage.setItem('cam_fov', String(cameraSettings.fov));
-    fovValue.textContent = `${deg}°`;
   });
 
   // Crosshair style picker
