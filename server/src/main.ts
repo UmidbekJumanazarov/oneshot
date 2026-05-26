@@ -50,8 +50,10 @@ function assignTeam(): number {
   return blue <= red ? 0 : 1;
 }
 
-function randomSpawn(): Vec3 {
-  const sp = mapData.spawnPoints[Math.floor(Math.random() * mapData.spawnPoints.length)];
+function randomSpawn(team: number = 0): Vec3 {
+  const teamKey = team === 0 ? 'blue' : 'red';
+  const spawns = mapData.spawnPoints[teamKey] || mapData.spawnPoints.blue || [[0, 1, 0]];
+  const sp = spawns[Math.floor(Math.random() * spawns.length)];
   return { x: sp[0], y: sp[1], z: sp[2] };
 }
 
@@ -184,7 +186,7 @@ function applyDamage(shooter: Player, target: Player, multiplier: number): void 
     setTimeout(() => {
       if (!players.has(target.id)) return;
       target.hp = MAX_HP;
-      target.position = randomSpawn();
+      target.position = randomSpawn(target.team);
       const spawnPacket: PlayerSpawnedPacket = {
         type: PacketType.PlayerSpawned,
         player: { id: target.id, position: target.position, rotationY: target.rotationY, hp: target.hp, team: target.team, anim: 'idle' },
@@ -323,7 +325,7 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
       setTimeout(() => {
         if (!players.has(closestHit!.id)) return;
         closestHit!.hp = MAX_HP;
-        closestHit!.position = randomSpawn();
+        closestHit!.position = randomSpawn(closestHit!.team);
         closestHit!.spawnProtectedUntil = Date.now() + 2000;
         const spawnPacket: PlayerSpawnedPacket = {
           type: PacketType.PlayerSpawned,
@@ -343,9 +345,10 @@ app.ws<PlayerData>('/*', {
     const id = String(nextId++);
     ws.getUserData().id = id;
 
-    const spawn = randomSpawn();
+    const team = assignTeam();
+    const spawn = randomSpawn(team);
     const player: Player = {
-      id, ws, position: spawn, rotationY: 0, hp: MAX_HP, team: assignTeam(),
+      id, ws, position: spawn, rotationY: 0, hp: MAX_HP, team,
       velocityY: 0, grounded: true, lastSeq: 0, lastPingTime: 50,
       lastShootTime: 0, packetCount: 0, packetResetTime: Date.now(),
       spawnProtectedUntil: Date.now() + 2000,
