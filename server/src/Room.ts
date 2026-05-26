@@ -401,15 +401,29 @@ export class Room {
     if (Date.now() - p.lastShootTime < 300) return 'holding-both-shoot';
     if (!p.grounded) return 'Jump';
     const { input } = p;
-    const moving = input.forward || input.backward || input.left || input.right;
+    // Use actual horizontal velocity instead of raw input - reflects sliding/momentum.
+    const vx = (p as any).velocityX ?? 0;
+    const vz = (p as any).velocityZ ?? 0;
+    const speedSq = vx * vx + vz * vz;
+    const moving = speedSq > 0.5; // > ~0.7 m/s
+
     if (input.crouch && moving) return 'crouch-walk';
     if (input.crouch) return 'crouch';
     if (!moving) return 'holding-both';
-    if (input.forward) return 'run_forward';
-    if (input.backward) return 'run_backward';
-    if (input.left) return 'run_left';
-    if (input.right) return 'run_right';
-    return 'run_forward';
+
+    // Pick directional anim based on velocity direction relative to facing.
+    const sin = Math.sin(p.rotationY);
+    const cos = Math.cos(p.rotationY);
+    // Local forward = velocity dot (facing forward) / speed
+    const speed = Math.sqrt(speedSq);
+    const localFwd = (vx * sin + vz * cos) / speed;     // +1 forward, -1 back
+    const localRight = (vx * cos - vz * sin) / speed;   // +1 right, -1 left
+
+    if (Math.abs(localFwd) >= Math.abs(localRight)) {
+      return localFwd >= 0 ? 'run_forward' : 'run_backward';
+    } else {
+      return localRight >= 0 ? 'run_right' : 'run_left';
+    }
   }
 
   private getTeamScores(): { blue: number; red: number } {
