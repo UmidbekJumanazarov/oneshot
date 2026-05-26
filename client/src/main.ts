@@ -148,6 +148,15 @@ async function startGameAfterJoin() {
   const loading = document.getElementById('loading')!;
   loading.style.display = 'flex';
 
+  // Wait for server to send PlayerJoined with mapName (max 2s)
+  const waitForMap = async () => {
+    const start = Date.now();
+    while (network.myId === '' && Date.now() - start < 2000) {
+      await new Promise(r => setTimeout(r, 50));
+    }
+  };
+  await waitForMap();
+
   const engine = new Engine(canvas, true);
   const scene = new Scene(engine);
 
@@ -156,6 +165,7 @@ async function startGameAfterJoin() {
   sun.intensity = 0.8;
 
   const camera = createFPSCamera(scene, canvas);
+  console.log('Loading map:', network.currentMap);
   await loadMap(scene, network.currentMap || 'test_map');
 
   loading.textContent = 'Loading models...';
