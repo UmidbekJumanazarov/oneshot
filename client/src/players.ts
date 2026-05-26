@@ -361,35 +361,38 @@ export class PlayerRenderer {
         });
       } else {
         const groundY = Math.max(0, state.position.y - PLAYER_HEIGHT);
-        // Dead bodies lay on ground - skip the standing-pose feetLift
         const isDead = state.hp <= 0;
-        remote.targetPos.set(
-          state.position.x,
-          isDead ? groundY : groundY + remote.feetLift,
-          state.position.z
-        );
+        remote.targetPos.set(state.position.x, groundY + (isDead ? 0 : remote.feetLift), state.position.z);
         remote.targetRotY = state.rotationY;
 
         // Detect death and respawn
         if (remote.hp > 0 && state.hp <= 0) {
           remote.deathTime = performance.now();
-          // Snap immediately so corpse drops the lift offset without smooth lerp
+          // Lay model flat: rotate 90° around X axis and lower to ground
+          remote.root.rotation.x = Math.PI / 2;
           remote.root.position.y = groundY;
+          // Stop any active animation
+          for (const ag of remote.anims.values()) ag.pause();
         } else if (remote.hp <= 0 && state.hp > 0) {
-          // Respawned - restore visibility and lift
+          // Respawned - undo flat layout, restore visuals
           remote.deathTime = 0;
+          remote.root.rotation.x = 0;
+          remote.root.position.y = groundY + remote.feetLift;
           for (const m of remote.bodyMeshes) m.visibility = 1;
           remote.namePlane.visibility = 1;
           remote.hpBarBg.visibility = 1;
           remote.hpBarFill.visibility = 1;
-          remote.root.position.y = groundY + remote.feetLift;
+          // Resume idle
+          this.playAnim(remote, 'idle');
         }
         remote.hp = state.hp;
 
-        // Switch animation if changed
-        const targetAnim = state.anim || 'idle';
-        if (remote.currentAnim !== targetAnim) {
-          this.playAnim(remote, targetAnim);
+        // Switch animation only if alive
+        if (!isDead) {
+          const targetAnim = state.anim || 'idle';
+          if (remote.currentAnim !== targetAnim) {
+            this.playAnim(remote, targetAnim);
+          }
         }
       }
     }
