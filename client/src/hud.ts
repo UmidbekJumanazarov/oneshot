@@ -207,7 +207,7 @@ export class HUD {
 
   private buildScoreboard(): void {
     this.scoreboard = document.createElement('div');
-    this.scoreboard.style.cssText = `position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:${GLASS};backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:white;font-family:${MONO};padding:24px 32px;border:1px solid ${BORDER};border-radius:8px;display:none;z-index:30;min-width:560px;box-shadow:0 20px 60px rgba(0,0,0,0.5);`;
+    this.scoreboard.style.cssText = `position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:${GLASS};backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:white;font-family:${MONO};padding:28px 32px;border:1px solid ${BORDER};border-radius:4px;display:none;z-index:30;min-width:720px;max-width:90vw;box-shadow:0 20px 60px rgba(0,0,0,0.7);`;
     document.body.appendChild(this.scoreboard);
   }
 
@@ -358,39 +358,73 @@ export class HUD {
 
     if (!this.scoreboardVisible) return;
 
-    const sortedPlayers = [...players].sort((a, b) => (b.kills || 0) - (a.kills || 0));
-    const rows = sortedPlayers.map(p => {
-      const color = p.team === 0 ? B : O;
-      const isMe = p.id === myId ? '★ ' : '';
-      const name = p.username || `Player ${p.id}`;
-      return `<tr style="border-bottom:1px solid ${BORDER};">
-        <td style="padding:6px 0;color:${color};">${isMe}${name}</td>
-        <td style="text-align:center;padding:6px 0;color:#fff;font-weight:700;">${p.kills || 0}</td>
-        <td style="text-align:center;padding:6px 0;color:#aaa;">${p.deaths || 0}</td>
-        <td style="text-align:center;padding:6px 0;color:#aaa;">${p.ping || 0}</td>
-      </tr>`;
-    }).join('');
+    const bluePlayers = players.filter(p => p.team === 0).sort((a, b) => (b.kills || 0) - (a.kills || 0));
+    const redPlayers = players.filter(p => p.team === 1).sort((a, b) => (b.kills || 0) - (a.kills || 0));
+
+    const renderTeam = (teamPlayers: any[], teamColor: string, teamName: string, score: number) => {
+      const rows = teamPlayers.length === 0
+        ? `<tr><td colspan="4" style="text-align:center;padding:20px;color:#555;font-size:11px;">— NO OPERATIVES —</td></tr>`
+        : teamPlayers.map((p, i) => {
+            const isMe = p.id === myId;
+            const name = p.username || `Player ${p.id}`;
+            const kd = (p.deaths || 0) > 0 ? ((p.kills || 0) / p.deaths).toFixed(2) : (p.kills || 0).toFixed(2);
+            return `<tr style="${isMe ? `background:rgba(195,244,0,0.06);` : ''}border-bottom:1px solid rgba(255,255,255,0.04);">
+              <td style="padding:8px 10px;color:${teamColor};font-family:'Anton','Impact',sans-serif;font-size:14px;letter-spacing:0.05em;">
+                ${isMe ? '★ ' : ''}${name}
+              </td>
+              <td style="text-align:center;padding:8px 6px;color:#fff;font-weight:700;">${p.kills || 0}</td>
+              <td style="text-align:center;padding:8px 6px;color:#aaa;">${p.deaths || 0}</td>
+              <td style="text-align:center;padding:8px 6px;color:${G};font-size:11px;">${kd}</td>
+            </tr>`;
+          }).join('');
+      return `
+        <div style="flex:1;min-width:280px;background:rgba(31,31,37,0.6);border:1px solid ${BORDER};border-top:3px solid ${teamColor};">
+          <div style="padding:14px 18px;display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,0.3);">
+            <div>
+              <div style="font-size:9px;color:${teamColor};letter-spacing:0.3em;opacity:0.7;">TEAM</div>
+              <div style="font-family:'Anton','Impact',sans-serif;font-size:24px;letter-spacing:0.1em;color:${teamColor};line-height:1;">${teamName}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:9px;color:${teamColor};letter-spacing:0.3em;opacity:0.7;">SCORE</div>
+              <div style="font-family:'Anton','Impact',sans-serif;font-size:32px;color:${teamColor};line-height:1;">${score}</div>
+            </div>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-family:${MONO};font-size:12px;">
+            <thead>
+              <tr style="border-bottom:1px solid ${teamColor};">
+                <th style="text-align:left;padding:8px 10px;font-size:9px;color:${G};letter-spacing:0.15em;font-weight:700;">OPERATIVE</th>
+                <th style="text-align:center;padding:8px 6px;font-size:9px;color:${G};letter-spacing:0.15em;font-weight:700;">K</th>
+                <th style="text-align:center;padding:8px 6px;font-size:9px;color:${G};letter-spacing:0.15em;font-weight:700;">D</th>
+                <th style="text-align:center;padding:8px 6px;font-size:9px;color:${G};letter-spacing:0.15em;font-weight:700;">K/D</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>`;
+    };
 
     this.scoreboard.innerHTML = `
-      <div style="text-align:center;margin-bottom:16px;">
-        <div style="font-size:10px;color:${G};letter-spacing:0.3em;">SCOREBOARD</div>
-        <div style="display:flex;justify-content:center;gap:24px;margin-top:12px;">
-          <div><span style="color:${B};font-size:12px;letter-spacing:0.1em;">BLUE</span> <span style="font-family:'Anton','Impact',sans-serif;font-size:24px;color:${B};">${blueScore}</span></div>
-          <div style="color:rgba(255,255,255,0.2);">—</div>
-          <div><span style="color:${O};font-size:12px;letter-spacing:0.1em;">RED</span> <span style="font-family:'Anton','Impact',sans-serif;font-size:24px;color:${O};">${redScore}</span></div>
+      <div style="text-align:center;margin-bottom:20px;">
+        <div style="font-size:10px;color:${G};letter-spacing:0.4em;opacity:0.8;">⚔️ TACTICAL OVERVIEW ⚔️</div>
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:32px;letter-spacing:0.15em;color:#fff;margin-top:4px;">SCOREBOARD</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:24px;margin-top:14px;padding:10px 24px;background:rgba(0,0,0,0.3);border:1px solid ${BORDER};border-radius:2px;">
+          <div style="text-align:right;">
+            <span style="color:${B};font-size:10px;letter-spacing:0.2em;">BLUE</span>
+            <span style="font-family:'Anton','Impact',sans-serif;font-size:32px;color:${B};margin-left:8px;">${blueScore}</span>
+          </div>
+          <div style="font-size:14px;color:rgba(255,255,255,0.3);">VS</div>
+          <div style="text-align:left;">
+            <span style="font-family:'Anton','Impact',sans-serif;font-size:32px;color:${O};">${redScore}</span>
+            <span style="color:${O};font-size:10px;letter-spacing:0.2em;margin-left:8px;">RED</span>
+          </div>
         </div>
+        <div style="font-size:9px;color:#666;letter-spacing:0.2em;margin-top:8px;">FIRST TO 30 KILLS WINS</div>
       </div>
-      <table style="width:100%;border-collapse:collapse;font-size:13px;">
-        <thead>
-          <tr style="border-bottom:1px solid ${G};">
-            <th style="text-align:left;padding:6px 0;font-size:10px;color:${G};letter-spacing:0.15em;">PLAYER</th>
-            <th style="text-align:center;padding:6px 0;font-size:10px;color:${G};letter-spacing:0.15em;">KILLS</th>
-            <th style="text-align:center;padding:6px 0;font-size:10px;color:${G};letter-spacing:0.15em;">DEATHS</th>
-            <th style="text-align:center;padding:6px 0;font-size:10px;color:${G};letter-spacing:0.15em;">PING</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
+      <div style="display:flex;gap:16px;">
+        ${renderTeam(bluePlayers, B, 'BLUE', blueScore)}
+        ${renderTeam(redPlayers, O, 'RED', redScore)}
+      </div>
+      <div style="text-align:center;margin-top:14px;font-size:9px;color:#555;letter-spacing:0.25em;">[ HOLD TAB ]</div>
     `;
   }
 
