@@ -54,7 +54,7 @@ const loadingEl = document.getElementById('loading')!;
 const loadingTextEl = document.getElementById('loading-text') as HTMLElement;
 if (!network.connected) {
   loadingEl.style.display = 'flex';
-  loadingTextEl.textContent = 'CONNECTING...';
+  loadingTextEl.textContent = t('connecting');
   showScreen('none');
 }
 network.onConnect = () => {
@@ -246,7 +246,7 @@ async function startGameAfterJoin() {
   canvas.focus();
 
   loadingEl.style.display = 'flex';
-  loadingTextEl.textContent = 'WAITING FOR SERVER...';
+  loadingTextEl.textContent = t('waitingServer');
 
   // Wait for server to send PlayerJoined with mapName (max 2s)
   const waitForMap = async () => {
@@ -257,7 +257,7 @@ async function startGameAfterJoin() {
   };
   await waitForMap();
 
-  loadingTextEl.textContent = 'BUILDING WORLD...';
+  loadingTextEl.textContent = t('buildingWorld');
 
   const engine = new Engine(canvas, true);
   const scene = new Scene(engine);
@@ -290,7 +290,7 @@ async function startGameAfterJoin() {
     console.log('Spawned at:', network.mySpawn, 'team:', network.myTeam);
   }
 
-  loadingTextEl.textContent = 'LOADING ASSETS...';
+  loadingTextEl.textContent = t('loadingAssets');
   const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
   const models = [playerModel, playerModel];
   loadingEl.style.display = 'none';
@@ -414,16 +414,16 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void, onCrosshai
   overlay.innerHTML = `
     <div style="display:flex;flex-direction:column;gap:14px;align-items:stretch;background:rgba(19,19,24,0.92);border:1px solid rgba(255,255,255,0.08);padding:36px 44px;min-width:380px;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
       <div style="text-align:center;">
-        <div style="font-size:10px;letter-spacing:0.4em;color:#c3f400;opacity:0.7;display:inline-flex;align-items:center;gap:6px;">${icon('pause', 12, '#c3f400')} GAME PAUSED</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:42px;letter-spacing:0.15em;color:#fff;line-height:1;margin:4px 0 16px;">PAUSED</div>
+        <div style="font-size:10px;letter-spacing:0.4em;color:#c3f400;opacity:0.7;display:inline-flex;align-items:center;gap:6px;">${icon('pause', 12, '#c3f400')} ${t('gamePaused')}</div>
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:42px;letter-spacing:0.15em;color:#fff;line-height:1;margin:4px 0 16px;">${t('paused')}</div>
       </div>
 
       <div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:14px;">
-        <div style="font-size:10px;letter-spacing:0.25em;color:#c3f400;margin-bottom:14px;">⚙ SETTINGS</div>
+        <div style="font-size:10px;letter-spacing:0.25em;color:#c3f400;margin-bottom:14px;">⚙ ${t('settings')}</div>
 
         <div style="margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
-            <span>MOUSE SENSITIVITY</span>
+            <span>${t('mouseSensitivity')}</span>
             <span id="sens-value" style="color:#c3f400;font-weight:700;">${sensPercent}%</span>
           </div>
           <input id="sens-slider" type="range" min="20" max="300" value="${sensPercent}" style="width:100%;accent-color:#c3f400;cursor:pointer;" />
@@ -431,7 +431,7 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void, onCrosshai
 
         <div style="margin-bottom:8px;">
           <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
-            <span>CROSSHAIR</span>
+            <span>${t('crosshair')}</span>
           </div>
           <div id="crosshair-picker" style="display:flex;gap:6px;">
             ${(['plus','dot','cross','circle','none'] as const).map(s => `
@@ -441,9 +441,9 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void, onCrosshai
         </div>
       </div>
 
-      <button id="pause-continue" style="background:#c3f400;border:none;padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#161e00;cursor:pointer;box-shadow:0 0 20px rgba(195,244,0,0.3);margin-top:8px;display:inline-flex;align-items:center;justify-content:center;gap:8px;">${icon('play', 18, '#161e00')} CONTINUE</button>
-      <button id="pause-leave" style="background:transparent;border:1px solid rgba(255,87,26,0.5);padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#ff571a;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;">${icon('logout', 18, '#ff571a')} LEAVE ROOM</button>
-      <div style="text-align:center;font-size:10px;color:#666;letter-spacing:0.2em;margin-top:4px;">[ ESC TO CLOSE ]</div>
+      <button id="pause-continue" style="background:#c3f400;border:none;padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#161e00;cursor:pointer;box-shadow:0 0 20px rgba(195,244,0,0.3);margin-top:8px;display:inline-flex;align-items:center;justify-content:center;gap:8px;">${icon('play', 18, '#161e00')} ${t('continue')}</button>
+      <button id="pause-leave" style="background:transparent;border:1px solid rgba(255,87,26,0.5);padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#ff571a;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;">${icon('logout', 18, '#ff571a')} ${t('leaveRoom')}</button>
+      <div style="text-align:center;font-size:10px;color:#666;letter-spacing:0.2em;margin-top:4px;">${t('escClose')}</div>
     </div>
   `;
   document.body.appendChild(overlay);

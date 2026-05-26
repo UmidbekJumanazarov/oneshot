@@ -2,6 +2,7 @@ import { Engine, UniversalCamera } from '@babylonjs/core';
 import { NetworkClient } from './network.js';
 import { playHit } from './audio.js';
 import { icon } from './icons.js';
+import { t } from './i18n.js';
 
 // Color palette (from old hitshot tactical HUD)
 const G = '#c3f400';   // primary green accent
@@ -164,15 +165,15 @@ export class HUD {
     wrap.innerHTML = `
       <div style="display:flex;align-items:stretch;overflow:hidden;border-radius:2px;box-shadow:0 4px 20px rgba(0,0,0,0.5);font-family:${MONO};">
         <div style="background:${B};padding:6px 20px;display:flex;flex-direction:column;align-items:center;">
-          <span style="font-size:9px;color:rgba(255,255,255,0.7);letter-spacing:0.1em;">BLUE</span>
+          <span style="font-size:9px;color:rgba(255,255,255,0.7);letter-spacing:0.1em;">${t('blue')}</span>
           <span id="hud-blue-score" style="font-family:'Anton','Impact',sans-serif;font-size:22px;color:#fff;line-height:1;">0</span>
         </div>
         <div style="background:rgba(19,19,24,0.9);padding:4px 20px;display:flex;flex-direction:column;align-items:center;border-left:1px solid ${BORDER};border-right:1px solid ${BORDER};">
-          <span style="font-size:9px;color:${G};letter-spacing:0.1em;">TIME LEFT</span>
+          <span style="font-size:9px;color:${G};letter-spacing:0.1em;">${t('timeLeft')}</span>
           <span id="hud-total-score" style="font-size:20px;font-weight:700;color:${G};line-height:1.2;font-family:${MONO};">--:--</span>
         </div>
         <div style="background:${O};padding:6px 20px;display:flex;flex-direction:column;align-items:center;">
-          <span style="font-size:9px;color:rgba(255,255,255,0.7);letter-spacing:0.1em;">RED</span>
+          <span style="font-size:9px;color:rgba(255,255,255,0.7);letter-spacing:0.1em;">${t('red')}</span>
           <span id="hud-red-score" style="font-family:'Anton','Impact',sans-serif;font-size:22px;color:#fff;line-height:1;">0</span>
         </div>
       </div>
@@ -195,11 +196,11 @@ export class HUD {
     wrap.innerHTML = `
       <div style="display:flex;align-items:flex-end;gap:18px;margin-bottom:10px;">
         <div>
-          <div style="font-size:11px;color:${G};letter-spacing:0.1em;">HEALTH</div>
+          <div style="font-size:11px;color:${G};letter-spacing:0.1em;">${t('health')}</div>
           <div id="hud-hp" style="font-family:'Anton','Impact',sans-serif;font-size:40px;color:#fff;line-height:1;">100</div>
         </div>
         <div>
-          <div style="font-size:11px;color:#00bcd4;letter-spacing:0.1em;">ARMOR</div>
+          <div style="font-size:11px;color:#00bcd4;letter-spacing:0.1em;">${t('armor')}</div>
           <div id="hud-armor" style="font-family:'Anton','Impact',sans-serif;font-size:30px;color:#00bcd4;line-height:1;">100</div>
         </div>
       </div>
@@ -290,13 +291,13 @@ export class HUD {
     if (killerName) this.deathOverlay.dataset.killer = killerName;
     this.deathOverlay.innerHTML = `
       <div style="position:relative;text-align:center;">
-        <div style="font-size:11px;letter-spacing:0.4em;color:${O};margin-bottom:14px;opacity:0.7;">YOU WERE ELIMINATED</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:120px;letter-spacing:0.08em;color:${O};text-shadow:0 0 40px ${O};line-height:1;margin-bottom:8px;">YOU DIED</div>
+        <div style="font-size:11px;letter-spacing:0.4em;color:${O};margin-bottom:14px;opacity:0.7;">${t('youWereEliminated')}</div>
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:120px;letter-spacing:0.08em;color:${O};text-shadow:0 0 40px ${O};line-height:1;margin-bottom:8px;">${t('youDied')}</div>
         <div style="font-size:14px;color:#c4c9ac;margin-top:24px;letter-spacing:0.05em;">
-          KILLED BY <span style="color:#fff;font-weight:700;">${killer.toUpperCase()}</span>
+          ${t('killedBy')} <span style="color:#fff;font-weight:700;">${killer.toUpperCase()}</span>
         </div>
         <div style="margin-top:32px;padding:16px 32px;background:rgba(19,19,24,0.6);border:1px solid rgba(255,255,255,0.08);display:inline-block;">
-          <div style="font-size:10px;color:${G};letter-spacing:0.25em;margin-bottom:6px;">RESPAWNING IN</div>
+          <div style="font-size:10px;color:${G};letter-spacing:0.25em;margin-bottom:6px;">${t('respawningIn')}</div>
           <div style="font-family:'Anton','Impact',sans-serif;font-size:48px;color:#fff;line-height:1;">${seconds}<span style="font-size:18px;color:${G};">s</span></div>
         </div>
       </div>
@@ -315,24 +316,24 @@ export class HUD {
   }
 
   showStreak(kind: string, username: string, isMe: boolean): void {
-    const titles: Record<string, { label: string; color: string; sub: string }> = {
-      first_blood:    { label: 'FIRST BLOOD',    color: '#ff571a', sub: 'opening kill' },
-      headshot:       { label: 'HEADSHOT',       color: '#ffd700', sub: '+4× damage' },
-      double_kill:    { label: 'DOUBLE KILL',    color: '#c3f400', sub: '2 in a row' },
-      triple_kill:    { label: 'TRIPLE KILL',    color: '#c3f400', sub: '3 in a row' },
-      multi_kill:     { label: 'MULTI KILL',     color: '#c3f400', sub: '4+ kills!' },
-      killing_spree:  { label: 'KILLING SPREE',  color: '#00bcd4', sub: '5 streak' },
-      unstoppable:    { label: 'UNSTOPPABLE',    color: '#ff00aa', sub: '8 streak' },
-      godlike:        { label: 'GODLIKE',        color: '#ffd700', sub: '12+ streak' },
+    const titles: Record<string, { label: string; color: string }> = {
+      first_blood:    { label: t('firstBlood'),    color: '#ff571a' },
+      headshot:       { label: t('headshot'),      color: '#ffd700' },
+      double_kill:    { label: t('doubleKill'),    color: '#c3f400' },
+      triple_kill:    { label: t('tripleKill'),    color: '#c3f400' },
+      multi_kill:     { label: t('multiKill'),     color: '#c3f400' },
+      killing_spree:  { label: t('killingSpree'),  color: '#00bcd4' },
+      unstoppable:    { label: t('unstoppable'),   color: '#ff00aa' },
+      godlike:        { label: t('godlike'),       color: '#ffd700' },
     };
-    const t = titles[kind];
-    if (!t) return;
+    const info = titles[kind];
+    if (!info) return;
 
-    const subText = isMe ? t.sub : `${username} • ${t.sub}`;
+    const subText = isMe ? username : username;
 
     this.streakOverlay.innerHTML = `
-      <div style="font-size:10px;letter-spacing:0.4em;color:${t.color};opacity:0.7;margin-bottom:6px;display:inline-flex;align-items:center;gap:6px;justify-content:center;">${icon('swords', 12, t.color)} ${isMe ? 'YOU GOT' : 'KILL EVENT'} ${icon('swords', 12, t.color)}</div>
-      <div style="font-family:'Anton','Impact',sans-serif;font-size:${isMe ? 64 : 40}px;letter-spacing:0.1em;color:${t.color};text-shadow:0 0 30px ${t.color}, 0 0 8px ${t.color};line-height:1;">${t.label}</div>
+      <div style="font-size:10px;letter-spacing:0.4em;color:${info.color};opacity:0.7;margin-bottom:6px;display:inline-flex;align-items:center;gap:6px;justify-content:center;">${icon('swords', 12, info.color)} ${isMe ? t('youGot') : t('killEvent')} ${icon('swords', 12, info.color)}</div>
+      <div style="font-family:'Anton','Impact',sans-serif;font-size:${isMe ? 64 : 40}px;letter-spacing:0.1em;color:${info.color};text-shadow:0 0 30px ${info.color}, 0 0 8px ${info.color};line-height:1;">${info.label}</div>
       <div style="font-size:11px;letter-spacing:0.2em;color:#fff;margin-top:8px;opacity:0.8;">${subText}</div>
     `;
     this.streakOverlay.style.opacity = '1';
@@ -351,7 +352,7 @@ export class HUD {
 
   showRoundEnd(winnerTeam: number, blue: number, red: number, topPlayers?: Array<{id:string;username:string;team:number;kills:number;deaths:number}>, mvpId?: string): void {
     const winnerColor = winnerTeam === 0 ? B : O;
-    const winnerName = winnerTeam === 0 ? 'BLUE' : 'RED';
+    const winnerName = winnerTeam === 0 ? t('blue') : t('red');
 
     const topRows = (topPlayers || []).map((p, i) => {
       const isMvp = p.id === mvpId;
@@ -362,8 +363,8 @@ export class HUD {
         <div style="display:flex;align-items:center;gap:16px;padding:10px 18px;background:${isMvp ? `linear-gradient(90deg, rgba(195,244,0,0.15), rgba(255,215,0,0.05))` : 'rgba(19,19,24,0.5)'};border:1px solid ${isMvp ? G : 'rgba(255,255,255,0.06)'};border-left:3px solid ${teamColor};margin-bottom:6px;">
           <div style="font-family:'Anton','Impact',sans-serif;font-size:24px;color:${isMvp ? G : '#666'};min-width:32px;text-align:center;">${isMvp ? '★' : `#${i + 1}`}</div>
           <div style="flex:1;text-align:left;">
-            <div style="font-family:'Anton','Impact',sans-serif;font-size:18px;color:${teamColor};letter-spacing:0.05em;">${isMe ? '★ ' : ''}${p.username}${isMvp ? ' <span style="color:'+G+';font-size:10px;letter-spacing:0.3em;margin-left:8px;">MVP</span>' : ''}</div>
-            <div style="font-size:10px;color:#888;letter-spacing:0.1em;margin-top:2px;">${p.team === 0 ? 'BLUE' : 'RED'} TEAM</div>
+            <div style="font-family:'Anton','Impact',sans-serif;font-size:18px;color:${teamColor};letter-spacing:0.05em;">${isMe ? '★ ' : ''}${p.username}${isMvp ? ' <span style="color:'+G+';font-size:10px;letter-spacing:0.3em;margin-left:8px;">'+t('mvp')+'</span>' : ''}</div>
+            <div style="font-size:10px;color:#888;letter-spacing:0.1em;margin-top:2px;">${p.team === 0 ? t('blue') : t('red')}</div>
           </div>
           <div style="display:flex;gap:18px;text-align:right;font-family:${MONO};">
             <div><div style="font-size:9px;color:${G};letter-spacing:0.15em;">K</div><div style="font-size:18px;color:#fff;font-weight:700;">${p.kills}</div></div>
@@ -375,22 +376,22 @@ export class HUD {
 
     this.roundEndOverlay.innerHTML = `
       <div style="position:relative;text-align:center;max-width:680px;width:90%;">
-        <div style="font-size:11px;letter-spacing:0.3em;color:${winnerColor};margin-bottom:12px;">ROUND COMPLETE</div>
+        <div style="font-size:11px;letter-spacing:0.3em;color:${winnerColor};margin-bottom:12px;">${t('roundComplete')}</div>
         <div style="font-family:'Anton','Impact',sans-serif;font-size:80px;letter-spacing:0.08em;color:${winnerColor};text-shadow:0 0 50px ${winnerColor};line-height:1;">${winnerName}</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:30px;letter-spacing:0.15em;color:#fff;margin-top:-4px;">TEAM WINS</div>
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:30px;letter-spacing:0.15em;color:#fff;margin-top:-4px;">${t('teamWins')}</div>
         <div style="display:flex;align-items:center;justify-content:center;gap:28px;margin-top:24px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:14px 40px;">
           <div style="text-align:center;">
-            <div style="font-size:9px;color:${B};letter-spacing:0.2em;">BLUE</div>
+            <div style="font-size:9px;color:${B};letter-spacing:0.2em;">${t('blue')}</div>
             <div id="re-blue-score" style="font-family:'Anton','Impact',sans-serif;font-size:38px;color:${B};line-height:1;">0</div>
           </div>
           <div style="font-size:20px;color:rgba(255,255,255,0.2);">—</div>
           <div style="text-align:center;">
-            <div style="font-size:9px;color:${O};letter-spacing:0.2em;">RED</div>
+            <div style="font-size:9px;color:${O};letter-spacing:0.2em;">${t('red')}</div>
             <div id="re-red-score" style="font-family:'Anton','Impact',sans-serif;font-size:38px;color:${O};line-height:1;">0</div>
           </div>
         </div>
-        ${topRows ? `<div style="margin-top:24px;text-align:left;"><div style="font-size:10px;color:${G};letter-spacing:0.3em;margin-bottom:8px;text-align:center;display:inline-flex;align-items:center;gap:6px;justify-content:center;width:100%;">${icon('trophy', 14, G)} TOP OPERATIVES ${icon('trophy', 14, G)}</div>${topRows}</div>` : ''}
-        <div style="font-size:11px;color:${G};letter-spacing:0.25em;margin-top:18px;">NEW ROUND IN 8s</div>
+        ${topRows ? `<div style="margin-top:24px;text-align:left;"><div style="font-size:10px;color:${G};letter-spacing:0.3em;margin-bottom:8px;text-align:center;display:inline-flex;align-items:center;gap:6px;justify-content:center;width:100%;">${icon('trophy', 14, G)} ${t('topOperatives')} ${icon('trophy', 14, G)}</div>${topRows}</div>` : ''}
+        <div style="font-size:11px;color:${G};letter-spacing:0.25em;margin-top:18px;">${t('newRoundIn')}</div>
       </div>
     `;
     this.roundEndOverlay.style.display = 'flex';
@@ -550,7 +551,7 @@ export class HUD {
           <table style="width:100%;border-collapse:collapse;font-family:${MONO};font-size:12px;">
             <thead>
               <tr style="border-bottom:1px solid ${teamColor};">
-                <th style="text-align:left;padding:8px 10px;font-size:9px;color:${G};letter-spacing:0.15em;font-weight:700;">OPERATIVE</th>
+                <th style="text-align:left;padding:8px 10px;font-size:9px;color:${G};letter-spacing:0.15em;font-weight:700;">${t('operative')}</th>
                 <th style="text-align:center;padding:8px 6px;font-size:9px;color:${G};letter-spacing:0.15em;font-weight:700;">K</th>
                 <th style="text-align:center;padding:8px 6px;font-size:9px;color:${G};letter-spacing:0.15em;font-weight:700;">D</th>
                 <th style="text-align:center;padding:8px 6px;font-size:9px;color:${G};letter-spacing:0.15em;font-weight:700;">K/D</th>
@@ -563,17 +564,17 @@ export class HUD {
 
     this.scoreboard.innerHTML = `
       <div style="text-align:center;margin-bottom:20px;">
-        <div style="font-size:10px;color:${G};letter-spacing:0.4em;opacity:0.8;display:inline-flex;align-items:center;gap:8px;justify-content:center;width:100%;">${icon('swords', 14, G)} TACTICAL OVERVIEW ${icon('swords', 14, G)}</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:32px;letter-spacing:0.15em;color:#fff;margin-top:4px;">SCOREBOARD</div>
+        <div style="font-size:10px;color:${G};letter-spacing:0.4em;opacity:0.8;display:inline-flex;align-items:center;gap:8px;justify-content:center;width:100%;">${icon('swords', 14, G)} ${t('tacticalOverview')} ${icon('swords', 14, G)}</div>
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:32px;letter-spacing:0.15em;color:#fff;margin-top:4px;">${t('scoreboard')}</div>
         <div style="display:flex;align-items:center;justify-content:center;gap:24px;margin-top:14px;padding:10px 24px;background:rgba(0,0,0,0.3);border:1px solid ${BORDER};border-radius:2px;">
           <div style="text-align:right;">
-            <span style="color:${B};font-size:10px;letter-spacing:0.2em;">BLUE</span>
+            <span style="color:${B};font-size:10px;letter-spacing:0.2em;">${t('blue')}</span>
             <span style="font-family:'Anton','Impact',sans-serif;font-size:32px;color:${B};margin-left:8px;">${blueScore}</span>
           </div>
           <div style="font-size:14px;color:rgba(255,255,255,0.3);">VS</div>
           <div style="text-align:left;">
             <span style="font-family:'Anton','Impact',sans-serif;font-size:32px;color:${O};">${redScore}</span>
-            <span style="color:${O};font-size:10px;letter-spacing:0.2em;margin-left:8px;">RED</span>
+            <span style="color:${O};font-size:10px;letter-spacing:0.2em;margin-left:8px;">${t('red')}</span>
           </div>
         </div>
         <div style="font-size:9px;color:#666;letter-spacing:0.2em;margin-top:8px;">FIRST TO 30 KILLS WINS</div>
