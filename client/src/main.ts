@@ -31,7 +31,17 @@ if (!network.connected) {
 }
 network.onConnect = () => {
   loadingEl.style.display = 'none';
-  if (!gameStarted) showScreen('username');
+  if (gameStarted) return;
+  // If username already saved, skip directly to lobby
+  const savedName = localStorage.getItem('username');
+  if (savedName) {
+    network.username = savedName;
+    lobbyUsernameInput.value = savedName;
+    network.send({ type: PacketType.Hello, username: savedName } as any);
+    showScreen('rooms');
+  } else {
+    showScreen('username');
+  }
 };
 
 // ─── USERNAME SCREEN ───
