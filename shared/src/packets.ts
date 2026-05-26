@@ -4,6 +4,9 @@ export enum PacketType {
   Shoot = 'shoot',
   Ping = 'ping',
   Hello = 'hello',
+  ListRooms = 'list_rooms',
+  JoinRoom = 'join_room',
+  CreateRoom = 'create_room',
 
   // Server -> Client
   GameState = 'game_state',
@@ -16,6 +19,7 @@ export enum PacketType {
   Damaged = 'damaged',
   RoundEnd = 'round_end',
   RoundStart = 'round_start',
+  RoomList = 'room_list',
 }
 
 export interface Vec3 {
@@ -123,10 +127,38 @@ export interface HelloPacket {
   username: string;
 }
 
+export interface ListRoomsPacket {
+  type: PacketType.ListRooms;
+}
+
+export interface JoinRoomPacket {
+  type: PacketType.JoinRoom;
+  roomId: string;
+}
+
+export interface CreateRoomPacket {
+  type: PacketType.CreateRoom;
+  name: string;
+  mapName: string;
+}
+
+export interface RoomInfo {
+  id: string;
+  name: string;
+  mapName: string;
+  playerCount: number;
+  maxPlayers: number;
+}
+
+export interface RoomListPacket {
+  type: PacketType.RoomList;
+  rooms: RoomInfo[];
+}
+
 export interface PongPacket {
   type: PacketType.Pong;
   t: number;
 }
 
-export type ClientPacket = PlayerInputPacket | ShootPacket | PingPacket | HelloPacket;
-export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket | RoundEndPacket | RoundStartPacket;
+export type ClientPacket = PlayerInputPacket | ShootPacket | PingPacket | HelloPacket | ListRoomsPacket | JoinRoomPacket | CreateRoomPacket;
+export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket | RoundEndPacket | RoundStartPacket | RoomListPacket;
