@@ -13,6 +13,8 @@ export class NetworkClient {
   public onHit: ((targetId: string, damage: number) => void) | null = null;
   public onKill: ((killerId: string, victimId: string) => void) | null = null;
   public onDamaged: ((fromX: number, fromZ: number) => void) | null = null;
+  public onRoundEnd: ((winnerTeam: number, blue: number, red: number) => void) | null = null;
+  public onRoundStart: (() => void) | null = null;
   public myHp: number = 100;
   public ping: number = 0;
   private pingInterval: number = 0;
@@ -88,6 +90,12 @@ export class NetworkClient {
         break;
       case PacketType.Damaged:
         this.onDamaged?.(packet.fromX, packet.fromZ);
+        break;
+      case PacketType.RoundEnd:
+        this.onRoundEnd?.(packet.winnerTeam, packet.blueScore, packet.redScore);
+        break;
+      case PacketType.RoundStart:
+        this.onRoundStart?.();
         break;
     }
   }

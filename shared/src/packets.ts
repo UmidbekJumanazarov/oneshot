@@ -14,6 +14,8 @@ export enum PacketType {
   PlayerSpawned = 'player_spawned',
   Pong = 'pong',
   Damaged = 'damaged',
+  RoundEnd = 'round_end',
+  RoundStart = 'round_start',
 }
 
 export interface Vec3 {
@@ -87,6 +89,17 @@ export interface DamagedPacket {
   damage: number;
 }
 
+export interface RoundEndPacket {
+  type: PacketType.RoundEnd;
+  winnerTeam: number;
+  blueScore: number;
+  redScore: number;
+}
+
+export interface RoundStartPacket {
+  type: PacketType.RoundStart;
+}
+
 export interface PlayerDiedPacket {
   type: PacketType.PlayerDied;
   id: string;
@@ -114,4 +127,4 @@ export interface PongPacket {
 }
 
 export type ClientPacket = PlayerInputPacket | ShootPacket | PingPacket | HelloPacket;
-export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket;
+export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket | RoundEndPacket | RoundStartPacket;

@@ -42,6 +42,8 @@ async function startGame(username: string) {
   network.onHit = () => hud.showHitMarker();
   network.onKill = (killerId, victimId) => hud.addKill(killerId, victimId);
   network.onDamaged = (fromX, fromZ) => hud.showDamageIndicator(fromX, fromZ);
+  network.onRoundEnd = (winner, blue, red) => hud.showRoundEnd(winner, blue, red);
+  network.onRoundStart = () => hud.hideRoundEnd();
   hud.setCamera(camera);
 
   engine.runRenderLoop(() => {

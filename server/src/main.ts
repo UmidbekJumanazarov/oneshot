@@ -3,6 +3,7 @@ import {
   PacketType, ClientPacket, PlayerState, GameStatePacket,
   PlayerJoinedPacket, PlayerLeftPacket, HitConfirmPacket, PlayerDiedPacket, PlayerSpawnedPacket,
   Vec3, TICK_MS, PLAYER_SPEED, PLAYER_SPRINT_SPEED, PLAYER_CROUCH_SPEED, PLAYER_JUMP_FORCE, GRAVITY, PLAYER_HEIGHT, PLAYER_CROUCH_HEIGHT, MAX_HP, WEAPONS,
+  ROUND_KILLS_TO_WIN, ROUND_END_DELAY_MS,
   loadBoxes, resolveCollisions, raycastWalls,
 } from 'shared';
 import { readFileSync } from 'fs';
@@ -163,6 +164,38 @@ function getHistoricalPosition(playerId: string, time: number): Vec3 | null {
   return null;
 }
 
+let roundActive = true;
+
+function getTeamScores(): { blue: number; red: number } {
+  let blue = 0, red = 0;
+  for (const p of players.values()) {
+    if (p.team === 0) blue += p.kills;
+    else red += p.kills;
+  }
+  return { blue, red };
+}
+
+function checkRoundEnd(): void {
+  if (!roundActive) return;
+  const { blue, red } = getTeamScores();
+  if (blue >= ROUND_KILLS_TO_WIN || red >= ROUND_KILLS_TO_WIN) {
+    roundActive = false;
+    const winnerTeam = blue >= ROUND_KILLS_TO_WIN ? 0 : 1;
+    broadcast({ type: PacketType.RoundEnd, winnerTeam, blueScore: blue, redScore: red });
+
+    setTimeout(() => {
+      for (const p of players.values()) {
+        p.kills = 0;
+        p.deaths = 0;
+        p.hp = MAX_HP;
+        p.position = randomSpawn(p.team);
+      }
+      roundActive = true;
+      broadcast({ type: PacketType.RoundStart });
+    }, ROUND_END_DELAY_MS);
+  }
+}
+
 function applyDamage(shooter: Player, target: Player, multiplier: number): void {
   const weapon = WEAPONS.rifle;
   const dmg = Math.round(weapon.damage * multiplier);
@@ -181,6 +214,7 @@ function applyDamage(shooter: Player, target: Player, multiplier: number): void 
   if (target.hp <= 0) {
     target.deaths++;
     shooter.kills++;
+    checkRoundEnd();
     const deathPacket: PlayerDiedPacket = {
       type: PacketType.PlayerDied,
       id: target.id,
@@ -321,6 +355,7 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
     if (closestHit.hp <= 0) {
       closestHit.deaths++;
       shooter.kills++;
+      checkRoundEnd();
       const deathPacket: PlayerDiedPacket = {
         type: PacketType.PlayerDied,
         id: closestHit.id,

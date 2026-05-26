@@ -11,3 +11,5 @@ export const PLAYER_HEIGHT = 1.8;
 export const PLAYER_CROUCH_HEIGHT = 1.2;
 export const PLAYER_RADIUS = 0.4;
 export const MAX_HP = 100;
+export const ROUND_KILLS_TO_WIN = 30;
+export const ROUND_END_DELAY_MS = 8000;

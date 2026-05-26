@@ -9,6 +9,7 @@ export class HUD {
   private dmgIndicator: HTMLElement;
   private scoreboard: HTMLElement;
   private teamScore: HTMLElement;
+  private roundEndOverlay: HTMLElement;
   private hitTimeout = 0;
   private dmgTimeout = 0;
   private camera: UniversalCamera | null = null;
@@ -42,6 +43,11 @@ export class HUD {
     this.scoreboard.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.85);color:white;font:14px monospace;padding:20px;border-radius:8px;display:none;z-index:30;min-width:500px;';
     document.body.appendChild(this.scoreboard);
 
+    // Round end overlay
+    this.roundEndOverlay = document.createElement('div');
+    this.roundEndOverlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);display:none;align-items:center;justify-content:center;z-index:40;color:white;font-family:monospace;text-align:center;';
+    document.body.appendChild(this.roundEndOverlay);
+
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
         e.preventDefault();
@@ -60,6 +66,30 @@ export class HUD {
 
   setCamera(camera: UniversalCamera): void {
     this.camera = camera;
+  }
+
+  showRoundEnd(winnerTeam: number, blue: number, red: number): void {
+    const myTeam = this.network.getMyTeam();
+    const won = myTeam === winnerTeam;
+    const teamName = winnerTeam === 0 ? 'BLUE' : 'RED';
+    const teamColor = winnerTeam === 0 ? '#4080ff' : '#ff4040';
+    const resultText = won ? 'VICTORY' : 'DEFEAT';
+    const resultColor = won ? '#4dff4d' : '#ff4040';
+    this.roundEndOverlay.innerHTML = `
+      <div>
+        <h1 style="font-size:80px;color:${resultColor};margin:0;letter-spacing:6px;">${resultText}</h1>
+        <h2 style="margin:20px 0;font-size:32px;color:${teamColor};">${teamName} TEAM WINS</h2>
+        <div style="font-size:24px;margin:20px 0;">
+          <span style="color:#4080ff">BLUE: ${blue}</span> &nbsp; vs &nbsp; <span style="color:#ff4040">RED: ${red}</span>
+        </div>
+        <div style="margin-top:30px;color:#aaa;">Next round in 8 seconds...</div>
+      </div>
+    `;
+    this.roundEndOverlay.style.display = 'flex';
+  }
+
+  hideRoundEnd(): void {
+    this.roundEndOverlay.style.display = 'none';
   }
 
   showHitMarker(): void {
