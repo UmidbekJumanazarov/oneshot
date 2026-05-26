@@ -52,16 +52,32 @@ app.ws<PlayerData>('/*', {
       switch (packet.type) {
         case PacketType.Hello:
           if (pending) pending.username = (packet.username || 'Player').slice(0, 20).replace(/[<>"'&]/g, '');
-          // Auto-join: assign to first available room
-          if (pending) {
-            const targetRoom = findOrCreateAvailableRoom();
-            targetRoom.addPlayer(ws, pending.username);
-            pendingClients.delete(ws);
-          }
+          // Send room list instead of auto-join
+          ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms() }), false);
           break;
         case PacketType.ListRooms:
           ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms() }), false);
           break;
+        case PacketType.JoinRoom: {
+          const targetRoom = rooms.get(packet.roomId);
+          if (!targetRoom || targetRoom.players.size >= targetRoom.maxPlayers) {
+            ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms() }), false);
+            break;
+          }
+          if (pending) {
+            targetRoom.addPlayer(ws, pending.username);
+            pendingClients.delete(ws);
+          }
+          break;
+        }
+        case PacketType.CreateRoom: {
+          if (!pending) break;
+          const newRoom = new Room(String(nextRoomId++), packet.name.slice(0, 20) || `Room ${nextRoomId}`, packet.mapName || 'test_map');
+          rooms.set(newRoom.id, newRoom);
+          newRoom.addPlayer(ws, pending.username);
+          pendingClients.delete(ws);
+          break;
+        }
         case PacketType.Ping:
           ws.send(JSON.stringify({ type: PacketType.Pong, t: packet.t }), false);
           break;

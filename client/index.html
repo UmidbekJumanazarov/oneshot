@@ -19,45 +19,67 @@
       color: white; font: bold 18px monospace;
       pointer-events: none; z-index: 10;
     }
-    #menu {
+    .menu-screen {
       position: fixed; inset: 0;
       background: linear-gradient(135deg, #1a1a2e, #16213e);
       display: flex; align-items: center; justify-content: center;
       z-index: 1000; color: white;
     }
-    #menu h1 {
+    .menu-screen h1 {
       font-size: 64px; margin-bottom: 20px;
       text-shadow: 0 0 20px rgba(80, 130, 255, 0.5);
       letter-spacing: 8px;
     }
-    #menu .panel {
+    .panel {
       background: rgba(0,0,0,0.4);
-      padding: 40px 60px;
+      padding: 30px 40px;
       border-radius: 12px;
       border: 1px solid rgba(255,255,255,0.1);
       text-align: center;
+      min-width: 400px;
     }
-    #menu input {
-      padding: 12px 20px; font-size: 18px;
+    .panel input, .panel select {
+      padding: 10px 16px; font-size: 16px;
       background: rgba(255,255,255,0.1);
       border: 2px solid rgba(255,255,255,0.2);
       border-radius: 6px; color: white;
-      font-family: monospace; width: 280px;
-      margin-bottom: 20px;
+      font-family: monospace; width: 100%;
+      margin-bottom: 16px;
     }
-    #menu input:focus { outline: none; border-color: #4080ff; }
-    #menu button {
-      padding: 14px 40px; font-size: 20px;
+    .panel input:focus, .panel select:focus { outline: none; border-color: #4080ff; }
+    .panel button {
+      padding: 12px 30px; font-size: 16px;
       background: #4080ff; color: white;
       border: none; border-radius: 6px;
       cursor: pointer; font-family: monospace;
-      font-weight: bold; letter-spacing: 2px;
+      font-weight: bold; letter-spacing: 1px;
+      margin: 4px;
     }
-    #menu button:hover { background: #5090ff; }
-    #menu .controls {
-      margin-top: 30px; font-size: 12px; color: #aaa;
-      line-height: 1.8;
+    .panel button:hover { background: #5090ff; }
+    .panel button.secondary { background: #555; }
+    .panel button.secondary:hover { background: #666; }
+    .controls {
+      margin-top: 20px; font-size: 11px; color: #aaa;
+      line-height: 1.6;
     }
+    .room-list {
+      max-height: 350px; overflow-y: auto;
+      background: rgba(0,0,0,0.3);
+      border-radius: 6px;
+      margin: 16px 0;
+    }
+    .room-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.1);
+      cursor: pointer;
+    }
+    .room-item:hover { background: rgba(255,255,255,0.05); }
+    .room-item:last-child { border-bottom: none; }
+    .room-info { text-align: left; }
+    .room-name { font-weight: bold; font-size: 16px; }
+    .room-meta { font-size: 12px; color: #aaa; margin-top: 4px; }
+    .room-empty { padding: 24px; text-align: center; color: #888; }
+    .panel.wide { min-width: 600px; }
     #loading {
       position: fixed; inset: 0; background: #111;
       display: none; align-items: center; justify-content: center;
@@ -66,18 +88,47 @@
   </style>
 </head>
 <body>
-  <div id="menu">
+  <div id="menu-username" class="menu-screen">
     <div class="panel">
       <h1>ONESHOT</h1>
       <input id="username" type="text" placeholder="Enter username" maxlength="20" autocomplete="off" />
-      <br />
-      <button id="play-btn">PLAY</button>
+      <button id="continue-btn">CONTINUE</button>
       <div class="controls">
         WASD — move · SHIFT — sprint · SPACE — jump · C — crouch<br />
-        MOUSE — aim · LEFT CLICK — shoot · TAB — scoreboard · F2 — hitboxes
+        MOUSE — aim · LEFT CLICK — shoot · TAB — scoreboard
       </div>
     </div>
   </div>
+
+  <div id="menu-rooms" class="menu-screen" style="display:none;">
+    <div class="panel wide">
+      <h1 style="font-size:48px;">LOBBY</h1>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <span id="lobby-username" style="font-size:14px;color:#aaa;"></span>
+        <button id="refresh-btn" class="secondary" style="padding:6px 12px;font-size:12px;">REFRESH</button>
+      </div>
+      <div id="room-list" class="room-list"></div>
+      <div style="display:flex;gap:8px;justify-content:center;">
+        <button id="quick-play-btn">QUICK PLAY</button>
+        <button id="show-create-btn" class="secondary">CREATE ROOM</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="menu-create" class="menu-screen" style="display:none;">
+    <div class="panel">
+      <h1 style="font-size:36px;">CREATE ROOM</h1>
+      <input id="room-name" type="text" placeholder="Room name" maxlength="20" />
+      <select id="room-map">
+        <option value="test_map">Test Map</option>
+        <option value="dust">Dust</option>
+        <option value="arena">Arena</option>
+      </select>
+      <button id="create-btn">CREATE</button>
+      <button id="back-btn" class="secondary">BACK</button>
+    </div>
+  </div>
+
   <div id="loading">Loading...</div>
   <canvas id="canvas"></canvas>
   <div id="crosshair"></div>

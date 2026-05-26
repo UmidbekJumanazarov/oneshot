@@ -16,6 +16,7 @@ export class NetworkClient {
   public onRoundEnd: ((winnerTeam: number, blue: number, red: number) => void) | null = null;
   public onRoundStart: (() => void) | null = null;
   public onMapChange: ((mapName: string) => void) | null = null;
+  public onRoomList: ((rooms: any[]) => void) | null = null;
   public myHp: number = 100;
   public ping: number = 0;
   private pingInterval: number = 0;
@@ -100,6 +101,9 @@ export class NetworkClient {
       case PacketType.RoundStart:
         this.onRoundStart?.();
         if (packet.mapName) this.onMapChange?.(packet.mapName);
+        break;
+      case PacketType.RoomList:
+        this.onRoomList?.(packet.rooms);
         break;
     }
   }

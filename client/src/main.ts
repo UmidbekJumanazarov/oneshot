@@ -7,12 +7,117 @@ import { InputManager } from './input.js';
 import { PlayerRenderer } from './players.js';
 import { ShootingManager } from './shooting.js';
 import { HUD } from './hud.js';
+import { PacketType } from 'shared';
 
-async function startGame(username: string) {
+const network = new NetworkClient();
+let gameStarted = false;
+
+const screens = {
+  username: document.getElementById('menu-username') as HTMLElement,
+  rooms: document.getElementById('menu-rooms') as HTMLElement,
+  create: document.getElementById('menu-create') as HTMLElement,
+};
+const showScreen = (name: 'username' | 'rooms' | 'create' | 'none') => {
+  screens.username.style.display = name === 'username' ? 'flex' : 'none';
+  screens.rooms.style.display = name === 'rooms' ? 'flex' : 'none';
+  screens.create.style.display = name === 'create' ? 'flex' : 'none';
+};
+
+// Username screen
+const usernameInput = document.getElementById('username') as HTMLInputElement;
+const continueBtn = document.getElementById('continue-btn') as HTMLButtonElement;
+const saved = localStorage.getItem('username');
+usernameInput.value = saved || 'Player' + Math.floor(Math.random() * 1000);
+usernameInput.focus();
+
+const onContinue = () => {
+  const username = usernameInput.value.trim() || 'Player';
+  localStorage.setItem('username', username);
+  network.username = username;
+  document.getElementById('lobby-username')!.textContent = `Logged in as: ${username}`;
+  network.send({ type: PacketType.Hello, username } as any);
+  showScreen('rooms');
+};
+continueBtn.addEventListener('click', onContinue);
+usernameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') onContinue(); });
+
+// Rooms screen
+const roomListEl = document.getElementById('room-list')!;
+const refreshBtn = document.getElementById('refresh-btn') as HTMLButtonElement;
+const quickPlayBtn = document.getElementById('quick-play-btn') as HTMLButtonElement;
+const showCreateBtn = document.getElementById('show-create-btn') as HTMLButtonElement;
+
+let lastRooms: any[] = [];
+
+network.onRoomList = (rooms) => {
+  lastRooms = rooms;
+  if (rooms.length === 0) {
+    roomListEl.innerHTML = '<div class="room-empty">No rooms available. Create one!</div>';
+    return;
+  }
+  roomListEl.innerHTML = rooms.map(r => `
+    <div class="room-item" data-room-id="${r.id}">
+      <div class="room-info">
+        <div class="room-name">${r.name}</div>
+        <div class="room-meta">Map: ${r.mapName} · ${r.playerCount}/${r.maxPlayers} players</div>
+      </div>
+      <button data-join="${r.id}">JOIN</button>
+    </div>
+  `).join('');
+  roomListEl.querySelectorAll('button[data-join]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const roomId = (btn as HTMLElement).dataset.join!;
+      joinRoom(roomId);
+    });
+  });
+};
+
+refreshBtn.addEventListener('click', () => {
+  network.send({ type: PacketType.ListRooms } as any);
+});
+
+quickPlayBtn.addEventListener('click', () => {
+  // Join first available room with space
+  const room = lastRooms.find(r => r.playerCount < r.maxPlayers);
+  if (room) joinRoom(room.id);
+});
+
+showCreateBtn.addEventListener('click', () => showScreen('create'));
+
+// Create room screen
+const roomNameInput = document.getElementById('room-name') as HTMLInputElement;
+const roomMapSelect = document.getElementById('room-map') as HTMLSelectElement;
+const createBtn = document.getElementById('create-btn') as HTMLButtonElement;
+const backBtn = document.getElementById('back-btn') as HTMLButtonElement;
+
+createBtn.addEventListener('click', () => {
+  const name = roomNameInput.value.trim() || 'New Room';
+  const mapName = roomMapSelect.value;
+  network.send({ type: PacketType.CreateRoom, name, mapName } as any);
+  startGameAfterJoin();
+});
+backBtn.addEventListener('click', () => showScreen('rooms'));
+
+function joinRoom(roomId: string) {
+  network.send({ type: PacketType.JoinRoom, roomId } as any);
+  startGameAfterJoin();
+}
+
+// Auto-refresh room list every 2 seconds while in lobby
+setInterval(() => {
+  if (screens.rooms.style.display !== 'none' && network.myId === '') {
+    network.send({ type: PacketType.ListRooms } as any);
+  }
+}, 2000);
+
+async function startGameAfterJoin() {
+  if (gameStarted) return;
+  gameStarted = true;
+  showScreen('none');
+
   const canvas = document.getElementById('canvas') as HTMLCanvasElement;
   const loading = document.getElementById('loading')!;
-  const menu = document.getElementById('menu')!;
-  menu.style.display = 'none';
   loading.style.display = 'flex';
 
   const engine = new Engine(canvas, true);
@@ -23,17 +128,13 @@ async function startGame(username: string) {
   sun.intensity = 0.8;
 
   const camera = createFPSCamera(scene, canvas);
-  // Load default map first; will be overwritten by server's map name
   await loadMap(scene, 'test_map');
 
   loading.textContent = 'Loading models...';
   const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
   const models = [playerModel, playerModel];
-
   loading.style.display = 'none';
 
-  const network = new NetworkClient();
-  network.username = username;
   const input = new InputManager(camera, network);
   const playerRenderer = new PlayerRenderer(scene, network, models);
   const shooting = new ShootingManager(scene, camera, network, playerRenderer);
@@ -58,7 +159,6 @@ async function startGame(username: string) {
   window.addEventListener('resize', () => engine.resize());
   canvas.addEventListener('click', () => canvas.requestPointerLock());
 
-  // F1 = inspector
   window.addEventListener('keydown', async (e) => {
     if (e.key === 'F1') {
       e.preventDefault();
@@ -68,24 +168,3 @@ async function startGame(username: string) {
     }
   });
 }
-
-// Main menu
-const usernameInput = document.getElementById('username') as HTMLInputElement;
-const playBtn = document.getElementById('play-btn') as HTMLButtonElement;
-
-// Restore saved username
-const saved = localStorage.getItem('username');
-if (saved) usernameInput.value = saved;
-else usernameInput.value = 'Player' + Math.floor(Math.random() * 1000);
-
-const handlePlay = () => {
-  const username = usernameInput.value.trim() || 'Player';
-  localStorage.setItem('username', username);
-  startGame(username);
-};
-
-playBtn.addEventListener('click', handlePlay);
-usernameInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') handlePlay();
-});
-usernameInput.focus();
