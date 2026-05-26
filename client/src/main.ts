@@ -208,6 +208,11 @@ async function startGameAfterJoin() {
   network.onMapChange = (mapName) => loadMap(scene, mapName);
   network.onRespawn = (pos) => {
     camera.position.set(pos.x, pos.y, pos.z);
+    hud.hideDeath();
+  };
+  network.onMyDeath = (killerName) => {
+    hud.showDeath(killerName);
+    document.exitPointerLock();
   };
   hud.setCamera(camera);
 

@@ -24,6 +24,8 @@ export class HUD {
   private blueScoreEl!: HTMLElement;
   private totalScoreEl!: HTMLElement;
   private roundEndOverlay!: HTMLElement;
+  private deathOverlay!: HTMLElement;
+  private deathRespawnAt: number = 0;
   private hitTimeout = 0;
   private dmgTimeout = 0;
   private camera: UniversalCamera | null = null;
@@ -61,6 +63,7 @@ export class HUD {
     this.buildDamageVignette();
     this.buildScoreboard();
     this.buildRoundEndOverlay();
+    this.buildDeathOverlay();
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
@@ -212,6 +215,43 @@ export class HUD {
     this.roundEndOverlay = document.createElement('div');
     this.roundEndOverlay.style.cssText = `position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:none;align-items:center;justify-content:center;z-index:40;color:white;font-family:${MONO};text-align:center;pointer-events:none;`;
     document.body.appendChild(this.roundEndOverlay);
+  }
+
+  private buildDeathOverlay(): void {
+    this.deathOverlay = document.createElement('div');
+    this.deathOverlay.style.cssText = `position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:35;color:white;font-family:${MONO};text-align:center;pointer-events:none;background:radial-gradient(circle at center, rgba(100,0,0,0.6), rgba(0,0,0,0.92));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);`;
+    document.body.appendChild(this.deathOverlay);
+  }
+
+  showDeath(killerName: string): void {
+    this.deathRespawnAt = Date.now() + 3000;
+    this.deathOverlay.style.display = 'flex';
+    this.updateDeathOverlay(killerName);
+  }
+
+  private updateDeathOverlay(killerName?: string): void {
+    const remaining = Math.max(0, this.deathRespawnAt - Date.now());
+    const seconds = (remaining / 1000).toFixed(1);
+    const killer = killerName || (this.deathOverlay.dataset.killer || 'enemy');
+    if (killerName) this.deathOverlay.dataset.killer = killerName;
+    this.deathOverlay.innerHTML = `
+      <div style="position:relative;text-align:center;">
+        <div style="font-size:11px;letter-spacing:0.4em;color:${O};margin-bottom:14px;opacity:0.7;">YOU WERE ELIMINATED</div>
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:120px;letter-spacing:0.08em;color:${O};text-shadow:0 0 40px ${O};line-height:1;margin-bottom:8px;">YOU DIED</div>
+        <div style="font-size:14px;color:#c4c9ac;margin-top:24px;letter-spacing:0.05em;">
+          KILLED BY <span style="color:#fff;font-weight:700;">${killer.toUpperCase()}</span>
+        </div>
+        <div style="margin-top:32px;padding:16px 32px;background:rgba(19,19,24,0.6);border:1px solid rgba(255,255,255,0.08);display:inline-block;">
+          <div style="font-size:10px;color:${G};letter-spacing:0.25em;margin-bottom:6px;">RESPAWNING IN</div>
+          <div style="font-family:'Anton','Impact',sans-serif;font-size:48px;color:#fff;line-height:1;">${seconds}<span style="font-size:18px;color:${G};">s</span></div>
+        </div>
+      </div>
+    `;
+  }
+
+  hideDeath(): void {
+    this.deathOverlay.style.display = 'none';
+    this.deathRespawnAt = 0;
   }
 
   setCamera(camera: UniversalCamera): void {
@@ -404,5 +444,10 @@ export class HUD {
 
     this.prevHp = hp;
     this.renderScoreboard();
+
+    // Update death overlay countdown
+    if (this.deathOverlay.style.display === 'flex' && this.deathRespawnAt > 0) {
+      this.updateDeathOverlay();
+    }
   }
 }

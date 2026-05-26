@@ -22,6 +22,7 @@ export class NetworkClient {
   public currentMap: string = 'test_map';
   public mySpawn: { x: number; y: number; z: number } | null = null;
   public onRespawn: ((pos: { x: number; y: number; z: number }) => void) | null = null;
+  public onMyDeath: ((killerName: string) => void) | null = null;
   public myHp: number = 100;
   public ping: number = 0;
   private pingInterval: number = 0;
@@ -105,6 +106,10 @@ export class NetworkClient {
         break;
       case PacketType.PlayerDied:
         this.onKill?.(packet.killerId, packet.id);
+        if (packet.id === this.myId) {
+          const killer = this.players.get(packet.killerId);
+          this.onMyDeath?.(killer?.username || `Player ${packet.killerId}`);
+        }
         break;
       case PacketType.Pong:
         this.ping = Math.round(performance.now() - packet.t);
