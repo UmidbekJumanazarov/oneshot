@@ -9,7 +9,6 @@ const W = WEAPONS.rifle;
 
 export class ShootingManager {
   private canShoot = true;
-  private muzzleLight: PointLight;
   private armsRoot: TransformNode | null = null;
 
   // AK-47 state
@@ -22,11 +21,6 @@ export class ShootingManager {
   private armsBaseZ = 0.60;
 
   constructor(private scene: Scene, private camera: UniversalCamera, private network: NetworkClient, private playerRenderer: PlayerRenderer) {
-    this.muzzleLight = new PointLight('muzzle', new Vector3(0.3, -0.1, 1.0), scene);
-    this.muzzleLight.parent = camera;
-    this.muzzleLight.intensity = 0;
-    this.muzzleLight.diffuse = new Color3(1, 0.8, 0.3);
-
     window.addEventListener('mousedown', (e) => {
       if (e.button === 0 && document.pointerLockElement) this.isFiring = true;
     });
@@ -96,9 +90,6 @@ export class ShootingManager {
     this.lastShotTime = now;
     this.ammo--;
 
-    // Subtle muzzle flash
-    this.muzzleLight.intensity = 0.6;
-    setTimeout(() => { this.muzzleLight.intensity = 0; }, 30);
     playShoot();
 
     // Visual kickback on arms only (no camera shake)
