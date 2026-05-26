@@ -72,7 +72,17 @@ export class PlayerRenderer {
     }
 
     const speedRatio = name === 'sprint' ? 2.0 : (name === 'walk' || name === 'crouch-walk' ? 1.5 : 1.0);
-    next.start(true, speedRatio);
+    if (name === 'die') {
+      // Death plays once, freezes on last frame (lying on ground)
+      next.start(false, 1.0);
+      // Stop the animation slightly before the end-frame to keep the corpse pose
+      const onEnd = next.onAnimationEndObservable.add(() => {
+        next.pause();
+        next.onAnimationEndObservable.remove(onEnd);
+      });
+    } else {
+      next.start(true, speedRatio);
+    }
     remote.currentAnim = name;
   }
 

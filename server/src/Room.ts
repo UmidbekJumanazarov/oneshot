@@ -619,6 +619,17 @@ export class Room {
     }
 
     for (const player of this.players.values()) {
+      // Dead players don't move (zero input each tick - prevents stuck movement
+      // for both humans (handled in handleInput) AND bots (whose AI is skipped when dead)
+      if (player.hp <= 0) {
+        player.input.forward = false;
+        player.input.backward = false;
+        player.input.left = false;
+        player.input.right = false;
+        player.input.jump = false;
+        player.input.sprint = false;
+        player.input.crouch = false;
+      }
       simulateMovement(player, player.input, dt, this.mapBoxes);
 
       // HP regen out of combat
