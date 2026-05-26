@@ -55,15 +55,21 @@ network.onRoomList = (rooms) => {
     roomListEl.innerHTML = '<div class="room-empty">No rooms available. Create one!</div>';
     return;
   }
-  roomListEl.innerHTML = rooms.map(r => `
-    <div class="room-item" data-room-id="${r.id}">
-      <div class="room-info">
-        <div class="room-name">${r.name}</div>
-        <div class="room-meta">Map: ${r.mapName} · ${r.playerCount}/${r.maxPlayers} players</div>
+  roomListEl.innerHTML = rooms.map(r => {
+    const isFull = r.playerCount >= r.maxPlayers;
+    return `
+      <div class="room-item${isFull ? ' full' : ''}" data-room-id="${r.id}">
+        <div class="room-info">
+          <div class="room-name">${r.name}</div>
+          <div class="room-meta">
+            <span class="map-tag">${r.mapName}</span>
+            <span class="room-players">${r.playerCount}/${r.maxPlayers}</span>
+          </div>
+        </div>
+        <button data-join="${r.id}" ${isFull ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>${isFull ? 'FULL' : 'JOIN'}</button>
       </div>
-      <button data-join="${r.id}">JOIN</button>
-    </div>
-  `).join('');
+    `;
+  }).join('');
   roomListEl.querySelectorAll('button[data-join]').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
