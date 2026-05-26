@@ -203,12 +203,25 @@ export class PlayerRenderer {
       return null;
     };
     const idleAnim = findAnim('idle', 'Idle');
-    const runForward = findAnim('run_forward');
-    const runBackward = findAnim('run_backward');
-    const runLeft = findAnim('run_left');
-    const runRight = findAnim('run_right');
-    const dieAnim = findAnim('death', 'die');
+    const runForward = findAnim('run_forward', 'run', 'Run', 'walk');
+    const runBackward = findAnim('run_backward', 'back', 'Back');
+    const runLeft = findAnim('run_left', 'strafe_left', 'left', 'Left');
+    const runRight = findAnim('run_right', 'strafe_right', 'right', 'Right');
+    const dieAnim = findAnim('death', 'die', 'Death');
     const jumpAnim = findAnim('Jump', 'jump');
+
+    // Log available anim names once per player (helps spot missing dirs in the glb)
+    if (!(globalThis as any).__loggedAnims) {
+      (globalThis as any).__loggedAnims = true;
+      console.log('[Player anims found]:', {
+        forward: runForward?.name,
+        backward: runBackward?.name,
+        left: runLeft?.name,
+        right: runRight?.name,
+        die: dieAnim?.name,
+        jump: jumpAnim?.name,
+      });
+    }
 
     if (idleAnim) {
       anims.set('idle', idleAnim);
@@ -223,6 +236,10 @@ export class PlayerRenderer {
       anims.set('walk', runForward);
       anims.set('sprint', runForward);
       anims.set('crouch-walk', runForward);
+      // Fallbacks - if dedicated directional anim not in glb, reuse forward
+      if (!runBackward) anims.set('run_backward', runForward);
+      if (!runLeft) anims.set('run_left', runForward);
+      if (!runRight) anims.set('run_right', runForward);
     }
     if (runBackward) anims.set('run_backward', runBackward);
     if (runLeft) anims.set('run_left', runLeft);
