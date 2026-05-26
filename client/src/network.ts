@@ -17,6 +17,8 @@ export class NetworkClient {
   public onRoundStart: (() => void) | null = null;
   public onMapChange: ((mapName: string) => void) | null = null;
   public onRoomList: ((rooms: any[]) => void) | null = null;
+  public onConnect: (() => void) | null = null;
+  public connected: boolean = false;
   public myHp: number = 100;
   public ping: number = 0;
   private pingInterval: number = 0;
@@ -30,15 +32,18 @@ export class NetworkClient {
     this.ws = new WebSocket(`${protocol}//${location.hostname}:9001`);
 
     this.ws.onopen = () => {
+      this.connected = true;
       // Clear old state on reconnect
       this.players.clear();
       this.myId = '';
       this.myTeam = null;
       // Send hello with username
       this.send({ type: PacketType.Hello, username: this.username } as any);
+      this.flushPending();
       this.pingInterval = window.setInterval(() => {
         this.send({ type: PacketType.Ping, t: performance.now() } as any);
       }, 1000);
+      this.onConnect?.();
     };
 
     this.ws.onmessage = (ev) => {
@@ -47,6 +52,7 @@ export class NetworkClient {
     };
 
     this.ws.onclose = () => {
+      this.connected = false;
       clearInterval(this.pingInterval);
       setTimeout(() => this.connect(), 2000);
     };
@@ -111,6 +117,18 @@ export class NetworkClient {
   send(packet: ClientPacket): void {
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(packet));
+    } else {
+      this.pendingMessages.push(packet);
     }
+  }
+
+  private pendingMessages: ClientPacket[] = [];
+
+  private flushPending(): void {
+    if (this.ws?.readyState !== WebSocket.OPEN) return;
+    for (const p of this.pendingMessages) {
+      this.ws.send(JSON.stringify(p));
+    }
+    this.pendingMessages = [];
   }
 }

@@ -23,6 +23,28 @@ const showScreen = (name: 'username' | 'rooms' | 'create' | 'none') => {
   screens.create.style.display = name === 'create' ? 'flex' : 'none';
 };
 
+// Show connecting state initially
+const loadingEl = document.getElementById('loading')!;
+const loadingText = loadingEl.querySelector('div') as HTMLElement;
+if (!network.connected) {
+  loadingEl.style.display = 'flex';
+  loadingText.textContent = 'CONNECTING...';
+  showScreen('none');
+}
+network.onConnect = () => {
+  loadingEl.style.display = 'none';
+  if (!gameStarted) showScreen('username');
+};
+
+// Preload character model in background
+let modelPreload: Promise<any> | null = null;
+function preloadModel(scene: any) {
+  if (!modelPreload) {
+    modelPreload = SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
+  }
+  return modelPreload;
+}
+
 // Username screen
 const usernameInput = document.getElementById('username') as HTMLInputElement;
 const continueBtn = document.getElementById('continue-btn') as HTMLButtonElement;
