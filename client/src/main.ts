@@ -149,7 +149,14 @@ async function startGameAfterJoin() {
   gameStarted = true;
   showScreen('none');
 
+  // Remove focus from any input field so WSAD goes to game
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+
   const canvas = document.getElementById('canvas') as HTMLCanvasElement;
+  canvas.tabIndex = 0;
+  canvas.focus();
 
   loadingEl.style.display = 'flex';
   loadingTextEl.textContent = 'WAITING FOR SERVER...';
