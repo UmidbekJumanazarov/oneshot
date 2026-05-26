@@ -7,7 +7,7 @@ import { InputManager } from './input.js';
 import { PlayerRenderer } from './players.js';
 import { ShootingManager } from './shooting.js';
 import { HUD } from './hud.js';
-import { updateListener, uiHover, uiClick } from './audio.js';
+import { updateListener, uiHover, uiClick, playTakeDamage } from './audio.js';
 import { icon, fillIcons } from './icons.js';
 import { PacketType, RoomInfo } from 'shared';
 
@@ -261,7 +261,10 @@ async function startGameAfterJoin() {
     }
   };
   network.onKill = (killerId, victimId) => hud.addKill(killerId, victimId);
-  network.onDamaged = (fromX, fromZ) => hud.showDamageIndicator(fromX, fromZ);
+  network.onDamaged = (fromX, fromZ) => {
+    hud.showDamageIndicator(fromX, fromZ);
+    playTakeDamage();
+  };
   network.onRoundEnd = (winner, blue, red) => hud.showRoundEnd(winner, blue, red);
   network.onRoundEndDetail = (winner, blue, red, topPlayers, mvpId) => hud.showRoundEnd(winner, blue, red, topPlayers, mvpId);
   network.onStreak = (kind, username, isMe) => hud.showStreak(kind, username, isMe);

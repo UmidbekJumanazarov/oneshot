@@ -137,6 +137,32 @@ export function playStepAt(x: number, y: number, z: number): void {
   stepPhase = !stepPhase;
 }
 
+// ─── Take-damage sound (you got hit) ────────────────────────
+export function playTakeDamage(): void {
+  if (ctx.state === 'suspended') ctx.resume();
+  // Sharp grunt + thud noise burst
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(180, ctx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(60, ctx.currentTime + 0.2);
+  g.gain.setValueAtTime(0.3, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(); osc.stop(ctx.currentTime + 0.25);
+
+  // Noise impact
+  const n = noise(0.08, 0.6);
+  const ng = ctx.createBiquadFilter();
+  ng.type = 'lowpass';
+  ng.frequency.value = 800;
+  const ngain = ctx.createGain();
+  ngain.gain.setValueAtTime(0.5, ctx.currentTime);
+  ngain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.1);
+  n.connect(ng).connect(ngain).connect(ctx.destination);
+  n.start(); n.stop(ctx.currentTime + 0.1);
+}
+
 // ─── UI sound effects ────────────────────────────────────────
 export function uiHover(): void {
   if (ctx.state === 'suspended') ctx.resume();
