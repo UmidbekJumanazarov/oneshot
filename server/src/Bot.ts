@@ -17,6 +17,7 @@ export interface BotState {
   target: Player | null;
   lastSeenTargetPos: Vec3 | null;
   lastSeenTargetTime: number;
+  firstSeenTargetTime: number;
   patrolDir: { x: number; z: number };
   patrolUntil: number;
   shootCooldown: number;
@@ -24,8 +25,8 @@ export interface BotState {
 }
 
 export const BOT_FOV_DOT = Math.cos(Math.PI / 3); // 60° half-angle = 120° fov
-export const BOT_VIEW_RANGE = 40;
-export const BOT_REACTION_TIME_MS = 250;
+export const BOT_VIEW_RANGE = 30;
+export const BOT_REACTION_TIME_MS = 350;
 
 export function newBotState(): BotState {
   return {
@@ -33,6 +34,7 @@ export function newBotState(): BotState {
     target: null,
     lastSeenTargetPos: null,
     lastSeenTargetTime: 0,
+    firstSeenTargetTime: 0,
     patrolDir: { x: 0, z: 1 },
     patrolUntil: 0,
     shootCooldown: 0,
@@ -100,6 +102,10 @@ export function updateBot(
   }
 
   if (bestTarget) {
+    // Track first time we saw THIS target (resets if we lost them >1.5s)
+    if (state.target?.id !== bestTarget.id || now - state.lastSeenTargetTime > 1500) {
+      state.firstSeenTargetTime = now;
+    }
     state.target = bestTarget;
     state.lastSeenTargetPos = { x: bestTarget.position.x, y: bestTarget.position.y, z: bestTarget.position.z };
     state.lastSeenTargetTime = now;
@@ -119,33 +125,41 @@ export function updateBot(
   let wantShoot = false;
 
   if (state.mode === 'attack' && state.target) {
-    // Aim at target with slight inaccuracy (bot is not perfect)
+    // Aim error scales with distance: ±0.4m close, up to ±2m far
     const t = state.target;
-    aimX = t.position.x + (Math.random() - 0.5) * 0.5;
-    aimZ = t.position.z + (Math.random() - 0.5) * 0.5;
-
-    // Strafe a bit while shooting
     const dx = t.position.x - bot.position.x;
     const dz = t.position.z - bot.position.z;
     const dist = Math.sqrt(dx * dx + dz * dz);
+    const spread = 0.4 + Math.min(1.6, dist * 0.05);
+    aimX = t.position.x + (Math.random() - 0.5) * spread;
+    aimZ = t.position.z + (Math.random() - 0.5) * spread;
 
     if (dist > 8) {
-      // Approach
       moveX = dx / dist;
       moveZ = dz / dist;
     } else if (dist < 4) {
-      // Back off a bit
       moveX = -dx / dist;
       moveZ = -dz / dist;
     } else {
-      // Strafe sideways
       moveX = -dz / dist * (Math.sin(now / 800) > 0 ? 1 : -1);
       moveZ = dx / dist * (Math.sin(now / 800) > 0 ? 1 : -1);
     }
 
-    if (state.shootCooldown <= 0) {
-      wantShoot = true;
-      state.shootCooldown = 0.12 + Math.random() * 0.08; // ~600 RPM with jitter
+    // Reaction time: don't shoot immediately on sight
+    const reactedFor = now - state.firstSeenTargetTime;
+    if (reactedFor > BOT_REACTION_TIME_MS && state.shootCooldown <= 0) {
+      // Only shoot if roughly facing target (within ~10 degrees)
+      const aimDx = aimX - bot.position.x;
+      const aimDz = aimZ - bot.position.z;
+      const aimLen = Math.sqrt(aimDx * aimDx + aimDz * aimDz);
+      const sin = Math.sin(bot.rotationY);
+      const cos = Math.cos(bot.rotationY);
+      const facingDot = (aimDx * sin + aimDz * cos) / Math.max(0.01, aimLen);
+      if (facingDot > 0.95) {
+        wantShoot = true;
+        // Burst fire rather than continuous - more human-like
+        state.shootCooldown = 0.18 + Math.random() * 0.15; // ~200-350 RPM
+      }
     }
   } else if (state.mode === 'chase' && state.lastSeenTargetPos) {
     aimX = state.lastSeenTargetPos.x;
@@ -175,11 +189,11 @@ export function updateBot(
   const az = aimZ - bot.position.z;
   const desiredRotY = Math.atan2(ax, az);
 
-  // Smoothly turn toward desired
+  // Smoothly turn toward desired (slower than humans)
   let dr = desiredRotY - bot.rotationY;
   while (dr > Math.PI) dr -= Math.PI * 2;
   while (dr < -Math.PI) dr += Math.PI * 2;
-  const turnSpeed = 6; // rad/sec
+  const turnSpeed = 3.5; // rad/sec ~ 200°/sec, was 6
   const newRotY = bot.rotationY + Math.max(-turnSpeed * dt, Math.min(turnSpeed * dt, dr));
 
   // Build input packet (relative to current rotation)
@@ -198,7 +212,7 @@ export function updateBot(
     left: localRight < -0.1,
     right: localRight > 0.1,
     jump: state.jumpCooldown <= 0 && Math.random() < 0.005,
-    sprint: state.mode === 'chase',
+    sprint: false, // bots don't sprint - too easy to evade
     crouch: false,
     rotationY: newRotY,
   };
@@ -207,9 +221,15 @@ export function updateBot(
   // Shoot if want
   if (wantShoot && state.target) {
     const t = state.target;
-    const dx = (t.position.x + (Math.random() - 0.5) * 0.4) - bot.position.x;
-    const dy = (t.position.y - 0.3) - bot.position.y; // aim at chest
-    const dz = (t.position.z + (Math.random() - 0.5) * 0.4) - bot.position.z;
+    // Bigger spread on actual shot direction (in addition to aim error already in rotation)
+    const distToTarget = Math.sqrt(
+      (t.position.x - bot.position.x) ** 2 +
+      (t.position.z - bot.position.z) ** 2
+    );
+    const shotSpread = 0.25 + Math.min(0.8, distToTarget * 0.025);
+    const dx = (t.position.x + (Math.random() - 0.5) * shotSpread) - bot.position.x;
+    const dy = (t.position.y - 0.5) - bot.position.y; // aim slightly low (chest, not head)
+    const dz = (t.position.z + (Math.random() - 0.5) * shotSpread) - bot.position.z;
     const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (dist > 0.1) {
       onShoot(bot, { x: dx / dist, y: dy / dist, z: dz / dist });
