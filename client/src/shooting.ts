@@ -20,8 +20,6 @@ export class ShootingManager {
   private lastShotTime = 0;
   private armsBaseY = -2.8;
   private armsBaseZ = 0.60;
-  private cameraRecoilX = 0;
-  private cameraRecoilY = 0;
 
   constructor(private scene: Scene, private camera: UniversalCamera, private network: NetworkClient, private playerRenderer: PlayerRenderer) {
     this.muzzleLight = new PointLight('muzzle', new Vector3(0.3, -0.1, 1.0), scene);
@@ -74,10 +72,6 @@ export class ShootingManager {
     // Spread recovers when not firing
     this.currentSpread = Math.max(0, this.currentSpread - W.spreadRecoverPerSec * dt);
 
-    // Smooth camera recoil recovery
-    this.cameraRecoilX *= Math.max(0, 1 - dt * 8);
-    this.cameraRecoilY *= Math.max(0, 1 - dt * 8);
-
     // Smooth arms back to base position
     if (this.armsRoot) {
       this.armsRoot.position.z += (this.armsBaseZ - this.armsRoot.position.z) * Math.min(1, dt * 12);
@@ -102,24 +96,18 @@ export class ShootingManager {
     this.lastShotTime = now;
     this.ammo--;
 
-    // Muzzle flash
-    this.muzzleLight.intensity = 2;
-    setTimeout(() => { this.muzzleLight.intensity = 0; }, 40);
+    // Subtle muzzle flash
+    this.muzzleLight.intensity = 0.6;
+    setTimeout(() => { this.muzzleLight.intensity = 0; }, 30);
     playShoot();
 
-    // Arms kickback
+    // Visual kickback on arms only (no camera shake)
     if (this.armsRoot) {
       this.armsRoot.position.z -= 0.04;
       this.armsRoot.position.y -= 0.015;
     }
 
-    // Camera recoil — small vertical kick, slight horizontal jitter
-    const recoilUp = 0.012 + Math.random() * 0.004;
-    const recoilSide = (Math.random() - 0.5) * 0.006;
-    this.cameraRecoilX -= recoilUp;
-    this.cameraRecoilY += recoilSide;
-    this.camera.rotation.x += this.cameraRecoilX * 0.4;
-    this.camera.rotation.y += this.cameraRecoilY * 0.4;
+    // No camera recoil - perfect aim at crosshair (slight bloom only)
 
     // Increase spread (bloom)
     this.currentSpread = Math.min(W.spread, this.currentSpread + W.spreadIncreasePerShot);
@@ -131,7 +119,6 @@ export class ShootingManager {
       const spreadAng = this.currentSpread;
       const ax = (Math.random() - 0.5) * spreadAng;
       const ay = (Math.random() - 0.5) * spreadAng;
-      // Build right and up from camera basis
       const right = Vector3.Cross(baseDir, Vector3.Up()).normalize();
       const up = Vector3.Cross(right, baseDir).normalize();
       dir = baseDir.add(right.scale(ax)).add(up.scale(ay)).normalize();
