@@ -2,51 +2,58 @@ import { Engine, UniversalCamera } from '@babylonjs/core';
 import { NetworkClient } from './network.js';
 import { playHit } from './audio.js';
 
+// Color palette (from old hitshot tactical HUD)
+const G = '#c3f400';   // primary green accent
+const O = '#ff571a';   // orange (red team)
+const B = '#00bcd4';   // cyan (blue team)
+const GLASS = 'rgba(19,19,24,0.75)';
+const BORDER = 'rgba(255,255,255,0.1)';
+const MONO = "'JetBrains Mono', 'Consolas', monospace";
+
 export class HUD {
-  private hudEl: HTMLElement;
-  private hitMarker: HTMLElement;
-  private killFeed: HTMLElement;
-  private dmgIndicator: HTMLElement;
-  private scoreboard: HTMLElement;
-  private teamScore: HTMLElement;
-  private roundEndOverlay: HTMLElement;
+  private hpValueEl!: HTMLElement;
+  private hpBarFillEl!: HTMLElement;
+  private fpsValueEl!: HTMLElement;
+  private pingValueEl!: HTMLElement;
+  private hitMarker!: HTMLElement;
+  private killFeed!: HTMLElement;
+  private dmgIndicator!: HTMLElement;
+  private damageVignette!: HTMLElement;
+  private scoreboard!: HTMLElement;
+  private redScoreEl!: HTMLElement;
+  private blueScoreEl!: HTMLElement;
+  private totalScoreEl!: HTMLElement;
+  private roundEndOverlay!: HTMLElement;
   private hitTimeout = 0;
   private dmgTimeout = 0;
   private camera: UniversalCamera | null = null;
   private scoreboardVisible = false;
+  private prevHp = 100;
 
   constructor(private network: NetworkClient) {
-    this.hudEl = document.getElementById('hud')!;
+    // Remove default HUD if exists
+    const oldHud = document.getElementById('hud');
+    if (oldHud) oldHud.remove();
 
-    this.hitMarker = document.createElement('div');
-    this.hitMarker.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:#ff0;font:bold 24px monospace;pointer-events:none;z-index:20;opacity:0;';
-    this.hitMarker.textContent = '✕';
-    document.body.appendChild(this.hitMarker);
+    // Inject font
+    if (!document.getElementById('jetbrains-font')) {
+      const link = document.createElement('link');
+      link.id = 'jetbrains-font';
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Anton&display=swap';
+      document.head.appendChild(link);
+    }
 
-    this.killFeed = document.createElement('div');
-    this.killFeed.style.cssText = 'position:fixed;top:60px;right:20px;color:white;font:14px monospace;pointer-events:none;z-index:20;text-align:right;';
-    document.body.appendChild(this.killFeed);
-
-    this.dmgIndicator = document.createElement('div');
-    this.dmgIndicator.style.cssText = 'position:fixed;top:50%;left:50%;width:80px;height:80px;transform:translate(-50%,-50%);pointer-events:none;z-index:15;opacity:0;transition:opacity 0.3s;';
-    this.dmgIndicator.innerHTML = '<div style="position:absolute;top:0;left:50%;transform:translateX(-50%);width:6px;height:30px;background:rgba(255,0,0,0.8);border-radius:3px;"></div>';
-    document.body.appendChild(this.dmgIndicator);
-
-    // Team score (top center)
-    this.teamScore = document.createElement('div');
-    this.teamScore.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);color:white;font:bold 24px monospace;pointer-events:none;z-index:20;background:rgba(0,0,0,0.5);padding:6px 16px;border-radius:8px;';
-    this.teamScore.innerHTML = '<span style="color:#4080ff">0</span> : <span style="color:#ff4040">0</span>';
-    document.body.appendChild(this.teamScore);
-
-    // Scoreboard (Tab to show)
-    this.scoreboard = document.createElement('div');
-    this.scoreboard.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.85);color:white;font:14px monospace;padding:20px;border-radius:8px;display:none;z-index:30;min-width:500px;';
-    document.body.appendChild(this.scoreboard);
-
-    // Round end overlay
-    this.roundEndOverlay = document.createElement('div');
-    this.roundEndOverlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);display:none;align-items:center;justify-content:center;z-index:40;color:white;font-family:monospace;text-align:center;';
-    document.body.appendChild(this.roundEndOverlay);
+    this.buildCrosshair();
+    this.buildTopLeft();
+    this.buildTopCenter();
+    this.buildTopRight();
+    this.buildBottomLeft();
+    this.buildHitMarker();
+    this.buildDamageIndicator();
+    this.buildDamageVignette();
+    this.buildScoreboard();
+    this.buildRoundEndOverlay();
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
@@ -64,25 +71,149 @@ export class HUD {
     });
   }
 
+  private buildCrosshair(): void {
+    const oldCh = document.getElementById('crosshair');
+    if (oldCh) oldCh.remove();
+    const ch = document.createElement('div');
+    ch.style.cssText = 'position:fixed;left:50%;top:50%;width:0;height:0;z-index:5;pointer-events:none;';
+    ch.innerHTML = `
+      <div style="position:absolute;top:-14px;left:-1px;width:2px;height:8px;background:${G};"></div>
+      <div style="position:absolute;top:6px;left:-1px;width:2px;height:8px;background:${G};"></div>
+      <div style="position:absolute;left:-14px;top:-1px;width:8px;height:2px;background:${G};"></div>
+      <div style="position:absolute;left:6px;top:-1px;width:8px;height:2px;background:${G};"></div>
+      <div style="position:absolute;left:-2px;top:-2px;width:4px;height:4px;background:${G};border-radius:50%;box-shadow:0 0 8px ${G};"></div>
+    `;
+    document.body.appendChild(ch);
+  }
+
+  private glassTagStyle(): string {
+    return `background:${GLASS};backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid ${BORDER};padding:4px 10px;display:flex;align-items:center;gap:6px;font-family:${MONO};`;
+  }
+
+  private buildTopLeft(): void {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;top:16px;left:16px;z-index:10;display:flex;flex-direction:column;gap:4px;pointer-events:none;';
+    wrap.innerHTML = `
+      <div style="${this.glassTagStyle()}">
+        <span style="font-size:10px;letter-spacing:0.1em;color:${G};">PING:</span>
+        <span id="hud-ping" style="font-size:10px;letter-spacing:0.05em;color:#e4e1e9;">0MS</span>
+      </div>
+      <div style="${this.glassTagStyle()}">
+        <span style="font-size:10px;letter-spacing:0.1em;color:${G};">FPS:</span>
+        <span id="hud-fps" style="font-size:10px;letter-spacing:0.05em;color:#e4e1e9;">0</span>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+    this.pingValueEl = wrap.querySelector('#hud-ping') as HTMLElement;
+    this.fpsValueEl = wrap.querySelector('#hud-fps') as HTMLElement;
+  }
+
+  private buildTopCenter(): void {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10;pointer-events:none;';
+    wrap.innerHTML = `
+      <div style="display:flex;align-items:stretch;overflow:hidden;border-radius:2px;box-shadow:0 4px 20px rgba(0,0,0,0.5);font-family:${MONO};">
+        <div style="background:${B};padding:6px 20px;display:flex;flex-direction:column;align-items:center;">
+          <span style="font-size:9px;color:rgba(255,255,255,0.7);letter-spacing:0.1em;">BLUE</span>
+          <span id="hud-blue-score" style="font-family:'Anton','Impact',sans-serif;font-size:22px;color:#fff;line-height:1;">0</span>
+        </div>
+        <div style="background:rgba(19,19,24,0.9);padding:4px 20px;display:flex;flex-direction:column;align-items:center;border-left:1px solid ${BORDER};border-right:1px solid ${BORDER};">
+          <span style="font-size:9px;color:${G};letter-spacing:0.1em;">TDM / 30</span>
+          <span id="hud-total-score" style="font-size:20px;font-weight:700;color:${G};line-height:1.2;">—</span>
+        </div>
+        <div style="background:${O};padding:6px 20px;display:flex;flex-direction:column;align-items:center;">
+          <span style="font-size:9px;color:rgba(255,255,255,0.7);letter-spacing:0.1em;">RED</span>
+          <span id="hud-red-score" style="font-family:'Anton','Impact',sans-serif;font-size:22px;color:#fff;line-height:1;">0</span>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+    this.blueScoreEl = wrap.querySelector('#hud-blue-score') as HTMLElement;
+    this.redScoreEl = wrap.querySelector('#hud-red-score') as HTMLElement;
+    this.totalScoreEl = wrap.querySelector('#hud-total-score') as HTMLElement;
+  }
+
+  private buildTopRight(): void {
+    this.killFeed = document.createElement('div');
+    this.killFeed.style.cssText = 'position:fixed;top:56px;right:16px;z-index:10;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;';
+    document.body.appendChild(this.killFeed);
+  }
+
+  private buildBottomLeft(): void {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = `position:fixed;bottom:24px;left:24px;z-index:10;pointer-events:none;width:280px;font-family:${MONO};`;
+    wrap.innerHTML = `
+      <div style="margin-bottom:10px;">
+        <div style="font-size:11px;color:${G};letter-spacing:0.1em;">HEALTH</div>
+        <div id="hud-hp" style="font-family:'Anton','Impact',sans-serif;font-size:40px;color:#fff;line-height:1;">100</div>
+      </div>
+      <div style="height:14px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:2px;box-shadow:0 0 10px rgba(195,244,0,0.2);">
+        <div id="hud-hp-fill" style="height:100%;width:100%;background:${G};display:flex;gap:2px;transition:width 0.2s, background 0.2s;">
+          ${Array.from({ length: 10 }).map((_, i) => `<div style="flex:1;border-right:${i < 9 ? '2px solid rgba(0,0,0,0.3)' : 'none'};"></div>`).join('')}
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+    this.hpValueEl = wrap.querySelector('#hud-hp') as HTMLElement;
+    this.hpBarFillEl = wrap.querySelector('#hud-hp-fill') as HTMLElement;
+  }
+
+  private buildHitMarker(): void {
+    this.hitMarker = document.createElement('div');
+    this.hitMarker.style.cssText = `position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;font-family:${MONO};font-size:28px;color:${O};font-weight:700;text-shadow:0 0 12px ${O};opacity:0;transition:opacity 0.2s;`;
+    this.hitMarker.textContent = '✕';
+    document.body.appendChild(this.hitMarker);
+  }
+
+  private buildDamageIndicator(): void {
+    this.dmgIndicator = document.createElement('div');
+    this.dmgIndicator.style.cssText = 'position:fixed;top:50%;left:50%;width:120px;height:120px;transform:translate(-50%,-50%);pointer-events:none;z-index:7;opacity:0;transition:opacity 0.3s;';
+    this.dmgIndicator.innerHTML = `<div style="position:absolute;top:0;left:50%;transform:translateX(-50%);width:8px;height:36px;background:${O};border-radius:4px;box-shadow:0 0 12px ${O};"></div>`;
+    document.body.appendChild(this.dmgIndicator);
+  }
+
+  private buildDamageVignette(): void {
+    this.damageVignette = document.createElement('div');
+    this.damageVignette.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:8;box-shadow:inset 0 0 100px rgba(255,87,26,0);transition:box-shadow 0.3s;';
+    document.body.appendChild(this.damageVignette);
+  }
+
+  private buildScoreboard(): void {
+    this.scoreboard = document.createElement('div');
+    this.scoreboard.style.cssText = `position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:${GLASS};backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:white;font-family:${MONO};padding:24px 32px;border:1px solid ${BORDER};border-radius:8px;display:none;z-index:30;min-width:560px;box-shadow:0 20px 60px rgba(0,0,0,0.5);`;
+    document.body.appendChild(this.scoreboard);
+  }
+
+  private buildRoundEndOverlay(): void {
+    this.roundEndOverlay = document.createElement('div');
+    this.roundEndOverlay.style.cssText = `position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:none;align-items:center;justify-content:center;z-index:40;color:white;font-family:${MONO};text-align:center;pointer-events:none;`;
+    document.body.appendChild(this.roundEndOverlay);
+  }
+
   setCamera(camera: UniversalCamera): void {
     this.camera = camera;
   }
 
   showRoundEnd(winnerTeam: number, blue: number, red: number): void {
-    const myTeam = this.network.getMyTeam();
-    const won = myTeam === winnerTeam;
-    const teamName = winnerTeam === 0 ? 'BLUE' : 'RED';
-    const teamColor = winnerTeam === 0 ? '#4080ff' : '#ff4040';
-    const resultText = won ? 'VICTORY' : 'DEFEAT';
-    const resultColor = won ? '#4dff4d' : '#ff4040';
+    const winnerColor = winnerTeam === 0 ? B : O;
+    const winnerName = winnerTeam === 0 ? 'BLUE' : 'RED';
     this.roundEndOverlay.innerHTML = `
-      <div>
-        <h1 style="font-size:80px;color:${resultColor};margin:0;letter-spacing:6px;">${resultText}</h1>
-        <h2 style="margin:20px 0;font-size:32px;color:${teamColor};">${teamName} TEAM WINS</h2>
-        <div style="font-size:24px;margin:20px 0;">
-          <span style="color:#4080ff">BLUE: ${blue}</span> &nbsp; vs &nbsp; <span style="color:#ff4040">RED: ${red}</span>
+      <div style="position:relative;text-align:center;">
+        <div style="font-size:11px;letter-spacing:0.3em;color:${winnerColor};margin-bottom:12px;">ROUND COMPLETE</div>
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:88px;letter-spacing:0.08em;color:${winnerColor};text-shadow:0 0 50px ${winnerColor};line-height:1;">${winnerName}</div>
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:36px;letter-spacing:0.15em;color:#fff;margin-top:-4px;">TEAM WINS</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:32px;margin-top:36px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:20px 48px;">
+          <div style="text-align:center;">
+            <div style="font-size:9px;color:${B};letter-spacing:0.2em;">BLUE</div>
+            <div style="font-family:'Anton','Impact',sans-serif;font-size:48px;color:${B};line-height:1;">${blue}</div>
+          </div>
+          <div style="font-size:24px;color:rgba(255,255,255,0.2);">—</div>
+          <div style="text-align:center;">
+            <div style="font-size:9px;color:${O};letter-spacing:0.2em;">RED</div>
+            <div style="font-family:'Anton','Impact',sans-serif;font-size:48px;color:${O};line-height:1;">${red}</div>
+          </div>
         </div>
-        <div style="margin-top:30px;color:#aaa;">Next round in 8 seconds...</div>
+        <div style="font-size:11px;color:${G};letter-spacing:0.25em;margin-top:24px;">NEW ROUND IN 8s</div>
       </div>
     `;
     this.roundEndOverlay.style.display = 'flex';
@@ -108,26 +239,47 @@ export class HUD {
     const relAngle = attackAngle - cameraAngle;
     this.dmgIndicator.style.transform = `translate(-50%,-50%) rotate(${relAngle}rad)`;
     this.dmgIndicator.style.opacity = '1';
+    // Damage vignette
+    this.damageVignette.style.boxShadow = `inset 0 0 120px rgba(255,87,26,0.6)`;
     clearTimeout(this.dmgTimeout);
-    this.dmgTimeout = window.setTimeout(() => { this.dmgIndicator.style.opacity = '0'; }, 800);
+    this.dmgTimeout = window.setTimeout(() => {
+      this.dmgIndicator.style.opacity = '0';
+      this.damageVignette.style.boxShadow = 'inset 0 0 100px rgba(255,87,26,0)';
+    }, 600);
   }
 
   addKill(killerId: string, victimId: string): void {
+    const myId = this.network.myId;
+    const isMe = killerId === myId || victimId === myId;
+    const killer = this.network.players.get(killerId)?.username || (killerId === myId ? 'YOU' : `P${killerId}`);
+    const victim = this.network.players.get(victimId)?.username || (victimId === myId ? 'YOU' : `P${victimId}`);
+
     const line = document.createElement('div');
-    line.textContent = `${killerId} → ${victimId}`;
-    line.style.marginBottom = '4px';
+    line.style.cssText = `${this.glassTagStyle()}border-left:2px solid ${isMe ? G : BORDER};gap:8px;`;
+    line.innerHTML = `
+      <span style="font-size:10px;color:${isMe ? G : '#c4c9ac'};">${killer}</span>
+      <span style="font-size:10px;color:#fff;">▶</span>
+      <span style="font-size:10px;color:#c4c9ac;">${victim}</span>
+    `;
     this.killFeed.prepend(line);
+
+    // Cap at 5 entries
+    while (this.killFeed.childElementCount > 5) {
+      this.killFeed.lastElementChild?.remove();
+    }
+
     setTimeout(() => line.remove(), 5000);
   }
 
   private renderScoreboard(): void {
     const players = Array.from(this.network.players.values());
-    // Add self
-    if (this.network.myId) {
-      const self = { id: this.network.myId, team: this.network.myTeam ?? 0, hp: this.network.myHp, kills: 0, deaths: 0, ping: this.network.ping } as any;
-      // try to get from players map first
-      const self2 = this.network.players.get(this.network.myId);
-      players.push(self2 || self);
+    const myId = this.network.myId;
+    const myInState = myId ? this.network.players.get(myId) : null;
+    if (myId && !myInState) {
+      players.push({
+        id: myId, team: this.network.myTeam ?? 0, hp: this.network.myHp,
+        kills: 0, deaths: 0, ping: this.network.ping, username: 'You',
+      } as any);
     }
 
     let blueScore = 0, redScore = 0;
@@ -135,33 +287,73 @@ export class HUD {
       if (p.team === 0) blueScore += p.kills || 0;
       else redScore += p.kills || 0;
     }
-    this.teamScore.innerHTML = `<span style="color:#4080ff">${blueScore}</span> : <span style="color:#ff4040">${redScore}</span>`;
+    this.blueScoreEl.textContent = String(blueScore);
+    this.redScoreEl.textContent = String(redScore);
+    this.totalScoreEl.textContent = blueScore + redScore > 0 ? String(blueScore + redScore) : '—';
 
     if (!this.scoreboardVisible) return;
 
     const sortedPlayers = [...players].sort((a, b) => (b.kills || 0) - (a.kills || 0));
     const rows = sortedPlayers.map(p => {
-      const color = p.team === 0 ? '#4080ff' : '#ff4040';
-      const isMe = p.id === this.network.myId ? '★ ' : '';
-      return `<tr style="color:${color}"><td>${isMe}${p.username || 'Player ' + p.id}</td><td style="text-align:center">${p.kills || 0}</td><td style="text-align:center">${p.deaths || 0}</td><td style="text-align:center">${p.ping || 0}ms</td></tr>`;
+      const color = p.team === 0 ? B : O;
+      const isMe = p.id === myId ? '★ ' : '';
+      const name = p.username || `Player ${p.id}`;
+      return `<tr style="border-bottom:1px solid ${BORDER};">
+        <td style="padding:6px 0;color:${color};">${isMe}${name}</td>
+        <td style="text-align:center;padding:6px 0;color:#fff;font-weight:700;">${p.kills || 0}</td>
+        <td style="text-align:center;padding:6px 0;color:#aaa;">${p.deaths || 0}</td>
+        <td style="text-align:center;padding:6px 0;color:#aaa;">${p.ping || 0}</td>
+      </tr>`;
     }).join('');
 
     this.scoreboard.innerHTML = `
-      <h2 style="text-align:center;margin:0 0 12px 0;">SCOREBOARD</h2>
-      <div style="text-align:center;font-size:18px;margin-bottom:12px;">
-        <span style="color:#4080ff">BLUE: ${blueScore}</span>  vs  <span style="color:#ff4040">RED: ${redScore}</span>
+      <div style="text-align:center;margin-bottom:16px;">
+        <div style="font-size:10px;color:${G};letter-spacing:0.3em;">SCOREBOARD</div>
+        <div style="display:flex;justify-content:center;gap:24px;margin-top:12px;">
+          <div><span style="color:${B};font-size:12px;letter-spacing:0.1em;">BLUE</span> <span style="font-family:'Anton','Impact',sans-serif;font-size:24px;color:${B};">${blueScore}</span></div>
+          <div style="color:rgba(255,255,255,0.2);">—</div>
+          <div><span style="color:${O};font-size:12px;letter-spacing:0.1em;">RED</span> <span style="font-family:'Anton','Impact',sans-serif;font-size:24px;color:${O};">${redScore}</span></div>
+        </div>
       </div>
-      <table style="width:100%;border-collapse:collapse;">
-        <thead><tr style="border-bottom:1px solid #555"><th style="text-align:left">Player</th><th>Kills</th><th>Deaths</th><th>Ping</th></tr></thead>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+        <thead>
+          <tr style="border-bottom:1px solid ${G};">
+            <th style="text-align:left;padding:6px 0;font-size:10px;color:${G};letter-spacing:0.15em;">PLAYER</th>
+            <th style="text-align:center;padding:6px 0;font-size:10px;color:${G};letter-spacing:0.15em;">KILLS</th>
+            <th style="text-align:center;padding:6px 0;font-size:10px;color:${G};letter-spacing:0.15em;">DEATHS</th>
+            <th style="text-align:center;padding:6px 0;font-size:10px;color:${G};letter-spacing:0.15em;">PING</th>
+          </tr>
+        </thead>
         <tbody>${rows}</tbody>
       </table>
-      <div style="text-align:center;margin-top:12px;font-size:11px;color:#aaa">Hold TAB to show</div>
     `;
   }
 
   update(engine: Engine): void {
     const fps = engine.getFps().toFixed(0);
-    this.hudEl.textContent = `HP: ${this.network.myHp} | FPS: ${fps} | Ping: ${this.network.ping}ms`;
+    const hp = this.network.myHp;
+    const ping = this.network.ping;
+
+    this.hpValueEl.textContent = String(hp);
+    const pct = Math.max(0, Math.min(100, hp));
+    this.hpBarFillEl.style.width = `${pct}%`;
+    // Color code HP
+    if (hp > 60) {
+      this.hpBarFillEl.style.background = G;
+      this.hpValueEl.style.color = '#fff';
+    } else if (hp > 30) {
+      this.hpBarFillEl.style.background = '#ffd166';
+      this.hpValueEl.style.color = '#ffd166';
+    } else {
+      this.hpBarFillEl.style.background = O;
+      this.hpValueEl.style.color = O;
+    }
+
+    this.fpsValueEl.textContent = String(fps);
+    this.pingValueEl.textContent = `${ping}MS`;
+    this.pingValueEl.style.color = ping < 80 ? G : ping < 150 ? '#ffd166' : O;
+
+    this.prevHp = hp;
     this.renderScoreboard();
   }
 }
