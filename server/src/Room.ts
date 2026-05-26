@@ -161,8 +161,11 @@ export class Room {
   private rebalanceBots(): void {
     const humans = Array.from(this.players.values()).filter(p => !p.isBot).length;
     const bots = this.players.size - humans;
-    // Want: enough total players to reach targetBotCount, but cap total at maxPlayers
-    const desiredBots = Math.max(0, Math.min(this.targetBotCount, this.maxPlayers - humans));
+    // Total active = targetBotCount. Bots fill the gap left by humans.
+    // 0 humans → targetBotCount bots
+    // N humans → max(0, targetBotCount - N) bots
+    // (room cap respected)
+    const desiredBots = Math.max(0, Math.min(this.targetBotCount - humans, this.maxPlayers - humans));
     if (bots < desiredBots) {
       for (let i = 0; i < desiredBots - bots; i++) this.addBot();
     } else if (bots > desiredBots) {

@@ -72,7 +72,7 @@ export class PlayerRenderer {
       current.stop();
     }
 
-    const speedRatio = name === 'sprint' ? 2.0 : (name === 'walk' || name === 'crouch-walk' ? 1.5 : 1.0);
+    const speedRatio = name === 'sprint' ? 1.3 : (name === 'walk' || name === 'crouch-walk' ? 1.0 : 1.0);
     if (name === 'die') {
       // Death plays once, freezes on last frame (lying on ground)
       next.start(false, 1.0);
