@@ -4,6 +4,7 @@ import { PLAYER_HEIGHT } from 'shared';
 export const cameraSettings = {
   sensitivity: parseFloat(localStorage.getItem('cam_sens') || '0.002'),
   fov: parseFloat(localStorage.getItem('cam_fov') || '1.0'),
+  crosshairStyle: (localStorage.getItem('crosshair_style') || 'plus') as 'plus' | 'dot' | 'cross' | 'circle' | 'none',
 };
 
 export function createFPSCamera(scene: Scene, canvas: HTMLCanvasElement): UniversalCamera {

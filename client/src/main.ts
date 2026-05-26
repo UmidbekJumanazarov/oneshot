@@ -312,6 +312,9 @@ async function startGameAfterJoin() {
   }, () => {
     // Leave room
     location.reload();
+  }, () => {
+    // Crosshair changed
+    hud.rebuildCrosshair();
   });
   let pauseVisible = false;
   const setPauseVisible = (v: boolean) => {
@@ -339,7 +342,7 @@ async function startGameAfterJoin() {
   });
 }
 
-function createPauseMenu(onContinue: () => void, onLeave: () => void): HTMLElement {
+function createPauseMenu(onContinue: () => void, onLeave: () => void, onCrosshairChange?: () => void): HTMLElement {
   const overlay = document.createElement('div');
   overlay.style.cssText = `position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:50;background:rgba(0,0,0,0.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-family:'JetBrains Mono',monospace;`;
 
@@ -371,6 +374,17 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void): HTMLEleme
           </div>
           <input id="fov-slider" type="range" min="60" max="120" value="${fovDeg}" style="width:100%;accent-color:#c3f400;cursor:pointer;" />
         </div>
+
+        <div style="margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
+            <span>CROSSHAIR</span>
+          </div>
+          <div id="crosshair-picker" style="display:flex;gap:6px;">
+            ${(['plus','dot','cross','circle','none'] as const).map(s => `
+              <button data-cs-style="${s}" style="flex:1;padding:8px 0;background:${cameraSettings.crosshairStyle === s ? 'rgba(195,244,0,0.2)' : 'rgba(255,255,255,0.05)'};border:1px solid ${cameraSettings.crosshairStyle === s ? '#c3f400' : 'rgba(255,255,255,0.1)'};color:${cameraSettings.crosshairStyle === s ? '#c3f400' : '#aab'};font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.1em;cursor:pointer;text-transform:uppercase;">${s}</button>
+            `).join('')}
+          </div>
+        </div>
       </div>
 
       <button id="pause-continue" style="background:#c3f400;border:none;padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#161e00;cursor:pointer;box-shadow:0 0 20px rgba(195,244,0,0.3);margin-top:8px;display:inline-flex;align-items:center;justify-content:center;gap:8px;">${icon('play', 18, '#161e00')} CONTINUE</button>
@@ -399,6 +413,23 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void): HTMLEleme
     cameraSettings.fov = deg * Math.PI / 180;
     localStorage.setItem('cam_fov', String(cameraSettings.fov));
     fovValue.textContent = `${deg}°`;
+  });
+
+  // Crosshair style picker
+  const csButtons = overlay.querySelectorAll<HTMLElement>('[data-cs-style]');
+  csButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const styleName = btn.dataset.csStyle as 'plus' | 'dot' | 'cross' | 'circle' | 'none';
+      cameraSettings.crosshairStyle = styleName;
+      localStorage.setItem('crosshair_style', styleName);
+      csButtons.forEach(b => {
+        const isActive = b.dataset.csStyle === styleName;
+        b.style.background = isActive ? 'rgba(195,244,0,0.2)' : 'rgba(255,255,255,0.05)';
+        b.style.borderColor = isActive ? '#c3f400' : 'rgba(255,255,255,0.1)';
+        b.style.color = isActive ? '#c3f400' : '#aab';
+      });
+      onCrosshairChange?.();
+    });
   });
 
   return overlay;

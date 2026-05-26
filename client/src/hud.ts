@@ -97,21 +97,43 @@ export class HUD {
   private buildCrosshair(): void {
     const oldCh = document.getElementById('crosshair');
     if (oldCh) oldCh.remove();
+    const style = (window.localStorage.getItem('crosshair_style') || 'plus') as 'plus' | 'dot' | 'cross' | 'circle' | 'none';
+    if (style === 'none') return;
     const ch = document.createElement('div');
     ch.id = 'crosshair';
     ch.style.cssText = 'position:fixed;left:50%;top:50%;width:0;height:0;z-index:5;pointer-events:none;';
-    // CS-style "+" crosshair: 4 short bars with a 4px gap from center
     const barColor = G;
-    const thickness = 2;
-    const length = 8;
-    const gap = 4;
-    ch.innerHTML = `
-      <div style="position:absolute;top:${-gap - length}px;left:${-thickness / 2}px;width:${thickness}px;height:${length}px;background:${barColor};box-shadow:0 0 3px rgba(0,0,0,0.7);"></div>
-      <div style="position:absolute;top:${gap}px;left:${-thickness / 2}px;width:${thickness}px;height:${length}px;background:${barColor};box-shadow:0 0 3px rgba(0,0,0,0.7);"></div>
-      <div style="position:absolute;left:${-gap - length}px;top:${-thickness / 2}px;height:${thickness}px;width:${length}px;background:${barColor};box-shadow:0 0 3px rgba(0,0,0,0.7);"></div>
-      <div style="position:absolute;left:${gap}px;top:${-thickness / 2}px;height:${thickness}px;width:${length}px;background:${barColor};box-shadow:0 0 3px rgba(0,0,0,0.7);"></div>
-    `;
+    const shadow = '0 0 3px rgba(0,0,0,0.8)';
+
+    if (style === 'plus') {
+      const t = 2, l = 8, gap = 4;
+      ch.innerHTML = `
+        <div style="position:absolute;top:${-gap - l}px;left:${-t / 2}px;width:${t}px;height:${l}px;background:${barColor};box-shadow:${shadow};"></div>
+        <div style="position:absolute;top:${gap}px;left:${-t / 2}px;width:${t}px;height:${l}px;background:${barColor};box-shadow:${shadow};"></div>
+        <div style="position:absolute;left:${-gap - l}px;top:${-t / 2}px;height:${t}px;width:${l}px;background:${barColor};box-shadow:${shadow};"></div>
+        <div style="position:absolute;left:${gap}px;top:${-t / 2}px;height:${t}px;width:${l}px;background:${barColor};box-shadow:${shadow};"></div>
+      `;
+    } else if (style === 'cross') {
+      const t = 2, l = 12;
+      ch.innerHTML = `
+        <div style="position:absolute;top:${-l}px;left:${-t / 2}px;width:${t}px;height:${l * 2}px;background:${barColor};box-shadow:${shadow};"></div>
+        <div style="position:absolute;left:${-l}px;top:${-t / 2}px;height:${t}px;width:${l * 2}px;background:${barColor};box-shadow:${shadow};"></div>
+      `;
+    } else if (style === 'circle') {
+      ch.innerHTML = `
+        <div style="position:absolute;left:-7px;top:-7px;width:14px;height:14px;border:2px solid ${barColor};border-radius:50%;box-shadow:${shadow};"></div>
+      `;
+    } else {
+      // dot
+      ch.innerHTML = `
+        <div style="position:absolute;left:-2px;top:-2px;width:4px;height:4px;background:${barColor};border-radius:50%;box-shadow:0 0 6px ${barColor};"></div>
+      `;
+    }
     document.body.appendChild(ch);
+  }
+
+  rebuildCrosshair(): void {
+    this.buildCrosshair();
   }
 
   private glassTagStyle(): string {
