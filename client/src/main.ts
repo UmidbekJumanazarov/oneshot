@@ -195,6 +195,10 @@ async function startGameAfterJoin() {
 
   if (network.mySpawn) {
     camera.position.set(network.mySpawn.x, network.mySpawn.y, network.mySpawn.z);
+    // Look toward map center (0, 0, 0)
+    const dx = 0 - network.mySpawn.x;
+    const dz = 0 - network.mySpawn.z;
+    camera.rotation.y = Math.atan2(dx, dz);
     console.log('Spawned at:', network.mySpawn, 'team:', network.myTeam);
   }
 
@@ -218,6 +222,11 @@ async function startGameAfterJoin() {
   network.onMapChange = (mapName) => loadMap(scene, mapName);
   network.onRespawn = (pos) => {
     camera.position.set(pos.x, pos.y, pos.z);
+    // Face map center
+    const dx = 0 - pos.x;
+    const dz = 0 - pos.z;
+    camera.rotation.y = Math.atan2(dx, dz);
+    camera.rotation.x = 0;
     hud.hideDeath();
   };
   network.onMyDeath = (killerName) => {
