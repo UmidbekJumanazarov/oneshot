@@ -9,6 +9,7 @@ import { ShootingManager } from './shooting.js';
 import { HUD } from './hud.js';
 import { updateListener, uiHover, uiClick, playTakeDamage, playShootAt } from './audio.js';
 import { icon, fillIcons } from './icons.js';
+import { fillTranslations, setLocale, getLocale, t } from './i18n.js';
 import { PacketType, RoomInfo } from 'shared';
 
 const network = new NetworkClient();
@@ -16,6 +17,30 @@ let gameStarted = false;
 
 // Replace data-icon placeholders in HTML with SVG
 fillIcons();
+fillTranslations();
+
+// Locale switcher (UZ/EN/RU)
+function updateLocaleButtons() {
+  document.querySelectorAll<HTMLButtonElement>('#locale-switcher button').forEach(b => {
+    const isActive = b.dataset.locale === getLocale();
+    b.style.background = isActive ? '#c3f400' : 'transparent';
+    b.style.color = isActive ? '#161e00' : '#8e9379';
+    b.style.borderColor = isActive ? '#c3f400' : 'rgba(255,255,255,0.1)';
+  });
+}
+updateLocaleButtons();
+document.querySelectorAll<HTMLButtonElement>('#locale-switcher button').forEach(b => {
+  b.addEventListener('click', () => {
+    uiClick();
+    setLocale(b.dataset.locale as 'en' | 'ru' | 'uz');
+    fillTranslations();
+    updateLocaleButtons();
+    // Force room list rebuild
+    if (lastRooms.length > 0) {
+      network.onRoomList?.(lastRooms);
+    }
+  });
+});
 
 const screens = {
   rooms: document.getElementById('menu-rooms') as HTMLElement,
@@ -81,8 +106,8 @@ network.onRoomList = (rooms) => {
     roomAreaEl.innerHTML = `
       <div class="empty-state">
         <div class="empty-icon">${icon('target', 64, '#c3f400')}</div>
-        <div class="empty-title">NO ACTIVE PROTOCOLS</div>
-        <div class="empty-text">No rooms available. Initiate a new protocol below to begin combat.</div>
+        <div class="empty-title">${t('noRooms')}</div>
+        <div class="empty-text">${t('noRoomsDesc')}</div>
       </div>`;
     return;
   }
@@ -108,9 +133,9 @@ network.onRoomList = (rooms) => {
         </div>
         <div style="text-align:right;">
           <div class="room-count">${r.playerCount}/${r.maxPlayers}</div>
-          <div class="room-count-lbl">PLAYERS</div>
+          <div class="room-count-lbl">${t('players')}</div>
         </div>
-        ${!full ? '<div class="room-join-btn">JOIN ▶</div>' : '<div class="room-join-btn" style="border-color:#666;color:#666;">FULL</div>'}
+        ${!full ? `<div class="room-join-btn">${t('join')} ▶</div>` : `<div class="room-join-btn" style="border-color:#666;color:#666;">${t('full')}</div>`}
       </div>`;
   }).join('');
   roomAreaEl.querySelectorAll('.room-card:not(.full)').forEach(card => {
