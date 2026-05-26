@@ -79,26 +79,6 @@ export class PlayerRenderer {
       const onEnd = next.onAnimationEndObservable.add(() => {
         next.pause();
         next.onAnimationEndObservable.remove(onEnd);
-        // Recompute feet lift now that the body is in lying pose - the original
-        // standing-pose lift makes the corpse float above the floor.
-        this.scene.onBeforeRenderObservable.addOnce(() => {
-          remote.root.computeWorldMatrix(true);
-          let minY = Infinity;
-          for (const m of remote.bodyMeshes) {
-            m.computeWorldMatrix(true);
-            const bb = m.getBoundingInfo().boundingBox;
-            if (bb.minimumWorld.y < minY) minY = bb.minimumWorld.y;
-          }
-          if (isFinite(minY)) {
-            // We want minY to sit at root.position.y - remote.feetLift (the ground line).
-            // currentMinY relative to "virtual ground" = minY - (root.y - feetLift)
-            const ground = remote.root.position.y - remote.feetLift;
-            const drop = minY - ground;
-            // Drop = how much the body floats above ground; subtract from root
-            remote.root.position.y -= drop;
-            remote.targetPos.y -= drop;
-          }
-        });
       });
     } else {
       next.start(true, speedRatio);
@@ -502,6 +482,26 @@ export class PlayerRenderer {
         remote.namePlane.visibility = visibility;
         remote.hpBarBg.visibility = visibility;
         remote.hpBarFill.visibility = visibility;
+
+        // Snap dead body to ground - measure current bbox and adjust root.y
+        // so the lowest mesh point sits exactly on the floor (where root would be without feetLift).
+        if (visibility > 0) {
+          remote.root.computeWorldMatrix(true);
+          let minY = Infinity;
+          for (const m of remote.bodyMeshes) {
+            m.computeWorldMatrix(true);
+            const bb = m.getBoundingInfo().boundingBox;
+            if (bb.minimumWorld.y < minY) minY = bb.minimumWorld.y;
+          }
+          if (isFinite(minY)) {
+            const ground = remote.root.position.y - remote.feetLift;
+            const drop = minY - ground;
+            if (Math.abs(drop) > 0.01) {
+              remote.root.position.y -= drop;
+              remote.targetPos.y = remote.root.position.y;
+            }
+          }
+        }
       }
     }
   }
