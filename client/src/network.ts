@@ -23,6 +23,7 @@ export class NetworkClient {
   public mySpawn: { x: number; y: number; z: number } | null = null;
   public onRespawn: ((pos: { x: number; y: number; z: number }) => void) | null = null;
   public onMyDeath: ((killerName: string) => void) | null = null;
+  public onPickupState: ((pickups: { id: string; active: boolean }[]) => void) | null = null;
   public myHp: number = 100;
   public myKills: number = 0;
   public myDeaths: number = 0;
@@ -85,6 +86,7 @@ export class NetworkClient {
         for (const id of this.players.keys()) {
           if (!activeIds.has(id)) this.players.delete(id);
         }
+        if (packet.pickups) this.onPickupState?.(packet.pickups);
         break;
       case PacketType.PlayerJoined:
         if (!this.myId) {

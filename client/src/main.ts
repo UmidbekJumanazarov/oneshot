@@ -1,7 +1,7 @@
 import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { createFPSCamera } from './camera.js';
-import { loadMap } from './map.js';
+import { loadMap, pickupMeshes } from './map.js';
 import { NetworkClient } from './network.js';
 import { InputManager } from './input.js';
 import { PlayerRenderer } from './players.js';
@@ -232,6 +232,12 @@ async function startGameAfterJoin() {
   network.onMyDeath = (killerName) => {
     hud.showDeath(killerName);
     document.exitPointerLock();
+  };
+  network.onPickupState = (pickups) => {
+    for (const p of pickups) {
+      const mesh = pickupMeshes.get(p.id);
+      if (mesh) mesh.setEnabled(p.active);
+    }
   };
   hud.setCamera(camera);
 

@@ -37,6 +37,20 @@ interface PositionSnapshot {
   positions: Map<string, Vec3>;
 }
 
+interface PickupRuntime {
+  id: string;
+  type: 'health' | 'mega';
+  pos: Vec3;
+  active: boolean;
+  respawnAt: number;
+}
+
+const PICKUP_DEFAULTS = {
+  health: { amount: 35, respawnMs: 15000, radius: 1.5 },
+  mega: { amount: 100, respawnMs: 30000, radius: 1.5 },
+};
+const MAX_HP_MEGA = 150;
+
 export class Room {
   public players = new Map<string, Player>();
   private positionHistory: PositionSnapshot[] = [];
@@ -44,6 +58,7 @@ export class Room {
   public mapName: string;
   private mapData: any;
   private mapBoxes: AABB[];
+  private pickups: PickupRuntime[] = [];
   private tickInterval: NodeJS.Timeout;
   private roundActive = true;
   private nextPlayerId = 1;
@@ -53,7 +68,18 @@ export class Room {
     this.mapName = mapName;
     this.mapData = JSON.parse(readFileSync(new URL(`../../maps/${mapName}.json`, import.meta.url), 'utf-8'));
     this.mapBoxes = loadBoxes(this.mapData);
+    this.loadPickups();
     this.tickInterval = setInterval(() => this.tick(), TICK_MS);
+  }
+
+  private loadPickups(): void {
+    this.pickups = (this.mapData.pickups || []).map((p: any) => ({
+      id: p.id,
+      type: p.type,
+      pos: { x: p.pos[0], y: p.pos[1], z: p.pos[2] },
+      active: true,
+      respawnAt: 0,
+    }));
   }
 
   destroy(): void {
@@ -196,6 +222,7 @@ export class Room {
         this.mapName = MAPS[idx];
         this.mapData = JSON.parse(readFileSync(new URL(`../../maps/${this.mapName}.json`, import.meta.url), 'utf-8'));
         this.mapBoxes = loadBoxes(this.mapData);
+        this.loadPickups();
 
         for (const p of this.players.values()) {
           p.kills = 0;
@@ -257,6 +284,43 @@ export class Room {
     this.applyDamage(shooter, target, multiplier);
   }
 
+  private updatePickups(): void {
+    const now = Date.now();
+    // Reactivate after respawn
+    for (const p of this.pickups) {
+      if (!p.active && now >= p.respawnAt) {
+        p.active = true;
+      }
+    }
+    // Check overlaps
+    for (const player of this.players.values()) {
+      if (player.hp <= 0) continue;
+      for (const pickup of this.pickups) {
+        if (!pickup.active) continue;
+        const dx = player.position.x - pickup.pos.x;
+        const dz = player.position.z - pickup.pos.z;
+        const horiz = Math.sqrt(dx * dx + dz * dz);
+        const def = PICKUP_DEFAULTS[pickup.type];
+        if (horiz > def.radius + 0.5) continue;
+        // Vertical: player feet to head must reach pickup
+        const feetY = player.position.y - PLAYER_HEIGHT;
+        if (pickup.pos.y < feetY - 1 || pickup.pos.y > player.position.y + 1) continue;
+
+        // Apply
+        if (pickup.type === 'health') {
+          if (player.hp >= MAX_HP) continue; // skip if full
+          player.hp = Math.min(MAX_HP, player.hp + def.amount);
+        } else {
+          // mega: up to 150
+          if (player.hp >= MAX_HP_MEGA) continue;
+          player.hp = Math.min(MAX_HP_MEGA, player.hp + def.amount);
+        }
+        pickup.active = false;
+        pickup.respawnAt = now + def.respawnMs;
+      }
+    }
+  }
+
   private tick(): void {
     const dt = TICK_MS / 1000;
 
@@ -301,8 +365,12 @@ export class Room {
       players: Array.from(this.players.values()).map(p => ({
         id: p.id, position: p.position, rotationY: p.rotationY, hp: p.hp, team: p.team, anim: this.getAnim(p), kills: p.kills, deaths: p.deaths, username: p.username, ping: p.lastPingTime, seq: p.lastSeq,
       })),
+      pickups: this.pickups.map(p => ({ id: p.id, active: p.active })),
     };
     this.broadcast(state);
+
+    // Pickup overlap & respawn
+    this.updatePickups();
 
     const snapshot: PositionSnapshot = { time: Date.now(), positions: new Map() };
     for (const p of this.players.values()) {

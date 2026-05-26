@@ -14,14 +14,22 @@ interface MapTheme {
   ambient?: number[];
 }
 
+interface MapPickup {
+  id: string;
+  type: 'health' | 'mega';
+  pos: number[];
+}
+
 interface MapData {
   name: string;
   theme?: MapTheme;
+  pickups?: MapPickup[];
   objects: MapObject[];
 }
 
 const mapMeshes: Mesh[] = [];
 export let currentMapBoxes: AABB[] = [];
+export const pickupMeshes = new Map<string, Mesh>();
 
 export async function loadMap(scene: Scene, mapName: string): Promise<void> {
   // Clear previous map
@@ -80,6 +88,44 @@ function buildMap(scene: Scene, mapData: MapData): void {
       box.checkCollisions = true;
       mapMeshes.push(box);
     }
+  }
+
+  // Pickups
+  for (const m of pickupMeshes.values()) m.dispose();
+  pickupMeshes.clear();
+
+  for (const pickup of mapData.pickups || []) {
+    const isMega = pickup.type === 'mega';
+    const mesh = MeshBuilder.CreateBox(`pickup_${pickup.id}`, {
+      width: 0.6, height: 0.6, depth: 0.6,
+    }, scene);
+    mesh.position = new Vector3(pickup.pos[0], pickup.pos[1], pickup.pos[2]);
+
+    const mat = new StandardMaterial(`pickupMat_${pickup.id}`, scene);
+    if (isMega) {
+      mat.diffuseColor = new Color3(1, 0.8, 0.2);
+      mat.emissiveColor = new Color3(1, 0.6, 0);
+    } else {
+      mat.diffuseColor = new Color3(0.2, 1, 0.3);
+      mat.emissiveColor = new Color3(0.1, 0.8, 0.2);
+    }
+    mesh.material = mat;
+    mesh.isPickable = false;
+
+    // Spin & bob animation
+    const spinSpeed = 0.02;
+    const bobAmplitude = 0.15;
+    const baseY = pickup.pos[1];
+    const startTime = performance.now() + Math.random() * 1000;
+    scene.onBeforeRenderObservable.add(() => {
+      if (mesh.isDisposed()) return;
+      mesh.rotation.y += spinSpeed;
+      const t = (performance.now() - startTime) / 1000;
+      mesh.position.y = baseY + Math.sin(t * 2) * bobAmplitude;
+    });
+
+    pickupMeshes.set(pickup.id, mesh);
+    mapMeshes.push(mesh);
   }
 }
 

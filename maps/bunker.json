@@ -16,6 +16,11 @@
       [4, 1.8, 11]
     ]
   },
+  "pickups": [
+    { "id": "h1", "type": "health", "pos": [-8, 0.6, 0] },
+    { "id": "h2", "type": "health", "pos": [8, 0.6, 0] },
+    { "id": "h3", "type": "mega", "pos": [0, 0.6, 0] }
+  ],
   "objects": [
     { "type": "ground", "size": [40, 40] },
     { "type": "box", "position": [0, 2, 15], "size": [30, 4, 1] },

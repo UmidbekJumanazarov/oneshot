@@ -67,6 +67,7 @@ export interface GameStatePacket {
   type: PacketType.GameState;
   tick: number;
   players: PlayerState[];
+  pickups?: { id: string; active: boolean }[];
 }
 
 export interface PlayerJoinedPacket {
