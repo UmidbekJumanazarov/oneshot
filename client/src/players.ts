@@ -178,7 +178,8 @@ export class PlayerRenderer {
     for (const ag of inst.animationGroups) {
       ag.stop();
       if (ag.name === 'T' || ag.name.startsWith('T_')) continue;
-      if (ag.name.includes('death') || ag.name.includes('die')) continue;
+      // Strip root-motion (Hips translation) from ALL anims including death,
+      // otherwise death anim drops hips below ground and corpse appears half-buried.
       const toRemove = ag.targetedAnimations.filter((ta: any) => {
         const targetName = (ta.target?.name || '');
         return ta.animation.targetProperty === 'position' && (
