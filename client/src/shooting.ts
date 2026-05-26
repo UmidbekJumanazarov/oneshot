@@ -36,6 +36,17 @@ export class ShootingManager {
       node.parent = this.armsRoot;
     }
 
+    // Render FP arms on top of world (avoid clipping through walls)
+    // Use rendering group 1 - rendered after world, depth buffer cleared
+    this.scene.setRenderingAutoClearDepthStencil(1, true, true, false);
+    for (const mesh of instance.rootNodes.flatMap(n => n.getChildMeshes())) {
+      mesh.renderingGroupId = 1;
+      // Also disable depth-write conflicts with world
+      if (mesh.material) {
+        mesh.material.needDepthPrePass = true;
+      }
+    }
+
     // Start idle animation
     const idleAg = instance.animationGroups.find(ag => ag.name.toLowerCase().includes('idle'));
     if (idleAg) idleAg.start(true);
