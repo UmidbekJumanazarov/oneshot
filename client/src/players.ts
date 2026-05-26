@@ -18,6 +18,7 @@ export interface RemotePlayer {
   anims: Map<string, AnimationGroup>;
   currentAnim: string;
   deathTime: number; // performance.now() when died, 0 if alive
+  feetLift: number; // y offset to make feet touch ground
 }
 
 let DEBUG_HITBOXES = false;
@@ -140,7 +141,7 @@ export class PlayerRenderer {
     return { bg, fill, mat: fillMat };
   }
 
-  private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null }> {
+  private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null; feetLift: number }> {
     // Use shared AssetContainer (loaded once in main.ts) - clones meshes/skeletons/animations
     const container = this.models[0]; // single model for both teams for now
     const inst = container.instantiateModelsToScene(name => name, false, { doNotInstantiate: false });
@@ -158,6 +159,19 @@ export class PlayerRenderer {
       }
     }
     root.scaling.setAll(0.48);
+
+    // Compute feet offset: Mixamo models often have pivot at hips, so naive root.y=0
+    // makes legs go into the ground. Measure bbox min Y after scale and lift accordingly.
+    root.computeWorldMatrix(true);
+    let minY = Infinity;
+    for (const mesh of bodyMeshes) {
+      mesh.computeWorldMatrix(true);
+      const info = mesh.getBoundingInfo();
+      const bb = info.boundingBox;
+      if (bb.minimumWorld.y < minY) minY = bb.minimumWorld.y;
+    }
+    // root is at y=0 right now. minY is lowest mesh point. Want minY at 0 → lift by -minY.
+    const feetLift = isFinite(minY) ? -minY : 0;
 
     const skeleton = inst.skeletons[0] || null;
 
@@ -228,7 +242,7 @@ export class PlayerRenderer {
       hips: findBone('Hips'),
     };
 
-    return { anims, bones, bodyMeshes, skeleton, mainMesh };
+    return { anims, bones, bodyMeshes, skeleton, mainMesh, feetLift };
   }
 
   update(): void {
@@ -258,15 +272,20 @@ export class PlayerRenderer {
           anims: new Map(),
           currentAnim: '',
           deathTime: 0,
+          feetLift: 0,
         };
         this.remotePlayers.set(id, remote);
 
         // Load model async, then attach hitboxes to bones
-        this.instantiateModel(state.team, root).then(({ anims, bones, bodyMeshes, skeleton, mainMesh }) => {
+        this.instantiateModel(state.team, root).then(({ anims, bones, bodyMeshes, skeleton, mainMesh, feetLift }) => {
           if (!remote) return;
           remote.anims = anims;
           remote.bones = bones;
           remote.bodyMeshes = bodyMeshes;
+          remote.feetLift = feetLift;
+          // Apply feet lift immediately so model doesn't render in floor for one frame
+          remote.root.position.y += feetLift;
+          remote.targetPos.y += feetLift;
           this.playAnim(remote, 'idle');
 
           if (!skeleton || !mainMesh) return;
@@ -342,7 +361,11 @@ export class PlayerRenderer {
           addCapsule('RightLeg', 'RightFoot', 0.10, 'legs', new Color3(0, 1, 0));
         });
       } else {
-        remote.targetPos.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
+        remote.targetPos.set(
+          state.position.x,
+          Math.max(0, state.position.y - PLAYER_HEIGHT) + remote.feetLift,
+          state.position.z
+        );
         remote.targetRotY = state.rotationY;
 
         // Detect death and respawn
