@@ -15,20 +15,18 @@ let gameStarted = false;
 const screens = {
   username: document.getElementById('menu-username') as HTMLElement,
   rooms: document.getElementById('menu-rooms') as HTMLElement,
-  create: document.getElementById('menu-create') as HTMLElement,
 };
-const showScreen = (name: 'username' | 'rooms' | 'create' | 'none') => {
+const showScreen = (name: 'username' | 'rooms' | 'none') => {
   screens.username.style.display = name === 'username' ? 'flex' : 'none';
   screens.rooms.style.display = name === 'rooms' ? 'flex' : 'none';
-  screens.create.style.display = name === 'create' ? 'flex' : 'none';
 };
 
-// Show connecting state initially
+// Loading screen
 const loadingEl = document.getElementById('loading')!;
-const loadingText = loadingEl.querySelector('div') as HTMLElement;
+const loadingTextEl = document.getElementById('loading-text') as HTMLElement;
 if (!network.connected) {
   loadingEl.style.display = 'flex';
-  loadingText.textContent = 'CONNECTING...';
+  loadingTextEl.textContent = 'CONNECTING...';
   showScreen('none');
 }
 network.onConnect = () => {
@@ -36,96 +34,103 @@ network.onConnect = () => {
   if (!gameStarted) showScreen('username');
 };
 
-// Preload character model in background
-let modelPreload: Promise<any> | null = null;
-function preloadModel(scene: any) {
-  if (!modelPreload) {
-    modelPreload = SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
-  }
-  return modelPreload;
-}
-
-// Username screen
+// ─── USERNAME SCREEN ───
 const usernameInput = document.getElementById('username') as HTMLInputElement;
 const continueBtn = document.getElementById('continue-btn') as HTMLButtonElement;
+const lobbyUsernameInput = document.getElementById('lobby-username-input') as HTMLInputElement;
 const saved = localStorage.getItem('username');
-usernameInput.value = saved || 'Player' + Math.floor(Math.random() * 1000);
+usernameInput.value = saved || 'guest_' + Math.floor(Math.random() * 9000 + 1000);
 usernameInput.focus();
+usernameInput.select();
 
 const onContinue = () => {
-  const username = usernameInput.value.trim() || 'Player';
+  const username = usernameInput.value.trim() || 'guest';
   localStorage.setItem('username', username);
   network.username = username;
-  document.getElementById('lobby-username')!.textContent = `Logged in as: ${username}`;
+  lobbyUsernameInput.value = username;
   network.send({ type: PacketType.Hello, username } as any);
   showScreen('rooms');
 };
 continueBtn.addEventListener('click', onContinue);
 usernameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') onContinue(); });
 
-// Rooms screen
-const roomListEl = document.getElementById('room-list')!;
-const refreshBtn = document.getElementById('refresh-btn') as HTMLButtonElement;
+// Update name from lobby input
+lobbyUsernameInput.addEventListener('change', () => {
+  const newName = lobbyUsernameInput.value.trim() || 'guest';
+  localStorage.setItem('username', newName);
+  network.username = newName;
+});
+
+// ─── LOBBY ROOMS LIST ───
+const roomAreaEl = document.getElementById('room-area')!;
 const quickPlayBtn = document.getElementById('quick-play-btn') as HTMLButtonElement;
-const showCreateBtn = document.getElementById('show-create-btn') as HTMLButtonElement;
+const statOnline = document.getElementById('stat-online')!;
+const statRooms = document.getElementById('stat-rooms')!;
 
 let lastRooms: any[] = [];
 
 network.onRoomList = (rooms) => {
   lastRooms = rooms;
+
+  // Update stats
+  const totalPlayers = rooms.reduce((s, r) => s + r.playerCount, 0);
+  statOnline.textContent = String(totalPlayers);
+  statRooms.textContent = String(rooms.length);
+
   if (rooms.length === 0) {
-    roomListEl.innerHTML = '<div class="room-empty">No rooms available. Create one!</div>';
+    roomAreaEl.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🎯</div>
+        <div class="empty-title">NO ACTIVE PROTOCOLS</div>
+        <div class="empty-text">No rooms available. Initiate a new protocol below to begin combat.</div>
+      </div>`;
     return;
   }
-  roomListEl.innerHTML = rooms.map(r => {
-    const isFull = r.playerCount >= r.maxPlayers;
+
+  roomAreaEl.innerHTML = rooms.map(r => {
+    const full = r.playerCount >= r.maxPlayers;
+    const mapDisplay = r.mapName.replace('_', ' ').toUpperCase();
     return `
-      <div class="room-item${isFull ? ' full' : ''}" data-room-id="${r.id}">
+      <div class="room-card${full ? ' full' : ''}" data-room-id="${r.id}">
+        <span class="room-icon">${full ? '🔒' : '⚔️'}</span>
         <div class="room-info">
           <div class="room-name">${r.name}</div>
-          <div class="room-meta">
-            <span class="map-tag">${r.mapName}</span>
-            <span class="room-players">${r.playerCount}/${r.maxPlayers}</span>
-          </div>
+          <div class="room-meta">${mapDisplay} • ${full ? 'LOCKED' : 'WAITING FOR SOLDIERS'}</div>
         </div>
-        <button data-join="${r.id}" ${isFull ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>${isFull ? 'FULL' : 'JOIN'}</button>
-      </div>
-    `;
+        <div style="text-align:right;">
+          <div class="room-count">${r.playerCount}/${r.maxPlayers}</div>
+          <div class="room-count-lbl">PLAYERS</div>
+        </div>
+        ${!full ? '<div class="room-join-btn">JOIN</div>' : ''}
+      </div>`;
   }).join('');
-  roomListEl.querySelectorAll('button[data-join]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const roomId = (btn as HTMLElement).dataset.join!;
-      joinRoom(roomId);
+  roomAreaEl.querySelectorAll('.room-card:not(.full)').forEach(card => {
+    card.addEventListener('click', () => {
+      const id = (card as HTMLElement).dataset.roomId!;
+      joinRoom(id);
     });
   });
 };
 
-refreshBtn.addEventListener('click', () => {
-  network.send({ type: PacketType.ListRooms } as any);
-});
-
 quickPlayBtn.addEventListener('click', () => {
-  // Join first available room with space
   const room = lastRooms.find(r => r.playerCount < r.maxPlayers);
   if (room) joinRoom(room.id);
 });
 
-showCreateBtn.addEventListener('click', () => showScreen('create'));
-
-// Create room screen
+// ─── CREATE ROOM ───
 const roomNameInput = document.getElementById('room-name') as HTMLInputElement;
 const roomMapSelect = document.getElementById('room-map') as HTMLSelectElement;
 const createBtn = document.getElementById('create-btn') as HTMLButtonElement;
-const backBtn = document.getElementById('back-btn') as HTMLButtonElement;
 
 createBtn.addEventListener('click', () => {
-  const name = roomNameInput.value.trim() || 'New Room';
+  const name = roomNameInput.value.trim() || `Protocol ${Math.floor(Math.random() * 999)}`;
   const mapName = roomMapSelect.value;
   network.send({ type: PacketType.CreateRoom, name, mapName } as any);
   startGameAfterJoin();
 });
-backBtn.addEventListener('click', () => showScreen('rooms'));
+roomNameInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') createBtn.click();
+});
 
 function joinRoom(roomId: string) {
   network.send({ type: PacketType.JoinRoom, roomId } as any);
@@ -145,8 +150,9 @@ async function startGameAfterJoin() {
   showScreen('none');
 
   const canvas = document.getElementById('canvas') as HTMLCanvasElement;
-  const loading = document.getElementById('loading')!;
-  loading.style.display = 'flex';
+
+  loadingEl.style.display = 'flex';
+  loadingTextEl.textContent = 'WAITING FOR SERVER...';
 
   // Wait for server to send PlayerJoined with mapName (max 2s)
   const waitForMap = async () => {
@@ -156,6 +162,8 @@ async function startGameAfterJoin() {
     }
   };
   await waitForMap();
+
+  loadingTextEl.textContent = 'BUILDING WORLD...';
 
   const engine = new Engine(canvas, true);
   const scene = new Scene(engine);
@@ -168,16 +176,15 @@ async function startGameAfterJoin() {
   console.log('Loading map:', network.currentMap);
   await loadMap(scene, network.currentMap || 'test_map');
 
-  // Set camera to spawn position from server
   if (network.mySpawn) {
     camera.position.set(network.mySpawn.x, network.mySpawn.y, network.mySpawn.z);
     console.log('Spawned at:', network.mySpawn, 'team:', network.myTeam);
   }
 
-  loading.textContent = 'Loading models...';
+  loadingTextEl.textContent = 'LOADING ASSETS...';
   const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
   const models = [playerModel, playerModel];
-  loading.style.display = 'none';
+  loadingEl.style.display = 'none';
 
   const input = new InputManager(camera, network);
   const playerRenderer = new PlayerRenderer(scene, network, models);

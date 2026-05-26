@@ -2,289 +2,443 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>OneShot FPS</title>
+  <title>ONESHOT | MULTIPLAYER FPS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;700&display=swap" rel="stylesheet"/>
   <style>
+    :root {
+      --green: #c3f400;
+      --orange: #ff571a;
+      --blue: #00bcd4;
+      --bg: #0e0e13;
+      --surface: #1b1b20;
+      --surface-high: #2a292f;
+      --text: #e4e1e9;
+      --muted: #c4c9ac;
+      --border: rgba(255,255,255,0.08);
+      --border-strong: rgba(255,255,255,0.12);
+      --mono: 'JetBrains Mono', monospace;
+      --anton: 'Anton', sans-serif;
+      --inter: 'Inter', sans-serif;
+    }
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--inter); }
     #canvas { width: 100%; height: 100%; display: block; }
 
-    /* Game HUD */
-    #crosshair {
-      position: fixed; top: 50%; left: 50%;
-      transform: translate(-50%, -50%);
-      width: 4px; height: 4px;
-      background: white; border-radius: 50%;
-      pointer-events: none; z-index: 10;
-    }
-    #hud {
-      position: fixed; bottom: 20px; left: 20px;
-      color: white; font: bold 18px monospace;
-      pointer-events: none; z-index: 10;
-      text-shadow: 0 2px 4px rgba(0,0,0,0.8);
-    }
-
-    /* Menu screens */
+    /* ─── Scanlines + ambient glow on lobby ─── */
     .menu-screen {
-      position: fixed; inset: 0;
-      background: 
-        radial-gradient(ellipse at top, rgba(64, 128, 255, 0.15), transparent 60%),
-        radial-gradient(ellipse at bottom, rgba(255, 64, 64, 0.1), transparent 60%),
-        linear-gradient(135deg, #0a0e1a, #14182a);
-      display: flex; align-items: center; justify-content: center;
-      z-index: 1000; color: white;
-      animation: fadeIn 0.3s ease;
+      position: fixed; inset: 0; z-index: 1000;
+      display: flex;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
     }
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
+    .scanlines {
+      position: absolute; inset: 0; z-index: 50; pointer-events: none;
+      background: linear-gradient(rgba(18,16,16,0) 50%, rgba(0,0,0,0.25) 50%);
+      background-size: 100% 4px; opacity: 0.15;
     }
-    .menu-screen::before {
-      content: ''; position: absolute; inset: 0;
-      background-image: 
-        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
-      background-size: 50px 50px;
-      pointer-events: none;
+    .ambient-glow {
+      position: absolute; top: -10%; right: -10%;
+      width: 600px; height: 600px;
+      background: rgba(195,244,0,0.04); border-radius: 50%;
+      filter: blur(120px); pointer-events: none;
     }
-
-    .menu-screen h1 {
-      font-family: 'Impact', sans-serif;
-      font-size: 72px; margin-bottom: 20px;
-      letter-spacing: 12px;
-      background: linear-gradient(180deg, #ffffff, #4080ff);
-      -webkit-background-clip: text;
-      background-clip: text;
-      -webkit-text-fill-color: transparent;
-      filter: drop-shadow(0 4px 20px rgba(80, 130, 255, 0.5));
+    .ambient-glow.orange {
+      bottom: -10%; left: -10%; top: auto; right: auto;
+      background: rgba(255,87,26,0.03);
     }
 
-    .panel {
-      position: relative; z-index: 1;
-      background: rgba(20, 25, 40, 0.85);
-      backdrop-filter: blur(20px);
-      padding: 40px 50px;
-      border-radius: 16px;
-      border: 1px solid rgba(255,255,255,0.08);
-      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
-      text-align: center;
-      min-width: 420px;
+    /* ─── SIDEBAR ─── */
+    .sidebar {
+      width: 280px; height: 100vh;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 16px 0; flex-shrink: 0;
+      z-index: 1;
     }
-    .panel.wide { min-width: 700px; }
-
-    .panel input, .panel select {
-      padding: 14px 18px; font-size: 16px;
-      background: rgba(255,255,255,0.05);
-      border: 2px solid rgba(255,255,255,0.1);
-      border-radius: 8px; color: white;
-      width: 100%;
-      margin-bottom: 16px;
-      font-family: inherit;
-      transition: border-color 0.2s;
+    .brand {
+      text-align: center; padding: 0 20px 12px;
+      border-bottom: 1px solid var(--border); margin-bottom: 12px;
     }
-    .panel input:focus, .panel select:focus {
-      outline: none; border-color: #4080ff;
-      box-shadow: 0 0 0 3px rgba(64, 128, 255, 0.15);
+    .brand-icon { font-size: 28px; margin-bottom: 2px; }
+    .brand-name {
+      font-family: var(--anton); font-size: 26px;
+      letter-spacing: 0.15em; color: var(--orange);
+      text-shadow: 0 0 20px rgba(255,87,26,0.3);
+    }
+    .brand-sub {
+      font-family: var(--mono); font-size: 8px;
+      letter-spacing: 0.3em; color: var(--muted); opacity: 0.7;
     }
 
-    .panel button {
-      padding: 14px 32px; font-size: 15px;
-      background: linear-gradient(180deg, #4080ff, #2060e0);
-      color: white; border: none; border-radius: 8px;
-      cursor: pointer; font-family: inherit;
-      font-weight: 700; letter-spacing: 1.5px;
-      margin: 4px; min-width: 140px;
-      transition: all 0.2s;
-      text-transform: uppercase;
+    .section { padding: 0 20px; margin-bottom: 12px; }
+    .field-label {
+      font-family: var(--mono); font-size: 9px;
+      letter-spacing: 0.15em; color: var(--muted);
+      display: block; margin-bottom: 6px;
     }
-    .panel button:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(64, 128, 255, 0.4);
+    .input-wrap {
+      display: flex; align-items: center; gap: 8px;
+      border-bottom: 2px solid rgba(255,255,255,0.15);
+      padding-bottom: 8px;
     }
-    .panel button:active { transform: translateY(0); }
-    .panel button.secondary {
-      background: linear-gradient(180deg, #3a3a4a, #2a2a3a);
-    }
-    .panel button.secondary:hover {
-      box-shadow: 0 6px 20px rgba(0,0,0,0.4);
-    }
-    .panel button.success {
-      background: linear-gradient(180deg, #40c060, #208040);
+    .input-icon { font-size: 14px; opacity: 0.5; }
+    .name-input {
+      flex: 1; background: none; border: none; outline: none;
+      font-family: var(--mono); font-size: 16px; font-weight: 700;
+      color: var(--text);
     }
 
-    .controls {
-      margin-top: 24px; padding-top: 20px;
-      border-top: 1px solid rgba(255,255,255,0.08);
-      font-size: 11px; color: #8a92a8;
-      line-height: 1.8;
-      letter-spacing: 0.5px;
+    .quick-btn {
+      width: 100%; padding: 12px 20px;
+      background: var(--orange); border: none;
+      font-family: var(--anton); font-size: 16px;
+      letter-spacing: 0.05em; color: #fff;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(255,87,26,0.3);
+      transition: all 0.15s;
     }
-    .controls kbd {
-      display: inline-block;
-      padding: 2px 6px;
-      background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.15);
-      border-radius: 3px;
-      font-family: monospace;
-      font-size: 10px;
-      color: #ccc;
-      margin: 0 2px;
+    .quick-btn:hover { filter: brightness(1.1); box-shadow: 0 0 30px rgba(255,87,26,0.5); }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 14px;
+      padding: 10px 24px; cursor: pointer;
+      border-left: 3px solid transparent;
+      color: var(--muted);
+      font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.1em;
+      transition: all 0.15s;
+    }
+    .nav-item:hover, .nav-item.active {
+      border-left-color: var(--green);
+      background: rgba(195,244,0,0.06);
+      color: var(--green);
+    }
+    .nav-icon { font-size: 18px; }
+
+    .stats-box {
+      padding: 10px 20px; background: var(--surface-high);
+      border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    }
+    .stats-title {
+      font-family: var(--mono); font-size: 9px;
+      letter-spacing: 0.15em; color: var(--muted); margin-bottom: 8px;
+    }
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .stat-item { text-align: center; }
+    .stat-num {
+      font-family: var(--mono); font-size: 20px; font-weight: 700; color: var(--text);
+    }
+    .stat-lbl {
+      font-family: var(--mono); font-size: 8px; color: var(--muted);
     }
 
-    /* Lobby */
-    .lobby-header {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 20px; padding-bottom: 16px;
-      border-bottom: 1px solid rgba(255,255,255,0.08);
+    .how-btn {
+      width: 100%; padding: 12px;
+      background: none; border: none;
+      border-top: 1px solid var(--border);
+      font-family: var(--mono); font-size: 11px;
+      letter-spacing: 0.1em; color: var(--muted); cursor: pointer;
     }
-    .lobby-user {
-      display: flex; align-items: center; gap: 10px;
-      font-size: 14px; color: #aab;
-    }
-    .lobby-user::before {
-      content: '●'; color: #40c060; font-size: 12px;
-    }
+    .how-btn:hover { color: var(--green); }
 
-    .room-list {
-      max-height: 400px; overflow-y: auto;
-      margin-bottom: 20px;
-      padding-right: 8px;
+    /* ─── MAIN ─── */
+    .main {
+      flex: 1; display: flex; flex-direction: column;
+      overflow: hidden; z-index: 1;
     }
-    .room-list::-webkit-scrollbar { width: 6px; }
-    .room-list::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); border-radius: 3px; }
-    .room-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
-
-    .room-item {
+    .header {
+      height: 72px; padding: 0 40px; flex-shrink: 0;
       display: flex; align-items: center; justify-content: space-between;
-      padding: 16px 20px;
-      background: rgba(255,255,255,0.03);
-      border: 1px solid rgba(255,255,255,0.05);
-      border-radius: 10px;
-      margin-bottom: 10px;
-      transition: all 0.2s;
+      border-bottom: 1px solid var(--border);
     }
-    .room-item:hover {
-      background: rgba(255,255,255,0.06);
-      border-color: rgba(64, 128, 255, 0.3);
-      transform: translateX(2px);
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .header-title {
+      font-family: var(--anton); font-size: 22px; letter-spacing: 0.05em;
     }
-    .room-item.full {
-      opacity: 0.5;
+    .header-right { display: flex; align-items: center; gap: 24px; }
+    .server-badge {
+      font-family: var(--mono); font-size: 10px;
+      letter-spacing: 0.1em; color: var(--green);
+    }
+    .header-hint {
+      font-family: var(--mono); font-size: 10px;
+      color: var(--muted); font-style: italic;
     }
 
-    .room-info { text-align: left; flex: 1; }
+    .room-area { flex: 1; padding: 24px 40px; overflow-y: auto; }
+
+    .room-card {
+      display: flex; align-items: center; gap: 16px;
+      padding: 14px 20px; margin-bottom: 6px;
+      background: rgba(31,31,37,0.6);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--green);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .room-card:hover { background: rgba(195,244,0,0.06); transform: translateX(2px); }
+    .room-card.full {
+      border-left-color: rgba(255,255,255,0.1);
+      cursor: not-allowed; opacity: 0.5;
+    }
+    .room-icon { font-size: 18px; }
+    .room-info { flex: 1; }
     .room-name {
-      font-weight: 600; font-size: 16px; color: white;
-      margin-bottom: 4px;
+      font-family: var(--anton); font-size: 16px; letter-spacing: 0.05em;
     }
     .room-meta {
-      font-size: 12px; color: #8a92a8;
-      display: flex; align-items: center; gap: 10px;
+      font-family: var(--mono); font-size: 10px;
+      color: var(--muted); margin-top: 2px;
     }
-    .room-meta .map-tag {
-      padding: 2px 8px;
-      background: rgba(64, 128, 255, 0.15);
-      color: #4080ff;
-      border-radius: 4px;
-      font-weight: 600;
-      text-transform: uppercase;
-      font-size: 10px;
-      letter-spacing: 0.5px;
+    .room-count {
+      font-family: var(--mono); font-size: 20px;
+      font-weight: 700; color: var(--green);
     }
-    .room-players {
-      font-weight: 600; color: white;
-      font-variant-numeric: tabular-nums;
+    .room-count-lbl {
+      font-family: var(--mono); font-size: 9px; color: #8e9379;
+    }
+    .room-join-btn {
+      font-family: var(--mono); font-size: 10px; font-weight: 700;
+      color: var(--green); padding: 4px 10px;
+      border: 1px solid var(--green); border-radius: 2px;
     }
 
-    .room-empty {
-      padding: 40px; text-align: center; color: #6a7088;
-      font-size: 14px;
+    .empty-state { text-align: center; padding: 80px 20px; }
+    .empty-icon {
+      font-size: 80px; margin-bottom: 16px;
+      filter: drop-shadow(0 0 20px rgba(195,244,0,0.4));
+    }
+    .empty-title {
+      font-family: var(--anton); font-size: 22px; letter-spacing: 0.05em;
+      margin-bottom: 12px;
+    }
+    .empty-text {
+      font-size: 14px; color: var(--muted); max-width: 360px; margin: 0 auto;
     }
 
-    .lobby-actions {
-      display: flex; gap: 10px; justify-content: center;
+    /* ─── CREATE BAR ─── */
+    .create-bar {
+      flex-shrink: 0; padding: 20px 40px;
+      border-top: 1px solid var(--border);
+      background: rgba(53,52,58,0.4); backdrop-filter: blur(12px);
+    }
+    .create-label {
+      font-family: var(--mono); font-size: 10px;
+      letter-spacing: 0.1em; color: var(--green);
+      margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
+    }
+    .create-row { display: flex; gap: 12px; align-items: center; }
+    .create-input-wrap {
+      flex: 1; display: flex; align-items: center; gap: 10px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 4px; padding: 0 16px;
+    }
+    .create-input {
+      flex: 1; background: none; border: none; outline: none;
+      font-family: var(--inter); font-size: 14px;
+      color: var(--text); padding: 14px 0;
+    }
+    .map-select {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 4px; padding: 14px 16px; color: var(--text);
+      font-family: var(--mono); font-size: 11px; letter-spacing: 0.05em;
+      outline: none; cursor: pointer; min-width: 200px;
+    }
+    .create-btn {
+      padding: 14px 28px; background: var(--green); border: none;
+      border-radius: 4px; font-family: var(--anton); font-size: 16px;
+      letter-spacing: 0.05em; color: #161e00; cursor: pointer;
+      box-shadow: 0 0 20px rgba(195,244,0,0.3);
+    }
+    .create-btn:hover { filter: brightness(1.1); }
+
+    /* ─── INTRO (username) ─── */
+    .intro-wrap {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+    }
+    .intro-bg-grid {
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(242,92,84,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(242,92,84,0.04) 1px, transparent 1px);
+      background-size: 60px 60px;
+    }
+    .intro-panel {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 12px; z-index: 1; padding: 40px 48px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 12px;
+      backdrop-filter: blur(4px);
+      min-width: 380px;
+    }
+    .intro-logo {
+      font-family: var(--anton); font-size: 72px; font-weight: 900;
+      letter-spacing: 0.15em; color: var(--orange);
+      text-shadow: 0 0 40px rgba(255,87,26,0.6);
+      line-height: 1;
+    }
+    .intro-tagline {
+      font-family: var(--mono); font-size: 11px;
+      letter-spacing: 0.5em; color: rgba(255,255,255,0.3);
     }
 
-    .icon-btn {
-      padding: 8px 14px !important;
-      font-size: 11px !important;
-      min-width: auto !important;
-    }
-
+    /* ─── LOADING ─── */
     #loading {
       position: fixed; inset: 0;
-      background: linear-gradient(135deg, #0a0e1a, #14182a);
+      background: var(--bg);
       display: none; flex-direction: column;
       align-items: center; justify-content: center;
-      z-index: 999; color: white; gap: 20px;
+      z-index: 999; gap: 24px;
     }
     #loading::after {
-      content: ''; width: 60px; height: 60px;
-      border: 4px solid rgba(255,255,255,0.1);
-      border-top-color: #4080ff;
+      content: ''; width: 50px; height: 50px;
+      border: 3px solid rgba(195,244,0,0.1);
+      border-top-color: var(--green);
       border-radius: 50%;
       animation: spin 1s linear infinite;
     }
-    @keyframes spin {
-      to { transform: rotate(360deg); }
+    #loading-text {
+      font-family: var(--mono); font-size: 12px;
+      letter-spacing: 0.3em; color: var(--green);
     }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* version */
+    .version {
+      position: fixed; bottom: 12px; right: 16px;
+      font-size: 10px; color: rgba(255,255,255,0.2);
+      font-family: var(--mono); letter-spacing: 0.1em; z-index: 100;
+    }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+    ::-webkit-scrollbar-thumb { background: rgba(195,244,0,0.2); }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(195,244,0,0.4); }
   </style>
 </head>
 <body>
-  <!-- Username screen -->
+  <!-- ─── INTRO (Username) ─── -->
   <div id="menu-username" class="menu-screen">
-    <div class="panel">
-      <h1>ONESHOT</h1>
-      <input id="username" type="text" placeholder="Enter your callsign" maxlength="20" autocomplete="off" />
-      <button id="continue-btn">CONTINUE</button>
-      <div class="controls">
-        <kbd>WASD</kbd> Move &nbsp; <kbd>SHIFT</kbd> Sprint &nbsp; <kbd>SPACE</kbd> Jump &nbsp; <kbd>C</kbd> Crouch<br />
-        <kbd>MOUSE</kbd> Aim &nbsp; <kbd>LMB</kbd> Shoot &nbsp; <kbd>TAB</kbd> Scoreboard &nbsp; <kbd>F2</kbd> Hitboxes
+    <div class="scanlines"></div>
+    <div class="intro-wrap">
+      <div class="intro-bg-grid"></div>
+      <div class="intro-panel">
+        <div class="intro-logo">ONESHOT</div>
+        <div class="intro-tagline">BROWSER · 3D · FPS</div>
+        <div style="height:24px;"></div>
+        <div style="width:100%;">
+          <label class="field-label">PLAYER NAME</label>
+          <div class="input-wrap">
+            <span class="input-icon">👤</span>
+            <input id="username" class="name-input" type="text" maxlength="20" placeholder="guest" autocomplete="off" />
+          </div>
+        </div>
+        <button id="continue-btn" class="quick-btn" style="margin-top:16px;width:100%;">CONTINUE</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin-top:8px;width:100%;">
+          <div style="font-family:var(--mono);font-size:10px;color:var(--muted);"><kbd style="background:rgba(255,255,255,0.08);padding:1px 6px;border-radius:3px;font-size:9px;">WASD</kbd> move</div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--muted);"><kbd style="background:rgba(255,255,255,0.08);padding:1px 6px;border-radius:3px;font-size:9px;">MOUSE</kbd> aim</div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--muted);"><kbd style="background:rgba(255,255,255,0.08);padding:1px 6px;border-radius:3px;font-size:9px;">LMB</kbd> shoot</div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--muted);"><kbd style="background:rgba(255,255,255,0.08);padding:1px 6px;border-radius:3px;font-size:9px;">SPACE</kbd> jump</div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--muted);"><kbd style="background:rgba(255,255,255,0.08);padding:1px 6px;border-radius:3px;font-size:9px;">SHIFT</kbd> sprint</div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--muted);"><kbd style="background:rgba(255,255,255,0.08);padding:1px 6px;border-radius:3px;font-size:9px;">TAB</kbd> scoreboard</div>
+        </div>
       </div>
     </div>
+    <div class="version">v0.2 · prototype</div>
   </div>
 
-  <!-- Lobby screen -->
+  <!-- ─── LOBBY ─── -->
   <div id="menu-rooms" class="menu-screen" style="display:none;">
-    <div class="panel wide">
-      <div class="lobby-header">
-        <div>
-          <h1 style="font-size:42px;letter-spacing:8px;margin:0;">SERVERS</h1>
+    <div class="scanlines"></div>
+    <div class="ambient-glow"></div>
+    <div class="ambient-glow orange"></div>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-icon">🎯</div>
+          <div class="brand-name">ONESHOT</div>
+          <div class="brand-sub">MULTIPLAYER FPS</div>
         </div>
-        <div style="display:flex;align-items:center;gap:16px;">
-          <span id="lobby-username" class="lobby-user"></span>
-          <button id="refresh-btn" class="secondary icon-btn">↻ REFRESH</button>
+        <div class="section">
+          <label class="field-label">YOUR NAME</label>
+          <div class="input-wrap">
+            <span class="input-icon">👤</span>
+            <input id="lobby-username-input" class="name-input" maxlength="16" />
+          </div>
+        </div>
+        <div class="section" style="padding: 0;">
+          <button id="quick-play-btn" class="quick-btn">QUICK START</button>
+        </div>
+        <nav style="margin-top:8px;">
+          <div class="nav-item active"><span class="nav-icon">🏠</span> HOME</div>
+          <div class="nav-item"><span class="nav-icon">🖥️</span> SERVERS</div>
+        </nav>
+      </div>
+      <div>
+        <div class="stats-box">
+          <div class="stats-title">LIVE STATS</div>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <span style="font-size:18px;">👥</span>
+              <div id="stat-online" class="stat-num">0</div>
+              <div class="stat-lbl">ONLINE</div>
+            </div>
+            <div class="stat-item">
+              <span style="font-size:18px;">🏟️</span>
+              <div id="stat-rooms" class="stat-num">0</div>
+              <div class="stat-lbl">ROOMS</div>
+            </div>
+          </div>
         </div>
       </div>
+    </aside>
 
-      <div id="room-list" class="room-list"></div>
+    <!-- MAIN -->
+    <main class="main">
+      <header class="header">
+        <div class="header-left">
+          <span style="font-size:24px;">🎮</span>
+          <span class="header-title">GAME ROOMS</span>
+        </div>
+        <div class="header-right">
+          <span class="server-badge">● SERVERS ONLINE</span>
+          <span class="header-hint">CLICK TO JOIN</span>
+        </div>
+      </header>
 
-      <div class="lobby-actions">
-        <button id="quick-play-btn" class="success">⚡ QUICK PLAY</button>
-        <button id="show-create-btn" class="secondary">+ CREATE ROOM</button>
+      <div id="room-area" class="room-area"></div>
+
+      <div class="create-bar">
+        <div class="create-label">⚡ CREATE NEW ROOM</div>
+        <div class="create-row">
+          <div class="create-input-wrap">
+            <span style="font-size:14px;opacity:0.5;">📁</span>
+            <input id="room-name" class="create-input" placeholder="Room name" maxlength="20" />
+          </div>
+          <select id="room-map" class="map-select">
+            <option value="test_map">TEST MAP</option>
+            <option value="dustfield">DUSTFIELD (4V4)</option>
+            <option value="bunker">BUNKER (2V2)</option>
+          </select>
+          <button id="create-btn" class="create-btn">CREATE</button>
+        </div>
       </div>
-    </div>
+    </main>
   </div>
 
-  <!-- Create room screen -->
-  <div id="menu-create" class="menu-screen" style="display:none;">
-    <div class="panel">
-      <h1 style="font-size:42px;letter-spacing:8px;">CREATE</h1>
-      <input id="room-name" type="text" placeholder="Room name" maxlength="20" />
-      <select id="room-map">
-        <option value="test_map">Test Map</option>
-        <option value="dustfield">Dustfield</option>
-        <option value="bunker">Bunker</option>
-      </select>
-      <div style="display:flex;gap:10px;justify-content:center;">
-        <button id="create-btn" class="success">CREATE</button>
-        <button id="back-btn" class="secondary">BACK</button>
-      </div>
-    </div>
-  </div>
-
+  <!-- ─── LOADING ─── -->
   <div id="loading">
-    <div style="font-size:20px;letter-spacing:4px;color:#aab;">LOADING</div>
+    <div id="loading-text">CONNECTING...</div>
   </div>
+
   <canvas id="canvas"></canvas>
   <script type="module" src="/src/main.ts"></script>
 </body>
