@@ -11,7 +11,7 @@ export interface RemotePlayer {
   hpBarFill: Mesh;
   hpBarMat: StandardMaterial;
   hitboxes: { mesh: Mesh; bone: TransformNode | null; bodyPart: 'head' | 'torso' | 'legs'; offsetY?: number; childBone?: TransformNode | null }[];
-  bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null };
+  bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null };
   bodyMeshes: Mesh[];
   targetPos: Vector3;
   targetRotY: number;
@@ -140,7 +140,7 @@ export class PlayerRenderer {
     return { bg, fill, mat: fillMat };
   }
 
-  private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null; feetLift: number }> {
+  private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null; feetLift: number }> {
     // Use shared AssetContainer (loaded once in main.ts) - clones meshes/skeletons/animations
     const container = this.models[0]; // single model for both teams for now
     const inst = container.instantiateModelsToScene(name => name, false, { doNotInstantiate: false });
@@ -249,6 +249,8 @@ export class PlayerRenderer {
       head: findBone('Head'),
       spine: findBone('Spine2') || findBone('Spine1') || findBone('Spine'),
       hips: findBone('Hips'),
+      leftFoot: findBone('LeftToeBase') || findBone('LeftFoot'),
+      rightFoot: findBone('RightToeBase') || findBone('RightFoot'),
     };
 
     return { anims, bones, bodyMeshes, skeleton, mainMesh, feetLift };
@@ -273,7 +275,7 @@ export class PlayerRenderer {
         remote = {
           root, namePlane, hpBarBg: bg, hpBarFill: fill, hpBarMat: mat,
           hitboxes,
-          bones: { head: null, spine: null, hips: null },
+          bones: { head: null, spine: null, hips: null, leftFoot: null, rightFoot: null },
           bodyMeshes: [],
           targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z),
           targetRotY: state.rotationY,
@@ -434,6 +436,30 @@ export class PlayerRenderer {
         remote.root.position.z += dz * lerpFactor;
       }
       remote.root.rotation.y = remote.targetRotY;
+
+      // Auto-adjust root Y so the lowest foot bone touches the ground line.
+      // This is robust across different animations and skeleton variations.
+      if (remote.deathTime === 0 && (remote.bones.leftFoot || remote.bones.rightFoot)) {
+        remote.root.computeWorldMatrix(true);
+        let minFootY = Infinity;
+        if (remote.bones.leftFoot) {
+          const p = remote.bones.leftFoot.getAbsolutePosition();
+          if (p.y < minFootY) minFootY = p.y;
+        }
+        if (remote.bones.rightFoot) {
+          const p = remote.bones.rightFoot.getAbsolutePosition();
+          if (p.y < minFootY) minFootY = p.y;
+        }
+        if (isFinite(minFootY)) {
+          // ground line for this player = root.y - feetLift (where root sits per network)
+          const groundLine = remote.targetPos.y - remote.feetLift;
+          const drop = minFootY - groundLine;
+          // Only correct if foot is below ground (don't lift mid-stride)
+          if (drop < -0.02) {
+            remote.root.position.y -= drop;
+          }
+        }
+      }
 
       // Update hitbox positions from bone world positions
       const tmpDir = PlayerRenderer.tmpDir;
