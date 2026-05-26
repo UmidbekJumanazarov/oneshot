@@ -449,11 +449,7 @@ export class Room {
         this.roundEndTimer = null;
         if (this.destroyed || this.players.size === 0) return;
 
-        // Rotate to next map (cached)
-        const idx = (MAPS.indexOf(this.mapName) + 1) % MAPS.length;
-        this.mapName = MAPS[idx];
-        this.mapData = MAP_DATA_CACHE.get(this.mapName)!;
-        this.mapBoxes = loadBoxes(this.mapData);
+        // Stay on same map - just reset pickups
         this.loadPickups();
 
         const now = Date.now();
