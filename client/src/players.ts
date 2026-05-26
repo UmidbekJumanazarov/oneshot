@@ -2,6 +2,7 @@ import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, 
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
 import { playShootAt } from './audio.js';
+import { getGlowLayer } from './map.js';
 
 export interface RemotePlayer {
   root: TransformNode;
@@ -101,15 +102,17 @@ export class PlayerRenderer {
 
     const mat = new StandardMaterial(`nameMat_${id}`, this.scene);
     mat.diffuseTexture = tex;
-    mat.emissiveColor = new Color3(0, 0, 0);
+    mat.emissiveTexture = tex;
+    mat.emissiveColor = new Color3(1, 1, 1);
     mat.disableLighting = true;
     mat.backFaceCulling = false;
-    // Exclude from glow layer so labels don't bloom on white text
-    (mat as any).disableLighting = true;
 
     const plane = MeshBuilder.CreatePlane(`name_${id}`, { width: 1.2, height: 0.3 }, this.scene);
     plane.material = mat;
     plane.billboardMode = Mesh.BILLBOARDMODE_ALL;
+    // Exclude from glow layer so labels don't bloom over their actual color
+    const gl = getGlowLayer();
+    if (gl) gl.addExcludedMesh(plane);
     return plane;
   }
 
