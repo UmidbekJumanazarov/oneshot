@@ -13,11 +13,9 @@ const network = new NetworkClient();
 let gameStarted = false;
 
 const screens = {
-  username: document.getElementById('menu-username') as HTMLElement,
   rooms: document.getElementById('menu-rooms') as HTMLElement,
 };
-const showScreen = (name: 'username' | 'rooms' | 'none') => {
-  screens.username.style.display = name === 'username' ? 'flex' : 'none';
+const showScreen = (name: 'rooms' | 'none') => {
   screens.rooms.style.display = name === 'rooms' ? 'flex' : 'none';
 };
 
@@ -32,37 +30,17 @@ if (!network.connected) {
 network.onConnect = () => {
   loadingEl.style.display = 'none';
   if (gameStarted) return;
-  // If username already saved, skip directly to lobby
-  const savedName = localStorage.getItem('username');
-  if (savedName) {
-    network.username = savedName;
-    lobbyUsernameInput.value = savedName;
-    network.send({ type: PacketType.Hello, username: savedName } as any);
-    showScreen('rooms');
-  } else {
-    showScreen('username');
-  }
-};
-
-// ─── USERNAME SCREEN ───
-const usernameInput = document.getElementById('username') as HTMLInputElement;
-const continueBtn = document.getElementById('continue-btn') as HTMLButtonElement;
-const lobbyUsernameInput = document.getElementById('lobby-username-input') as HTMLInputElement;
-const saved = localStorage.getItem('username');
-usernameInput.value = saved || 'guest_' + Math.floor(Math.random() * 9000 + 1000);
-usernameInput.focus();
-usernameInput.select();
-
-const onContinue = () => {
-  const username = usernameInput.value.trim() || 'guest';
-  localStorage.setItem('username', username);
-  network.username = username;
-  lobbyUsernameInput.value = username;
-  network.send({ type: PacketType.Hello, username } as any);
+  // Always go straight to lobby - name is editable in sidebar
+  const savedName = localStorage.getItem('username') || 'guest_' + Math.floor(Math.random() * 9000 + 1000);
+  network.username = savedName;
+  localStorage.setItem('username', savedName);
+  lobbyUsernameInput.value = savedName;
+  network.send({ type: PacketType.Hello, username: savedName } as any);
   showScreen('rooms');
 };
-continueBtn.addEventListener('click', onContinue);
-usernameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') onContinue(); });
+
+// ─── LOBBY USERNAME (in sidebar) ───
+const lobbyUsernameInput = document.getElementById('lobby-username-input') as HTMLInputElement;
 
 // Update name from lobby input
 lobbyUsernameInput.addEventListener('change', () => {
