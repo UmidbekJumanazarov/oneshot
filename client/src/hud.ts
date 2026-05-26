@@ -342,7 +342,8 @@ export class HUD {
     if (myId && !myInState) {
       players.push({
         id: myId, team: this.network.myTeam ?? 0, hp: this.network.myHp,
-        kills: 0, deaths: 0, ping: this.network.ping, username: 'You',
+        kills: this.network.myKills, deaths: this.network.myDeaths,
+        ping: this.network.ping, username: this.network.username || 'You',
       } as any);
     }
 

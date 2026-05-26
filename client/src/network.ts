@@ -24,6 +24,8 @@ export class NetworkClient {
   public onRespawn: ((pos: { x: number; y: number; z: number }) => void) | null = null;
   public onMyDeath: ((killerName: string) => void) | null = null;
   public myHp: number = 100;
+  public myKills: number = 0;
+  public myDeaths: number = 0;
   public ping: number = 0;
   private pingInterval: number = 0;
 
@@ -69,6 +71,8 @@ export class NetworkClient {
         for (const p of packet.players) {
           if (p.id === this.myId) {
             this.myHp = p.hp;
+            this.myKills = p.kills || 0;
+            this.myDeaths = p.deaths || 0;
             if (this.onReconcile) {
               this.onReconcile(p.position);
             }
