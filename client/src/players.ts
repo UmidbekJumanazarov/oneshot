@@ -76,10 +76,29 @@ export class PlayerRenderer {
     if (name === 'die') {
       // Death plays once, freezes on last frame (lying on ground)
       next.start(false, 1.0);
-      // Stop the animation slightly before the end-frame to keep the corpse pose
       const onEnd = next.onAnimationEndObservable.add(() => {
         next.pause();
         next.onAnimationEndObservable.remove(onEnd);
+        // Recompute feet lift now that the body is in lying pose - the original
+        // standing-pose lift makes the corpse float above the floor.
+        this.scene.onBeforeRenderObservable.addOnce(() => {
+          remote.root.computeWorldMatrix(true);
+          let minY = Infinity;
+          for (const m of remote.bodyMeshes) {
+            m.computeWorldMatrix(true);
+            const bb = m.getBoundingInfo().boundingBox;
+            if (bb.minimumWorld.y < minY) minY = bb.minimumWorld.y;
+          }
+          if (isFinite(minY)) {
+            // We want minY to sit at root.position.y - remote.feetLift (the ground line).
+            // currentMinY relative to "virtual ground" = minY - (root.y - feetLift)
+            const ground = remote.root.position.y - remote.feetLift;
+            const drop = minY - ground;
+            // Drop = how much the body floats above ground; subtract from root
+            remote.root.position.y -= drop;
+            remote.targetPos.y -= drop;
+          }
+        });
       });
     } else {
       next.start(true, speedRatio);
