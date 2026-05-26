@@ -59,11 +59,6 @@ export function resolveCollisions(pos: Vec3, boxes: AABB[]): void {
       else pos.z = box.minZ - r;
     }
   }
-
-  // Map bounds
-  const bound = 20 - r;
-  pos.x = Math.max(-bound, Math.min(bound, pos.x));
-  pos.z = Math.max(-bound, Math.min(bound, pos.z));
 }
 
 // Returns distance to nearest wall hit, or Infinity if no hit
