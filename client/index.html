@@ -347,6 +347,9 @@
         <div class="section" style="padding: 0;">
           <button id="quick-play-btn" class="quick-btn"><span style="display:inline-flex;align-items:center;gap:6px;"><span data-icon="zap" data-icon-size="16"></span>QUICK START</span></button>
         </div>
+        <div class="section" style="padding: 0;margin-top:6px;">
+          <button id="open-create-btn" class="quick-btn" style="background:transparent;border:1px solid rgba(195,244,0,0.4);color:#c3f400;"><span style="display:inline-flex;align-items:center;gap:6px;"><span data-icon="plus" data-icon-size="16"></span>CREATE ROOM</span></button>
+        </div>
         <nav style="margin-top:8px;">
           <div class="nav-item active"><span class="nav-icon" data-icon="home" data-icon-size="16"></span> HOME</div>
           <div class="nav-item"><span class="nav-icon" data-icon="server" data-icon-size="16"></span> SERVERS</div>
@@ -385,23 +388,36 @@
       </header>
 
       <div id="room-area" class="room-area"></div>
+    </main>
+  </div>
 
-      <div class="create-bar">
-        <div class="create-label"><span style="display:inline-flex;align-items:center;gap:4px;"><span data-icon="plus" data-icon-size="12"></span>CREATE NEW ROOM</span></div>
-        <div class="create-row">
-          <div class="create-input-wrap">
-            <span style="opacity:0.5;" data-icon="folder" data-icon-size="14"></span>
-            <input id="room-name" class="create-input" placeholder="Room name" maxlength="20" />
-          </div>
-          <select id="room-map" class="map-select">
-            <option value="test_map">TEST MAP</option>
-            <option value="dustfield">DUSTFIELD (4V4)</option>
-            <option value="bunker">BUNKER (2V2)</option>
-          </select>
-          <button id="create-btn" class="create-btn">CREATE</button>
+  <!-- Create Room Modal -->
+  <div id="create-modal" class="menu-screen" style="display:none;background:rgba(0,0,0,0.7);backdrop-filter:blur(12px);align-items:center;justify-content:center;">
+    <div style="background:rgba(19,19,24,0.95);border:1px solid rgba(255,255,255,0.08);padding:32px 40px;min-width:480px;box-shadow:0 20px 60px rgba(0,0,0,0.6);">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+        <span data-icon="plus" data-icon-size="20" data-icon-color="#c3f400"></span>
+        <span style="font-family:'Anton','Impact',sans-serif;font-size:24px;letter-spacing:0.1em;color:#fff;">CREATE NEW ROOM</span>
+      </div>
+      <div style="margin-bottom:14px;">
+        <div style="font-size:10px;letter-spacing:0.15em;color:#aab;margin-bottom:6px;">PROTOCOL NAME</div>
+        <div class="create-input-wrap">
+          <span style="opacity:0.5;" data-icon="folder" data-icon-size="14"></span>
+          <input id="room-name" class="create-input" placeholder="My room" maxlength="20" />
         </div>
       </div>
-    </main>
+      <div style="margin-bottom:18px;">
+        <div style="font-size:10px;letter-spacing:0.15em;color:#aab;margin-bottom:6px;">MAP</div>
+        <select id="room-map" class="map-select" style="width:100%;">
+          <option value="test_map">TEST MAP</option>
+          <option value="dustfield">DUSTFIELD (4V4)</option>
+          <option value="bunker">BUNKER (2V2)</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button id="create-cancel-btn" style="flex:1;padding:14px 0;background:transparent;border:1px solid rgba(255,255,255,0.15);color:#aab;font-family:'Anton','Impact',sans-serif;font-size:16px;letter-spacing:0.1em;cursor:pointer;">CANCEL</button>
+        <button id="create-btn" class="create-btn" style="flex:2;">CREATE</button>
+      </div>
+    </div>
   </div>
 
   <!-- ─── LOADING ─── -->

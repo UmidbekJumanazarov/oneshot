@@ -143,17 +143,34 @@ quickPlayBtn.addEventListener('mouseenter', () => uiHover());
 const roomNameInput = document.getElementById('room-name') as HTMLInputElement;
 const roomMapSelect = document.getElementById('room-map') as HTMLSelectElement;
 const createBtn = document.getElementById('create-btn') as HTMLButtonElement;
+const openCreateBtn = document.getElementById('open-create-btn') as HTMLButtonElement;
+const createCancelBtn = document.getElementById('create-cancel-btn') as HTMLButtonElement;
+const createModal = document.getElementById('create-modal') as HTMLElement;
+
+openCreateBtn.addEventListener('click', () => {
+  uiClick();
+  createModal.style.display = 'flex';
+  roomNameInput.focus();
+});
+openCreateBtn.addEventListener('mouseenter', () => uiHover());
+
+createCancelBtn.addEventListener('click', () => {
+  uiClick();
+  createModal.style.display = 'none';
+});
 
 createBtn.addEventListener('click', () => {
   uiClick();
   const name = roomNameInput.value.trim() || `Protocol ${Math.floor(Math.random() * 999)}`;
   const mapName = roomMapSelect.value;
   network.send({ type: PacketType.CreateRoom, name, mapName });
+  createModal.style.display = 'none';
   startGameAfterJoin();
 });
 createBtn.addEventListener('mouseenter', () => uiHover());
 roomNameInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') createBtn.click();
+  if (e.key === 'Escape') createModal.style.display = 'none';
 });
 
 function joinRoom(roomId: string) {
