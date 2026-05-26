@@ -83,7 +83,14 @@ export class ShootingManager {
     }
 
     // Full-auto fire
-    if (this.isFiring && !this.reloading && this.ammo > 0 && this.canShoot) {
+    // Hide arms if dead
+    const isDead = this.network.myHp <= 0;
+    if (this.armsRoot) {
+      this.armsRoot.setEnabled(!isDead);
+    }
+
+    // Full-auto fire (only when alive)
+    if (!isDead && this.isFiring && !this.reloading && this.ammo > 0 && this.canShoot) {
       const minInterval = 1000 / W.fireRate;
       if (now - this.lastShotTime >= minInterval) {
         this.fire(now);

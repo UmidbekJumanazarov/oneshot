@@ -31,6 +31,12 @@ export class InputManager {
   update(): void {
     const dt = this.camera.getScene().getEngine().getDeltaTime() / 1000;
 
+    // Dead - no input, no movement
+    if (this.network.myHp <= 0) {
+      void dt;
+      return;
+    }
+
     const input: MovementInput = {
       forward: !!this.keys['KeyW'],
       backward: !!this.keys['KeyS'],

@@ -269,6 +269,11 @@ export class Room {
   }
 
   handleInput(player: Player, packet: PlayerInputPacket): void {
+    // Dead players can't move
+    if (player.hp <= 0) {
+      player.input = { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false };
+      return;
+    }
     const input = validateInput(packet);
     if (!input) return;
     player.input = input;
@@ -281,6 +286,7 @@ export class Room {
   }
 
   handleShoot(shooter: Player, packet: ShootPacket): void {
+    if (shooter.hp <= 0) return;
     const now = Date.now();
     const minInterval = 1000 / WEAPONS.rifle.fireRate - 10;
     if (now - shooter.lastShootTime < minInterval) return;

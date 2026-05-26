@@ -17,6 +17,7 @@ export interface RemotePlayer {
   hp: number;
   anims: Map<string, AnimationGroup>;
   currentAnim: string;
+  deathTime: number; // performance.now() when died, 0 if alive
 }
 
 let DEBUG_HITBOXES = false;
@@ -246,6 +247,7 @@ export class PlayerRenderer {
           hp: state.hp,
           anims: new Map(),
           currentAnim: '',
+          deathTime: 0,
         };
         this.remotePlayers.set(id, remote);
 
@@ -332,6 +334,18 @@ export class PlayerRenderer {
       } else {
         remote.targetPos.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
         remote.targetRotY = state.rotationY;
+
+        // Detect death and respawn
+        if (remote.hp > 0 && state.hp <= 0) {
+          remote.deathTime = performance.now();
+        } else if (remote.hp <= 0 && state.hp > 0) {
+          // Respawned - restore visibility
+          remote.deathTime = 0;
+          for (const m of remote.bodyMeshes) m.visibility = 1;
+          remote.namePlane.visibility = 1;
+          remote.hpBarBg.visibility = 1;
+          remote.hpBarFill.visibility = 1;
+        }
         remote.hp = state.hp;
 
         // Switch animation if changed
@@ -421,6 +435,21 @@ export class PlayerRenderer {
       } else {
         remote.hpBarMat.diffuseColor.set(0.9, 0.2, 0.2);
         remote.hpBarMat.emissiveColor.set(0.9, 0.2, 0.2);
+      }
+
+      // Death fade: 0.5s linger, then 1.5s fade to invisibility
+      if (remote.deathTime > 0) {
+        const elapsed = (performance.now() - remote.deathTime) / 1000;
+        const lingerSec = 0.5;
+        const fadeSec = 1.5;
+        let visibility = 1;
+        if (elapsed > lingerSec) {
+          visibility = Math.max(0, 1 - (elapsed - lingerSec) / fadeSec);
+        }
+        for (const m of remote.bodyMeshes) m.visibility = visibility;
+        remote.namePlane.visibility = visibility;
+        remote.hpBarBg.visibility = visibility;
+        remote.hpBarFill.visibility = visibility;
       }
     }
   }
