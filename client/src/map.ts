@@ -44,7 +44,7 @@ function buildMap(scene: Scene, mapData: MapData): void {
   // Ensure GlowLayer exists (created once per scene)
   if (!glowLayer) {
     glowLayer = new GlowLayer('glow', scene);
-    glowLayer.intensity = 0.6;
+    glowLayer.intensity = 0.25;
   }
 
   // Ground
@@ -107,14 +107,14 @@ function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
     const mat = new StandardMaterial(`megaMat_${id}`, scene);
     mat.diffuseColor = new Color3(1, 0.85, 0.3);
     mat.specularColor = new Color3(1, 1, 0.6);
-    mat.emissiveColor = new Color3(0.9, 0.6, 0.1);
+    mat.emissiveColor = new Color3(0.4, 0.25, 0.05);
     sphere.material = mat;
     sphere.isPickable = false;
 
     const ring = MeshBuilder.CreateTorus(`megaRing_${id}`, { diameter: 1.0, thickness: 0.05, tessellation: 32 }, scene);
     const ringMat = new StandardMaterial(`megaRingMat_${id}`, scene);
     ringMat.diffuseColor = new Color3(1, 0.5, 0);
-    ringMat.emissiveColor = new Color3(1, 0.5, 0);
+    ringMat.emissiveColor = new Color3(0.4, 0.2, 0);
     ringMat.alpha = 0.7;
     ring.material = ringMat;
     ring.parent = sphere;
@@ -126,13 +126,13 @@ function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
   const root = MeshBuilder.CreateBox(`health_${id}`, { width: 0.5, height: 0.5, depth: 0.5 }, scene);
   const baseMat = new StandardMaterial(`healthMat_${id}`, scene);
   baseMat.diffuseColor = new Color3(0.95, 0.95, 0.95);
-  baseMat.emissiveColor = new Color3(0.3, 0.3, 0.3);
+  baseMat.emissiveColor = new Color3(0.05, 0.05, 0.05);
   root.material = baseMat;
   root.isPickable = false;
 
   const plusMat = new StandardMaterial(`healthPlus_${id}`, scene);
   plusMat.diffuseColor = new Color3(0.2, 1, 0.3);
-  plusMat.emissiveColor = new Color3(0.1, 0.9, 0.2);
+  plusMat.emissiveColor = new Color3(0.05, 0.4, 0.1);
   plusMat.specularColor = new Color3(0.5, 1, 0.5);
 
   const vBar = MeshBuilder.CreateBox(`healthV_${id}`, { width: 0.12, height: 0.36, depth: 0.05 }, scene);
