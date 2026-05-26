@@ -64,7 +64,7 @@ export class PlayerRenderer {
     remote.currentAnim = name;
   }
 
-  private createNameLabel(id: string, team: number): Mesh {
+  private createNameLabel(id: string, team: number, username: string): Mesh {
     const tex = new DynamicTexture(`nameTex_${id}`, { width: 256, height: 64 }, this.scene, false);
     tex.hasAlpha = true;
     const ctx = tex.getContext() as any;
@@ -80,7 +80,7 @@ export class PlayerRenderer {
     }
     ctx.fillStyle = color;
     ctx.textAlign = 'center';
-    ctx.fillText(`Player ${id}`, 128, 40);
+    ctx.fillText(username || `Player ${id}`, 128, 40);
     tex.update();
 
     const mat = new StandardMaterial(`nameMat_${id}`, this.scene);
@@ -220,7 +220,7 @@ export class PlayerRenderer {
         const root = new TransformNode(`playerRoot_${id}`, this.scene);
         root.position.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
 
-        const namePlane = this.createNameLabel(id, state.team);
+        const namePlane = this.createNameLabel(id, state.team, state.username || `Player ${id}`);
         const { bg, fill, mat } = this.createHpBar(id);
 
         // Hitbox debug: empty for now, populated after model loads with bones

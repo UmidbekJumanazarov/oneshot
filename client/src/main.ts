@@ -1,4 +1,4 @@
-import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, AssetContainer } from '@babylonjs/core';
+import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { createFPSCamera } from './camera.js';
 import { createMap } from './map.js';
@@ -8,46 +8,42 @@ import { PlayerRenderer } from './players.js';
 import { ShootingManager } from './shooting.js';
 import { HUD } from './hud.js';
 
-async function main() {
+async function startGame(username: string) {
   const canvas = document.getElementById('canvas') as HTMLCanvasElement;
   const loading = document.getElementById('loading')!;
+  const menu = document.getElementById('menu')!;
+  menu.style.display = 'none';
+  loading.style.display = 'flex';
+
   const engine = new Engine(canvas, true);
   const scene = new Scene(engine);
 
-  // Lighting
   new HemisphericLight('ambient', new Vector3(0, 1, 0), scene);
   const sun = new DirectionalLight('sun', new Vector3(-1, -2, -1), scene);
   sun.intensity = 0.8;
 
-  // Camera
   const camera = createFPSCamera(scene, canvas);
-
-  // Map
   createMap(scene);
 
-  // Preload character models
   loading.textContent = 'Loading models...';
   const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
   const models = [playerModel, playerModel];
 
-  // Hide loading screen
   loading.style.display = 'none';
 
-  // Networking
   const network = new NetworkClient();
+  network.username = username;
   const input = new InputManager(camera, network);
   const playerRenderer = new PlayerRenderer(scene, network, models);
   const shooting = new ShootingManager(scene, camera, network, playerRenderer);
   const hud = new HUD(network);
 
-  // Wire up callbacks
   network.onReconcile = (pos) => input.reconcile(pos);
   network.onHit = () => hud.showHitMarker();
   network.onKill = (killerId, victimId) => hud.addKill(killerId, victimId);
   network.onDamaged = (fromX, fromZ) => hud.showDamageIndicator(fromX, fromZ);
   hud.setCamera(camera);
 
-  // Render loop
   engine.runRenderLoop(() => {
     input.update();
     playerRenderer.update();
@@ -58,19 +54,34 @@ async function main() {
   window.addEventListener('resize', () => engine.resize());
   canvas.addEventListener('click', () => canvas.requestPointerLock());
 
-  // F1 = open Babylon.js Inspector (visual editor)
+  // F1 = inspector
   window.addEventListener('keydown', async (e) => {
     if (e.key === 'F1') {
       e.preventDefault();
       document.exitPointerLock();
-      // Spawn a test dummy in front of camera for tuning
-      const dummyState = { id: 'dummy', position: { x: camera.position.x + Math.sin(camera.rotation.y) * 3, y: 1.8, z: camera.position.z + Math.cos(camera.rotation.y) * 3 }, rotationY: camera.rotation.y + Math.PI, hp: 100, team: 0, anim: 'holding-both' };
-      network.players.set('dummy', dummyState as any);
-      playerRenderer.update();
       await import('@babylonjs/inspector');
       scene.debugLayer.show();
     }
   });
 }
 
-main();
+// Main menu
+const usernameInput = document.getElementById('username') as HTMLInputElement;
+const playBtn = document.getElementById('play-btn') as HTMLButtonElement;
+
+// Restore saved username
+const saved = localStorage.getItem('username');
+if (saved) usernameInput.value = saved;
+else usernameInput.value = 'Player' + Math.floor(Math.random() * 1000);
+
+const handlePlay = () => {
+  const username = usernameInput.value.trim() || 'Player';
+  localStorage.setItem('username', username);
+  startGame(username);
+};
+
+playBtn.addEventListener('click', handlePlay);
+usernameInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') handlePlay();
+});
+usernameInput.focus();

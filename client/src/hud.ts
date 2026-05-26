@@ -113,7 +113,7 @@ export class HUD {
     const rows = sortedPlayers.map(p => {
       const color = p.team === 0 ? '#4080ff' : '#ff4040';
       const isMe = p.id === this.network.myId ? '★ ' : '';
-      return `<tr style="color:${color}"><td>${isMe}Player ${p.id}</td><td style="text-align:center">${p.kills || 0}</td><td style="text-align:center">${p.deaths || 0}</td><td style="text-align:center">${p.ping || 0}ms</td></tr>`;
+      return `<tr style="color:${color}"><td>${isMe}${p.username || 'Player ' + p.id}</td><td style="text-align:center">${p.kills || 0}</td><td style="text-align:center">${p.deaths || 0}</td><td style="text-align:center">${p.ping || 0}ms</td></tr>`;
     }).join('');
 
     this.scoreboard.innerHTML = `

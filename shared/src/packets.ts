@@ -3,6 +3,7 @@ export enum PacketType {
   PlayerInput = 'player_input',
   Shoot = 'shoot',
   Ping = 'ping',
+  Hello = 'hello',
 
   // Server -> Client
   GameState = 'game_state',
@@ -51,6 +52,7 @@ export interface PlayerState {
   anim: string;
   kills: number;
   deaths: number;
+  username?: string;
   ping?: number;
   seq?: number;
 }
@@ -101,10 +103,15 @@ export interface PingPacket {
   t: number;
 }
 
+export interface HelloPacket {
+  type: PacketType.Hello;
+  username: string;
+}
+
 export interface PongPacket {
   type: PacketType.Pong;
   t: number;
 }
 
-export type ClientPacket = PlayerInputPacket | ShootPacket | PingPacket;
+export type ClientPacket = PlayerInputPacket | ShootPacket | PingPacket | HelloPacket;
 export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket;

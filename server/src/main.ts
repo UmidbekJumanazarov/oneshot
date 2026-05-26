@@ -20,6 +20,7 @@ interface Player {
   team: number;
   kills: number;
   deaths: number;
+  username: string;
   velocityY: number;
   grounded: boolean;
   lastSeq: number;
@@ -135,7 +136,7 @@ function tick(): void {
     type: PacketType.GameState,
     tick: Date.now(),
     players: Array.from(players.values()).map(p => ({
-      id: p.id, position: p.position, rotationY: p.rotationY, hp: p.hp, team: p.team, anim: getAnim(p), kills: p.kills, deaths: p.deaths, ping: p.lastPingTime, seq: p.lastSeq,
+      id: p.id, position: p.position, rotationY: p.rotationY, hp: p.hp, team: p.team, anim: getAnim(p), kills: p.kills, deaths: p.deaths, username: p.username, ping: p.lastPingTime, seq: p.lastSeq,
     })),
   };
   broadcast(state);
@@ -355,7 +356,7 @@ app.ws<PlayerData>('/*', {
     const spawn = randomSpawn(team);
     const player: Player = {
       id, ws, position: spawn, rotationY: 0, hp: MAX_HP, team,
-      kills: 0, deaths: 0,
+      kills: 0, deaths: 0, username: `Player ${id}`,
       velocityY: 0, grounded: true, lastSeq: 0, lastPingTime: 50,
       lastShootTime: 0, packetCount: 0, packetResetTime: Date.now(),
       spawnProtectedUntil: Date.now() + 2000,
@@ -426,6 +427,11 @@ app.ws<PlayerData>('/*', {
         }
         break;
       }
+      case PacketType.Hello:
+        if (typeof packet.username === 'string' && packet.username.length > 0) {
+          player.username = packet.username.slice(0, 20).replace(/[<>"'&]/g, '');
+        }
+        break;
       case PacketType.Ping:
         player.lastPingTime = now - packet.t > 0 ? now - packet.t : 50;
         send(ws, { type: PacketType.Pong, t: packet.t });

@@ -7,6 +7,7 @@ export class NetworkClient {
   public players: Map<string, PlayerState> = new Map();
   public myId: string = '';
   public myTeam: number | null = null;
+  public username: string = 'Player';
   public getMyTeam(): number | null { return this.myTeam; }
   public onReconcile: ReconcileCallback | null = null;
   public onHit: ((targetId: string, damage: number) => void) | null = null;
@@ -29,6 +30,8 @@ export class NetworkClient {
       this.players.clear();
       this.myId = '';
       this.myTeam = null;
+      // Send hello with username
+      this.send({ type: PacketType.Hello, username: this.username } as any);
       this.pingInterval = window.setInterval(() => {
         this.send({ type: PacketType.Ping, t: performance.now() } as any);
       }, 1000);
