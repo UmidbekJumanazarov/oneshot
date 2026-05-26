@@ -158,10 +158,9 @@ export class PlayerRenderer {
         }
       }
     }
-    root.scaling.setAll(1.0);
+    root.scaling.setAll(0.48);
 
-    // Compute feet offset: measure how far below root.y the lowest mesh sits in idle pose.
-    // Mixamo models usually have feet at y=0 in model space, but some custom rigs differ.
+    // Compute feet offset based on T-pose bbox (animations not started yet).
     root.computeWorldMatrix(true);
     let minY = Infinity;
     for (const mesh of bodyMeshes) {
@@ -170,8 +169,8 @@ export class PlayerRenderer {
       const bb = info.boundingBox;
       if (bb.minimumWorld.y < minY) minY = bb.minimumWorld.y;
     }
-    // Only lift if model goes BELOW root (negative minY); never push above ground.
-    const feetLift = (isFinite(minY) && minY < 0) ? -minY : 0;
+    // Lift so feet (lowest point of mesh in T-pose) sit at root.y.
+    const feetLift = isFinite(minY) ? -minY : 0;
 
     const skeleton = inst.skeletons[0] || null;
 
