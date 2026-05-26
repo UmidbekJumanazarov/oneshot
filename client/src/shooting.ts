@@ -61,16 +61,13 @@ export class ShootingManager {
     setTimeout(() => { this.muzzleLight.intensity = 0; }, 50);
     playShoot();
 
-    // Recoil
+    // Recoil (visual only - arms kickback, no camera shake)
     if (this.armsRoot) {
       this.armsRoot.position.z -= 0.03;
       setTimeout(() => { if (this.armsRoot) this.armsRoot.position.z += 0.03; }, 60);
     }
 
-    this.camera.rotation.x -= 0.008 + Math.random() * 0.005;
-    this.camera.rotation.y += (Math.random() - 0.5) * 0.003;
-
-    // Raycast
+    // Raycast (no recoil added to camera = perfect accuracy at crosshair)
     const dir = this.camera.getForwardRay().direction;
     const origin = this.camera.position;
     const ray = new Ray(origin, dir, WEAPONS.rifle.range);

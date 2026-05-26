@@ -76,13 +76,10 @@ export class HUD {
     const oldCh = document.getElementById('crosshair');
     if (oldCh) oldCh.remove();
     const ch = document.createElement('div');
+    ch.id = 'crosshair';
     ch.style.cssText = 'position:fixed;left:50%;top:50%;width:0;height:0;z-index:5;pointer-events:none;';
     ch.innerHTML = `
-      <div style="position:absolute;top:-14px;left:-1px;width:2px;height:8px;background:${G};"></div>
-      <div style="position:absolute;top:6px;left:-1px;width:2px;height:8px;background:${G};"></div>
-      <div style="position:absolute;left:-14px;top:-1px;width:8px;height:2px;background:${G};"></div>
-      <div style="position:absolute;left:6px;top:-1px;width:8px;height:2px;background:${G};"></div>
-      <div style="position:absolute;left:-2px;top:-2px;width:4px;height:4px;background:${G};border-radius:50%;box-shadow:0 0 8px ${G};"></div>
+      <div style="position:absolute;left:-1px;top:-1px;width:2px;height:2px;background:${G};box-shadow:0 0 4px ${G};"></div>
     `;
     document.body.appendChild(ch);
   }

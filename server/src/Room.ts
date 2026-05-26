@@ -248,7 +248,7 @@ export class Room {
     if (dist > weapon.range) return;
 
     const dotProduct = (dx * direction.x + dy * direction.y + dz * direction.z) / dist;
-    if (dotProduct < 0.85) return;
+    if (dotProduct < 0.7) return;
 
     const wallDist = raycastWalls(origin, direction, dist, this.mapBoxes);
     if (wallDist < dist) return;
