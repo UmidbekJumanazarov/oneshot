@@ -360,9 +360,12 @@ export class PlayerRenderer {
           addCapsule('RightLeg', 'RightFoot', 0.10, 'legs', new Color3(0, 1, 0));
         });
       } else {
+        const groundY = Math.max(0, state.position.y - PLAYER_HEIGHT);
+        // Dead bodies lay on ground - skip the standing-pose feetLift
+        const isDead = state.hp <= 0;
         remote.targetPos.set(
           state.position.x,
-          Math.max(0, state.position.y - PLAYER_HEIGHT) + remote.feetLift,
+          isDead ? groundY : groundY + remote.feetLift,
           state.position.z
         );
         remote.targetRotY = state.rotationY;
@@ -370,13 +373,16 @@ export class PlayerRenderer {
         // Detect death and respawn
         if (remote.hp > 0 && state.hp <= 0) {
           remote.deathTime = performance.now();
+          // Snap immediately so corpse drops the lift offset without smooth lerp
+          remote.root.position.y = groundY;
         } else if (remote.hp <= 0 && state.hp > 0) {
-          // Respawned - restore visibility
+          // Respawned - restore visibility and lift
           remote.deathTime = 0;
           for (const m of remote.bodyMeshes) m.visibility = 1;
           remote.namePlane.visibility = 1;
           remote.hpBarBg.visibility = 1;
           remote.hpBarFill.visibility = 1;
+          remote.root.position.y = groundY + remote.feetLift;
         }
         remote.hp = state.hp;
 
@@ -482,26 +488,6 @@ export class PlayerRenderer {
         remote.namePlane.visibility = visibility;
         remote.hpBarBg.visibility = visibility;
         remote.hpBarFill.visibility = visibility;
-
-        // Snap dead body to ground - measure current bbox and adjust root.y
-        // so the lowest mesh point sits exactly on the floor (where root would be without feetLift).
-        if (visibility > 0) {
-          remote.root.computeWorldMatrix(true);
-          let minY = Infinity;
-          for (const m of remote.bodyMeshes) {
-            m.computeWorldMatrix(true);
-            const bb = m.getBoundingInfo().boundingBox;
-            if (bb.minimumWorld.y < minY) minY = bb.minimumWorld.y;
-          }
-          if (isFinite(minY)) {
-            const ground = remote.root.position.y - remote.feetLift;
-            const drop = minY - ground;
-            if (Math.abs(drop) > 0.01) {
-              remote.root.position.y -= drop;
-              remote.targetPos.y = remote.root.position.y;
-            }
-          }
-        }
       }
     }
   }
