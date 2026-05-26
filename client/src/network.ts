@@ -31,6 +31,7 @@ export class NetworkClient {
   public onStreak: ((kind: string, username: string, isMe: boolean) => void) | null = null;
   public onRoundEndDetail: ((winnerTeam: number, blue: number, red: number, topPlayers?: any[], mvpId?: string) => void) | null = null;
   public myHp: number = 100;
+  public myArmor: number = 100;
   public myKills: number = 0;
   public myDeaths: number = 0;
   public ping: number = 0;
@@ -103,6 +104,7 @@ export class NetworkClient {
         for (const p of packet.players) {
           if (p.id === this.myId) {
             this.myHp = p.hp;
+            this.myArmor = (p as any).armor ?? 0;
             this.myKills = p.kills || 0;
             this.myDeaths = p.deaths || 0;
             this.onReconcile?.(p.position);

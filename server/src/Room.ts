@@ -4,7 +4,7 @@ import {
   PacketType, GameStatePacket, PlayerJoinedPacket,
   HitConfirmPacket, PlayerDiedPacket, PlayerSpawnedPacket,
   PlayerInputPacket, ShootPacket, MapData,
-  Vec3, TICK_MS, MAX_HP, WEAPONS,
+  Vec3, TICK_MS, MAX_HP, MAX_ARMOR, ARMOR_ABSORB, WEAPONS,
   ROUND_KILLS_TO_WIN, ROUND_END_DELAY_MS,
   loadBoxes, raycastWalls, rayVsVerticalCapsule, AABB,
   PLAYER_HEIGHT,
@@ -30,6 +30,7 @@ export interface Player {
   position: Vec3;
   rotationY: number;
   hp: number;
+  armor: number;
   team: number;
   kills: number;
   deaths: number;
@@ -119,7 +120,7 @@ export class Room {
     const team = this.assignTeam();
     const spawn = this.randomSpawn(team);
     const bot: Player = {
-      id, ws: null, isBot: true, position: spawn, rotationY: 0, hp: MAX_HP, team,
+      id, ws: null, isBot: true, position: spawn, rotationY: 0, hp: MAX_HP, armor: MAX_ARMOR, team,
       kills: 0, deaths: 0, username,
       velocityY: 0, grounded: true, lastSeq: 0, lastPingTime: 0,
       lastShootTime: 0, packetCount: 0, packetResetTime: Date.now(),
@@ -234,7 +235,7 @@ export class Room {
     const team = this.assignTeam();
     const spawn = this.randomSpawn(team);
     const player: Player = {
-      id, ws, isBot: false, position: spawn, rotationY: 0, hp: MAX_HP, team,
+      id, ws, isBot: false, position: spawn, rotationY: 0, hp: MAX_HP, armor: MAX_ARMOR, team,
       kills: 0, deaths: 0, username,
       velocityY: 0, grounded: true, lastSeq: 0, lastPingTime: 50,
       lastShootTime: 0, packetCount: 0, packetResetTime: Date.now(),
@@ -457,6 +458,7 @@ export class Room {
           p.kills = 0;
           p.deaths = 0;
           p.hp = MAX_HP;
+          p.armor = MAX_ARMOR;
           p.position = this.randomSpawn(p.team);
           p.spawnProtectedUntil = now + SPAWN_PROTECTION_MS;
           p.currentStreak = 0;
@@ -472,7 +474,18 @@ export class Room {
 
   private applyDamage(shooter: Player, target: Player, multiplier: number): void {
     const weapon = WEAPONS.rifle;
-    const dmg = Math.round(weapon.damage * multiplier);
+    const rawDmg = weapon.damage * multiplier;
+
+    // CS-style armor: absorbs ARMOR_ABSORB% of damage if armor remains.
+    // Armor itself takes (1 - ARMOR_ABSORB) of the damage as wear.
+    let hpDmg = rawDmg;
+    let armorDmg = 0;
+    if (target.armor > 0) {
+      hpDmg = rawDmg * (1 - ARMOR_ABSORB);
+      armorDmg = Math.min(target.armor, rawDmg * (1 - ARMOR_ABSORB));
+      target.armor = Math.max(0, target.armor - armorDmg);
+    }
+    const dmg = Math.round(hpDmg);
     target.hp = Math.max(0, target.hp - dmg);
     target.lastDamageTime = Date.now();
 
@@ -506,6 +519,7 @@ export class Room {
         const t = this.players.get(targetId);
         if (!t) return;
         t.hp = MAX_HP;
+        t.armor = MAX_ARMOR;
         t.position = this.randomSpawn(t.team);
         t.spawnProtectedUntil = Date.now() + SPAWN_PROTECTION_MS;
         this.broadcast({
@@ -656,6 +670,7 @@ export class Room {
         position: { x: round2(p.position.x), y: round2(p.position.y), z: round2(p.position.z) },
         rotationY: round3(p.rotationY),
         hp: Math.round(p.hp),
+        armor: Math.round(p.armor),
         team: p.team,
         anim: this.getAnim(p),
         kills: p.kills,

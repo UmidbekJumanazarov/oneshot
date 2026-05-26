@@ -13,6 +13,8 @@ const MONO = "'JetBrains Mono', 'Consolas', monospace";
 export class HUD {
   private hpValueEl!: HTMLElement;
   private hpBarFillEl!: HTMLElement;
+  private armorValueEl!: HTMLElement;
+  private armorFillEl!: HTMLElement;
   private fpsValueEl!: HTMLElement;
   private pingValueEl!: HTMLElement;
   private hitMarker!: HTMLElement;
@@ -160,19 +162,30 @@ export class HUD {
     const wrap = document.createElement('div');
     wrap.style.cssText = `position:fixed;bottom:24px;left:24px;z-index:10;pointer-events:none;width:280px;font-family:${MONO};`;
     wrap.innerHTML = `
-      <div style="margin-bottom:10px;">
-        <div style="font-size:11px;color:${G};letter-spacing:0.1em;">HEALTH</div>
-        <div id="hud-hp" style="font-family:'Anton','Impact',sans-serif;font-size:40px;color:#fff;line-height:1;">100</div>
+      <div style="display:flex;align-items:flex-end;gap:18px;margin-bottom:10px;">
+        <div>
+          <div style="font-size:11px;color:${G};letter-spacing:0.1em;">HEALTH</div>
+          <div id="hud-hp" style="font-family:'Anton','Impact',sans-serif;font-size:40px;color:#fff;line-height:1;">100</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:#00bcd4;letter-spacing:0.1em;">ARMOR</div>
+          <div id="hud-armor" style="font-family:'Anton','Impact',sans-serif;font-size:30px;color:#00bcd4;line-height:1;">100</div>
+        </div>
       </div>
-      <div style="height:14px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:2px;box-shadow:0 0 10px rgba(195,244,0,0.2);">
+      <div style="height:14px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:2px;box-shadow:0 0 10px rgba(195,244,0,0.2);margin-bottom:4px;">
         <div id="hud-hp-fill" style="height:100%;width:100%;background:${G};display:flex;gap:2px;transition:width 0.2s, background 0.2s;">
           ${Array.from({ length: 10 }).map((_, i) => `<div style="flex:1;border-right:${i < 9 ? '2px solid rgba(0,0,0,0.3)' : 'none'};"></div>`).join('')}
         </div>
+      </div>
+      <div style="height:8px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:1px;">
+        <div id="hud-armor-fill" style="height:100%;width:100%;background:#00bcd4;transition:width 0.2s;"></div>
       </div>
     `;
     document.body.appendChild(wrap);
     this.hpValueEl = wrap.querySelector('#hud-hp') as HTMLElement;
     this.hpBarFillEl = wrap.querySelector('#hud-hp-fill') as HTMLElement;
+    this.armorValueEl = wrap.querySelector('#hud-armor') as HTMLElement;
+    this.armorFillEl = wrap.querySelector('#hud-armor-fill') as HTMLElement;
   }
 
   private buildBottomRight(): void {
@@ -577,6 +590,12 @@ export class HUD {
     }
 
     this.fpsValueEl.textContent = String(fps);
+
+    // Armor
+    const armor = this.network.myArmor;
+    this.armorValueEl.textContent = String(armor);
+    this.armorFillEl.style.width = `${Math.max(0, Math.min(100, armor))}%`;
+    this.armorValueEl.style.opacity = armor > 0 ? '1' : '0.3';
     // Strong smoothing - low-pass filter to hide jitter from packet queue
     this.smoothedPing = this.smoothedPing * 0.95 + ping * 0.05;
     const displayPing = Math.round(this.smoothedPing);

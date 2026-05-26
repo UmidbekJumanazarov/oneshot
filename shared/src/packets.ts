@@ -55,6 +55,7 @@ export interface PlayerState {
   position: Vec3;
   rotationY: number;
   hp: number;
+  armor?: number;
   team: number;
   anim: string;
   kills: number;
