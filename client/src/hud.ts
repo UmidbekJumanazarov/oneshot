@@ -30,6 +30,11 @@ export class HUD {
   private scoreboardVisible = false;
   private prevHp = 100;
   private smoothedPing = 50;
+  private ammoEl!: HTMLElement;
+  private ammoMaxEl!: HTMLElement;
+  private ammoBarEl!: HTMLElement;
+  private weaponNameEl!: HTMLElement;
+  public shooting: { getAmmo(): number; getMagazineSize(): number; isReloading(): boolean } | null = null;
 
   constructor(private network: NetworkClient) {
     // Remove default HUD if exists
@@ -50,6 +55,7 @@ export class HUD {
     this.buildTopCenter();
     this.buildTopRight();
     this.buildBottomLeft();
+    this.buildBottomRight();
     this.buildHitMarker();
     this.buildDamageIndicator();
     this.buildDamageVignette();
@@ -154,6 +160,26 @@ export class HUD {
     document.body.appendChild(wrap);
     this.hpValueEl = wrap.querySelector('#hud-hp') as HTMLElement;
     this.hpBarFillEl = wrap.querySelector('#hud-hp-fill') as HTMLElement;
+  }
+
+  private buildBottomRight(): void {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = `position:fixed;bottom:24px;right:24px;z-index:10;pointer-events:none;text-align:right;font-family:${MONO};`;
+    wrap.innerHTML = `
+      <div id="hud-weapon-name" style="font-size:11px;color:${G};letter-spacing:0.15em;margin-bottom:2px;">AK-47</div>
+      <div style="display:flex;align-items:baseline;gap:8px;justify-content:flex-end;">
+        <span id="hud-ammo" style="font-family:'Anton','Impact',sans-serif;font-size:52px;color:#fff;line-height:1;">30</span>
+        <span style="font-size:18px;color:${G};opacity:0.6;">/ <span id="hud-ammo-max">30</span></span>
+      </div>
+      <div id="hud-ammo-bar" style="display:flex;gap:2px;height:18px;align-items:flex-end;justify-content:flex-end;margin-top:6px;">
+        ${Array.from({ length: 10 }).map((_, i) => `<div data-ammo-tick="${i}" style="width:5px;height:${50 + i * 5}%;background:${G};"></div>`).join('')}
+      </div>
+    `;
+    document.body.appendChild(wrap);
+    this.ammoEl = wrap.querySelector('#hud-ammo') as HTMLElement;
+    this.ammoMaxEl = wrap.querySelector('#hud-ammo-max') as HTMLElement;
+    this.ammoBarEl = wrap.querySelector('#hud-ammo-bar') as HTMLElement;
+    this.weaponNameEl = wrap.querySelector('#hud-weapon-name') as HTMLElement;
   }
 
   private buildHitMarker(): void {
@@ -353,6 +379,28 @@ export class HUD {
     const displayPing = Math.round(this.smoothedPing);
     this.pingValueEl.textContent = `${displayPing}MS`;
     this.pingValueEl.style.color = displayPing < 80 ? G : displayPing < 150 ? '#ffd166' : O;
+
+    // Ammo
+    if (this.shooting) {
+      const ammo = this.shooting.getAmmo();
+      const max = this.shooting.getMagazineSize();
+      const reloading = this.shooting.isReloading();
+      this.ammoMaxEl.textContent = String(max);
+      if (reloading) {
+        this.ammoEl.textContent = '...';
+        this.ammoEl.style.color = O;
+        this.weaponNameEl.textContent = 'RELOADING';
+      } else {
+        this.ammoEl.textContent = String(ammo);
+        this.ammoEl.style.color = ammo === 0 ? O : ammo < max * 0.3 ? '#ffd166' : '#fff';
+        this.weaponNameEl.textContent = 'AK-47';
+      }
+      const ticks = this.ammoBarEl.querySelectorAll('[data-ammo-tick]');
+      const filled = Math.ceil((ammo / max) * 10);
+      ticks.forEach((tick, i) => {
+        (tick as HTMLElement).style.opacity = i < filled ? '1' : '0.2';
+      });
+    }
 
     this.prevHp = hp;
     this.renderScoreboard();

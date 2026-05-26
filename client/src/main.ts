@@ -197,6 +197,7 @@ async function startGameAfterJoin() {
   const playerRenderer = new PlayerRenderer(scene, network, models);
   const shooting = new ShootingManager(scene, camera, network, playerRenderer);
   const hud = new HUD(network);
+  hud.shooting = shooting;
 
   network.onReconcile = (pos) => input.reconcile(pos);
   network.onHit = () => hud.showHitMarker();
