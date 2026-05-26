@@ -191,7 +191,7 @@ export class Room {
 
       setTimeout(() => {
         // Rotate to next map
-        const MAPS = ['test_map', 'dust', 'arena'];
+        const MAPS = ['test_map', 'dustfield', 'bunker'];
         const idx = (MAPS.indexOf(this.mapName) + 1) % MAPS.length;
         this.mapName = MAPS[idx];
         this.mapData = JSON.parse(readFileSync(new URL(`../../maps/${this.mapName}.json`, import.meta.url), 'utf-8'));

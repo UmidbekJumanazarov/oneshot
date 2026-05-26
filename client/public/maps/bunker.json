@@ -1,0 +1,31 @@
+{
+  "name": "bunker",
+  "theme": {
+    "ground": [0.2, 0.2, 0.22],
+    "wall": [0.45, 0.4, 0.35],
+    "sky": [0.15, 0.15, 0.2],
+    "ambient": [0.3, 0.3, 0.35]
+  },
+  "spawnPoints": {
+    "red": [
+      [-4, 1.8, -11],
+      [4, 1.8, -11]
+    ],
+    "blue": [
+      [-4, 1.8, 11],
+      [4, 1.8, 11]
+    ]
+  },
+  "objects": [
+    { "type": "ground", "size": [40, 40] },
+    { "type": "box", "position": [0, 2, 15], "size": [30, 4, 1] },
+    { "type": "box", "position": [0, 2, -15], "size": [30, 4, 1] },
+    { "type": "box", "position": [15, 2, 0], "size": [1, 4, 30] },
+    { "type": "box", "position": [-15, 2, 0], "size": [1, 4, 30] },
+    { "type": "box", "position": [0, 0.75, 0], "size": [3, 1.5, 3] },
+    { "type": "box", "position": [7, 1, 5], "size": [2, 2, 1.5] },
+    { "type": "box", "position": [-7, 1, -5], "size": [2, 2, 1.5] },
+    { "type": "box", "position": [11, 2, 11], "size": [1.5, 4, 1.5] },
+    { "type": "box", "position": [-11, 2, -11], "size": [1.5, 4, 1.5] }
+  ]
+}

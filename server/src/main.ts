@@ -9,8 +9,8 @@ const pendingClients = new Map<uWS.WebSocket<PlayerData>, { username: string }>(
 // Default rooms for each map
 const defaultRooms = [
   new Room(String(nextRoomId++), 'Test Map Server', 'test_map'),
-  new Room(String(nextRoomId++), 'Dust Server', 'dust'),
-  new Room(String(nextRoomId++), 'Arena Server', 'arena'),
+  new Room(String(nextRoomId++), 'Dustfield Server', 'dustfield'),
+  new Room(String(nextRoomId++), 'Bunker Server', 'bunker'),
 ];
 for (const r of defaultRooms) rooms.set(r.id, r);
 const defaultRoomIds = new Set(defaultRooms.map(r => r.id));
