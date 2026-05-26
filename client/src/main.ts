@@ -168,6 +168,12 @@ async function startGameAfterJoin() {
   console.log('Loading map:', network.currentMap);
   await loadMap(scene, network.currentMap || 'test_map');
 
+  // Set camera to spawn position from server
+  if (network.mySpawn) {
+    camera.position.set(network.mySpawn.x, network.mySpawn.y, network.mySpawn.z);
+    console.log('Spawned at:', network.mySpawn, 'team:', network.myTeam);
+  }
+
   loading.textContent = 'Loading models...';
   const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
   const models = [playerModel, playerModel];
@@ -185,6 +191,9 @@ async function startGameAfterJoin() {
   network.onRoundEnd = (winner, blue, red) => hud.showRoundEnd(winner, blue, red);
   network.onRoundStart = () => hud.hideRoundEnd();
   network.onMapChange = (mapName) => loadMap(scene, mapName);
+  network.onRespawn = (pos) => {
+    camera.position.set(pos.x, pos.y, pos.z);
+  };
   hud.setCamera(camera);
 
   engine.runRenderLoop(() => {

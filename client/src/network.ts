@@ -20,6 +20,8 @@ export class NetworkClient {
   public onConnect: (() => void) | null = null;
   public connected: boolean = false;
   public currentMap: string = 'test_map';
+  public mySpawn: { x: number; y: number; z: number } | null = null;
+  public onRespawn: ((pos: { x: number; y: number; z: number }) => void) | null = null;
   public myHp: number = 100;
   public ping: number = 0;
   private pingInterval: number = 0;
@@ -83,12 +85,17 @@ export class NetworkClient {
         if (!this.myId) {
           this.myId = packet.player.id;
           this.myTeam = packet.player.team;
+          this.mySpawn = packet.player.position;
         }
         if (packet.mapName) {
           this.currentMap = packet.mapName;
           this.onMapChange?.(packet.mapName);
         }
         break;
+      case PacketType.PlayerSpawned:
+        if (packet.player.id === this.myId) {
+          this.onRespawn?.(packet.player.position);
+        }
         break;
       case PacketType.PlayerLeft:
         this.players.delete(packet.id);

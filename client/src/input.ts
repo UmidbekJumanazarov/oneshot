@@ -1,10 +1,8 @@
 import { UniversalCamera } from '@babylonjs/core';
 import { NetworkClient } from './network.js';
-import { PacketType, PlayerInputPacket, Vec3, PLAYER_SPEED, PLAYER_SPRINT_SPEED, PLAYER_CROUCH_SPEED, PLAYER_SLIDE_SPEED, PLAYER_SLIDE_DURATION, PLAYER_JUMP_FORCE, GRAVITY, PLAYER_HEIGHT, PLAYER_CROUCH_HEIGHT, TICK_MS, loadBoxes, resolveCollisions, AABB } from 'shared';
+import { PacketType, PlayerInputPacket, Vec3, PLAYER_SPEED, PLAYER_SPRINT_SPEED, PLAYER_CROUCH_SPEED, PLAYER_SLIDE_SPEED, PLAYER_SLIDE_DURATION, PLAYER_JUMP_FORCE, GRAVITY, PLAYER_HEIGHT, PLAYER_CROUCH_HEIGHT, TICK_MS, resolveCollisions } from 'shared';
 import { playStep } from './audio.js';
-import mapData from '../../maps/test_map.json';
-
-const mapBoxes: AABB[] = loadBoxes(mapData as any);
+import { currentMapBoxes } from './map.js';
 
 export class InputManager {
   private keys: Record<string, boolean> = {};
@@ -117,7 +115,7 @@ export class InputManager {
 
     // Collisions
     const pos: Vec3 = { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z };
-    resolveCollisions(pos, mapBoxes);
+    resolveCollisions(pos, currentMapBoxes);
     this.camera.position.x = pos.x;
     this.camera.position.z = pos.z;
 

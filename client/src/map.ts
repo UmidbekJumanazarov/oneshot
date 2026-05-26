@@ -1,4 +1,5 @@
 import { Scene, MeshBuilder, StandardMaterial, Color3, Color4, Vector3, Mesh } from '@babylonjs/core';
+import { loadBoxes, AABB } from 'shared';
 
 interface MapObject {
   type: string;
@@ -20,6 +21,7 @@ interface MapData {
 }
 
 const mapMeshes: Mesh[] = [];
+export let currentMapBoxes: AABB[] = [];
 
 export async function loadMap(scene: Scene, mapName: string): Promise<void> {
   // Clear previous map
@@ -29,6 +31,9 @@ export async function loadMap(scene: Scene, mapName: string): Promise<void> {
   // Fetch map JSON
   const res = await fetch(`/maps/${mapName}.json`);
   const mapData: MapData = await res.json();
+
+  // Update collision boxes for client-side prediction
+  currentMapBoxes = loadBoxes(mapData as any);
 
   buildMap(scene, mapData);
 }
