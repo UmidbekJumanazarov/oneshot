@@ -1,4 +1,4 @@
-import { Scene, UniversalCamera, Vector3, PointLight, Color3, Ray, SceneLoader, TransformNode } from '@babylonjs/core';
+import { Scene, UniversalCamera, Vector3, PointLight, Color3, Color4, Ray, SceneLoader, TransformNode, MeshBuilder, Mesh } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { NetworkClient } from './network.js';
 import { PacketType, ShootPacket, WEAPONS } from 'shared';
@@ -127,6 +127,9 @@ export class ShootingManager {
       if (m.targetId && m.bodyPart) claimedHit = { targetId: m.targetId, bodyPart: m.bodyPart };
     }
 
+    // Spawn bullet tracer
+    this.spawnTracer(dir);
+
     const packet: ShootPacket = {
       type: PacketType.Shoot,
       origin: { x: origin.x, y: origin.y, z: origin.z },
@@ -135,6 +138,43 @@ export class ShootingManager {
       bodyPart: claimedHit?.bodyPart,
     };
     this.network.send(packet);
+  }
+
+  private spawnTracer(direction: Vector3): void {
+    // Muzzle position - slightly below camera and forward
+    const cam = this.camera;
+    const camPos = cam.position;
+    const right = Vector3.Cross(direction, Vector3.Up()).normalize();
+    const muzzleOffset = right.scale(0.25).add(new Vector3(0, -0.15, 0)).add(direction.scale(0.5));
+    const start = camPos.add(muzzleOffset);
+
+    // Tracer length depends on how far bullet travels
+    const tracerLength = 60;
+    const end = start.add(direction.scale(tracerLength));
+
+    const tracer = MeshBuilder.CreateLines('tracer', {
+      points: [start, end],
+      colors: [
+        new Color4(1, 0.9, 0.4, 1),
+        new Color4(1, 0.9, 0.4, 0),
+      ],
+    }, this.scene);
+    tracer.color = new Color3(1, 0.9, 0.4);
+    tracer.alpha = 0.9;
+    tracer.isPickable = false;
+    tracer.renderingGroupId = 1; // render on top with arms
+
+    // Fade out
+    let life = 0.08;
+    const startTime = performance.now();
+    const fadeObs = this.scene.onBeforeRenderObservable.add(() => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      tracer.alpha = Math.max(0, 0.9 * (1 - elapsed / life));
+      if (elapsed >= life) {
+        tracer.dispose();
+        this.scene.onBeforeRenderObservable.remove(fadeObs);
+      }
+    });
   }
 
   private startReload(): void {
