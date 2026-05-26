@@ -7,6 +7,7 @@ import { InputManager } from './input.js';
 import { PlayerRenderer } from './players.js';
 import { ShootingManager } from './shooting.js';
 import { HUD } from './hud.js';
+import { updateListener } from './audio.js';
 import { PacketType, RoomInfo } from 'shared';
 
 const network = new NetworkClient();
@@ -37,6 +38,13 @@ network.onConnect = () => {
   lobbyUsernameInput.value = savedName;
   network.send({ type: PacketType.Hello, username: savedName });
   showScreen('rooms');
+};
+
+// On disconnect mid-game - reload page to start fresh (avoid stale identity/state)
+network.onDisconnect = () => {
+  if (gameStarted) {
+    setTimeout(() => location.reload(), 500);
+  }
 };
 
 // ─── LOBBY USERNAME (in sidebar) ───
@@ -238,6 +246,9 @@ async function startGameAfterJoin() {
     input.update();
     playerRenderer.update();
     hud.update(engine);
+    // Update audio listener to camera (so spatial sounds are positioned correctly)
+    const fwd = camera.getForwardRay().direction;
+    updateListener(camera.position.x, camera.position.y, camera.position.z, fwd.x, fwd.y, fwd.z);
     scene.render();
   });
 

@@ -5,7 +5,8 @@ import {
   PlayerInputPacket, ShootPacket, MapData,
   Vec3, TICK_MS, MAX_HP, WEAPONS,
   ROUND_KILLS_TO_WIN, ROUND_END_DELAY_MS,
-  loadBoxes, raycastWalls, AABB,
+  loadBoxes, raycastWalls, rayVsVerticalCapsule, AABB,
+  PLAYER_HEIGHT,
   simulateMovement, validateInput, MovementInput,
 } from 'shared';
 import { readFileSync } from 'fs';
@@ -192,8 +193,56 @@ export class Room {
     const validOrigin = distSq < 4 ? o : shooter.position;
     const validDir = { x: d.x / dLen, y: d.y / dLen, z: d.z / dLen };
 
-    if (packet.targetId && packet.bodyPart) {
-      this.handleClientHit(shooter, validOrigin, validDir, packet.targetId, packet.bodyPart);
+    // Server-authoritative hit detection — ignore client's claimed target/bodyPart.
+    // Find first player hit by ray, then determine body part by Y intersection.
+    this.serverRaycastHit(shooter, validOrigin, validDir);
+  }
+
+  private serverRaycastHit(shooter: Player, origin: Vec3, direction: Vec3): void {
+    const weapon = WEAPONS.rifle;
+    const maxRange = weapon.range;
+
+    // Wall distance limits range
+    const wallDist = raycastWalls(origin, direction, maxRange, this.mapBoxes);
+    const effectiveRange = Math.min(maxRange, wallDist);
+
+    let bestTarget: Player | null = null;
+    let bestDist = Infinity;
+    let bestBodyPart: 'head' | 'torso' | 'legs' = 'torso';
+
+    for (const target of this.players.values()) {
+      if (target.id === shooter.id || target.hp <= 0) continue;
+      if (target.team === shooter.team) continue;
+      if (Date.now() < target.spawnProtectedUntil) continue;
+
+      // Player capsule: vertical line from feet to head with body radius
+      // pos.y is HEAD position (eye level)
+      const headTopY = target.position.y + 0.15; // a bit above eyes
+      const feetY = target.position.y - PLAYER_HEIGHT;
+
+      const hit = rayVsVerticalCapsule(
+        origin, direction,
+        target.position.x, target.position.z,
+        feetY, headTopY,
+        0.4, // capsule radius
+        effectiveRange
+      );
+      if (hit !== null && hit.dist < bestDist) {
+        bestDist = hit.dist;
+        bestTarget = target;
+        // Determine body part by Y of hit point
+        const hitY = origin.y + direction.y * hit.dist;
+        const headY = target.position.y - 0.05;     // head zone starts here
+        const torsoY = target.position.y - 0.95;    // torso ends here
+        if (hitY >= headY) bestBodyPart = 'head';
+        else if (hitY >= torsoY) bestBodyPart = 'torso';
+        else bestBodyPart = 'legs';
+      }
+    }
+
+    if (bestTarget) {
+      const multiplier = bestBodyPart === 'head' ? 4.0 : bestBodyPart === 'torso' ? 1.0 : 0.5;
+      this.applyDamage(shooter, bestTarget, multiplier);
     }
   }
 
@@ -284,30 +333,6 @@ export class Room {
       }, 3000);
       this.respawnTimers.add(respawnTimer);
     }
-  }
-
-  private handleClientHit(shooter: Player, origin: Vec3, direction: Vec3, targetId: string, bodyPart: 'head' | 'torso' | 'legs'): void {
-    const weapon = WEAPONS.rifle;
-    const target = this.players.get(targetId);
-    if (!target || target.id === shooter.id || target.hp <= 0) return;
-    if (target.team === shooter.team) return;
-    // Spawn protection
-    if (Date.now() < target.spawnProtectedUntil) return;
-
-    const dx = target.position.x - origin.x;
-    const dy = target.position.y - origin.y;
-    const dz = target.position.z - origin.z;
-    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    if (dist < 0.1 || dist > weapon.range) return;
-
-    const dotProduct = (dx * direction.x + dy * direction.y + dz * direction.z) / dist;
-    if (!isFinite(dotProduct) || dotProduct < 0.7) return;
-
-    const wallDist = raycastWalls(origin, direction, dist, this.mapBoxes);
-    if (wallDist < dist) return;
-
-    const multiplier = bodyPart === 'head' ? 4.0 : bodyPart === 'torso' ? 1.0 : 0.5;
-    this.applyDamage(shooter, target, multiplier);
   }
 
   private updatePickups(): void {

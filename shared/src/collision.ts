@@ -107,3 +107,53 @@ export function raycastWalls(origin: Vec3, direction: Vec3, maxDist: number, box
 
   return nearest;
 }
+
+
+/**
+ * Ray vs vertical (Y-axis) capsule.
+ * Returns { dist } if ray hits within maxDist, else null.
+ * Capsule = cylinder from y=feetY to y=headTopY with radius r at (cx, cz).
+ */
+export function rayVsVerticalCapsule(
+  origin: Vec3,
+  direction: Vec3,
+  cx: number,
+  cz: number,
+  feetY: number,
+  headTopY: number,
+  r: number,
+  maxDist: number
+): { dist: number } | null {
+  // 2D ray-circle intersection in XZ plane
+  const ox = origin.x - cx;
+  const oz = origin.z - cz;
+  const dx = direction.x;
+  const dz = direction.z;
+  const a = dx * dx + dz * dz;
+  if (a < 1e-9) {
+    // Ray is purely vertical: hit only if XZ position inside circle
+    if (ox * ox + oz * oz > r * r) return null;
+    // Check Y range
+    const yDir = direction.y;
+    if (Math.abs(yDir) < 1e-9) return null;
+    const tFeet = (feetY - origin.y) / yDir;
+    const tHead = (headTopY - origin.y) / yDir;
+    const tEnter = Math.min(tFeet, tHead);
+    if (tEnter < 0 || tEnter > maxDist) return null;
+    return { dist: tEnter };
+  }
+  const b = 2 * (ox * dx + oz * dz);
+  const c = ox * ox + oz * oz - r * r;
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return null;
+  const sq = Math.sqrt(disc);
+  const t1 = (-b - sq) / (2 * a);
+  const t2 = (-b + sq) / (2 * a);
+  // Use nearest positive t
+  let t = t1 > 0 ? t1 : t2;
+  if (t < 0 || t > maxDist) return null;
+  // Check Y at hit point is within capsule
+  const hitY = origin.y + direction.y * t;
+  if (hitY < feetY || hitY > headTopY) return null;
+  return { dist: t };
+}

@@ -1,5 +1,30 @@
 const ctx = new AudioContext();
 
+// Spatial audio listener - updated each frame from camera position/orientation
+const listener = ctx.listener;
+
+export function updateListener(
+  px: number, py: number, pz: number,
+  fx: number, fy: number, fz: number
+): void {
+  // Modern API
+  if ('positionX' in listener) {
+    listener.positionX.value = px;
+    listener.positionY.value = py;
+    listener.positionZ.value = pz;
+    listener.forwardX.value = fx;
+    listener.forwardY.value = fy;
+    listener.forwardZ.value = fz;
+    listener.upX.value = 0;
+    listener.upY.value = 1;
+    listener.upZ.value = 0;
+  } else {
+    // Legacy API fallback
+    (listener as any).setPosition?.(px, py, pz);
+    (listener as any).setOrientation?.(fx, fy, fz, 0, 1, 0);
+  }
+}
+
 function noise(duration: number, gain: number): AudioBufferSourceNode {
   const buf = ctx.createBuffer(1, ctx.sampleRate * duration, ctx.sampleRate);
   const data = buf.getChannelData(0);
@@ -9,6 +34,24 @@ function noise(duration: number, gain: number): AudioBufferSourceNode {
   return src;
 }
 
+function makePanner(x: number, y: number, z: number): PannerNode {
+  const p = ctx.createPanner();
+  p.panningModel = 'HRTF';
+  p.distanceModel = 'inverse';
+  p.refDistance = 4;
+  p.maxDistance = 60;
+  p.rolloffFactor = 1.5;
+  if ('positionX' in p) {
+    p.positionX.value = x;
+    p.positionY.value = y;
+    p.positionZ.value = z;
+  } else {
+    (p as any).setPosition?.(x, y, z);
+  }
+  return p;
+}
+
+// Local shot - no spatial (you're holding the gun)
 export function playShoot(): void {
   if (ctx.state === 'suspended') ctx.resume();
   const osc = ctx.createOscillator();
@@ -21,13 +64,35 @@ export function playShoot(): void {
   osc.connect(g).connect(ctx.destination);
   osc.start(); osc.stop(ctx.currentTime + 0.15);
 
-  // Noise layer
   const n = noise(0.05, 0.4);
   const ng = ctx.createGain();
   ng.gain.setValueAtTime(0.4, ctx.currentTime);
   ng.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
   n.connect(ng).connect(ctx.destination);
   n.start(); n.stop(ctx.currentTime + 0.05);
+}
+
+// Spatial shot from another player at world position
+export function playShootAt(x: number, y: number, z: number): void {
+  if (ctx.state === 'suspended') ctx.resume();
+  const panner = makePanner(x, y, z);
+
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(140, ctx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(35, ctx.currentTime + 0.12);
+  g.gain.setValueAtTime(0.5, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+  osc.connect(g).connect(panner).connect(ctx.destination);
+  osc.start(); osc.stop(ctx.currentTime + 0.18);
+
+  const n = noise(0.06, 0.5);
+  const ng = ctx.createGain();
+  ng.gain.setValueAtTime(0.5, ctx.currentTime);
+  ng.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
+  n.connect(ng).connect(panner).connect(ctx.destination);
+  n.start(); n.stop(ctx.currentTime + 0.06);
 }
 
 export function playHit(): void {
@@ -53,6 +118,21 @@ export function playStep(): void {
   g.gain.setValueAtTime(0.1, ctx.currentTime);
   g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
   osc.connect(g).connect(ctx.destination);
+  osc.start(); osc.stop(ctx.currentTime + 0.06);
+  stepPhase = !stepPhase;
+}
+
+// Spatial step (for other players' walking)
+export function playStepAt(x: number, y: number, z: number): void {
+  if (ctx.state === 'suspended') ctx.resume();
+  const panner = makePanner(x, y, z);
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(stepPhase ? 95 : 115, ctx.currentTime);
+  g.gain.setValueAtTime(0.18, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
+  osc.connect(g).connect(panner).connect(ctx.destination);
   osc.start(); osc.stop(ctx.currentTime + 0.06);
   stepPhase = !stepPhase;
 }

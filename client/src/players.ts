@@ -1,6 +1,7 @@
-import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, SceneLoader, Quaternion } from '@babylonjs/core';
+import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion } from '@babylonjs/core';
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
+import { playShootAt } from './audio.js';
 
 export interface RemotePlayer {
   root: TransformNode;
@@ -22,6 +23,10 @@ let DEBUG_HITBOXES = false;
 
 export class PlayerRenderer {
   private remotePlayers = new Map<string, RemotePlayer>();
+  // Reusable temp vectors to avoid allocations in hot update loop
+  private static readonly tmpDir = new Vector3();
+  private static readonly tmpAxis = new Vector3();
+  private static readonly UP_AXIS = Vector3.Up();
 
   getRemotePlayers() { return this.remotePlayers; }
 
@@ -50,6 +55,12 @@ export class PlayerRenderer {
 
   private playAnim(remote: RemotePlayer, name: string): void {
     if (remote.currentAnim === name) return;
+
+    // Spatial sound: trigger shoot sound when entering shoot anim
+    if (name === 'holding-both-shoot' && remote.currentAnim !== 'holding-both-shoot') {
+      const p = remote.root.position;
+      playShootAt(p.x, p.y + 1.0, p.z);
+    }
 
     const next = remote.anims.get(name);
     if (!next) return;
@@ -119,28 +130,30 @@ export class PlayerRenderer {
   }
 
   private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null }> {
-    const result = await SceneLoader.ImportMeshAsync(null, '/models/', 'player.glb', this.scene);
+    // Use shared AssetContainer (loaded once in main.ts) - clones meshes/skeletons/animations
+    const container = this.models[0]; // single model for both teams for now
+    const inst = container.instantiateModelsToScene(name => name, false, { doNotInstantiate: false });
 
     const bodyMeshes: Mesh[] = [];
     let mainMesh: Mesh | null = null;
-    for (const mesh of result.meshes) {
-      if (!mesh.parent) {
-        mesh.parent = root;
-      }
-      if (mesh.getTotalVertices && mesh.getTotalVertices() > 0) {
-        bodyMeshes.push(mesh as Mesh);
-        if (!mainMesh) mainMesh = mesh as Mesh;
+    for (const node of inst.rootNodes) {
+      node.parent = root;
+      const childMeshes = node.getChildMeshes();
+      for (const m of childMeshes) {
+        if (m.getTotalVertices && m.getTotalVertices() > 0) {
+          bodyMeshes.push(m as Mesh);
+          if (!mainMesh) mainMesh = m as Mesh;
+        }
       }
     }
     root.scaling.setAll(0.48);
 
-    const skeleton = result.skeletons[0] || null;
+    const skeleton = inst.skeletons[0] || null;
 
     const anims = new Map<string, AnimationGroup>();
-    for (const ag of result.animationGroups) {
+    for (const ag of inst.animationGroups) {
       ag.stop();
       if (ag.name === 'T' || ag.name.startsWith('T_')) continue;
-      // Keep root motion for death (model needs to fall to ground)
       if (ag.name.includes('death') || ag.name.includes('die')) continue;
       const toRemove = ag.targetedAnimations.filter((ta: any) => {
         const targetName = (ta.target?.name || '');
@@ -152,9 +165,6 @@ export class PlayerRenderer {
           targetName === 'Armature'
         );
       });
-      if (toRemove.length > 0) {
-        console.log(`Removed ${toRemove.length} root motion tracks from ${ag.name}:`, toRemove.map((t: any) => t.target?.name));
-      }
       for (const ta of toRemove) {
         ag.removeTargetedAnimation(ta.animation);
       }
@@ -162,7 +172,7 @@ export class PlayerRenderer {
 
     const findAnim = (...keywords: string[]): AnimationGroup | null => {
       for (const kw of keywords) {
-        for (const ag of result.animationGroups) {
+        for (const ag of inst.animationGroups) {
           if (ag.name === 'T' || ag.name.startsWith('T_')) continue;
           if (ag.name.includes(kw)) return ag;
         }
@@ -361,6 +371,9 @@ export class PlayerRenderer {
       remote.root.rotation.y = remote.targetRotY;
 
       // Update hitbox positions from bone world positions
+      const tmpDir = PlayerRenderer.tmpDir;
+      const tmpAxis = PlayerRenderer.tmpAxis;
+      const UP = PlayerRenderer.UP_AXIS;
       for (const hb of remote.hitboxes) {
         if (!hb.bone) continue;
         const a = hb.bone.getAbsolutePosition();
@@ -368,15 +381,19 @@ export class PlayerRenderer {
           const b = hb.childBone.getAbsolutePosition();
           // Center between bone and child
           hb.mesh.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-          // Orient along bone axis
-          const dir = b.subtract(a).normalize();
-          const yAxis = Vector3.Up();
-          const angle = Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(yAxis, dir))));
+          // Direction = (b - a) normalized, no allocation
+          b.subtractToRef(a, tmpDir);
+          tmpDir.normalize();
+          const dot = Math.max(-1, Math.min(1, UP.x * tmpDir.x + UP.y * tmpDir.y + UP.z * tmpDir.z));
+          const angle = Math.acos(dot);
           if (angle > 0.01) {
-            const rotAxis = Vector3.Cross(yAxis, dir).normalize();
-            hb.mesh.rotationQuaternion = Quaternion.RotationAxis(rotAxis, angle);
+            Vector3.CrossToRef(UP, tmpDir, tmpAxis);
+            tmpAxis.normalize();
+            if (!hb.mesh.rotationQuaternion) hb.mesh.rotationQuaternion = new Quaternion();
+            Quaternion.RotationAxisToRef(tmpAxis, angle, hb.mesh.rotationQuaternion);
           } else {
-            hb.mesh.rotationQuaternion = Quaternion.Identity();
+            if (!hb.mesh.rotationQuaternion) hb.mesh.rotationQuaternion = new Quaternion();
+            else hb.mesh.rotationQuaternion.set(0, 0, 0, 1);
           }
         } else {
           hb.mesh.position.copyFrom(a);
