@@ -168,8 +168,8 @@ export class HUD {
           <span id="hud-blue-score" style="font-family:'Anton','Impact',sans-serif;font-size:22px;color:#fff;line-height:1;">0</span>
         </div>
         <div style="background:rgba(19,19,24,0.9);padding:4px 20px;display:flex;flex-direction:column;align-items:center;border-left:1px solid ${BORDER};border-right:1px solid ${BORDER};">
-          <span style="font-size:9px;color:${G};letter-spacing:0.1em;">TDM / 30</span>
-          <span id="hud-total-score" style="font-size:20px;font-weight:700;color:${G};line-height:1.2;">—</span>
+          <span style="font-size:9px;color:${G};letter-spacing:0.1em;">TIME LEFT</span>
+          <span id="hud-total-score" style="font-size:20px;font-weight:700;color:${G};line-height:1.2;font-family:${MONO};">--:--</span>
         </div>
         <div style="background:${O};padding:6px 20px;display:flex;flex-direction:column;align-items:center;">
           <span style="font-size:9px;color:rgba(255,255,255,0.7);letter-spacing:0.1em;">RED</span>
@@ -497,7 +497,17 @@ export class HUD {
     }
     this.blueScoreEl.textContent = String(blueScore);
     this.redScoreEl.textContent = String(redScore);
-    this.totalScoreEl.textContent = blueScore + redScore > 0 ? String(blueScore + redScore) : '—';
+    // Timer instead of total score
+    if (this.network.roundEndsAt > 0) {
+      const remaining = Math.max(0, this.network.roundEndsAt - Date.now());
+      const m = Math.floor(remaining / 60000);
+      const s = Math.floor((remaining % 60000) / 1000);
+      this.totalScoreEl.textContent = `${m}:${s.toString().padStart(2, '0')}`;
+      // Color red in last 30s
+      this.totalScoreEl.style.color = remaining < 30000 ? O : G;
+    } else {
+      this.totalScoreEl.textContent = '--:--';
+    }
 
     if (!this.scoreboardVisible) return;
 

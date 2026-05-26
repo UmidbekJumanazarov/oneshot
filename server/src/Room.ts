@@ -5,7 +5,7 @@ import {
   HitConfirmPacket, PlayerDiedPacket, PlayerSpawnedPacket,
   PlayerInputPacket, ShootPacket, MapData,
   Vec3, TICK_MS, MAX_HP, MAX_ARMOR, ARMOR_ABSORB, WEAPONS,
-  ROUND_KILLS_TO_WIN, ROUND_END_DELAY_MS,
+  ROUND_KILLS_TO_WIN, ROUND_DURATION_MS, ROUND_END_DELAY_MS,
   loadBoxes, raycastWalls, rayVsVerticalCapsule, AABB,
   PLAYER_HEIGHT,
   simulateMovement, validateInput, MovementInput,
@@ -83,6 +83,8 @@ export class Room {
   private lastPickupChange = false;
   private positionHistory: PositionSnapshot[] = [];
   private firstBloodClaimed = false;
+  private roundEndsAt: number = Date.now() + ROUND_DURATION_MS;
+  private roundDurationMs: number = ROUND_DURATION_MS;
   private botStates = new Map<string, BotState>();
   private targetBotCount: number;
   private readonly MAX_HISTORY_MS = 500;
@@ -93,9 +95,11 @@ export class Room {
   private nextPlayerId = 1;
   private destroyed = false;
 
-  constructor(public id: string, public name: string, mapName: string, botCount: number = 0) {
+  constructor(public id: string, public name: string, mapName: string, botCount: number = 0, durationMs: number = ROUND_DURATION_MS) {
     this.mapName = mapName;
     this.targetBotCount = botCount;
+    this.roundDurationMs = durationMs;
+    this.roundEndsAt = Date.now() + durationMs;
     this.mapData = MAP_DATA_CACHE.get(mapName)!;
     this.mapBoxes = loadBoxes(this.mapData);
     this.loadPickups();
@@ -444,9 +448,11 @@ export class Room {
   private checkRoundEnd(): void {
     if (!this.roundActive) return;
     const { blue, red } = this.getTeamScores();
-    if (blue >= ROUND_KILLS_TO_WIN || red >= ROUND_KILLS_TO_WIN) {
+    // Round ends when timer expires (not by kill count)
+    if (Date.now() >= this.roundEndsAt) {
       this.roundActive = false;
-      const winnerTeam = blue >= ROUND_KILLS_TO_WIN ? 0 : 1;
+      // Tie defaults to blue (0); change behavior if needed
+      const winnerTeam = blue >= red ? 0 : 1;
 
       // Build top players sorted by kills then by least deaths
       const allPlayers = Array.from(this.players.values()).sort((a, b) => {
@@ -487,6 +493,7 @@ export class Room {
           p.lastKillTime = 0;
         }
         this.firstBloodClaimed = false;
+        this.roundEndsAt = Date.now() + this.roundDurationMs;
         this.roundActive = true;
         this.broadcast({ type: PacketType.RoundStart, mapName: this.mapName });
       }, ROUND_END_DELAY_MS);
@@ -530,7 +537,6 @@ export class Room {
       shooter.currentStreak++;
 
       this.broadcastStreaks(shooter, multiplier === 4.0);
-      this.checkRoundEnd();
       this.broadcast({ type: PacketType.PlayerDied, id: target.id, killerId: shooter.id } as PlayerDiedPacket);
 
       const targetId = target.id;
@@ -674,6 +680,7 @@ export class Room {
 
     // IMPORTANT: pickup logic BEFORE broadcast so HP changes propagate same tick
     this.updatePickups();
+    this.checkRoundEnd();
 
     // Skip broadcast entirely if no players to receive it
     if (this.players.size === 0) {
@@ -708,6 +715,7 @@ export class Room {
       type: PacketType.GameState,
       tick: now,
       players: playersArr,
+      roundEndsAt: this.roundEndsAt,
     };
     if (inactivePickups.length > 0 || this.lastPickupChange) {
       state.pickups = this.pickups.map(p => ({ id: p.id, active: p.active }));

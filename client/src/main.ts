@@ -163,7 +163,8 @@ createBtn.addEventListener('click', () => {
   uiClick();
   const name = roomNameInput.value.trim() || `Protocol ${Math.floor(Math.random() * 999)}`;
   const mapName = roomMapSelect.value;
-  network.send({ type: PacketType.CreateRoom, name, mapName });
+  const durationMin = selectedDuration;
+  network.send({ type: PacketType.CreateRoom, name, mapName, durationMin });
   createModal.style.display = 'none';
   startGameAfterJoin();
 });
@@ -171,6 +172,22 @@ createBtn.addEventListener('mouseenter', () => uiHover());
 roomNameInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') createBtn.click();
   if (e.key === 'Escape') createModal.style.display = 'none';
+});
+
+// Duration picker
+let selectedDuration = 10;
+const durationButtons = document.querySelectorAll<HTMLButtonElement>('#duration-picker button');
+durationButtons.forEach(btn => {
+  btn.addEventListener('click', () => {
+    uiClick();
+    selectedDuration = parseInt(btn.dataset.duration!);
+    durationButtons.forEach(b => {
+      const isActive = b === btn;
+      b.style.background = isActive ? 'rgba(195,244,0,0.2)' : 'rgba(255,255,255,0.05)';
+      b.style.borderColor = isActive ? '#c3f400' : 'rgba(255,255,255,0.1)';
+      b.style.color = isActive ? '#c3f400' : '#aab';
+    });
+  });
 });
 
 function joinRoom(roomId: string) {

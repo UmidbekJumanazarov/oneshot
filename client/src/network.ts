@@ -36,6 +36,7 @@ export class NetworkClient {
   public myKills: number = 0;
   public myDeaths: number = 0;
   public ping: number = 0;
+  public roundEndsAt: number = 0;
   private pingInterval: number = 0;
   private pendingMessages: ClientPacket[] = [];
 
@@ -118,6 +119,7 @@ export class NetworkClient {
           if (!activeIds.has(id)) this.players.delete(id);
         }
         if (packet.pickups) this.onPickupState?.(packet.pickups);
+        if (packet.roundEndsAt) this.roundEndsAt = packet.roundEndsAt;
         break;
       }
       case PacketType.PlayerJoined:

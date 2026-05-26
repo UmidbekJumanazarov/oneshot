@@ -71,6 +71,7 @@ export interface GameStatePacket {
   tick: number;
   players: PlayerState[];
   pickups?: { id: string; active: boolean }[];
+  roundEndsAt?: number;
 }
 
 export interface PlayerJoinedPacket {
@@ -169,6 +170,7 @@ export interface CreateRoomPacket {
   type: PacketType.CreateRoom;
   name: string;
   mapName: string;
+  durationMin?: number;
 }
 
 export interface RoomInfo {

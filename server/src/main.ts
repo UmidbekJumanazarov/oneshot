@@ -93,7 +93,10 @@ app.ws<PlayerData>('/*', {
           const roomName = sanitizeName(packet.name, 20) || `Room ${nextRoomId}`;
           const allowedMaps = ['test_map', 'dustfield', 'bunker'];
           const mapName = allowedMaps.includes(packet.mapName) ? packet.mapName : 'test_map';
-          const newRoom = new Room(String(nextRoomId++), roomName, mapName);
+          // Validate duration - allow 5/10/20 minutes
+          const allowedDurations = [5, 10, 20];
+          const durationMin = allowedDurations.includes(packet.durationMin || 0) ? packet.durationMin! : 10;
+          const newRoom = new Room(String(nextRoomId++), roomName, mapName, 0, durationMin * 60 * 1000);
           rooms.set(newRoom.id, newRoom);
           newRoom.addPlayer(ws, pending.username);
           pendingClients.delete(ws);
