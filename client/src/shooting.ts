@@ -10,6 +10,7 @@ const W = WEAPONS.rifle;
 export class ShootingManager {
   private canShoot = true;
   private armsRoot: TransformNode | null = null;
+  private muzzlePoint: TransformNode | null = null;
 
   // AK-47 state
   private isFiring = false;
@@ -43,6 +44,12 @@ export class ShootingManager {
     this.armsRoot.parent = this.camera;
     this.armsRoot.position = new Vector3(0.4, this.armsBaseY, this.armsBaseZ);
     this.armsRoot.scaling.setAll(0.89);
+
+    // Muzzle point - tip of barrel relative to arms (in arms local space)
+    this.muzzlePoint = new TransformNode('muzzle', this.scene);
+    this.muzzlePoint.parent = this.armsRoot;
+    // Position at the front of the gun. Tweak Z (forward) and Y as needed.
+    this.muzzlePoint.position = new Vector3(0, 1.2, 1.5);
 
     for (const node of instance.rootNodes) {
       node.parent = this.armsRoot;
@@ -141,15 +148,13 @@ export class ShootingManager {
   }
 
   private spawnTracer(direction: Vector3): void {
-    // Muzzle position - slightly below camera and forward
-    const cam = this.camera;
-    const camPos = cam.position;
-    const right = Vector3.Cross(direction, Vector3.Up()).normalize();
-    const muzzleOffset = right.scale(0.25).add(new Vector3(0, -0.15, 0)).add(direction.scale(0.5));
-    const start = camPos.add(muzzleOffset);
+    // Use real muzzle world position (attached to arms, follows recoil & sway)
+    const start = this.muzzlePoint
+      ? this.muzzlePoint.getAbsolutePosition()
+      : this.camera.position.add(direction.scale(0.5));
 
-    // Tracer length depends on how far bullet travels
-    const tracerLength = 60;
+    // Tracer length
+    const tracerLength = 80;
     const end = start.add(direction.scale(tracerLength));
 
     const tracer = MeshBuilder.CreateLines('tracer', {
@@ -162,9 +167,8 @@ export class ShootingManager {
     tracer.color = new Color3(1, 0.9, 0.4);
     tracer.alpha = 0.9;
     tracer.isPickable = false;
-    tracer.renderingGroupId = 1; // render on top with arms
+    tracer.renderingGroupId = 1;
 
-    // Fade out
     let life = 0.08;
     const startTime = performance.now();
     const fadeObs = this.scene.onBeforeRenderObservable.add(() => {
