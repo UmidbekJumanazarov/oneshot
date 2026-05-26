@@ -96,37 +96,86 @@ function buildMap(scene: Scene, mapData: MapData): void {
 
   for (const pickup of mapData.pickups || []) {
     const isMega = pickup.type === 'mega';
-    const mesh = MeshBuilder.CreateBox(`pickup_${pickup.id}`, {
-      width: 0.6, height: 0.6, depth: 0.6,
-    }, scene);
-    mesh.position = new Vector3(pickup.pos[0], pickup.pos[1], pickup.pos[2]);
-
-    const mat = new StandardMaterial(`pickupMat_${pickup.id}`, scene);
-    if (isMega) {
-      mat.diffuseColor = new Color3(1, 0.8, 0.2);
-      mat.emissiveColor = new Color3(1, 0.6, 0);
-    } else {
-      mat.diffuseColor = new Color3(0.2, 1, 0.3);
-      mat.emissiveColor = new Color3(0.1, 0.8, 0.2);
-    }
-    mesh.material = mat;
-    mesh.isPickable = false;
+    const root = createPickupVisual(scene, pickup.id, isMega);
+    root.position = new Vector3(pickup.pos[0], pickup.pos[1], pickup.pos[2]);
 
     // Spin & bob animation
-    const spinSpeed = 0.02;
-    const bobAmplitude = 0.15;
     const baseY = pickup.pos[1];
     const startTime = performance.now() + Math.random() * 1000;
     scene.onBeforeRenderObservable.add(() => {
-      if (mesh.isDisposed()) return;
-      mesh.rotation.y += spinSpeed;
+      if (root.isDisposed()) return;
+      root.rotation.y += 0.02;
       const t = (performance.now() - startTime) / 1000;
-      mesh.position.y = baseY + Math.sin(t * 2) * bobAmplitude;
+      root.position.y = baseY + Math.sin(t * 2) * 0.15;
     });
 
-    pickupMeshes.set(pickup.id, mesh);
-    mapMeshes.push(mesh);
+    pickupMeshes.set(pickup.id, root as unknown as Mesh);
+    mapMeshes.push(root as unknown as Mesh);
   }
+}
+
+function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
+  if (isMega) {
+    // Mega: glowing golden sphere with halo ring
+    const sphere = MeshBuilder.CreateSphere(`mega_${id}`, { diameter: 0.7, segments: 16 }, scene);
+    const mat = new StandardMaterial(`megaMat_${id}`, scene);
+    mat.diffuseColor = new Color3(1, 0.85, 0.3);
+    mat.specularColor = new Color3(1, 1, 0.6);
+    mat.emissiveColor = new Color3(0.9, 0.6, 0.1);
+    sphere.material = mat;
+    sphere.isPickable = false;
+
+    // Halo ring around it
+    const ring = MeshBuilder.CreateTorus(`megaRing_${id}`, { diameter: 1.0, thickness: 0.05, tessellation: 32 }, scene);
+    const ringMat = new StandardMaterial(`megaRingMat_${id}`, scene);
+    ringMat.diffuseColor = new Color3(1, 0.5, 0);
+    ringMat.emissiveColor = new Color3(1, 0.5, 0);
+    ringMat.alpha = 0.7;
+    ring.material = ringMat;
+    ring.parent = sphere;
+    ring.isPickable = false;
+
+    return sphere;
+  }
+
+  // Health: white cube with green plus cross
+  const root = MeshBuilder.CreateBox(`health_${id}`, { width: 0.5, height: 0.5, depth: 0.5 }, scene);
+  const baseMat = new StandardMaterial(`healthMat_${id}`, scene);
+  baseMat.diffuseColor = new Color3(0.95, 0.95, 0.95);
+  baseMat.emissiveColor = new Color3(0.3, 0.3, 0.3);
+  root.material = baseMat;
+  root.isPickable = false;
+
+  // Plus cross on faces
+  const plusMat = new StandardMaterial(`healthPlus_${id}`, scene);
+  plusMat.diffuseColor = new Color3(0.2, 1, 0.3);
+  plusMat.emissiveColor = new Color3(0.1, 0.9, 0.2);
+  plusMat.specularColor = new Color3(0.5, 1, 0.5);
+
+  // Vertical bar (front face)
+  const vBar = MeshBuilder.CreateBox(`healthV_${id}`, { width: 0.12, height: 0.36, depth: 0.05 }, scene);
+  vBar.material = plusMat;
+  vBar.isPickable = false;
+  vBar.parent = root;
+  vBar.position.z = 0.26;
+
+  // Horizontal bar (front face)
+  const hBar = MeshBuilder.CreateBox(`healthH_${id}`, { width: 0.36, height: 0.12, depth: 0.05 }, scene);
+  hBar.material = plusMat;
+  hBar.isPickable = false;
+  hBar.parent = root;
+  hBar.position.z = 0.26;
+
+  // Mirror cross on back
+  const vBarBack = vBar.clone(`healthVb_${id}`);
+  vBarBack.position.z = -0.26;
+  vBarBack.parent = root;
+  const hBarBack = hBar.clone(`healthHb_${id}`);
+  hBarBack.position.z = -0.26;
+  hBarBack.parent = root;
+
+  // Glow point light for visibility (subtle)
+  return root;
 }
 
 // Backwards-compat sync version
