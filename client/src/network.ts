@@ -48,7 +48,7 @@ export class NetworkClient {
       this.flushPending();
       this.pingInterval = window.setInterval(() => {
         this.send({ type: PacketType.Ping, t: performance.now() } as any);
-      }, 500);
+      }, 250);
       this.onConnect?.();
     };
 

@@ -415,8 +415,8 @@ export class HUD {
     }
 
     this.fpsValueEl.textContent = String(fps);
-    // Smooth ping (low-pass filter to reduce jitter)
-    this.smoothedPing = this.smoothedPing * 0.85 + ping * 0.15;
+    // Strong smoothing - low-pass filter to hide jitter from packet queue
+    this.smoothedPing = this.smoothedPing * 0.95 + ping * 0.05;
     const displayPing = Math.round(this.smoothedPing);
     this.pingValueEl.textContent = `${displayPing}MS`;
     this.pingValueEl.style.color = displayPing < 80 ? G : displayPing < 150 ? '#ffd166' : O;
