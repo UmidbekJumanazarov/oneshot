@@ -136,6 +136,13 @@ export class PlayerRenderer {
     fill.parent = bg;
     fill.position.z = -0.001;
 
+    // Exclude from glow so HP bar doesn't bloom out
+    const gl = getGlowLayer();
+    if (gl) {
+      gl.addExcludedMesh(bg);
+      gl.addExcludedMesh(fill);
+    }
+
     return { bg, fill, mat: fillMat };
   }
 
