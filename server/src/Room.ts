@@ -262,6 +262,19 @@ export class Room {
       if (p.id !== id && p.ws) this.send(p.ws, joinPacket);
     }
     console.log(`[Room ${this.id}] Player ${id} (${username}) joined (${this.players.size}/${this.maxPlayers})`);
+    // If the room had no humans before, this player effectively starts a fresh match.
+    // Reset round timer so they don't join a round about to end.
+    const humansBefore = Array.from(this.players.values()).filter(p => !p.isBot && p.id !== id).length;
+    if (humansBefore === 0) {
+      this.roundEndsAt = Date.now() + this.roundDurationMs;
+      this.roundActive = true;
+      this.firstBloodClaimed = false;
+      // Reset everyone's scores
+      for (const p of this.players.values()) {
+        p.kills = 0;
+        p.deaths = 0;
+      }
+    }
     this.rebalanceBots();
     return player;
   }
