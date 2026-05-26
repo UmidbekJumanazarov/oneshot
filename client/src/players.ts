@@ -59,12 +59,6 @@ export class PlayerRenderer {
   private playAnim(remote: RemotePlayer, name: string): void {
     if (remote.currentAnim === name) return;
 
-    // Spatial sound: trigger shoot sound when entering shoot anim
-    if (name === 'holding-both-shoot' && remote.currentAnim !== 'holding-both-shoot') {
-      const p = remote.root.position;
-      playShootAt(p.x, p.y + 1.0, p.z);
-    }
-
     const next = remote.anims.get(name);
     if (!next) return;
 

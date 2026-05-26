@@ -295,6 +295,13 @@ export class Room {
     if (now - shooter.lastShootTime < minInterval) return;
     shooter.lastShootTime = now;
 
+    // Broadcast shot event so other players hear spatial audio
+    this.broadcast({
+      type: PacketType.ShotFired,
+      shooterId: shooter.id,
+      pos: { x: shooter.position.x, y: shooter.position.y, z: shooter.position.z },
+    });
+
     const d = packet.direction;
     if (!d || !isFinite(d.x) || !isFinite(d.y) || !isFinite(d.z)) return;
     const dLen = Math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
