@@ -136,3 +136,42 @@ export function playStepAt(x: number, y: number, z: number): void {
   osc.start(); osc.stop(ctx.currentTime + 0.06);
   stepPhase = !stepPhase;
 }
+
+// ─── UI sound effects ────────────────────────────────────────
+export function uiHover(): void {
+  if (ctx.state === 'suspended') ctx.resume();
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(880, ctx.currentTime);
+  g.gain.setValueAtTime(0.04, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(); osc.stop(ctx.currentTime + 0.05);
+}
+
+export function uiClick(): void {
+  if (ctx.state === 'suspended') ctx.resume();
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(1200, ctx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.05);
+  g.gain.setValueAtTime(0.08, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.07);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(); osc.stop(ctx.currentTime + 0.07);
+}
+
+export function uiError(): void {
+  if (ctx.state === 'suspended') ctx.resume();
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(220, ctx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(110, ctx.currentTime + 0.15);
+  g.gain.setValueAtTime(0.15, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(); osc.stop(ctx.currentTime + 0.15);
+}

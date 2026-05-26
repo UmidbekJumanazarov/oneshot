@@ -18,10 +18,17 @@ for (const r of defaultRooms) rooms.set(r.id, r);
 const defaultRoomIds = new Set(defaultRooms.map(r => r.id));
 
 function listRooms(): RoomInfo[] {
-  return Array.from(rooms.values()).map(r => ({
-    id: r.id, name: r.name, mapName: r.mapName,
-    playerCount: r.players.size, maxPlayers: r.maxPlayers,
-  }));
+  return Array.from(rooms.values()).map(r => {
+    let blue = 0, red = 0;
+    for (const p of r.players.values()) {
+      if (p.team === 0) blue++; else red++;
+    }
+    return {
+      id: r.id, name: r.name, mapName: r.mapName,
+      playerCount: r.players.size, maxPlayers: r.maxPlayers,
+      blueCount: blue, redCount: red,
+    };
+  });
 }
 
 function sanitizeName(s: unknown, max: number): string {

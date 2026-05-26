@@ -34,6 +34,9 @@ export class HUD {
   private scoreboardVisible = false;
   private prevHp = 100;
   private smoothedPing = 50;
+  private displayedHp = 100;
+  private displayedAmmo = 30;
+  private lastDamageVignetteAt = 0;
   private lastScoreboardDataHash = '';
   private ammoEl!: HTMLElement;
   private ammoMaxEl!: HTMLElement;
@@ -334,12 +337,12 @@ export class HUD {
         <div style="display:flex;align-items:center;justify-content:center;gap:28px;margin-top:24px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:14px 40px;">
           <div style="text-align:center;">
             <div style="font-size:9px;color:${B};letter-spacing:0.2em;">BLUE</div>
-            <div style="font-family:'Anton','Impact',sans-serif;font-size:38px;color:${B};line-height:1;">${blue}</div>
+            <div id="re-blue-score" style="font-family:'Anton','Impact',sans-serif;font-size:38px;color:${B};line-height:1;">0</div>
           </div>
           <div style="font-size:20px;color:rgba(255,255,255,0.2);">—</div>
           <div style="text-align:center;">
             <div style="font-size:9px;color:${O};letter-spacing:0.2em;">RED</div>
-            <div style="font-family:'Anton','Impact',sans-serif;font-size:38px;color:${O};line-height:1;">${red}</div>
+            <div id="re-red-score" style="font-family:'Anton','Impact',sans-serif;font-size:38px;color:${O};line-height:1;">0</div>
           </div>
         </div>
         ${topRows ? `<div style="margin-top:24px;text-align:left;"><div style="font-size:10px;color:${G};letter-spacing:0.3em;margin-bottom:8px;text-align:center;">⚔ TOP OPERATIVES ⚔</div>${topRows}</div>` : ''}
@@ -347,10 +350,39 @@ export class HUD {
       </div>
     `;
     this.roundEndOverlay.style.display = 'flex';
+
+    // Count up animation
+    const blueEl = document.getElementById('re-blue-score');
+    const redEl = document.getElementById('re-red-score');
+    if (blueEl && redEl) {
+      const duration = 1200;
+      const start = performance.now();
+      const tick = () => {
+        const t = Math.min(1, (performance.now() - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3); // ease-out cubic
+        blueEl.textContent = String(Math.round(blue * eased));
+        redEl.textContent = String(Math.round(red * eased));
+        if (t < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
   }
 
   hideRoundEnd(): void {
     this.roundEndOverlay.style.display = 'none';
+  }
+
+  showDamageNumber(screenX: number, screenY: number, damage: number, isHeadshot: boolean = false): void {
+    const el = document.createElement('div');
+    const color = isHeadshot ? '#ff3030' : damage > 50 ? '#ffd700' : '#fff';
+    el.style.cssText = `position:fixed;left:${screenX}px;top:${screenY}px;color:${color};font-family:'Anton','Impact',sans-serif;font-size:${isHeadshot ? 28 : 22}px;font-weight:700;text-shadow:0 0 8px ${color},0 2px 4px rgba(0,0,0,0.8);pointer-events:none;z-index:18;transform:translate(-50%,-50%);transition:transform 0.7s ease-out,opacity 0.7s ease-out;letter-spacing:0.05em;`;
+    el.textContent = isHeadshot ? `${damage}!` : String(damage);
+    document.body.appendChild(el);
+    requestAnimationFrame(() => {
+      el.style.transform = `translate(-50%,calc(-50% - 60px))`;
+      el.style.opacity = '0';
+    });
+    setTimeout(() => el.remove(), 800);
   }
 
   showHitMarker(): void {
@@ -371,10 +403,11 @@ export class HUD {
     this.dmgIndicator.style.opacity = '1';
     // Damage vignette
     this.damageVignette.style.boxShadow = `inset 0 0 120px rgba(255,87,26,0.6)`;
+    this.lastDamageVignetteAt = Date.now();
     clearTimeout(this.dmgTimeout);
     this.dmgTimeout = window.setTimeout(() => {
       this.dmgIndicator.style.opacity = '0';
-      this.damageVignette.style.boxShadow = 'inset 0 0 100px rgba(255,87,26,0)';
+      // Vignette will be re-evaluated by HP regen / pulse
     }, 600);
   }
 
@@ -385,19 +418,19 @@ export class HUD {
     const victim = this.network.players.get(victimId)?.username || (victimId === myId ? 'YOU' : `P${victimId}`);
 
     const line = document.createElement('div');
-    line.style.cssText = `${this.glassTagStyle()}border-left:2px solid ${isMe ? G : BORDER};gap:8px;`;
+    line.style.cssText = `${this.glassTagStyle()}border-left:2px solid ${isMe ? G : BORDER};gap:10px;`;
     line.innerHTML = `
-      <span style="font-size:10px;color:${isMe ? G : '#c4c9ac'};">${killer}</span>
-      <span style="font-size:10px;color:#fff;">▶</span>
-      <span style="font-size:10px;color:#c4c9ac;">${victim}</span>
+      <span style="font-size:11px;color:${isMe ? G : '#c4c9ac'};font-weight:700;">${killer}</span>
+      <span style="display:inline-flex;align-items:center;gap:4px;color:#fff;">
+        <span style="font-size:14px;line-height:1;">🔫</span>
+      </span>
+      <span style="font-size:11px;color:#c4c9ac;">${victim}</span>
     `;
     this.killFeed.prepend(line);
 
-    // Cap at 5 entries
     while (this.killFeed.childElementCount > 5) {
       this.killFeed.lastElementChild?.remove();
     }
-
     setTimeout(() => line.remove(), 5000);
   }
 
@@ -503,20 +536,44 @@ export class HUD {
     const fps = engine.getFps().toFixed(0);
     const hp = this.network.myHp;
     const ping = this.network.ping;
+    const dt = 1 / Math.max(30, engine.getFps());
 
-    this.hpValueEl.textContent = String(hp);
-    const pct = Math.max(0, Math.min(100, hp));
+    // Smoothly lerp displayedHp toward target hp
+    // Faster for damage (drop), slower for heal/regen (rise)
+    const hpDelta = hp - this.displayedHp;
+    const lerpRate = hpDelta < 0 ? 12 : 5; // dropping faster than rising
+    this.displayedHp += hpDelta * Math.min(1, dt * lerpRate);
+    if (Math.abs(hpDelta) < 0.5) this.displayedHp = hp;
+    const displayHp = Math.round(this.displayedHp);
+
+    this.hpValueEl.textContent = String(displayHp);
+    const pct = Math.max(0, Math.min(100, this.displayedHp));
     this.hpBarFillEl.style.width = `${pct}%`;
     // Color code HP
-    if (hp > 60) {
+    if (displayHp > 60) {
       this.hpBarFillEl.style.background = G;
       this.hpValueEl.style.color = '#fff';
-    } else if (hp > 30) {
+    } else if (displayHp > 30) {
       this.hpBarFillEl.style.background = '#ffd166';
       this.hpValueEl.style.color = '#ffd166';
     } else {
       this.hpBarFillEl.style.background = O;
       this.hpValueEl.style.color = O;
+    }
+
+    // Low HP vignette pulse
+    if (this.damageVignette) {
+      if (hp > 0 && hp < 30) {
+        const intensity = (30 - hp) / 30; // 0..1
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 200);
+        const alpha = (0.25 + intensity * 0.45) * pulse;
+        this.damageVignette.style.boxShadow = `inset 0 0 140px rgba(255,87,26,${alpha.toFixed(2)})`;
+      } else if (this.damageVignette.style.boxShadow.includes('rgba(255,87,26')) {
+        // Only override if currently in low-HP mode (not active damage)
+        if (Date.now() - this.lastDamageVignetteAt > 600) {
+          this.damageVignette.style.boxShadow = 'inset 0 0 100px rgba(255,87,26,0)';
+        }
+      }
     }
 
     this.fpsValueEl.textContent = String(fps);
@@ -526,23 +583,30 @@ export class HUD {
     this.pingValueEl.textContent = `${displayPing}MS`;
     this.pingValueEl.style.color = displayPing < 80 ? G : displayPing < 150 ? '#ffd166' : O;
 
-    // Ammo
+    // Ammo with smooth count
     if (this.shooting) {
       const ammo = this.shooting.getAmmo();
       const max = this.shooting.getMagazineSize();
       const reloading = this.shooting.isReloading();
       this.ammoMaxEl.textContent = String(max);
+
+      // Smooth lerp on ammo (only meaningful for reload jump from 0 to max)
+      const ammoDelta = ammo - this.displayedAmmo;
+      this.displayedAmmo += ammoDelta * Math.min(1, dt * 8);
+      if (Math.abs(ammoDelta) < 0.5) this.displayedAmmo = ammo;
+      const dispAmmo = Math.round(this.displayedAmmo);
+
       if (reloading) {
         this.ammoEl.textContent = '...';
         this.ammoEl.style.color = O;
         this.weaponNameEl.textContent = 'RELOADING';
       } else {
-        this.ammoEl.textContent = String(ammo);
+        this.ammoEl.textContent = String(dispAmmo);
         this.ammoEl.style.color = ammo === 0 ? O : ammo < max * 0.3 ? '#ffd166' : '#fff';
         this.weaponNameEl.textContent = 'AK-47';
       }
       const ticks = this.ammoBarEl.querySelectorAll('[data-ammo-tick]');
-      const filled = Math.ceil((ammo / max) * 10);
+      const filled = Math.ceil((dispAmmo / max) * 10);
       ticks.forEach((tick, i) => {
         (tick as HTMLElement).style.opacity = i < filled ? '1' : '0.2';
       });

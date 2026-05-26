@@ -1,4 +1,4 @@
-import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline } from '@babylonjs/core';
+import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline, Matrix } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { createFPSCamera, cameraSettings, applyCameraSettings } from './camera.js';
 import { loadMap, pickupMeshes } from './map.js';
@@ -7,7 +7,7 @@ import { InputManager } from './input.js';
 import { PlayerRenderer } from './players.js';
 import { ShootingManager } from './shooting.js';
 import { HUD } from './hud.js';
-import { updateListener } from './audio.js';
+import { updateListener, uiHover, uiClick } from './audio.js';
 import { PacketType, RoomInfo } from 'shared';
 
 const network = new NetworkClient();
@@ -86,32 +86,54 @@ network.onRoomList = (rooms) => {
   roomAreaEl.innerHTML = rooms.map(r => {
     const full = r.playerCount >= r.maxPlayers;
     const mapDisplay = r.mapName.replace('_', ' ').toUpperCase();
+    const blue = r.blueCount ?? 0;
+    const red = r.redCount ?? 0;
+    const preview = mapPreview(r.mapName);
     return `
       <div class="room-card${full ? ' full' : ''}" data-room-id="${r.id}">
-        <span class="room-icon">${full ? '🔒' : '⚔️'}</span>
+        <div class="map-preview" style="width:48px;height:48px;background:${preview.bg};border:1px solid rgba(255,255,255,0.1);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">${preview.icon}</div>
         <div class="room-info">
           <div class="room-name">${r.name}</div>
-          <div class="room-meta">${mapDisplay} • ${full ? 'LOCKED' : 'WAITING FOR SOLDIERS'}</div>
+          <div class="room-meta">
+            <span style="font-size:9px;color:#888;letter-spacing:0.15em;font-weight:700;">${mapDisplay}</span>
+            <span style="margin:0 8px;color:rgba(255,255,255,0.15);">|</span>
+            <span style="color:#00bcd4;">●×${blue}</span>
+            <span style="margin:0 6px;color:rgba(255,255,255,0.2);">vs</span>
+            <span style="color:#ff571a;">●×${red}</span>
+          </div>
         </div>
         <div style="text-align:right;">
           <div class="room-count">${r.playerCount}/${r.maxPlayers}</div>
           <div class="room-count-lbl">PLAYERS</div>
         </div>
-        ${!full ? '<div class="room-join-btn">JOIN</div>' : ''}
+        ${!full ? '<div class="room-join-btn">JOIN ▶</div>' : '<div class="room-join-btn" style="border-color:#666;color:#666;">FULL</div>'}
       </div>`;
   }).join('');
   roomAreaEl.querySelectorAll('.room-card:not(.full)').forEach(card => {
     card.addEventListener('click', () => {
       const id = (card as HTMLElement).dataset.roomId!;
+      uiClick();
       joinRoom(id);
     });
+    card.addEventListener('mouseenter', () => uiHover());
   });
 };
 
+function mapPreview(mapName: string): { bg: string; icon: string } {
+  switch (mapName) {
+    case 'dustfield': return { bg: 'linear-gradient(135deg,#c19a52,#7a5e2a)', icon: '🏜️' };
+    case 'bunker':    return { bg: 'linear-gradient(135deg,#2a1a20,#0f0808)', icon: '🛡️' };
+    case 'test_map':  return { bg: 'linear-gradient(135deg,#454858,#262830)', icon: '🏗️' };
+    default:          return { bg: 'linear-gradient(135deg,#333,#111)', icon: '🗺️' };
+  }
+}
+
 quickPlayBtn.addEventListener('click', () => {
+  uiClick();
   const room = lastRooms.find(r => r.playerCount < r.maxPlayers);
   if (room) joinRoom(room.id);
 });
+quickPlayBtn.addEventListener('mouseenter', () => uiHover());
 
 // ─── CREATE ROOM ───
 const roomNameInput = document.getElementById('room-name') as HTMLInputElement;
@@ -119,11 +141,13 @@ const roomMapSelect = document.getElementById('room-map') as HTMLSelectElement;
 const createBtn = document.getElementById('create-btn') as HTMLButtonElement;
 
 createBtn.addEventListener('click', () => {
+  uiClick();
   const name = roomNameInput.value.trim() || `Protocol ${Math.floor(Math.random() * 999)}`;
   const mapName = roomMapSelect.value;
   network.send({ type: PacketType.CreateRoom, name, mapName });
   startGameAfterJoin();
 });
+createBtn.addEventListener('mouseenter', () => uiHover());
 roomNameInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') createBtn.click();
 });
@@ -215,7 +239,23 @@ async function startGameAfterJoin() {
   hud.shooting = shooting;
 
   network.onReconcile = (pos) => input.reconcile(pos);
-  network.onHit = () => hud.showHitMarker();
+  network.onHit = (targetId, damage) => {
+    hud.showHitMarker();
+    // Project remote player world position to screen for floating damage number
+    const remotes = playerRenderer.getRemotePlayers();
+    const remote = remotes.get(targetId);
+    if (remote) {
+      const worldPos = remote.root.position.clone();
+      worldPos.y += 1.5; // offset upward to head
+      const scrCoords = Vector3.Project(
+        worldPos,
+        Matrix.Identity(),
+        scene.getTransformMatrix(),
+        camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight())
+      );
+      hud.showDamageNumber(scrCoords.x, scrCoords.y, damage, damage >= 100);
+    }
+  };
   network.onKill = (killerId, victimId) => hud.addKill(killerId, victimId);
   network.onDamaged = (fromX, fromZ) => hud.showDamageIndicator(fromX, fromZ);
   network.onRoundEnd = (winner, blue, red) => hud.showRoundEnd(winner, blue, red);

@@ -169,6 +169,8 @@ export interface RoomInfo {
   mapName: string;
   playerCount: number;
   maxPlayers: number;
+  blueCount?: number;
+  redCount?: number;
 }
 
 export interface MapPickup {
