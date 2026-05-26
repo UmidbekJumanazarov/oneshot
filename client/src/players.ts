@@ -159,16 +159,10 @@ export class PlayerRenderer {
     }
     root.scaling.setAll(0.48);
 
-    // Force update of all transforms in hierarchy before measuring
-    root.computeWorldMatrix(true);
-    for (const m of bodyMeshes) m.computeWorldMatrix(true);
-    // Use hierarchy bounding which traverses all descendants and their bone deformations
-    const hb = root.getHierarchyBoundingVectors(true);
-    const minY = hb.min.y;
-    // Lift so the lowest visible point in T-pose sits at root.y (feet on ground).
-    // Clamp to a sensible range to avoid wild values from broken meshes.
-    const feetLift = isFinite(minY) ? Math.max(-0.5, Math.min(2.0, -minY)) : 0;
-    console.log(`[Player model] minY=${minY.toFixed(3)} feetLift=${feetLift.toFixed(3)}`);
+    // Fixed feet offset for our specific player model (Mixamo, scale 0.48).
+    // Bbox-based detection was unreliable on skinned meshes - some players got
+    // wrong values causing legs sinking into ground.
+    const feetLift = 0;
 
     const skeleton = inst.skeletons[0] || null;
 
