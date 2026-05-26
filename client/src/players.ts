@@ -64,13 +64,21 @@ export class PlayerRenderer {
     remote.currentAnim = name;
   }
 
-  private createNameLabel(id: string): Mesh {
+  private createNameLabel(id: string, team: number): Mesh {
     const tex = new DynamicTexture(`nameTex_${id}`, { width: 256, height: 64 }, this.scene, false);
     tex.hasAlpha = true;
     const ctx = tex.getContext() as any;
     ctx.clearRect(0, 0, 256, 64);
     ctx.font = 'bold 32px monospace';
-    ctx.fillStyle = 'white';
+    // Color by team: blue (0) or red (1), but if same as my team - green (ally)
+    const myTeam = this.network.getMyTeam();
+    let color = '#ffffff';
+    if (myTeam !== null) {
+      color = team === myTeam ? '#3aff3a' : '#ff4040'; // ally green, enemy red
+    } else {
+      color = team === 0 ? '#4080ff' : '#ff4040';
+    }
+    ctx.fillStyle = color;
     ctx.textAlign = 'center';
     ctx.fillText(`Player ${id}`, 128, 40);
     tex.update();
@@ -212,7 +220,7 @@ export class PlayerRenderer {
         const root = new TransformNode(`playerRoot_${id}`, this.scene);
         root.position.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
 
-        const namePlane = this.createNameLabel(id);
+        const namePlane = this.createNameLabel(id, state.team);
         const { bg, fill, mat } = this.createHpBar(id);
 
         // Hitbox debug: empty for now, populated after model loads with bones

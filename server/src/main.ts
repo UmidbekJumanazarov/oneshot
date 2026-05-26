@@ -41,6 +41,15 @@ const positionHistory: PositionSnapshot[] = [];
 const MAX_HISTORY = 30; // ~1 second at 30Hz
 let nextId = 1;
 
+function assignTeam(): number {
+  let blue = 0, red = 0;
+  for (const p of players.values()) {
+    if (p.team === 0) blue++;
+    else red++;
+  }
+  return blue <= red ? 0 : 1;
+}
+
 function randomSpawn(): Vec3 {
   const sp = mapData.spawnPoints[Math.floor(Math.random() * mapData.spawnPoints.length)];
   return { x: sp[0], y: sp[1], z: sp[2] };
@@ -190,6 +199,7 @@ function handleClientHit(shooter: Player, origin: Vec3, direction: Vec3, targetI
   const weapon = WEAPONS.rifle;
   const target = players.get(targetId);
   if (!target || target.id === shooter.id || target.hp <= 0) return;
+  if (target.team === shooter.team) return; // friendly fire OFF
 
   // Check range
   const dx = target.position.x - origin.x;
@@ -249,6 +259,7 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
 
   for (const target of players.values()) {
     if (target.id === shooter.id) continue;
+    if (target.team === shooter.team) continue;
     if (target.hp <= 0) continue;
 
     const pos = getHistoricalPosition(target.id, rewindTime) || target.position;
@@ -334,7 +345,7 @@ app.ws<PlayerData>('/*', {
 
     const spawn = randomSpawn();
     const player: Player = {
-      id, ws, position: spawn, rotationY: 0, hp: MAX_HP, team: Number(id) % 2,
+      id, ws, position: spawn, rotationY: 0, hp: MAX_HP, team: assignTeam(),
       velocityY: 0, grounded: true, lastSeq: 0, lastPingTime: 50,
       lastShootTime: 0, packetCount: 0, packetResetTime: Date.now(),
       spawnProtectedUntil: Date.now() + 2000,

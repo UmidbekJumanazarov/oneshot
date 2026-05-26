@@ -6,6 +6,8 @@ export class NetworkClient {
   private ws: WebSocket | null = null;
   public players: Map<string, PlayerState> = new Map();
   public myId: string = '';
+  public myTeam: number | null = null;
+  public getMyTeam(): number | null { return this.myTeam; }
   public onReconcile: ReconcileCallback | null = null;
   public onHit: ((targetId: string, damage: number) => void) | null = null;
   public onKill: ((killerId: string, victimId: string) => void) | null = null;
@@ -26,6 +28,7 @@ export class NetworkClient {
       // Clear old state on reconnect
       this.players.clear();
       this.myId = '';
+      this.myTeam = null;
       this.pingInterval = window.setInterval(() => {
         this.send({ type: PacketType.Ping, t: performance.now() } as any);
       }, 1000);
@@ -63,7 +66,10 @@ export class NetworkClient {
         }
         break;
       case PacketType.PlayerJoined:
-        if (!this.myId) this.myId = packet.player.id;
+        if (!this.myId) {
+          this.myId = packet.player.id;
+          this.myTeam = packet.player.team;
+        }
         break;
       case PacketType.PlayerLeft:
         this.players.delete(packet.id);
