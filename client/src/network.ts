@@ -28,6 +28,8 @@ export class NetworkClient {
   public onRespawn: ((pos: Vec3) => void) | null = null;
   public onMyDeath: ((killerName: string) => void) | null = null;
   public onPickupState: ((pickups: { id: string; active: boolean }[]) => void) | null = null;
+  public onStreak: ((kind: string, username: string, isMe: boolean) => void) | null = null;
+  public onRoundEndDetail: ((winnerTeam: number, blue: number, red: number, topPlayers?: any[], mvpId?: string) => void) | null = null;
   public myHp: number = 100;
   public myKills: number = 0;
   public myDeaths: number = 0;
@@ -152,6 +154,7 @@ export class NetworkClient {
         break;
       case PacketType.RoundEnd:
         this.onRoundEnd?.(packet.winnerTeam, packet.blueScore, packet.redScore);
+        this.onRoundEndDetail?.(packet.winnerTeam, packet.blueScore, packet.redScore, packet.topPlayers, packet.mvpId);
         break;
       case PacketType.RoundStart:
         this.onRoundStart?.();
@@ -162,6 +165,9 @@ export class NetworkClient {
         break;
       case PacketType.RoomList:
         this.onRoomList?.(packet.rooms);
+        break;
+      case PacketType.Streak:
+        this.onStreak?.(packet.kind, packet.username, packet.playerId === this.myId);
         break;
     }
   }

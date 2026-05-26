@@ -20,6 +20,7 @@ export enum PacketType {
   RoundEnd = 'round_end',
   RoundStart = 'round_start',
   RoomList = 'room_list',
+  Streak = 'streak',
 }
 
 export interface Vec3 {
@@ -95,11 +96,30 @@ export interface DamagedPacket {
   damage: number;
 }
 
+export type StreakKind = 'double_kill' | 'triple_kill' | 'multi_kill' | 'killing_spree' | 'unstoppable' | 'godlike' | 'headshot' | 'first_blood';
+
+export interface StreakPacket {
+  type: PacketType.Streak;
+  playerId: string;
+  username: string;
+  kind: StreakKind;
+}
+
+export interface TopPlayerInfo {
+  id: string;
+  username: string;
+  team: number;
+  kills: number;
+  deaths: number;
+}
+
 export interface RoundEndPacket {
   type: PacketType.RoundEnd;
   winnerTeam: number;
   blueScore: number;
   redScore: number;
+  topPlayers?: TopPlayerInfo[];
+  mvpId?: string;
 }
 
 export interface RoundStartPacket {
@@ -189,4 +209,4 @@ export interface PongPacket {
 }
 
 export type ClientPacket = PlayerInputPacket | ShootPacket | PingPacket | HelloPacket | ListRoomsPacket | JoinRoomPacket | CreateRoomPacket;
-export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket | RoundEndPacket | RoundStartPacket | RoomListPacket;
+export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket | RoundEndPacket | RoundStartPacket | RoomListPacket | StreakPacket;

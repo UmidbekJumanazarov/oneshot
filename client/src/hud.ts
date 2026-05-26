@@ -25,6 +25,8 @@ export class HUD {
   private totalScoreEl!: HTMLElement;
   private roundEndOverlay!: HTMLElement;
   private deathOverlay!: HTMLElement;
+  private streakOverlay!: HTMLElement;
+  private streakTimeout = 0;
   private deathRespawnAt: number = 0;
   private hitTimeout = 0;
   private dmgTimeout = 0;
@@ -65,6 +67,7 @@ export class HUD {
     this.buildScoreboard();
     this.buildRoundEndOverlay();
     this.buildDeathOverlay();
+    this.buildStreakOverlay();
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
@@ -258,30 +261,89 @@ export class HUD {
     this.deathRespawnAt = 0;
   }
 
+  private buildStreakOverlay(): void {
+    this.streakOverlay = document.createElement('div');
+    this.streakOverlay.style.cssText = `position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:25;pointer-events:none;text-align:center;font-family:${MONO};opacity:0;transition:opacity 0.3s, transform 0.3s;`;
+    document.body.appendChild(this.streakOverlay);
+  }
+
+  showStreak(kind: string, username: string, isMe: boolean): void {
+    const titles: Record<string, { label: string; color: string; sub: string }> = {
+      first_blood:    { label: 'FIRST BLOOD',    color: '#ff571a', sub: 'opening kill' },
+      headshot:       { label: 'HEADSHOT',       color: '#ffd700', sub: '+4× damage' },
+      double_kill:    { label: 'DOUBLE KILL',    color: '#c3f400', sub: '2 in a row' },
+      triple_kill:    { label: 'TRIPLE KILL',    color: '#c3f400', sub: '3 in a row' },
+      multi_kill:     { label: 'MULTI KILL',     color: '#c3f400', sub: '4+ kills!' },
+      killing_spree:  { label: 'KILLING SPREE',  color: '#00bcd4', sub: '5 streak' },
+      unstoppable:    { label: 'UNSTOPPABLE',    color: '#ff00aa', sub: '8 streak' },
+      godlike:        { label: 'GODLIKE',        color: '#ffd700', sub: '12+ streak' },
+    };
+    const t = titles[kind];
+    if (!t) return;
+
+    const subText = isMe ? t.sub : `${username} • ${t.sub}`;
+
+    this.streakOverlay.innerHTML = `
+      <div style="font-size:10px;letter-spacing:0.4em;color:${t.color};opacity:0.7;margin-bottom:6px;">⚔ ${isMe ? 'YOU GOT' : 'KILL EVENT'} ⚔</div>
+      <div style="font-family:'Anton','Impact',sans-serif;font-size:${isMe ? 64 : 40}px;letter-spacing:0.1em;color:${t.color};text-shadow:0 0 30px ${t.color}, 0 0 8px ${t.color};line-height:1;">${t.label}</div>
+      <div style="font-size:11px;letter-spacing:0.2em;color:#fff;margin-top:8px;opacity:0.8;">${subText}</div>
+    `;
+    this.streakOverlay.style.opacity = '1';
+    this.streakOverlay.style.transform = 'translateX(-50%) scale(1)';
+
+    clearTimeout(this.streakTimeout);
+    this.streakTimeout = window.setTimeout(() => {
+      this.streakOverlay.style.opacity = '0';
+      this.streakOverlay.style.transform = 'translateX(-50%) scale(0.85)';
+    }, isMe ? 2200 : 1400);
+  }
+
   setCamera(camera: UniversalCamera): void {
     this.camera = camera;
   }
 
-  showRoundEnd(winnerTeam: number, blue: number, red: number): void {
+  showRoundEnd(winnerTeam: number, blue: number, red: number, topPlayers?: Array<{id:string;username:string;team:number;kills:number;deaths:number}>, mvpId?: string): void {
     const winnerColor = winnerTeam === 0 ? B : O;
     const winnerName = winnerTeam === 0 ? 'BLUE' : 'RED';
+
+    const topRows = (topPlayers || []).map((p, i) => {
+      const isMvp = p.id === mvpId;
+      const isMe = p.id === this.network.myId;
+      const teamColor = p.team === 0 ? B : O;
+      const kd = p.deaths > 0 ? (p.kills / p.deaths).toFixed(2) : p.kills.toFixed(2);
+      return `
+        <div style="display:flex;align-items:center;gap:16px;padding:10px 18px;background:${isMvp ? `linear-gradient(90deg, rgba(195,244,0,0.15), rgba(255,215,0,0.05))` : 'rgba(19,19,24,0.5)'};border:1px solid ${isMvp ? G : 'rgba(255,255,255,0.06)'};border-left:3px solid ${teamColor};margin-bottom:6px;">
+          <div style="font-family:'Anton','Impact',sans-serif;font-size:24px;color:${isMvp ? G : '#666'};min-width:32px;text-align:center;">${isMvp ? '★' : `#${i + 1}`}</div>
+          <div style="flex:1;text-align:left;">
+            <div style="font-family:'Anton','Impact',sans-serif;font-size:18px;color:${teamColor};letter-spacing:0.05em;">${isMe ? '★ ' : ''}${p.username}${isMvp ? ' <span style="color:'+G+';font-size:10px;letter-spacing:0.3em;margin-left:8px;">MVP</span>' : ''}</div>
+            <div style="font-size:10px;color:#888;letter-spacing:0.1em;margin-top:2px;">${p.team === 0 ? 'BLUE' : 'RED'} TEAM</div>
+          </div>
+          <div style="display:flex;gap:18px;text-align:right;font-family:${MONO};">
+            <div><div style="font-size:9px;color:${G};letter-spacing:0.15em;">K</div><div style="font-size:18px;color:#fff;font-weight:700;">${p.kills}</div></div>
+            <div><div style="font-size:9px;color:${G};letter-spacing:0.15em;">D</div><div style="font-size:18px;color:#aaa;">${p.deaths}</div></div>
+            <div><div style="font-size:9px;color:${G};letter-spacing:0.15em;">K/D</div><div style="font-size:18px;color:${G};">${kd}</div></div>
+          </div>
+        </div>`;
+    }).join('');
+
     this.roundEndOverlay.innerHTML = `
-      <div style="position:relative;text-align:center;">
+      <div style="position:relative;text-align:center;max-width:680px;width:90%;">
         <div style="font-size:11px;letter-spacing:0.3em;color:${winnerColor};margin-bottom:12px;">ROUND COMPLETE</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:88px;letter-spacing:0.08em;color:${winnerColor};text-shadow:0 0 50px ${winnerColor};line-height:1;">${winnerName}</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:36px;letter-spacing:0.15em;color:#fff;margin-top:-4px;">TEAM WINS</div>
-        <div style="display:flex;align-items:center;justify-content:center;gap:32px;margin-top:36px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:20px 48px;">
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:80px;letter-spacing:0.08em;color:${winnerColor};text-shadow:0 0 50px ${winnerColor};line-height:1;">${winnerName}</div>
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:30px;letter-spacing:0.15em;color:#fff;margin-top:-4px;">TEAM WINS</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:28px;margin-top:24px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:14px 40px;">
           <div style="text-align:center;">
             <div style="font-size:9px;color:${B};letter-spacing:0.2em;">BLUE</div>
-            <div style="font-family:'Anton','Impact',sans-serif;font-size:48px;color:${B};line-height:1;">${blue}</div>
+            <div style="font-family:'Anton','Impact',sans-serif;font-size:38px;color:${B};line-height:1;">${blue}</div>
           </div>
-          <div style="font-size:24px;color:rgba(255,255,255,0.2);">—</div>
+          <div style="font-size:20px;color:rgba(255,255,255,0.2);">—</div>
           <div style="text-align:center;">
             <div style="font-size:9px;color:${O};letter-spacing:0.2em;">RED</div>
-            <div style="font-family:'Anton','Impact',sans-serif;font-size:48px;color:${O};line-height:1;">${red}</div>
+            <div style="font-family:'Anton','Impact',sans-serif;font-size:38px;color:${O};line-height:1;">${red}</div>
           </div>
         </div>
-        <div style="font-size:11px;color:${G};letter-spacing:0.25em;margin-top:24px;">NEW ROUND IN 8s</div>
+        ${topRows ? `<div style="margin-top:24px;text-align:left;"><div style="font-size:10px;color:${G};letter-spacing:0.3em;margin-bottom:8px;text-align:center;">⚔ TOP OPERATIVES ⚔</div>${topRows}</div>` : ''}
+        <div style="font-size:11px;color:${G};letter-spacing:0.25em;margin-top:18px;">NEW ROUND IN 8s</div>
       </div>
     `;
     this.roundEndOverlay.style.display = 'flex';

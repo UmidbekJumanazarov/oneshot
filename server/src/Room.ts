@@ -41,6 +41,9 @@ export interface Player {
   packetResetTime: number;
   spawnProtectedUntil: number;
   lastDamageTime: number;
+  currentStreak: number;
+  lastKillTime: number;
+  multiKillCount: number;
   input: MovementInput;
 }
 
@@ -76,6 +79,7 @@ export class Room {
   private pickups: PickupRuntime[] = [];
   private lastPickupChange = false;
   private positionHistory: PositionSnapshot[] = [];
+  private firstBloodClaimed = false;
   private readonly MAX_HISTORY_MS = 500;
   private tickInterval: NodeJS.Timeout;
   private respawnTimers = new Set<NodeJS.Timeout>();
@@ -158,6 +162,9 @@ export class Room {
       lastShootTime: 0, packetCount: 0, packetResetTime: Date.now(),
       spawnProtectedUntil: Date.now() + SPAWN_PROTECTION_MS,
       lastDamageTime: 0,
+      currentStreak: 0,
+      lastKillTime: 0,
+      multiKillCount: 0,
       input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false },
     };
     this.players.set(id, player);
@@ -331,7 +338,25 @@ export class Room {
     if (blue >= ROUND_KILLS_TO_WIN || red >= ROUND_KILLS_TO_WIN) {
       this.roundActive = false;
       const winnerTeam = blue >= ROUND_KILLS_TO_WIN ? 0 : 1;
-      this.broadcast({ type: PacketType.RoundEnd, winnerTeam, blueScore: blue, redScore: red });
+
+      // Build top players sorted by kills then by least deaths
+      const allPlayers = Array.from(this.players.values()).sort((a, b) => {
+        if (b.kills !== a.kills) return b.kills - a.kills;
+        return a.deaths - b.deaths;
+      });
+      const topPlayers = allPlayers.slice(0, 5).map(p => ({
+        id: p.id, username: p.username, team: p.team, kills: p.kills, deaths: p.deaths,
+      }));
+      const mvpId = allPlayers[0]?.id;
+
+      this.broadcast({
+        type: PacketType.RoundEnd,
+        winnerTeam,
+        blueScore: blue,
+        redScore: red,
+        topPlayers,
+        mvpId,
+      });
 
       this.roundEndTimer = setTimeout(() => {
         this.roundEndTimer = null;
@@ -351,7 +376,11 @@ export class Room {
           p.hp = MAX_HP;
           p.position = this.randomSpawn(p.team);
           p.spawnProtectedUntil = now + SPAWN_PROTECTION_MS;
+          p.currentStreak = 0;
+          p.multiKillCount = 0;
+          p.lastKillTime = 0;
         }
+        this.firstBloodClaimed = false;
         this.roundActive = true;
         this.broadcast({ type: PacketType.RoundStart, mapName: this.mapName });
       }, ROUND_END_DELAY_MS);
@@ -370,6 +399,20 @@ export class Room {
     if (target.hp <= 0) {
       target.deaths++;
       shooter.kills++;
+      target.currentStreak = 0;
+      target.multiKillCount = 0;
+
+      const now = Date.now();
+      // Multi-kill detection: kills within 4s window
+      if (now - shooter.lastKillTime < 4000) {
+        shooter.multiKillCount++;
+      } else {
+        shooter.multiKillCount = 1;
+      }
+      shooter.lastKillTime = now;
+      shooter.currentStreak++;
+
+      this.broadcastStreaks(shooter, multiplier === 4.0);
       this.checkRoundEnd();
       this.broadcast({ type: PacketType.PlayerDied, id: target.id, killerId: shooter.id } as PlayerDiedPacket);
 
@@ -389,6 +432,35 @@ export class Room {
       }, 3000);
       this.respawnTimers.add(respawnTimer);
     }
+  }
+
+  private broadcastStreaks(shooter: Player, isHeadshot: boolean): void {
+    // First blood
+    if (!this.firstBloodClaimed) {
+      this.firstBloodClaimed = true;
+      this.emitStreak(shooter, 'first_blood');
+    }
+    // Headshot
+    if (isHeadshot) {
+      this.emitStreak(shooter, 'headshot');
+    }
+    // Multi-kill (within 4s)
+    if (shooter.multiKillCount === 2) this.emitStreak(shooter, 'double_kill');
+    else if (shooter.multiKillCount === 3) this.emitStreak(shooter, 'triple_kill');
+    else if (shooter.multiKillCount >= 4) this.emitStreak(shooter, 'multi_kill');
+    // Streak (consecutive without dying)
+    if (shooter.currentStreak === 5) this.emitStreak(shooter, 'killing_spree');
+    else if (shooter.currentStreak === 8) this.emitStreak(shooter, 'unstoppable');
+    else if (shooter.currentStreak >= 12 && shooter.currentStreak % 3 === 0) this.emitStreak(shooter, 'godlike');
+  }
+
+  private emitStreak(player: Player, kind: 'double_kill' | 'triple_kill' | 'multi_kill' | 'killing_spree' | 'unstoppable' | 'godlike' | 'headshot' | 'first_blood'): void {
+    this.broadcast({
+      type: PacketType.Streak,
+      playerId: player.id,
+      username: player.username,
+      kind,
+    });
   }
 
   private updatePickups(): void {
