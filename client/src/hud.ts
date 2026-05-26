@@ -29,6 +29,7 @@ export class HUD {
   private camera: UniversalCamera | null = null;
   private scoreboardVisible = false;
   private prevHp = 100;
+  private smoothedPing = 50;
 
   constructor(private network: NetworkClient) {
     // Remove default HUD if exists
@@ -350,8 +351,11 @@ export class HUD {
     }
 
     this.fpsValueEl.textContent = String(fps);
-    this.pingValueEl.textContent = `${ping}MS`;
-    this.pingValueEl.style.color = ping < 80 ? G : ping < 150 ? '#ffd166' : O;
+    // Smooth ping (low-pass filter to reduce jitter)
+    this.smoothedPing = this.smoothedPing * 0.85 + ping * 0.15;
+    const displayPing = Math.round(this.smoothedPing);
+    this.pingValueEl.textContent = `${displayPing}MS`;
+    this.pingValueEl.style.color = displayPing < 80 ? G : displayPing < 150 ? '#ffd166' : O;
 
     this.prevHp = hp;
     this.renderScoreboard();
