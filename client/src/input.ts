@@ -107,10 +107,31 @@ export class InputManager {
     this.velocityY += GRAVITY * dt;
     this.camera.position.y += this.velocityY * dt;
 
-    if (this.camera.position.y <= targetHeight) {
-      this.camera.position.y = targetHeight;
-      this.velocityY = 0;
-      this.grounded = true;
+    // Find highest box top under player feet (within radius)
+    const px = this.camera.position.x;
+    const pz = this.camera.position.z;
+    const py = this.camera.position.y;
+    const feetY = py - targetHeight;
+    let groundY = 0; // floor
+
+    for (const box of currentMapBoxes) {
+      // Check XZ overlap (with small radius)
+      const r = 0.4;
+      if (px + r < box.minX || px - r > box.maxX) continue;
+      if (pz + r < box.minZ || pz - r > box.maxZ) continue;
+      // Box top must be at or below feet (or slightly above to allow landing)
+      if (box.maxY > groundY && box.maxY <= feetY + 0.1) {
+        groundY = box.maxY;
+      }
+    }
+
+    const minHeadY = groundY + targetHeight;
+    if (this.camera.position.y <= minHeadY) {
+      this.camera.position.y = minHeadY;
+      if (this.velocityY < 0) {
+        this.velocityY = 0;
+        this.grounded = true;
+      }
     }
 
     // Collisions

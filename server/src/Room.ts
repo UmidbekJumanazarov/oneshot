@@ -350,10 +350,24 @@ export class Room {
       player.velocityY += GRAVITY * dt;
       player.position.y += player.velocityY * dt;
 
-      if (player.position.y <= currentHeight) {
-        player.position.y = currentHeight;
-        player.velocityY = 0;
-        player.grounded = true;
+      // Find highest box under player feet for stand-on-box
+      const feetY = player.position.y - currentHeight;
+      let groundY = 0;
+      for (const box of this.mapBoxes) {
+        const r = 0.4;
+        if (player.position.x + r < box.minX || player.position.x - r > box.maxX) continue;
+        if (player.position.z + r < box.minZ || player.position.z - r > box.maxZ) continue;
+        if (box.maxY > groundY && box.maxY <= feetY + 0.1) {
+          groundY = box.maxY;
+        }
+      }
+      const minHeadY = groundY + currentHeight;
+      if (player.position.y <= minHeadY) {
+        player.position.y = minHeadY;
+        if (player.velocityY < 0) {
+          player.velocityY = 0;
+          player.grounded = true;
+        }
       }
 
       resolveCollisions(player.position, this.mapBoxes);
