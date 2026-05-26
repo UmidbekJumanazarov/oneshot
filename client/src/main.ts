@@ -1,4 +1,4 @@
-import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader } from '@babylonjs/core';
+import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { createFPSCamera } from './camera.js';
 import { loadMap, pickupMeshes } from './map.js';
@@ -7,7 +7,7 @@ import { InputManager } from './input.js';
 import { PlayerRenderer } from './players.js';
 import { ShootingManager } from './shooting.js';
 import { HUD } from './hud.js';
-import { PacketType } from 'shared';
+import { PacketType, RoomInfo } from 'shared';
 
 const network = new NetworkClient();
 let gameStarted = false;
@@ -35,7 +35,7 @@ network.onConnect = () => {
   network.username = savedName;
   localStorage.setItem('username', savedName);
   lobbyUsernameInput.value = savedName;
-  network.send({ type: PacketType.Hello, username: savedName } as any);
+  network.send({ type: PacketType.Hello, username: savedName });
   showScreen('rooms');
 };
 
@@ -55,7 +55,7 @@ const quickPlayBtn = document.getElementById('quick-play-btn') as HTMLButtonElem
 const statOnline = document.getElementById('stat-online')!;
 const statRooms = document.getElementById('stat-rooms')!;
 
-let lastRooms: any[] = [];
+let lastRooms: RoomInfo[] = [];
 
 network.onRoomList = (rooms) => {
   lastRooms = rooms;
@@ -113,7 +113,7 @@ const createBtn = document.getElementById('create-btn') as HTMLButtonElement;
 createBtn.addEventListener('click', () => {
   const name = roomNameInput.value.trim() || `Protocol ${Math.floor(Math.random() * 999)}`;
   const mapName = roomMapSelect.value;
-  network.send({ type: PacketType.CreateRoom, name, mapName } as any);
+  network.send({ type: PacketType.CreateRoom, name, mapName });
   startGameAfterJoin();
 });
 roomNameInput.addEventListener('keydown', (e) => {
@@ -121,14 +121,18 @@ roomNameInput.addEventListener('keydown', (e) => {
 });
 
 function joinRoom(roomId: string) {
-  network.send({ type: PacketType.JoinRoom, roomId } as any);
+  network.send({ type: PacketType.JoinRoom, roomId });
   startGameAfterJoin();
 }
 
 // Auto-refresh room list every 2 seconds while in lobby
-setInterval(() => {
+let lobbyRefreshInterval: number = window.setInterval(() => {
+  if (gameStarted) {
+    clearInterval(lobbyRefreshInterval);
+    return;
+  }
   if (screens.rooms.style.display !== 'none' && network.myId === '') {
-    network.send({ type: PacketType.ListRooms } as any);
+    network.send({ type: PacketType.ListRooms });
   }
 }, 2000);
 
@@ -168,6 +172,17 @@ async function startGameAfterJoin() {
   sun.intensity = 0.8;
 
   const camera = createFPSCamera(scene, canvas);
+
+  // DefaultRenderingPipeline: FXAA + subtle bloom on emissives (tracers, pickups)
+  const pipeline = new DefaultRenderingPipeline('pipeline', true, scene, [camera]);
+  pipeline.fxaaEnabled = true;
+  pipeline.bloomEnabled = true;
+  pipeline.bloomThreshold = 0.85;
+  pipeline.bloomWeight = 0.3;
+  pipeline.bloomKernel = 32;
+  pipeline.bloomScale = 0.5;
+  pipeline.imageProcessing.contrast = 1.1;
+  pipeline.imageProcessing.exposure = 1.0;
   console.log('Loading map:', network.currentMap);
   await loadMap(scene, network.currentMap || 'test_map');
 

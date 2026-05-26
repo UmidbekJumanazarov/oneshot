@@ -151,6 +151,33 @@ export interface RoomInfo {
   maxPlayers: number;
 }
 
+export interface MapPickup {
+  id: string;
+  type: 'health' | 'mega';
+  pos: [number, number, number];
+}
+
+export interface MapTheme {
+  ground?: [number, number, number];
+  wall?: [number, number, number];
+  sky?: [number, number, number];
+  ambient?: [number, number, number];
+}
+
+export interface MapObject {
+  type: 'box' | 'ground';
+  position?: [number, number, number];
+  size?: number[];
+}
+
+export interface MapData {
+  name: string;
+  theme?: MapTheme;
+  spawnPoints: { blue: number[][]; red: number[][] };
+  pickups?: MapPickup[];
+  objects: MapObject[];
+}
+
 export interface RoomListPacket {
   type: PacketType.RoomList;
   rooms: RoomInfo[];

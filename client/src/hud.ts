@@ -32,6 +32,7 @@ export class HUD {
   private scoreboardVisible = false;
   private prevHp = 100;
   private smoothedPing = 50;
+  private lastScoreboardDataHash = '';
   private ammoEl!: HTMLElement;
   private ammoMaxEl!: HTMLElement;
   private ammoBarEl!: HTMLElement;
@@ -68,8 +69,11 @@ export class HUD {
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
         e.preventDefault();
-        this.scoreboardVisible = true;
-        this.scoreboard.style.display = 'block';
+        if (!this.scoreboardVisible) {
+          this.scoreboardVisible = true;
+          this.scoreboard.style.display = 'block';
+          this.lastScoreboardDataHash = ''; // force re-render on show
+        }
       }
     });
     window.addEventListener('keyup', (e) => {
@@ -357,6 +361,11 @@ export class HUD {
     this.totalScoreEl.textContent = blueScore + redScore > 0 ? String(blueScore + redScore) : '—';
 
     if (!this.scoreboardVisible) return;
+
+    // Build hash of relevant data to detect changes
+    const hash = `${blueScore}|${redScore}|` + players.map(p => `${p.id}:${p.kills || 0}:${p.deaths || 0}:${p.team}:${p.username || ''}`).join(',');
+    if (hash === this.lastScoreboardDataHash) return;
+    this.lastScoreboardDataHash = hash;
 
     const bluePlayers = players.filter(p => p.team === 0).sort((a, b) => (b.kills || 0) - (a.kills || 0));
     const redPlayers = players.filter(p => p.team === 1).sort((a, b) => (b.kills || 0) - (a.kills || 0));

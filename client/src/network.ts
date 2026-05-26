@@ -1,6 +1,8 @@
-import { ClientPacket, ServerPacket, PacketType, PlayerState, Vec3 } from 'shared';
+import { ClientPacket, ServerPacket, PacketType, PlayerState, Vec3, RoomInfo } from 'shared';
 
 export type ReconcileCallback = (pos: Vec3) => void;
+
+const MAX_PENDING = 32;
 
 export class NetworkClient {
   private ws: WebSocket | null = null;
@@ -16,12 +18,13 @@ export class NetworkClient {
   public onRoundEnd: ((winnerTeam: number, blue: number, red: number) => void) | null = null;
   public onRoundStart: (() => void) | null = null;
   public onMapChange: ((mapName: string) => void) | null = null;
-  public onRoomList: ((rooms: any[]) => void) | null = null;
+  public onRoomList: ((rooms: RoomInfo[]) => void) | null = null;
   public onConnect: (() => void) | null = null;
+  public onDisconnect: (() => void) | null = null;
   public connected: boolean = false;
   public currentMap: string = 'test_map';
-  public mySpawn: { x: number; y: number; z: number } | null = null;
-  public onRespawn: ((pos: { x: number; y: number; z: number }) => void) | null = null;
+  public mySpawn: Vec3 | null = null;
+  public onRespawn: ((pos: Vec3) => void) | null = null;
   public onMyDeath: ((killerName: string) => void) | null = null;
   public onPickupState: ((pickups: { id: string; active: boolean }[]) => void) | null = null;
   public myHp: number = 100;
@@ -29,6 +32,7 @@ export class NetworkClient {
   public myDeaths: number = 0;
   public ping: number = 0;
   private pingInterval: number = 0;
+  private pendingMessages: ClientPacket[] = [];
 
   constructor() {
     this.connect();
@@ -40,54 +44,59 @@ export class NetworkClient {
 
     this.ws.onopen = () => {
       this.connected = true;
-      // Clear old state on reconnect
       this.players.clear();
       this.myId = '';
       this.myTeam = null;
-      // Send hello with username
-      this.send({ type: PacketType.Hello, username: this.username } as any);
+      this.send({ type: PacketType.Hello, username: this.username });
       this.flushPending();
+      // Always clear any prior interval before setting a new one
+      if (this.pingInterval) clearInterval(this.pingInterval);
       this.pingInterval = window.setInterval(() => {
-        this.send({ type: PacketType.Ping, t: performance.now() } as any);
+        this.send({ type: PacketType.Ping, t: performance.now() });
       }, 250);
       this.onConnect?.();
     };
 
     this.ws.onmessage = (ev) => {
-      const packet: ServerPacket = JSON.parse(ev.data);
+      let packet: ServerPacket;
+      try { packet = JSON.parse(ev.data) as ServerPacket; } catch { return; }
       this.handlePacket(packet);
     };
 
     this.ws.onclose = () => {
       this.connected = false;
-      clearInterval(this.pingInterval);
+      if (this.pingInterval) {
+        clearInterval(this.pingInterval);
+        this.pingInterval = 0;
+      }
+      this.onDisconnect?.();
       setTimeout(() => this.connect(), 2000);
     };
+
+    this.ws.onerror = () => { /* errors trigger close */ };
   }
 
   private handlePacket(packet: ServerPacket): void {
     switch (packet.type) {
-      case PacketType.GameState:
-        if (!this.myId) break; // wait for PlayerJoined first
+      case PacketType.GameState: {
+        if (!this.myId) break;
         for (const p of packet.players) {
           if (p.id === this.myId) {
             this.myHp = p.hp;
             this.myKills = p.kills || 0;
             this.myDeaths = p.deaths || 0;
-            if (this.onReconcile) {
-              this.onReconcile(p.position);
-            }
+            this.onReconcile?.(p.position);
           } else {
             this.players.set(p.id, p);
           }
         }
-        // Remove players no longer in state
         const activeIds = new Set(packet.players.map(p => p.id));
         for (const id of this.players.keys()) {
           if (!activeIds.has(id)) this.players.delete(id);
         }
         if (packet.pickups) this.onPickupState?.(packet.pickups);
         break;
+      }
       case PacketType.PlayerJoined:
         if (!this.myId) {
           this.myId = packet.player.id;
@@ -144,10 +153,12 @@ export class NetworkClient {
       this.ws.send(JSON.stringify(packet));
     } else {
       this.pendingMessages.push(packet);
+      // Cap to avoid unbounded growth
+      if (this.pendingMessages.length > MAX_PENDING) {
+        this.pendingMessages = this.pendingMessages.slice(-MAX_PENDING);
+      }
     }
   }
-
-  private pendingMessages: ClientPacket[] = [];
 
   private flushPending(): void {
     if (this.ws?.readyState !== WebSocket.OPEN) return;

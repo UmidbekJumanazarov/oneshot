@@ -1,15 +1,24 @@
 import uWS from 'uWebSockets.js';
 import {
-  PacketType, GameStatePacket, PlayerJoinedPacket, PlayerLeftPacket,
+  PacketType, GameStatePacket, PlayerJoinedPacket,
   HitConfirmPacket, PlayerDiedPacket, PlayerSpawnedPacket,
-  Vec3, TICK_MS, PLAYER_SPEED, PLAYER_SPRINT_SPEED, PLAYER_CROUCH_SPEED,
-  PLAYER_JUMP_FORCE, GRAVITY, PLAYER_HEIGHT, PLAYER_CROUCH_HEIGHT, MAX_HP, WEAPONS,
+  PlayerInputPacket, ShootPacket, MapData,
+  Vec3, TICK_MS, MAX_HP, WEAPONS,
   ROUND_KILLS_TO_WIN, ROUND_END_DELAY_MS,
-  loadBoxes, resolveCollisions, raycastWalls, AABB,
+  loadBoxes, raycastWalls, AABB,
+  simulateMovement, validateInput, MovementInput,
 } from 'shared';
 import { readFileSync } from 'fs';
 
-export interface PlayerData { id: string; roomId: string; }
+export interface PlayerData { id?: string; roomId?: string; }
+
+const MAPS = ['test_map', 'dustfield', 'bunker'];
+
+// Pre-load all map data once at startup
+const MAP_DATA_CACHE = new Map<string, MapData>();
+for (const m of MAPS) {
+  MAP_DATA_CACHE.set(m, JSON.parse(readFileSync(new URL(`../../maps/${m}.json`, import.meta.url), 'utf-8')) as MapData);
+}
 
 export interface Player {
   id: string;
@@ -29,12 +38,7 @@ export interface Player {
   packetCount: number;
   packetResetTime: number;
   spawnProtectedUntil: number;
-  input: { forward: boolean; backward: boolean; left: boolean; right: boolean; jump: boolean; sprint: boolean; crouch: boolean };
-}
-
-interface PositionSnapshot {
-  time: number;
-  positions: Map<string, Vec3>;
+  input: MovementInput;
 }
 
 interface PickupRuntime {
@@ -50,40 +54,46 @@ const PICKUP_DEFAULTS = {
   mega: { amount: 100, respawnMs: 30000, radius: 1.5 },
 };
 const MAX_HP_MEGA = 150;
+const SPAWN_PROTECTION_MS = 2000;
 
 export class Room {
   public players = new Map<string, Player>();
-  private positionHistory: PositionSnapshot[] = [];
-  private MAX_HISTORY = 30;
   public mapName: string;
-  private mapData: any;
+  public maxPlayers = 10;
+  private mapData: MapData;
   private mapBoxes: AABB[];
   private pickups: PickupRuntime[] = [];
   private tickInterval: NodeJS.Timeout;
+  private respawnTimers = new Set<NodeJS.Timeout>();
+  private roundEndTimer: NodeJS.Timeout | null = null;
   private roundActive = true;
   private nextPlayerId = 1;
-  public maxPlayers = 10;
+  private destroyed = false;
 
   constructor(public id: string, public name: string, mapName: string) {
     this.mapName = mapName;
-    this.mapData = JSON.parse(readFileSync(new URL(`../../maps/${mapName}.json`, import.meta.url), 'utf-8'));
+    this.mapData = MAP_DATA_CACHE.get(mapName)!;
     this.mapBoxes = loadBoxes(this.mapData);
     this.loadPickups();
     this.tickInterval = setInterval(() => this.tick(), TICK_MS);
   }
 
+  destroy(): void {
+    this.destroyed = true;
+    clearInterval(this.tickInterval);
+    if (this.roundEndTimer) clearTimeout(this.roundEndTimer);
+    for (const t of this.respawnTimers) clearTimeout(t);
+    this.respawnTimers.clear();
+  }
+
   private loadPickups(): void {
-    this.pickups = (this.mapData.pickups || []).map((p: any) => ({
+    this.pickups = (this.mapData.pickups || []).map(p => ({
       id: p.id,
       type: p.type,
       pos: { x: p.pos[0], y: p.pos[1], z: p.pos[2] },
       active: true,
       respawnAt: 0,
     }));
-  }
-
-  destroy(): void {
-    clearInterval(this.tickInterval);
   }
 
   randomSpawn(team: number = 0): Vec3 {
@@ -102,7 +112,7 @@ export class Room {
   }
 
   send(ws: uWS.WebSocket<PlayerData>, data: object): void {
-    ws.send(JSON.stringify(data), false);
+    try { ws.send(JSON.stringify(data), false); } catch {}
   }
 
   broadcast(data: object): void {
@@ -124,7 +134,7 @@ export class Room {
       kills: 0, deaths: 0, username,
       velocityY: 0, grounded: true, lastSeq: 0, lastPingTime: 50,
       lastShootTime: 0, packetCount: 0, packetResetTime: Date.now(),
-      spawnProtectedUntil: Date.now() + 2000,
+      spawnProtectedUntil: Date.now() + SPAWN_PROTECTION_MS,
       input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false },
     };
     this.players.set(id, player);
@@ -150,27 +160,31 @@ export class Room {
     console.log(`[Room ${this.id}] Player ${id} left (${this.players.size}/${this.maxPlayers})`);
   }
 
-  handleInput(player: Player, packet: any): void {
-    player.input = {
-      forward: packet.forward, backward: packet.backward,
-      left: packet.left, right: packet.right,
-      jump: packet.jump, sprint: packet.sprint, crouch: packet.crouch,
-    };
-    player.rotationY = packet.rotationY;
-    player.lastSeq = packet.seq;
+  handleInput(player: Player, packet: PlayerInputPacket): void {
+    const input = validateInput(packet);
+    if (!input) return;
+    player.input = input;
+    if (typeof packet.rotationY === 'number' && isFinite(packet.rotationY)) {
+      player.rotationY = packet.rotationY;
+    }
+    if (typeof packet.seq === 'number' && isFinite(packet.seq)) {
+      player.lastSeq = packet.seq;
+    }
   }
 
-  handleShoot(shooter: Player, packet: any): void {
+  handleShoot(shooter: Player, packet: ShootPacket): void {
     const now = Date.now();
     const minInterval = 1000 / WEAPONS.rifle.fireRate - 10;
     if (now - shooter.lastShootTime < minInterval) return;
     shooter.lastShootTime = now;
 
     const d = packet.direction;
+    if (!d || !isFinite(d.x) || !isFinite(d.y) || !isFinite(d.z)) return;
     const dLen = Math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
     if (dLen < 0.9 || dLen > 1.1) return;
 
     const o = packet.origin;
+    if (!o || !isFinite(o.x) || !isFinite(o.y) || !isFinite(o.z)) return;
     const dx = o.x - shooter.position.x;
     const dy = o.y - shooter.position.y;
     const dz = o.z - shooter.position.z;
@@ -215,20 +229,24 @@ export class Room {
       const winnerTeam = blue >= ROUND_KILLS_TO_WIN ? 0 : 1;
       this.broadcast({ type: PacketType.RoundEnd, winnerTeam, blueScore: blue, redScore: red });
 
-      setTimeout(() => {
-        // Rotate to next map
-        const MAPS = ['test_map', 'dustfield', 'bunker'];
+      this.roundEndTimer = setTimeout(() => {
+        this.roundEndTimer = null;
+        if (this.destroyed || this.players.size === 0) return;
+
+        // Rotate to next map (cached)
         const idx = (MAPS.indexOf(this.mapName) + 1) % MAPS.length;
         this.mapName = MAPS[idx];
-        this.mapData = JSON.parse(readFileSync(new URL(`../../maps/${this.mapName}.json`, import.meta.url), 'utf-8'));
+        this.mapData = MAP_DATA_CACHE.get(this.mapName)!;
         this.mapBoxes = loadBoxes(this.mapData);
         this.loadPickups();
 
+        const now = Date.now();
         for (const p of this.players.values()) {
           p.kills = 0;
           p.deaths = 0;
           p.hp = MAX_HP;
           p.position = this.randomSpawn(p.team);
+          p.spawnProtectedUntil = now + SPAWN_PROTECTION_MS;
         }
         this.roundActive = true;
         this.broadcast({ type: PacketType.RoundStart, mapName: this.mapName });
@@ -241,24 +259,30 @@ export class Room {
     const dmg = Math.round(weapon.damage * multiplier);
     target.hp = Math.max(0, target.hp - dmg);
 
-    this.send(shooter.ws, { type: PacketType.HitConfirm, targetId: target.id, damage: dmg, targetHp: target.hp });
+    this.send(shooter.ws, { type: PacketType.HitConfirm, targetId: target.id, damage: dmg, targetHp: target.hp } as HitConfirmPacket);
     this.send(target.ws, { type: PacketType.Damaged, fromX: shooter.position.x, fromZ: shooter.position.z, damage: dmg });
 
     if (target.hp <= 0) {
       target.deaths++;
       shooter.kills++;
       this.checkRoundEnd();
-      this.broadcast({ type: PacketType.PlayerDied, id: target.id, killerId: shooter.id });
+      this.broadcast({ type: PacketType.PlayerDied, id: target.id, killerId: shooter.id } as PlayerDiedPacket);
 
-      setTimeout(() => {
-        if (!this.players.has(target.id)) return;
-        target.hp = MAX_HP;
-        target.position = this.randomSpawn(target.team);
+      const targetId = target.id;
+      const respawnTimer = setTimeout(() => {
+        this.respawnTimers.delete(respawnTimer);
+        if (this.destroyed) return;
+        const t = this.players.get(targetId);
+        if (!t) return;
+        t.hp = MAX_HP;
+        t.position = this.randomSpawn(t.team);
+        t.spawnProtectedUntil = Date.now() + SPAWN_PROTECTION_MS;
         this.broadcast({
           type: PacketType.PlayerSpawned,
-          player: { id: target.id, position: target.position, rotationY: target.rotationY, hp: target.hp, team: target.team, anim: 'idle', kills: target.kills, deaths: target.deaths, username: target.username },
-        });
+          player: { id: t.id, position: t.position, rotationY: t.rotationY, hp: t.hp, team: t.team, anim: 'idle', kills: t.kills, deaths: t.deaths, username: t.username },
+        } as PlayerSpawnedPacket);
       }, 3000);
+      this.respawnTimers.add(respawnTimer);
     }
   }
 
@@ -267,15 +291,17 @@ export class Room {
     const target = this.players.get(targetId);
     if (!target || target.id === shooter.id || target.hp <= 0) return;
     if (target.team === shooter.team) return;
+    // Spawn protection
+    if (Date.now() < target.spawnProtectedUntil) return;
 
     const dx = target.position.x - origin.x;
     const dy = target.position.y - origin.y;
     const dz = target.position.z - origin.z;
     const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    if (dist > weapon.range) return;
+    if (dist < 0.1 || dist > weapon.range) return;
 
     const dotProduct = (dx * direction.x + dy * direction.y + dz * direction.z) / dist;
-    if (dotProduct < 0.7) return;
+    if (!isFinite(dotProduct) || dotProduct < 0.7) return;
 
     const wallDist = raycastWalls(origin, direction, dist, this.mapBoxes);
     if (wallDist < dist) return;
@@ -286,13 +312,9 @@ export class Room {
 
   private updatePickups(): void {
     const now = Date.now();
-    // Reactivate after respawn
     for (const p of this.pickups) {
-      if (!p.active && now >= p.respawnAt) {
-        p.active = true;
-      }
+      if (!p.active && now >= p.respawnAt) p.active = true;
     }
-    // Check overlaps
     for (const player of this.players.values()) {
       if (player.hp <= 0) continue;
       for (const pickup of this.pickups) {
@@ -302,16 +324,13 @@ export class Room {
         const horiz = Math.sqrt(dx * dx + dz * dz);
         const def = PICKUP_DEFAULTS[pickup.type];
         if (horiz > def.radius + 0.5) continue;
-        // Vertical: player feet to head must reach pickup
-        const feetY = player.position.y - PLAYER_HEIGHT;
+        const feetY = player.position.y - 1.8;
         if (pickup.pos.y < feetY - 1 || pickup.pos.y > player.position.y + 1) continue;
 
-        // Apply
         if (pickup.type === 'health') {
-          if (player.hp >= MAX_HP) continue; // skip if full
+          if (player.hp >= MAX_HP) continue;
           player.hp = Math.min(MAX_HP, player.hp + def.amount);
         } else {
-          // mega: up to 150
           if (player.hp >= MAX_HP_MEGA) continue;
           player.hp = Math.min(MAX_HP_MEGA, player.hp + def.amount);
         }
@@ -322,75 +341,31 @@ export class Room {
   }
 
   private tick(): void {
+    if (this.destroyed) return;
     const dt = TICK_MS / 1000;
 
     for (const player of this.players.values()) {
-      const { input } = player;
-      const speed = input.crouch ? PLAYER_CROUCH_SPEED : (input.sprint ? PLAYER_SPRINT_SPEED : PLAYER_SPEED);
-      const currentHeight = input.crouch ? PLAYER_CROUCH_HEIGHT : PLAYER_HEIGHT;
-
-      const sin = Math.sin(player.rotationY);
-      const cos = Math.cos(player.rotationY);
-
-      let dx = 0, dz = 0;
-      if (input.forward) { dx += sin; dz += cos; }
-      if (input.backward) { dx -= sin; dz -= cos; }
-      if (input.left) { dx -= cos; dz += sin; }
-      if (input.right) { dx += cos; dz -= sin; }
-      const len = Math.sqrt(dx * dx + dz * dz);
-      if (len > 0) { dx /= len; dz /= len; }
-
-      player.position.x += dx * speed * dt;
-      player.position.z += dz * speed * dt;
-
-      if (input.jump && player.grounded) {
-        player.velocityY = PLAYER_JUMP_FORCE;
-        player.grounded = false;
-      }
-      player.velocityY += GRAVITY * dt;
-      player.position.y += player.velocityY * dt;
-
-      // Find highest box under player feet for stand-on-box
-      const feetY = player.position.y - currentHeight;
-      let groundY = 0;
-      for (const box of this.mapBoxes) {
-        const r = 0.4;
-        if (player.position.x + r < box.minX || player.position.x - r > box.maxX) continue;
-        if (player.position.z + r < box.minZ || player.position.z - r > box.maxZ) continue;
-        if (box.maxY > groundY && box.maxY <= feetY + 0.1) {
-          groundY = box.maxY;
-        }
-      }
-      const minHeadY = groundY + currentHeight;
-      if (player.position.y <= minHeadY) {
-        player.position.y = minHeadY;
-        if (player.velocityY < 0) {
-          player.velocityY = 0;
-          player.grounded = true;
-        }
-      }
-
-      resolveCollisions(player.position, this.mapBoxes);
+      simulateMovement(player, player.input, dt, this.mapBoxes);
     }
 
+    // IMPORTANT: pickup logic BEFORE broadcast so HP changes propagate same tick
+    this.updatePickups();
+
+    const playersArr = new Array(this.players.size);
+    let i = 0;
+    for (const p of this.players.values()) {
+      playersArr[i++] = {
+        id: p.id, position: p.position, rotationY: p.rotationY, hp: p.hp, team: p.team,
+        anim: this.getAnim(p), kills: p.kills, deaths: p.deaths, username: p.username,
+        ping: p.lastPingTime, seq: p.lastSeq,
+      };
+    }
     const state: GameStatePacket = {
       type: PacketType.GameState,
       tick: Date.now(),
-      players: Array.from(this.players.values()).map(p => ({
-        id: p.id, position: p.position, rotationY: p.rotationY, hp: p.hp, team: p.team, anim: this.getAnim(p), kills: p.kills, deaths: p.deaths, username: p.username, ping: p.lastPingTime, seq: p.lastSeq,
-      })),
+      players: playersArr,
       pickups: this.pickups.map(p => ({ id: p.id, active: p.active })),
     };
     this.broadcast(state);
-
-    // Pickup overlap & respawn
-    this.updatePickups();
-
-    const snapshot: PositionSnapshot = { time: Date.now(), positions: new Map() };
-    for (const p of this.players.values()) {
-      snapshot.positions.set(p.id, { ...p.position });
-    }
-    this.positionHistory.push(snapshot);
-    if (this.positionHistory.length > this.MAX_HISTORY) this.positionHistory.shift();
   }
 }

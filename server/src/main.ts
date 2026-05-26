@@ -4,7 +4,9 @@ import { Room, PlayerData } from './Room.js';
 
 const rooms = new Map<string, Room>();
 let nextRoomId = 1;
-const pendingClients = new Map<uWS.WebSocket<PlayerData>, { username: string }>();
+const pendingClients = new Map<uWS.WebSocket<PlayerData>, { username: string; lastCreate: number }>();
+
+const MAX_ROOMS = 32;
 
 // Default rooms for each map
 const defaultRooms = [
@@ -22,42 +24,35 @@ function listRooms(): RoomInfo[] {
   }));
 }
 
-function findOrCreateAvailableRoom(): Room {
-  // Find room with space
-  for (const r of rooms.values()) {
-    if (r.players.size < r.maxPlayers) return r;
-  }
-  // Create new
-  const room = new Room(String(nextRoomId++), `Room ${nextRoomId - 1}`, 'test_map');
-  rooms.set(room.id, room);
-  return room;
+function sanitizeName(s: unknown, max: number): string {
+  if (typeof s !== 'string') return '';
+  return s.slice(0, max).replace(/[<>"'&]/g, '');
 }
 
 const app = uWS.App();
 
 app.ws<PlayerData>('/*', {
   open: (ws) => {
-    pendingClients.set(ws, { username: 'Player' });
-    console.log('Client connected (pending)');
+    pendingClients.set(ws, { username: 'Player', lastCreate: 0 });
   },
 
   message: (ws, message) => {
     let packet: ClientPacket;
     try {
-      packet = JSON.parse(Buffer.from(message).toString());
+      packet = JSON.parse(Buffer.from(message).toString()) as ClientPacket;
     } catch { return; }
+    if (!packet || typeof packet !== 'object' || typeof packet.type !== 'string') return;
 
     const userData = ws.getUserData();
-    const room = rooms.get(userData.roomId);
-    const player = room?.players.get(userData.id);
+    const room = userData.roomId ? rooms.get(userData.roomId) : undefined;
+    const player = room && userData.id ? room.players.get(userData.id) : undefined;
 
-    // Handle pre-game packets
+    // Pre-game packets
     if (!player) {
       const pending = pendingClients.get(ws);
       switch (packet.type) {
         case PacketType.Hello:
-          if (pending) pending.username = (packet.username || 'Player').slice(0, 20).replace(/[<>"'&]/g, '');
-          // Send room list instead of auto-join
+          if (pending) pending.username = sanitizeName(packet.username, 20) || 'Player';
           ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms() }), false);
           break;
         case PacketType.ListRooms:
@@ -77,7 +72,17 @@ app.ws<PlayerData>('/*', {
         }
         case PacketType.CreateRoom: {
           if (!pending) break;
-          const newRoom = new Room(String(nextRoomId++), packet.name.slice(0, 20) || `Room ${nextRoomId}`, packet.mapName || 'test_map');
+          const now = Date.now();
+          // Rate limit: 1 create per 3s per client
+          if (now - pending.lastCreate < 3000) break;
+          pending.lastCreate = now;
+          // Cap total rooms
+          if (rooms.size >= MAX_ROOMS) break;
+
+          const roomName = sanitizeName(packet.name, 20) || `Room ${nextRoomId}`;
+          const allowedMaps = ['test_map', 'dustfield', 'bunker'];
+          const mapName = allowedMaps.includes(packet.mapName) ? packet.mapName : 'test_map';
+          const newRoom = new Room(String(nextRoomId++), roomName, mapName);
           rooms.set(newRoom.id, newRoom);
           newRoom.addPlayer(ws, pending.username);
           pendingClients.delete(ws);
@@ -90,7 +95,7 @@ app.ws<PlayerData>('/*', {
       return;
     }
 
-    // Rate limit
+    // Rate limit (in-game)
     const now = Date.now();
     if (now - player.packetResetTime > 1000) {
       player.packetCount = 0;
@@ -101,7 +106,6 @@ app.ws<PlayerData>('/*', {
 
     if (!room) return;
 
-    // In-game packets
     switch (packet.type) {
       case PacketType.PlayerInput:
         room.handleInput(player, packet);
@@ -110,7 +114,9 @@ app.ws<PlayerData>('/*', {
         room.handleShoot(player, packet);
         break;
       case PacketType.Ping:
-        player.lastPingTime = Math.max(50, now - packet.t);
+        if (typeof packet.t === 'number' && isFinite(packet.t)) {
+          player.lastPingTime = Math.max(50, now - packet.t);
+        }
         ws.send(JSON.stringify({ type: PacketType.Pong, t: packet.t }), false);
         break;
       case PacketType.ListRooms:
@@ -121,10 +127,9 @@ app.ws<PlayerData>('/*', {
 
   close: (ws) => {
     const userData = ws.getUserData();
-    const room = rooms.get(userData.roomId);
+    const room = userData.roomId ? rooms.get(userData.roomId) : undefined;
     if (room && userData.id) {
       room.removePlayer(userData.id);
-      // Cleanup empty non-default rooms
       if (room.players.size === 0 && !defaultRoomIds.has(room.id)) {
         room.destroy();
         rooms.delete(room.id);

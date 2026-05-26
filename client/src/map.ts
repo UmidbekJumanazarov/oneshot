@@ -1,33 +1,12 @@
-import { Scene, MeshBuilder, StandardMaterial, Color3, Color4, Vector3, Mesh } from '@babylonjs/core';
-import { loadBoxes, AABB } from 'shared';
+import {
+  Scene, MeshBuilder, StandardMaterial, Color3, Color4, Vector3, Mesh,
+  GlowLayer, Observer, AbstractMesh,
+} from '@babylonjs/core';
+import { loadBoxes, AABB, MapData } from 'shared';
 
-interface MapObject {
-  type: string;
-  position?: number[];
-  size?: number[];
-}
-
-interface MapTheme {
-  ground?: number[];
-  wall?: number[];
-  sky?: number[];
-  ambient?: number[];
-}
-
-interface MapPickup {
-  id: string;
-  type: 'health' | 'mega';
-  pos: number[];
-}
-
-interface MapData {
-  name: string;
-  theme?: MapTheme;
-  pickups?: MapPickup[];
-  objects: MapObject[];
-}
-
-const mapMeshes: Mesh[] = [];
+const mapMeshes: AbstractMesh[] = [];
+const mapObservers: Observer<Scene>[] = [];
+let glowLayer: GlowLayer | null = null;
 export let currentMapBoxes: AABB[] = [];
 export const pickupMeshes = new Map<string, Mesh>();
 
@@ -36,13 +15,17 @@ export async function loadMap(scene: Scene, mapName: string): Promise<void> {
   for (const m of mapMeshes) m.dispose();
   mapMeshes.length = 0;
 
+  // Remove old observers
+  for (const obs of mapObservers) {
+    scene.onBeforeRenderObservable.remove(obs);
+  }
+  mapObservers.length = 0;
+
   // Fetch map JSON
   const res = await fetch(`/maps/${mapName}.json`);
-  const mapData: MapData = await res.json();
+  const mapData = await res.json() as MapData;
 
-  // Update collision boxes for client-side prediction
-  currentMapBoxes = loadBoxes(mapData as any);
-
+  currentMapBoxes = loadBoxes(mapData);
   buildMap(scene, mapData);
 }
 
@@ -52,13 +35,16 @@ function buildMap(scene: Scene, mapData: MapData): void {
   const wallColor = theme.wall ? new Color3(theme.wall[0], theme.wall[1], theme.wall[2]) : new Color3(0.6, 0.5, 0.4);
   const skyColor = theme.sky ? new Color3(theme.sky[0], theme.sky[1], theme.sky[2]) : new Color3(0.5, 0.6, 0.7);
 
-  // Sky / clear color
   scene.clearColor = new Color4(skyColor.r, skyColor.g, skyColor.b, 1);
-
-  // Fog for atmosphere
   scene.fogMode = Scene.FOGMODE_EXP2;
   scene.fogColor = skyColor;
   scene.fogDensity = 0.015;
+
+  // Ensure GlowLayer exists (created once per scene)
+  if (!glowLayer) {
+    glowLayer = new GlowLayer('glow', scene);
+    glowLayer.intensity = 0.6;
+  }
 
   // Ground
   const groundObj = mapData.objects.find(o => o.type === 'ground');
@@ -68,25 +54,25 @@ function buildMap(scene: Scene, mapData: MapData): void {
   groundMat.diffuseColor = groundColor;
   groundMat.specularColor = new Color3(0.05, 0.05, 0.05);
   ground.material = groundMat;
-  ground.checkCollisions = true;
   mapMeshes.push(ground);
 
-  // Boxes
-  const wallMat = new StandardMaterial('wallMat', scene);
-  wallMat.diffuseColor = wallColor;
-  wallMat.specularColor = new Color3(0.1, 0.1, 0.1);
+  // Boxes — use InstancedMesh: one base mesh, many instances
+  const boxObjects = mapData.objects.filter(o => o.type === 'box' && o.position && o.size);
+  if (boxObjects.length > 0) {
+    // Master mesh (1×1×1 unit cube), scaled per instance
+    const masterBox = MeshBuilder.CreateBox('masterBox', { size: 1 }, scene);
+    const wallMat = new StandardMaterial('wallMat', scene);
+    wallMat.diffuseColor = wallColor;
+    wallMat.specularColor = new Color3(0.1, 0.1, 0.1);
+    masterBox.material = wallMat;
+    masterBox.isVisible = false; // hide master, only instances render
+    mapMeshes.push(masterBox);
 
-  for (const obj of mapData.objects) {
-    if (obj.type === 'box' && obj.position && obj.size) {
-      const box = MeshBuilder.CreateBox(
-        `box_${obj.position.join('_')}`,
-        { width: obj.size[0], height: obj.size[1], depth: obj.size[2] },
-        scene
-      );
-      box.position = new Vector3(obj.position[0], obj.position[1], obj.position[2]);
-      box.material = wallMat;
-      box.checkCollisions = true;
-      mapMeshes.push(box);
+    for (const obj of boxObjects) {
+      const inst = masterBox.createInstance(`box_${obj.position!.join('_')}`);
+      inst.position = new Vector3(obj.position![0], obj.position![1], obj.position![2]);
+      inst.scaling = new Vector3(obj.size![0], obj.size![1], obj.size![2]);
+      mapMeshes.push(inst);
     }
   }
 
@@ -99,24 +85,23 @@ function buildMap(scene: Scene, mapData: MapData): void {
     const root = createPickupVisual(scene, pickup.id, isMega);
     root.position = new Vector3(pickup.pos[0], pickup.pos[1], pickup.pos[2]);
 
-    // Spin & bob animation
     const baseY = pickup.pos[1];
     const startTime = performance.now() + Math.random() * 1000;
-    scene.onBeforeRenderObservable.add(() => {
+    const obs = scene.onBeforeRenderObservable.add(() => {
       if (root.isDisposed()) return;
       root.rotation.y += 0.02;
       const t = (performance.now() - startTime) / 1000;
       root.position.y = baseY + Math.sin(t * 2) * 0.15;
     });
+    if (obs) mapObservers.push(obs);
 
-    pickupMeshes.set(pickup.id, root as unknown as Mesh);
-    mapMeshes.push(root as unknown as Mesh);
+    pickupMeshes.set(pickup.id, root);
+    mapMeshes.push(root);
   }
 }
 
 function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
   if (isMega) {
-    // Mega: glowing golden sphere with halo ring
     const sphere = MeshBuilder.CreateSphere(`mega_${id}`, { diameter: 0.7, segments: 16 }, scene);
     const mat = new StandardMaterial(`megaMat_${id}`, scene);
     mat.diffuseColor = new Color3(1, 0.85, 0.3);
@@ -125,7 +110,6 @@ function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
     sphere.material = mat;
     sphere.isPickable = false;
 
-    // Halo ring around it
     const ring = MeshBuilder.CreateTorus(`megaRing_${id}`, { diameter: 1.0, thickness: 0.05, tessellation: 32 }, scene);
     const ringMat = new StandardMaterial(`megaRingMat_${id}`, scene);
     ringMat.diffuseColor = new Color3(1, 0.5, 0);
@@ -138,7 +122,6 @@ function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
     return sphere;
   }
 
-  // Health: white cube with green plus cross
   const root = MeshBuilder.CreateBox(`health_${id}`, { width: 0.5, height: 0.5, depth: 0.5 }, scene);
   const baseMat = new StandardMaterial(`healthMat_${id}`, scene);
   baseMat.diffuseColor = new Color3(0.95, 0.95, 0.95);
@@ -146,27 +129,23 @@ function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
   root.material = baseMat;
   root.isPickable = false;
 
-  // Plus cross on faces
   const plusMat = new StandardMaterial(`healthPlus_${id}`, scene);
   plusMat.diffuseColor = new Color3(0.2, 1, 0.3);
   plusMat.emissiveColor = new Color3(0.1, 0.9, 0.2);
   plusMat.specularColor = new Color3(0.5, 1, 0.5);
 
-  // Vertical bar (front face)
   const vBar = MeshBuilder.CreateBox(`healthV_${id}`, { width: 0.12, height: 0.36, depth: 0.05 }, scene);
   vBar.material = plusMat;
   vBar.isPickable = false;
   vBar.parent = root;
   vBar.position.z = 0.26;
 
-  // Horizontal bar (front face)
   const hBar = MeshBuilder.CreateBox(`healthH_${id}`, { width: 0.36, height: 0.12, depth: 0.05 }, scene);
   hBar.material = plusMat;
   hBar.isPickable = false;
   hBar.parent = root;
   hBar.position.z = 0.26;
 
-  // Mirror cross on back
   const vBarBack = vBar.clone(`healthVb_${id}`);
   vBarBack.position.z = -0.26;
   vBarBack.parent = root;
@@ -174,11 +153,9 @@ function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
   hBarBack.position.z = -0.26;
   hBarBack.parent = root;
 
-  // Glow point light for visibility (subtle)
   return root;
 }
 
-// Backwards-compat sync version
 export function createMap(scene: Scene): void {
   loadMap(scene, 'test_map');
 }
