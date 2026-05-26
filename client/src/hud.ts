@@ -100,8 +100,16 @@ export class HUD {
     const ch = document.createElement('div');
     ch.id = 'crosshair';
     ch.style.cssText = 'position:fixed;left:50%;top:50%;width:0;height:0;z-index:5;pointer-events:none;';
+    // CS-style "+" crosshair: 4 short bars with a 4px gap from center
+    const barColor = G;
+    const thickness = 2;
+    const length = 8;
+    const gap = 4;
     ch.innerHTML = `
-      <div style="position:absolute;left:-1px;top:-1px;width:2px;height:2px;background:${G};box-shadow:0 0 4px ${G};"></div>
+      <div style="position:absolute;top:${-gap - length}px;left:${-thickness / 2}px;width:${thickness}px;height:${length}px;background:${barColor};box-shadow:0 0 3px rgba(0,0,0,0.7);"></div>
+      <div style="position:absolute;top:${gap}px;left:${-thickness / 2}px;width:${thickness}px;height:${length}px;background:${barColor};box-shadow:0 0 3px rgba(0,0,0,0.7);"></div>
+      <div style="position:absolute;left:${-gap - length}px;top:${-thickness / 2}px;height:${thickness}px;width:${length}px;background:${barColor};box-shadow:0 0 3px rgba(0,0,0,0.7);"></div>
+      <div style="position:absolute;left:${gap}px;top:${-thickness / 2}px;height:${thickness}px;width:${length}px;background:${barColor};box-shadow:0 0 3px rgba(0,0,0,0.7);"></div>
     `;
     document.body.appendChild(ch);
   }
