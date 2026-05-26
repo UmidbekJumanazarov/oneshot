@@ -218,7 +218,7 @@ const TRANSLATIONS = {
 
 type Key = keyof typeof TRANSLATIONS['en'];
 
-let currentLocale: Locale = (localStorage.getItem('locale') as Locale) || 'en';
+let currentLocale: Locale = (localStorage.getItem('locale') as Locale) || 'uz';
 
 export function t(key: Key): string {
   return TRANSLATIONS[currentLocale][key] || TRANSLATIONS.en[key] || key;
