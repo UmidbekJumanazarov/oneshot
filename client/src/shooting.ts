@@ -45,11 +45,12 @@ export class ShootingManager {
     this.armsRoot.position = new Vector3(0.4, this.armsBaseY, this.armsBaseZ);
     this.armsRoot.scaling.setAll(0.89);
 
-    // Muzzle point - tip of barrel relative to arms (in arms local space)
+    // Muzzle point - attached to camera (not arms) so tracer always
+    // emerges from screen center near barrel tip, regardless of model offset.
+    // Position: slightly right (so it looks like coming from gun, not eye), down a bit, forward
     this.muzzlePoint = new TransformNode('muzzle', this.scene);
-    this.muzzlePoint.parent = this.armsRoot;
-    // Position at the front of the gun. Tweak Z (forward) and Y as needed.
-    this.muzzlePoint.position = new Vector3(0, 1.2, 1.5);
+    this.muzzlePoint.parent = this.camera;
+    this.muzzlePoint.position = new Vector3(0.15, -0.15, 1.2);
 
     for (const node of instance.rootNodes) {
       node.parent = this.armsRoot;
