@@ -107,9 +107,11 @@ export class PlayerRenderer {
 
     const mat = new StandardMaterial(`nameMat_${id}`, this.scene);
     mat.diffuseTexture = tex;
-    mat.emissiveColor = new Color3(1, 1, 1);
+    mat.emissiveColor = new Color3(0, 0, 0);
     mat.disableLighting = true;
     mat.backFaceCulling = false;
+    // Exclude from glow layer so labels don't bloom on white text
+    (mat as any).disableLighting = true;
 
     const plane = MeshBuilder.CreatePlane(`name_${id}`, { width: 1.2, height: 0.3 }, this.scene);
     plane.material = mat;
