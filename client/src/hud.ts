@@ -1,6 +1,7 @@
 import { Engine, UniversalCamera } from '@babylonjs/core';
 import { NetworkClient } from './network.js';
 import { playHit } from './audio.js';
+import { icon } from './icons.js';
 
 // Color palette (from old hitshot tactical HUD)
 const G = '#c3f400';   // primary green accent
@@ -300,7 +301,7 @@ export class HUD {
     const subText = isMe ? t.sub : `${username} • ${t.sub}`;
 
     this.streakOverlay.innerHTML = `
-      <div style="font-size:10px;letter-spacing:0.4em;color:${t.color};opacity:0.7;margin-bottom:6px;">⚔ ${isMe ? 'YOU GOT' : 'KILL EVENT'} ⚔</div>
+      <div style="font-size:10px;letter-spacing:0.4em;color:${t.color};opacity:0.7;margin-bottom:6px;display:inline-flex;align-items:center;gap:6px;justify-content:center;">${icon('swords', 12, t.color)} ${isMe ? 'YOU GOT' : 'KILL EVENT'} ${icon('swords', 12, t.color)}</div>
       <div style="font-family:'Anton','Impact',sans-serif;font-size:${isMe ? 64 : 40}px;letter-spacing:0.1em;color:${t.color};text-shadow:0 0 30px ${t.color}, 0 0 8px ${t.color};line-height:1;">${t.label}</div>
       <div style="font-size:11px;letter-spacing:0.2em;color:#fff;margin-top:8px;opacity:0.8;">${subText}</div>
     `;
@@ -358,7 +359,7 @@ export class HUD {
             <div id="re-red-score" style="font-family:'Anton','Impact',sans-serif;font-size:38px;color:${O};line-height:1;">0</div>
           </div>
         </div>
-        ${topRows ? `<div style="margin-top:24px;text-align:left;"><div style="font-size:10px;color:${G};letter-spacing:0.3em;margin-bottom:8px;text-align:center;">⚔ TOP OPERATIVES ⚔</div>${topRows}</div>` : ''}
+        ${topRows ? `<div style="margin-top:24px;text-align:left;"><div style="font-size:10px;color:${G};letter-spacing:0.3em;margin-bottom:8px;text-align:center;display:inline-flex;align-items:center;gap:6px;justify-content:center;width:100%;">${icon('trophy', 14, G)} TOP OPERATIVES ${icon('trophy', 14, G)}</div>${topRows}</div>` : ''}
         <div style="font-size:11px;color:${G};letter-spacing:0.25em;margin-top:18px;">NEW ROUND IN 8s</div>
       </div>
     `;
@@ -435,7 +436,7 @@ export class HUD {
     line.innerHTML = `
       <span style="font-size:11px;color:${isMe ? G : '#c4c9ac'};font-weight:700;">${killer}</span>
       <span style="display:inline-flex;align-items:center;gap:4px;color:#fff;">
-        <span style="font-size:14px;line-height:1;">🔫</span>
+        ${icon('crosshair', 14, '#fff')}
       </span>
       <span style="font-size:11px;color:#c4c9ac;">${victim}</span>
     `;
@@ -522,7 +523,7 @@ export class HUD {
 
     this.scoreboard.innerHTML = `
       <div style="text-align:center;margin-bottom:20px;">
-        <div style="font-size:10px;color:${G};letter-spacing:0.4em;opacity:0.8;">⚔️ TACTICAL OVERVIEW ⚔️</div>
+        <div style="font-size:10px;color:${G};letter-spacing:0.4em;opacity:0.8;display:inline-flex;align-items:center;gap:8px;justify-content:center;width:100%;">${icon('swords', 14, G)} TACTICAL OVERVIEW ${icon('swords', 14, G)}</div>
         <div style="font-family:'Anton','Impact',sans-serif;font-size:32px;letter-spacing:0.15em;color:#fff;margin-top:4px;">SCOREBOARD</div>
         <div style="display:flex;align-items:center;justify-content:center;gap:24px;margin-top:14px;padding:10px 24px;background:rgba(0,0,0,0.3);border:1px solid ${BORDER};border-radius:2px;">
           <div style="text-align:right;">

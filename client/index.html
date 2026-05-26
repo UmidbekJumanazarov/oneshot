@@ -333,23 +333,23 @@
     <aside class="sidebar">
       <div>
         <div class="brand">
-          <div class="brand-icon">🎯</div>
+          <div class="brand-icon" data-icon="target" data-icon-size="32" data-icon-color="#ff571a"></div>
           <div class="brand-name">ONESHOT</div>
           <div class="brand-sub">MULTIPLAYER FPS</div>
         </div>
         <div class="section">
           <label class="field-label">YOUR NAME</label>
           <div class="input-wrap">
-            <span class="input-icon">👤</span>
+            <span class="input-icon" data-icon="user" data-icon-size="14"></span>
             <input id="lobby-username-input" class="name-input" maxlength="16" />
           </div>
         </div>
         <div class="section" style="padding: 0;">
-          <button id="quick-play-btn" class="quick-btn">QUICK START</button>
+          <button id="quick-play-btn" class="quick-btn"><span style="display:inline-flex;align-items:center;gap:6px;"><span data-icon="zap" data-icon-size="16"></span>QUICK START</span></button>
         </div>
         <nav style="margin-top:8px;">
-          <div class="nav-item active"><span class="nav-icon">🏠</span> HOME</div>
-          <div class="nav-item"><span class="nav-icon">🖥️</span> SERVERS</div>
+          <div class="nav-item active"><span class="nav-icon" data-icon="home" data-icon-size="16"></span> HOME</div>
+          <div class="nav-item"><span class="nav-icon" data-icon="server" data-icon-size="16"></span> SERVERS</div>
         </nav>
       </div>
       <div>
@@ -357,12 +357,12 @@
           <div class="stats-title">LIVE STATS</div>
           <div class="stats-grid">
             <div class="stat-item">
-              <span style="font-size:18px;">👥</span>
+              <span data-icon="users" data-icon-size="16"></span>
               <div id="stat-online" class="stat-num">0</div>
               <div class="stat-lbl">ONLINE</div>
             </div>
             <div class="stat-item">
-              <span style="font-size:18px;">🏟️</span>
+              <span data-icon="grid" data-icon-size="16"></span>
               <div id="stat-rooms" class="stat-num">0</div>
               <div class="stat-lbl">ROOMS</div>
             </div>
@@ -375,7 +375,7 @@
     <main class="main">
       <header class="header">
         <div class="header-left">
-          <span style="font-size:24px;">🎮</span>
+          <span data-icon="gamepad" data-icon-size="20"></span>
           <span class="header-title">GAME ROOMS</span>
         </div>
         <div class="header-right">
@@ -387,10 +387,10 @@
       <div id="room-area" class="room-area"></div>
 
       <div class="create-bar">
-        <div class="create-label">⚡ CREATE NEW ROOM</div>
+        <div class="create-label"><span style="display:inline-flex;align-items:center;gap:4px;"><span data-icon="plus" data-icon-size="12"></span>CREATE NEW ROOM</span></div>
         <div class="create-row">
           <div class="create-input-wrap">
-            <span style="font-size:14px;opacity:0.5;">📁</span>
+            <span style="opacity:0.5;" data-icon="folder" data-icon-size="14"></span>
             <input id="room-name" class="create-input" placeholder="Room name" maxlength="20" />
           </div>
           <select id="room-map" class="map-select">

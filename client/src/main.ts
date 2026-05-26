@@ -8,10 +8,14 @@ import { PlayerRenderer } from './players.js';
 import { ShootingManager } from './shooting.js';
 import { HUD } from './hud.js';
 import { updateListener, uiHover, uiClick } from './audio.js';
+import { icon, fillIcons } from './icons.js';
 import { PacketType, RoomInfo } from 'shared';
 
 const network = new NetworkClient();
 let gameStarted = false;
+
+// Replace data-icon placeholders in HTML with SVG
+fillIcons();
 
 const screens = {
   rooms: document.getElementById('menu-rooms') as HTMLElement,
@@ -76,7 +80,7 @@ network.onRoomList = (rooms) => {
   if (rooms.length === 0) {
     roomAreaEl.innerHTML = `
       <div class="empty-state">
-        <div class="empty-icon">🎯</div>
+        <div class="empty-icon">${icon('target', 64, '#c3f400')}</div>
         <div class="empty-title">NO ACTIVE PROTOCOLS</div>
         <div class="empty-text">No rooms available. Initiate a new protocol below to begin combat.</div>
       </div>`;
@@ -91,7 +95,7 @@ network.onRoomList = (rooms) => {
     const preview = mapPreview(r.mapName);
     return `
       <div class="room-card${full ? ' full' : ''}" data-room-id="${r.id}">
-        <div class="map-preview" style="width:48px;height:48px;background:${preview.bg};border:1px solid rgba(255,255,255,0.1);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">${preview.icon}</div>
+        <div class="map-preview" style="width:48px;height:48px;background:${preview.bg};border:1px solid rgba(255,255,255,0.1);border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;">${icon(preview.iconName, 24, '#fff')}</div>
         <div class="room-info">
           <div class="room-name">${r.name}</div>
           <div class="room-meta">
@@ -119,12 +123,12 @@ network.onRoomList = (rooms) => {
   });
 };
 
-function mapPreview(mapName: string): { bg: string; icon: string } {
+function mapPreview(mapName: string): { bg: string; iconName: 'crosshair' | 'shield' | 'target' | 'flame' } {
   switch (mapName) {
-    case 'dustfield': return { bg: 'linear-gradient(135deg,#c19a52,#7a5e2a)', icon: '🏜️' };
-    case 'bunker':    return { bg: 'linear-gradient(135deg,#2a1a20,#0f0808)', icon: '🛡️' };
-    case 'test_map':  return { bg: 'linear-gradient(135deg,#454858,#262830)', icon: '🏗️' };
-    default:          return { bg: 'linear-gradient(135deg,#333,#111)', icon: '🗺️' };
+    case 'dustfield': return { bg: 'linear-gradient(135deg,#c19a52,#7a5e2a)', iconName: 'flame' };
+    case 'bunker':    return { bg: 'linear-gradient(135deg,#2a1a20,#0f0808)', iconName: 'shield' };
+    case 'test_map':  return { bg: 'linear-gradient(135deg,#454858,#262830)', iconName: 'crosshair' };
+    default:          return { bg: 'linear-gradient(135deg,#333,#111)', iconName: 'target' };
   }
 }
 
@@ -345,7 +349,7 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void): HTMLEleme
   overlay.innerHTML = `
     <div style="display:flex;flex-direction:column;gap:14px;align-items:stretch;background:rgba(19,19,24,0.92);border:1px solid rgba(255,255,255,0.08);padding:36px 44px;min-width:380px;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
       <div style="text-align:center;">
-        <div style="font-size:10px;letter-spacing:0.4em;color:#c3f400;opacity:0.7;">⏸ GAME PAUSED</div>
+        <div style="font-size:10px;letter-spacing:0.4em;color:#c3f400;opacity:0.7;display:inline-flex;align-items:center;gap:6px;">${icon('pause', 12, '#c3f400')} GAME PAUSED</div>
         <div style="font-family:'Anton','Impact',sans-serif;font-size:42px;letter-spacing:0.15em;color:#fff;line-height:1;margin:4px 0 16px;">PAUSED</div>
       </div>
 
@@ -369,8 +373,8 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void): HTMLEleme
         </div>
       </div>
 
-      <button id="pause-continue" style="background:#c3f400;border:none;padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#161e00;cursor:pointer;box-shadow:0 0 20px rgba(195,244,0,0.3);margin-top:8px;">▶ CONTINUE</button>
-      <button id="pause-leave" style="background:transparent;border:1px solid rgba(255,87,26,0.5);padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#ff571a;cursor:pointer;">⏏ LEAVE ROOM</button>
+      <button id="pause-continue" style="background:#c3f400;border:none;padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#161e00;cursor:pointer;box-shadow:0 0 20px rgba(195,244,0,0.3);margin-top:8px;display:inline-flex;align-items:center;justify-content:center;gap:8px;">${icon('play', 18, '#161e00')} CONTINUE</button>
+      <button id="pause-leave" style="background:transparent;border:1px solid rgba(255,87,26,0.5);padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#ff571a;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;">${icon('logout', 18, '#ff571a')} LEAVE ROOM</button>
       <div style="text-align:center;font-size:10px;color:#666;letter-spacing:0.2em;margin-top:4px;">[ ESC TO CLOSE ]</div>
     </div>
   `;
