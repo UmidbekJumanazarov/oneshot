@@ -92,14 +92,8 @@ export class PlayerRenderer {
     const ctx = tex.getContext() as any;
     ctx.clearRect(0, 0, 256, 64);
     ctx.font = 'bold 32px monospace';
-    // Color by team: blue (0) or red (1), but if same as my team - green (ally)
-    const myTeam = this.network.getMyTeam();
-    let color = '#ffffff';
-    if (myTeam !== null) {
-      color = team === myTeam ? '#3aff3a' : '#ff4040'; // ally green, enemy red
-    } else {
-      color = team === 0 ? '#4080ff' : '#ff4040';
-    }
+    // Color reflects actual team, not ally/enemy relationship
+    const color = team === 0 ? '#3aaaff' : '#ff5040'; // blue team / red team
     ctx.fillStyle = color;
     ctx.textAlign = 'center';
     ctx.fillText(username || `Player ${id}`, 128, 40);
