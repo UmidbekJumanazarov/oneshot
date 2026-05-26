@@ -8,11 +8,11 @@ const pendingClients = new Map<uWS.WebSocket<PlayerData>, { username: string; la
 
 const MAX_ROOMS = 32;
 
-// Default rooms for each map
+// Default rooms for each map (with AI bots to keep them lively)
 const defaultRooms = [
-  new Room(String(nextRoomId++), 'Test Map Server', 'test_map'),
-  new Room(String(nextRoomId++), 'Dustfield Server', 'dustfield'),
-  new Room(String(nextRoomId++), 'Bunker Server', 'bunker'),
+  new Room(String(nextRoomId++), 'Test Map Server', 'test_map', 3),
+  new Room(String(nextRoomId++), 'Dustfield Server', 'dustfield', 4),
+  new Room(String(nextRoomId++), 'Bunker Server', 'bunker', 2),
 ];
 for (const r of defaultRooms) rooms.set(r.id, r);
 const defaultRoomIds = new Set(defaultRooms.map(r => r.id));

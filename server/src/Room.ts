@@ -11,6 +11,7 @@ import {
   simulateMovement, validateInput, MovementInput,
 } from 'shared';
 import { readFileSync } from 'fs';
+import { BotState, newBotState, pickBotName, updateBot } from './Bot.js';
 
 export interface PlayerData { id?: string; roomId?: string; }
 
@@ -24,7 +25,8 @@ for (const m of MAPS) {
 
 export interface Player {
   id: string;
-  ws: uWS.WebSocket<PlayerData>;
+  ws: uWS.WebSocket<PlayerData> | null;
+  isBot: boolean;
   position: Vec3;
   rotationY: number;
   hp: number;
@@ -80,6 +82,8 @@ export class Room {
   private lastPickupChange = false;
   private positionHistory: PositionSnapshot[] = [];
   private firstBloodClaimed = false;
+  private botStates = new Map<string, BotState>();
+  private targetBotCount: number;
   private readonly MAX_HISTORY_MS = 500;
   private tickInterval: NodeJS.Timeout;
   private respawnTimers = new Set<NodeJS.Timeout>();
@@ -88,12 +92,15 @@ export class Room {
   private nextPlayerId = 1;
   private destroyed = false;
 
-  constructor(public id: string, public name: string, mapName: string) {
+  constructor(public id: string, public name: string, mapName: string, botCount: number = 0) {
     this.mapName = mapName;
+    this.targetBotCount = botCount;
     this.mapData = MAP_DATA_CACHE.get(mapName)!;
     this.mapBoxes = loadBoxes(this.mapData);
     this.loadPickups();
     this.tickInterval = setInterval(() => this.tick(), TICK_MS);
+    // Spawn initial bots
+    for (let i = 0; i < botCount; i++) this.addBot();
   }
 
   destroy(): void {
@@ -102,6 +109,65 @@ export class Room {
     if (this.roundEndTimer) clearTimeout(this.roundEndTimer);
     for (const t of this.respawnTimers) clearTimeout(t);
     this.respawnTimers.clear();
+  }
+
+  private addBot(): void {
+    const usedNames = new Set<string>();
+    for (const p of this.players.values()) usedNames.add(p.username.replace(/_bot$/, ''));
+    const username = pickBotName(usedNames);
+    const id = 'bot_' + this.nextPlayerId++;
+    const team = this.assignTeam();
+    const spawn = this.randomSpawn(team);
+    const bot: Player = {
+      id, ws: null, isBot: true, position: spawn, rotationY: 0, hp: MAX_HP, team,
+      kills: 0, deaths: 0, username,
+      velocityY: 0, grounded: true, lastSeq: 0, lastPingTime: 0,
+      lastShootTime: 0, packetCount: 0, packetResetTime: Date.now(),
+      spawnProtectedUntil: Date.now() + SPAWN_PROTECTION_MS,
+      lastDamageTime: 0,
+      currentStreak: 0,
+      lastKillTime: 0,
+      multiKillCount: 0,
+      input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false },
+    };
+    this.players.set(id, bot);
+    this.botStates.set(id, newBotState());
+
+    const joinPacket: PlayerJoinedPacket = {
+      type: PacketType.PlayerJoined,
+      player: { id, position: spawn, rotationY: 0, hp: MAX_HP, team, anim: 'idle', kills: 0, deaths: 0, username },
+      mapName: this.mapName,
+    };
+    for (const p of this.players.values()) {
+      if (p.ws && p.id !== id) this.send(p.ws, joinPacket);
+    }
+    console.log(`[Room ${this.id}] Bot ${id} (${username}) joined team ${team}`);
+  }
+
+  private removeBot(): void {
+    // Find a bot to remove
+    for (const p of this.players.values()) {
+      if (p.isBot) {
+        this.players.delete(p.id);
+        this.botStates.delete(p.id);
+        this.broadcast({ type: PacketType.PlayerLeft, id: p.id });
+        console.log(`[Room ${this.id}] Bot ${p.id} (${p.username}) left to make room`);
+        return;
+      }
+    }
+  }
+
+  /** Adjust bot count to maintain target population. */
+  private rebalanceBots(): void {
+    const humans = Array.from(this.players.values()).filter(p => !p.isBot).length;
+    const bots = this.players.size - humans;
+    // Want: enough total players to reach targetBotCount, but cap total at maxPlayers
+    const desiredBots = Math.max(0, Math.min(this.targetBotCount, this.maxPlayers - humans));
+    if (bots < desiredBots) {
+      for (let i = 0; i < desiredBots - bots; i++) this.addBot();
+    } else if (bots > desiredBots) {
+      for (let i = 0; i < bots - desiredBots; i++) this.removeBot();
+    }
   }
 
   private loadPickups(): void {
@@ -136,14 +202,15 @@ export class Room {
   broadcast(data: object): void {
     const msg = JSON.stringify(data);
     for (const p of this.players.values()) {
+      if (!p.ws) continue;
       try { p.ws.send(msg, false); } catch {}
     }
   }
 
-  // Binary broadcast for hot-path packets (GameState 20 Hz)
   broadcastBinary(data: object): void {
     const buf = encode(data);
     for (const p of this.players.values()) {
+      if (!p.ws) continue;
       try { p.ws.send(buf, true); } catch {}
     }
   }
@@ -156,7 +223,7 @@ export class Room {
     const team = this.assignTeam();
     const spawn = this.randomSpawn(team);
     const player: Player = {
-      id, ws, position: spawn, rotationY: 0, hp: MAX_HP, team,
+      id, ws, isBot: false, position: spawn, rotationY: 0, hp: MAX_HP, team,
       kills: 0, deaths: 0, username,
       velocityY: 0, grounded: true, lastSeq: 0, lastPingTime: 50,
       lastShootTime: 0, packetCount: 0, packetResetTime: Date.now(),
@@ -177,17 +244,20 @@ export class Room {
     this.send(ws, joinPacket);
 
     for (const p of this.players.values()) {
-      if (p.id !== id) this.send(p.ws, joinPacket);
+      if (p.id !== id && p.ws) this.send(p.ws, joinPacket);
     }
     console.log(`[Room ${this.id}] Player ${id} (${username}) joined (${this.players.size}/${this.maxPlayers})`);
+    this.rebalanceBots();
     return player;
   }
 
   removePlayer(id: string): void {
     if (!this.players.has(id)) return;
     this.players.delete(id);
+    this.botStates.delete(id);
     this.broadcast({ type: PacketType.PlayerLeft, id });
     console.log(`[Room ${this.id}] Player ${id} left (${this.players.size}/${this.maxPlayers})`);
+    this.rebalanceBots();
   }
 
   handleInput(player: Player, packet: PlayerInputPacket): void {
@@ -393,8 +463,8 @@ export class Room {
     target.hp = Math.max(0, target.hp - dmg);
     target.lastDamageTime = Date.now();
 
-    this.send(shooter.ws, { type: PacketType.HitConfirm, targetId: target.id, damage: dmg, targetHp: target.hp } as HitConfirmPacket);
-    this.send(target.ws, { type: PacketType.Damaged, fromX: shooter.position.x, fromZ: shooter.position.z, damage: dmg });
+    if (shooter.ws) this.send(shooter.ws, { type: PacketType.HitConfirm, targetId: target.id, damage: dmg, targetHp: target.hp } as HitConfirmPacket);
+    if (target.ws) this.send(target.ws, { type: PacketType.Damaged, fromX: shooter.position.x, fromZ: shooter.position.z, damage: dmg });
 
     if (target.hp <= 0) {
       target.deaths++;
@@ -499,6 +569,39 @@ export class Room {
     const now = Date.now();
     const REGEN_DELAY_MS = 5000;
     const REGEN_PER_SEC = 8;
+
+    // Update bot AI before movement
+    for (const player of this.players.values()) {
+      if (!player.isBot || player.hp <= 0) continue;
+      const state = this.botStates.get(player.id);
+      if (!state) continue;
+      const aiInput = updateBot(
+        player, state,
+        this.players.values(),
+        this.mapBoxes,
+        dt,
+        (bot, dir) => {
+          // Bot fires - reuse same code path as humans
+          const origin: Vec3 = { x: bot.position.x, y: bot.position.y, z: bot.position.z };
+          this.handleShoot(bot, {
+            type: PacketType.Shoot,
+            origin,
+            direction: dir,
+          } as ShootPacket);
+        }
+      );
+      // Apply input fields (excluding the type/seq metadata)
+      player.input = {
+        forward: aiInput.forward,
+        backward: aiInput.backward,
+        left: aiInput.left,
+        right: aiInput.right,
+        jump: aiInput.jump,
+        sprint: aiInput.sprint,
+        crouch: aiInput.crouch,
+      };
+      player.rotationY = aiInput.rotationY;
+    }
 
     for (const player of this.players.values()) {
       simulateMovement(player, player.input, dt, this.mapBoxes);
