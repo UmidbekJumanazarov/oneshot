@@ -180,6 +180,14 @@ export class Room {
     }));
   }
 
+  private getArenaHalf(): number {
+    const ground = this.mapData.objects.find(o => o.type === 'ground');
+    if (ground?.size && ground.size.length >= 2) {
+      return Math.min(ground.size[0], ground.size[1]) / 2;
+    }
+    return 20;
+  }
+
   randomSpawn(team: number = 0): Vec3 {
     const teamKey = team === 0 ? 'blue' : 'red';
     const spawns = this.mapData.spawnPoints[teamKey] || this.mapData.spawnPoints.blue || [[0, 1, 0]];
@@ -579,6 +587,7 @@ export class Room {
         player, state,
         this.players.values(),
         this.mapBoxes,
+        this.getArenaHalf(),
         dt,
         (bot, dir) => {
           // Bot fires - reuse same code path as humans

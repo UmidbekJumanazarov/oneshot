@@ -1,6 +1,6 @@
 import {
-  PacketType, PlayerInputPacket, ShootPacket, Vec3,
-  raycastWalls, AABB, MAX_HP,
+  PacketType, PlayerInputPacket, Vec3,
+  raycastWalls, AABB, PLAYER_HEIGHT,
 } from 'shared';
 import { Player } from './Room.js';
 
@@ -10,33 +10,57 @@ const BOT_NAMES = [
   'Echo', 'Shadow', 'Vector', 'Saber', 'Pyro',
 ];
 
+// Bot personality profiles — different play styles.
+const BOT_PROFILES = [
+  // slow & inaccurate (rookie)
+  { aimSpeed: 1.6, aimNoise: 0.04, reaction: 600, fireRange: 18, senseRange: 25, fireRate: 0.30 },
+  // fast & accurate (pro)
+  { aimSpeed: 2.8, aimNoise: 0.02, reaction: 350, fireRange: 24, senseRange: 32, fireRate: 0.20 },
+  // medium
+  { aimSpeed: 2.0, aimNoise: 0.03, reaction: 450, fireRange: 20, senseRange: 28, fireRate: 0.25 },
+  // sniper-ish (longer range, more careful)
+  { aimSpeed: 1.4, aimNoise: 0.015, reaction: 500, fireRange: 30, senseRange: 35, fireRate: 0.40 },
+];
+
+const STATE_PATROL = 'patrol';
+const STATE_CHASE = 'chase';
+const STATE_ATTACK = 'attack';
+
+const LOSE_TARGET_MS = 2000;
+const PATROL_REACH = 1.5;
+const PATROL_REPLAN_MS = 5000;
+const AIM_TOLERANCE = 0.10; // rad — must be within ~5.7° to fire
+
 export type BotMode = 'patrol' | 'chase' | 'attack';
 
 export interface BotState {
+  profileIdx: number;
   mode: BotMode;
-  target: Player | null;
-  lastSeenTargetPos: Vec3 | null;
-  lastSeenTargetTime: number;
-  firstSeenTargetTime: number;
-  patrolDir: { x: number; z: number };
-  patrolUntil: number;
+  targetId: string | null;
+  lastSeenAt: number;
+  engagedAt: number;
+  patrolTarget: Vec3 | null;
+  patrolPlannedAt: number;
+  patrolOffset: number;
+  aimYaw: number;
   shootCooldown: number;
   jumpCooldown: number;
 }
 
-export const BOT_FOV_DOT = Math.cos(Math.PI / 3); // 60° half-angle = 120° fov
-export const BOT_VIEW_RANGE = 30;
-export const BOT_REACTION_TIME_MS = 350;
+let botIndex = 0;
 
 export function newBotState(): BotState {
+  const profileIdx = botIndex++ % BOT_PROFILES.length;
   return {
-    mode: 'patrol',
-    target: null,
-    lastSeenTargetPos: null,
-    lastSeenTargetTime: 0,
-    firstSeenTargetTime: 0,
-    patrolDir: { x: 0, z: 1 },
-    patrolUntil: 0,
+    profileIdx,
+    mode: STATE_PATROL,
+    targetId: null,
+    lastSeenAt: 0,
+    engagedAt: 0,
+    patrolTarget: null,
+    patrolPlannedAt: 0,
+    patrolOffset: Math.random() * 5000,
+    aimYaw: Math.random() * Math.PI * 2,
     shootCooldown: 0,
     jumpCooldown: 0,
   };
@@ -48,191 +72,178 @@ export function pickBotName(used: Set<string>): string {
   return `Bot_${Math.floor(Math.random() * 999)}`;
 }
 
-/** Check if shooter has line-of-sight to target. */
-export function canSee(
-  shooter: Player,
-  target: Player,
-  boxes: AABB[]
-): boolean {
-  if (target.hp <= 0) return false;
-  const dx = target.position.x - shooter.position.x;
-  const dy = target.position.y - shooter.position.y;
-  const dz = target.position.z - shooter.position.z;
-  const distSq = dx * dx + dy * dy + dz * dz;
-  if (distSq > BOT_VIEW_RANGE * BOT_VIEW_RANGE) return false;
-  const dist = Math.sqrt(distSq);
-  if (dist < 0.1) return false;
-
-  // FOV check
-  const sin = Math.sin(shooter.rotationY);
-  const cos = Math.cos(shooter.rotationY);
-  // Forward vector from shooter rotation: (sin(rotY), 0, cos(rotY))
-  const dot = (dx * sin + dz * cos) / dist;
-  if (dot < BOT_FOV_DOT) return false;
-
-  // Line of sight via wall raycast
-  const dir: Vec3 = { x: dx / dist, y: dy / dist, z: dz / dist };
-  const wallDist = raycastWalls(shooter.position, dir, dist, boxes);
-  return wallDist >= dist;
+/** Smoothly turn an angle toward target, capped at maxStep. Wraps around ±π. */
+function stepAngle(cur: number, target: number, maxStep: number): number {
+  let d = target - cur;
+  d = ((d + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  return cur + Math.sign(d) * Math.min(Math.abs(d), maxStep);
 }
 
-/** Update bot AI - generate input + maybe shoot. */
+function angDist(a: number, b: number): number {
+  let d = a - b;
+  d = ((d + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  return Math.abs(d);
+}
+
+function noise(rad: number): number {
+  return (Math.random() - 0.5) * 2 * rad;
+}
+
+function dist3D(a: Vec3, b: Vec3): number {
+  return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2);
+}
+
+/** Check line of sight (no FOV check - use chooseTarget for sense range only). */
+function hasLOS(from: Vec3, to: Vec3, boxes: AABB[]): boolean {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dz = to.z - from.z;
+  const len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+  if (len < 0.1) return false;
+  const dir: Vec3 = { x: dx / len, y: dy / len, z: dz / len };
+  const wallDist = raycastWalls(from, dir, len, boxes);
+  return wallDist >= len - 0.5;
+}
+
+function pickPatrolPoint(arenaHalf: number): Vec3 {
+  const half = arenaHalf - 2;
+  return {
+    x: (Math.random() * 2 - 1) * half,
+    y: PLAYER_HEIGHT,
+    z: (Math.random() * 2 - 1) * half,
+  };
+}
+
+function chooseTarget(bot: Player, allPlayers: IterableIterator<Player>, senseRange: number, boxes: AABB[]): Player | null {
+  let best: Player | null = null;
+  let bestDist = senseRange;
+  for (const p of allPlayers) {
+    if (p.id === bot.id) continue;
+    if (p.hp <= 0) continue;
+    if (p.team === bot.team) continue;
+    const d = dist3D(bot.position, p.position);
+    if (d < bestDist && hasLOS(bot.position, p.position, boxes)) {
+      bestDist = d;
+      best = p;
+    }
+  }
+  return best;
+}
+
+/**
+ * Update bot AI - state machine PATROL → CHASE → ATTACK.
+ * Bots send moveZ=+1 (forward) and the rotationY drives where forward goes,
+ * matching how a human would press W and turn the camera.
+ */
 export function updateBot(
   bot: Player,
   state: BotState,
   allPlayers: IterableIterator<Player>,
   boxes: AABB[],
+  arenaHalf: number,
   dt: number,
   onShoot: (bot: Player, dir: Vec3) => void
 ): PlayerInputPacket {
+  const profile = BOT_PROFILES[state.profileIdx];
   const now = Date.now();
   state.shootCooldown = Math.max(0, state.shootCooldown - dt);
   state.jumpCooldown = Math.max(0, state.jumpCooldown - dt);
 
-  // Find best visible enemy
-  let bestTarget: Player | null = null;
-  let bestDist = Infinity;
-  for (const p of allPlayers) {
-    if (p.id === bot.id || p.team === bot.team || p.hp <= 0) continue;
-    if (!canSee(bot, p, boxes)) continue;
-    const dx = p.position.x - bot.position.x;
-    const dz = p.position.z - bot.position.z;
+  // Pick target (re-evaluate every tick from list of all players)
+  // chooseTarget needs an iterator that can be consumed once
+  const allPlayersArr: Player[] = [];
+  for (const p of allPlayers) allPlayersArr.push(p);
+  const target = chooseTarget(bot, allPlayersArr.values(), profile.senseRange, boxes);
+  const sees = !!target;
+
+  // State transitions
+  if (target && sees) {
+    const d = dist3D(bot.position, target.position);
+    state.mode = d <= profile.fireRange ? STATE_ATTACK : STATE_CHASE;
+    state.lastSeenAt = now;
+    if (state.targetId !== target.id) state.engagedAt = now;
+    state.targetId = target.id;
+  } else if (state.mode !== STATE_PATROL && now - state.lastSeenAt > LOSE_TARGET_MS) {
+    state.mode = STATE_PATROL;
+    state.targetId = null;
+    state.patrolTarget = null;
+  }
+
+  // Compute aim target yaw
+  let targetYaw = state.aimYaw;
+  let moveForward = false;
+  let moveStrafe = 0; // -1 left, +1 right
+  let canShoot = false;
+
+  if ((state.mode === STATE_ATTACK || state.mode === STATE_CHASE) && target) {
+    const dx = target.position.x - bot.position.x;
+    const dz = target.position.z - bot.position.z;
     const d = Math.sqrt(dx * dx + dz * dz);
-    if (d < bestDist) { bestDist = d; bestTarget = p; }
-  }
 
-  if (bestTarget) {
-    // Track first time we saw THIS target (resets if we lost them >1.5s)
-    if (state.target?.id !== bestTarget.id || now - state.lastSeenTargetTime > 1500) {
-      state.firstSeenTargetTime = now;
-    }
-    state.target = bestTarget;
-    state.lastSeenTargetPos = { x: bestTarget.position.x, y: bestTarget.position.y, z: bestTarget.position.z };
-    state.lastSeenTargetTime = now;
-    state.mode = 'attack';
-  } else if (state.target && now - state.lastSeenTargetTime < 3000) {
-    state.mode = 'chase';
-    // target out of sight or memory still valid
-  } else {
-    state.target = null;
-    state.lastSeenTargetPos = null;
-    state.mode = 'patrol';
-  }
+    // World yaw to face target with aim noise
+    targetYaw = Math.atan2(dx, dz) + noise(profile.aimNoise);
 
-  // Decide aim point and movement
-  let aimX = bot.position.x, aimZ = bot.position.z + 1;
-  let moveX = 0, moveZ = 0;
-  let wantShoot = false;
-
-  if (state.mode === 'attack' && state.target) {
-    // Aim error scales with distance: ±0.4m close, up to ±2m far
-    const t = state.target;
-    const dx = t.position.x - bot.position.x;
-    const dz = t.position.z - bot.position.z;
-    const dist = Math.sqrt(dx * dx + dz * dz);
-    const spread = 0.4 + Math.min(1.6, dist * 0.05);
-    aimX = t.position.x + (Math.random() - 0.5) * spread;
-    aimZ = t.position.z + (Math.random() - 0.5) * spread;
-
-    if (dist > 8) {
-      moveX = dx / dist;
-      moveZ = dz / dist;
-    } else if (dist < 4) {
-      moveX = -dx / dist;
-      moveZ = -dz / dist;
+    if (state.mode === STATE_CHASE) {
+      moveForward = true;
     } else {
-      moveX = -dz / dist * (Math.sin(now / 800) > 0 ? 1 : -1);
-      moveZ = dx / dist * (Math.sin(now / 800) > 0 ? 1 : -1);
-    }
+      // ATTACK mode
+      const ready = (now - state.engagedAt) >= profile.reaction;
+      const aimErr = angDist(state.aimYaw, Math.atan2(dx, dz));
+      canShoot = ready && aimErr < AIM_TOLERANCE && state.shootCooldown <= 0;
 
-    // Reaction time: don't shoot immediately on sight
-    const reactedFor = now - state.firstSeenTargetTime;
-    if (reactedFor > BOT_REACTION_TIME_MS && state.shootCooldown <= 0) {
-      // Only shoot if roughly facing target (within ~10 degrees)
-      const aimDx = aimX - bot.position.x;
-      const aimDz = aimZ - bot.position.z;
-      const aimLen = Math.sqrt(aimDx * aimDx + aimDz * aimDz);
-      const sin = Math.sin(bot.rotationY);
-      const cos = Math.cos(bot.rotationY);
-      const facingDot = (aimDx * sin + aimDz * cos) / Math.max(0.01, aimLen);
-      if (facingDot > 0.95) {
-        wantShoot = true;
-        // Burst fire rather than continuous - more human-like
-        state.shootCooldown = 0.18 + Math.random() * 0.15; // ~200-350 RPM
-      }
-    }
-  } else if (state.mode === 'chase' && state.lastSeenTargetPos) {
-    aimX = state.lastSeenTargetPos.x;
-    aimZ = state.lastSeenTargetPos.z;
-    const dx = aimX - bot.position.x;
-    const dz = aimZ - bot.position.z;
-    const dist = Math.sqrt(dx * dx + dz * dz);
-    if (dist > 1) {
-      moveX = dx / dist;
-      moveZ = dz / dist;
+      // Light strafing while engaged (sin wave for variety)
+      moveStrafe = Math.sin(now / 700 + state.patrolOffset) > 0 ? 1 : -1;
+      if (d > profile.fireRange * 0.8) moveForward = true;
+      else if (d < 4) moveForward = false; // back off via strafe only? simpler: stay
     }
   } else {
-    // Patrol: pick new direction every 2-4s
-    if (now > state.patrolUntil) {
-      const ang = Math.random() * Math.PI * 2;
-      state.patrolDir = { x: Math.sin(ang), z: Math.cos(ang) };
-      state.patrolUntil = now + 2000 + Math.random() * 2000;
+    // PATROL
+    const replanMs = PATROL_REPLAN_MS + (state.patrolOffset % 3000);
+    if (
+      !state.patrolTarget ||
+      now - state.patrolPlannedAt > replanMs ||
+      dist3D(bot.position, state.patrolTarget) < PATROL_REACH
+    ) {
+      state.patrolTarget = pickPatrolPoint(arenaHalf);
+      state.patrolPlannedAt = now;
     }
-    moveX = state.patrolDir.x;
-    moveZ = state.patrolDir.z;
-    aimX = bot.position.x + state.patrolDir.x * 5;
-    aimZ = bot.position.z + state.patrolDir.z * 5;
+    const dx = state.patrolTarget.x - bot.position.x;
+    const dz = state.patrolTarget.z - bot.position.z;
+    targetYaw = Math.atan2(dx, dz);
+    moveForward = true;
   }
 
-  // Compute desired rotation toward aim
-  const ax = aimX - bot.position.x;
-  const az = aimZ - bot.position.z;
-  const desiredRotY = Math.atan2(ax, az);
+  // Smoothly turn current aim toward target
+  const turnStep = profile.aimSpeed * dt;
+  state.aimYaw = stepAngle(state.aimYaw, targetYaw, turnStep);
+  // Apply to bot rotationY (this is the rotation used by simulateMovement and aim)
+  const newRotY = state.aimYaw;
 
-  // Smoothly turn toward desired (slower than humans)
-  let dr = desiredRotY - bot.rotationY;
-  while (dr > Math.PI) dr -= Math.PI * 2;
-  while (dr < -Math.PI) dr += Math.PI * 2;
-  const turnSpeed = 3.5; // rad/sec ~ 200°/sec, was 6
-  const newRotY = bot.rotationY + Math.max(-turnSpeed * dt, Math.min(turnSpeed * dt, dr));
-
-  // Build input packet (relative to current rotation)
-  // Convert world (moveX, moveZ) to camera-local forward/back/left/right
-  const cs = Math.cos(newRotY);
-  const sn = Math.sin(newRotY);
-  // camera forward = (sn, 0, cs); right = (cs, 0, -sn)
-  const localFwd = moveX * sn + moveZ * cs;
-  const localRight = moveX * cs - moveZ * sn;
-
+  // Build input - bot always presses W to move forward in its facing direction.
+  // For strafe in attack mode, use left/right keys.
   const input: PlayerInputPacket = {
     type: PacketType.PlayerInput,
     seq: 0,
-    forward: localFwd > 0.1,
-    backward: localFwd < -0.1,
-    left: localRight < -0.1,
-    right: localRight > 0.1,
-    jump: state.jumpCooldown <= 0 && Math.random() < 0.005,
-    sprint: false, // bots don't sprint - too easy to evade
+    forward: moveForward,
+    backward: false,
+    left: moveStrafe < 0,
+    right: moveStrafe > 0,
+    jump: state.jumpCooldown <= 0 && Math.random() < 0.003,
+    sprint: false,
     crouch: false,
     rotationY: newRotY,
   };
-  if (input.jump) state.jumpCooldown = 0.5;
+  if (input.jump) state.jumpCooldown = 0.7;
 
-  // Shoot if want
-  if (wantShoot && state.target) {
-    const t = state.target;
-    // Bigger spread on actual shot direction (in addition to aim error already in rotation)
-    const distToTarget = Math.sqrt(
-      (t.position.x - bot.position.x) ** 2 +
-      (t.position.z - bot.position.z) ** 2
-    );
-    const shotSpread = 0.25 + Math.min(0.8, distToTarget * 0.025);
-    const dx = (t.position.x + (Math.random() - 0.5) * shotSpread) - bot.position.x;
-    const dy = (t.position.y - 0.5) - bot.position.y; // aim slightly low (chest, not head)
-    const dz = (t.position.z + (Math.random() - 0.5) * shotSpread) - bot.position.z;
-    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    if (dist > 0.1) {
-      onShoot(bot, { x: dx / dist, y: dy / dist, z: dz / dist });
+  // Fire
+  if (canShoot && target) {
+    const dx = target.position.x - bot.position.x;
+    const dy = (target.position.y - 0.5) - bot.position.y; // chest height
+    const dz = target.position.z - bot.position.z;
+    const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (len > 0.1) {
+      onShoot(bot, { x: dx / len, y: dy / len, z: dz / len });
+      state.shootCooldown = profile.fireRate + Math.random() * 0.05;
     }
   }
 
