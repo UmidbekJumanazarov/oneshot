@@ -3,6 +3,7 @@ import { AABB, resolveCollisions } from './collision.js';
 import {
   PLAYER_SPEED, PLAYER_SPRINT_SPEED, PLAYER_CROUCH_SPEED,
   PLAYER_JUMP_FORCE, GRAVITY, PLAYER_HEIGHT, PLAYER_CROUCH_HEIGHT,
+  GROUND_ACCEL, GROUND_FRICTION, AIR_ACCEL,
 } from './constants.js';
 
 export interface MovementInput {
@@ -18,14 +19,18 @@ export interface MovementInput {
 export interface MovementState {
   position: Vec3;
   velocityY: number;
+  /** Horizontal velocity X — for accel/friction smoothing. */
+  velocityX?: number;
+  /** Horizontal velocity Z — for accel/friction smoothing. */
+  velocityZ?: number;
   grounded: boolean;
   rotationY: number;
 }
 
 /**
- * Simulate one step of player movement.
- * Used identically on server and client (prediction).
- * Mutates `state.position`, `state.velocityY`, `state.grounded`.
+ * Source/Quake-style velocity simulation:
+ *  - On ground: friction slows velocity, then accel adds toward wishVel.
+ *  - In air: weaker accel, no friction (preserves momentum).
  */
 export function simulateMovement(
   state: MovementState,
@@ -33,7 +38,11 @@ export function simulateMovement(
   dt: number,
   boxes: AABB[]
 ): void {
-  const speed = input.crouch
+  // Initialize horizontal velocity if missing (first frame)
+  if (state.velocityX === undefined) state.velocityX = 0;
+  if (state.velocityZ === undefined) state.velocityZ = 0;
+
+  const maxSpeed = input.crouch
     ? PLAYER_CROUCH_SPEED
     : input.sprint
       ? PLAYER_SPRINT_SPEED
@@ -44,26 +53,59 @@ export function simulateMovement(
   const sin = Math.sin(state.rotationY);
   const cos = Math.cos(state.rotationY);
 
-  let dx = 0, dz = 0;
-  if (input.forward) { dx += sin; dz += cos; }
-  if (input.backward) { dx -= sin; dz -= cos; }
-  if (input.left) { dx -= cos; dz += sin; }
-  if (input.right) { dx += cos; dz -= sin; }
-  const len = Math.sqrt(dx * dx + dz * dz);
-  if (len > 0) { dx /= len; dz /= len; }
+  // World-space wish direction (normalized)
+  let wishX = 0, wishZ = 0;
+  if (input.forward) { wishX += sin; wishZ += cos; }
+  if (input.backward) { wishX -= sin; wishZ -= cos; }
+  if (input.left) { wishX -= cos; wishZ += sin; }
+  if (input.right) { wishX += cos; wishZ -= sin; }
+  const wishLen = Math.sqrt(wishX * wishX + wishZ * wishZ);
+  if (wishLen > 0) { wishX /= wishLen; wishZ /= wishLen; }
 
-  state.position.x += dx * speed * dt;
-  state.position.z += dz * speed * dt;
+  // Ground friction (only when grounded)
+  if (state.grounded) {
+    const speed = Math.sqrt(state.velocityX * state.velocityX + state.velocityZ * state.velocityZ);
+    if (speed > 0.01) {
+      // friction reduces speed by FRICTION * speed * dt, with floor at 0
+      const drop = speed * GROUND_FRICTION * dt;
+      const newSpeed = Math.max(0, speed - drop);
+      const factor = newSpeed / speed;
+      state.velocityX *= factor;
+      state.velocityZ *= factor;
+    } else {
+      state.velocityX = 0;
+      state.velocityZ = 0;
+    }
+  }
+
+  // Accelerate toward wishVel
+  if (wishLen > 0) {
+    const accel = state.grounded ? GROUND_ACCEL : AIR_ACCEL;
+    const wishSpeed = maxSpeed;
+    // Quake-style: only accelerate if current speed in wishDir < wishSpeed
+    const currentSpeedInWishDir = state.velocityX * wishX + state.velocityZ * wishZ;
+    const addSpeed = wishSpeed - currentSpeedInWishDir;
+    if (addSpeed > 0) {
+      const accelSpeed = Math.min(accel * wishSpeed * dt, addSpeed);
+      state.velocityX += wishX * accelSpeed;
+      state.velocityZ += wishZ * accelSpeed;
+    }
+  }
+
+  // Apply horizontal velocity
+  state.position.x += state.velocityX * dt;
+  state.position.z += state.velocityZ * dt;
 
   // Jump
   if (input.jump && state.grounded) {
     state.velocityY = PLAYER_JUMP_FORCE;
     state.grounded = false;
   }
+  // Vertical: gravity + integrate
   state.velocityY += GRAVITY * dt;
   state.position.y += state.velocityY * dt;
 
-  // Find highest box top under player
+  // Find highest box top under player for stand-on-box
   const feetY = state.position.y - currentHeight;
   let groundY = 0;
   const r = 0.4;
@@ -81,6 +123,8 @@ export function simulateMovement(
       state.velocityY = 0;
       state.grounded = true;
     }
+  } else {
+    state.grounded = false;
   }
 
   resolveCollisions(state.position, boxes);
@@ -89,7 +133,7 @@ export function simulateMovement(
 /** Validate that an input packet is safe (no NaN, all bools). */
 export function validateInput(packet: any): MovementInput | null {
   if (!packet || typeof packet !== 'object') return null;
-  const out: MovementInput = {
+  return {
     forward: !!packet.forward,
     backward: !!packet.backward,
     left: !!packet.left,
@@ -98,5 +142,4 @@ export function validateInput(packet: any): MovementInput | null {
     sprint: !!packet.sprint,
     crouch: !!packet.crouch,
   };
-  return out;
 }
