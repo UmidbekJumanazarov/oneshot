@@ -100,8 +100,7 @@ export class Room {
     this.mapBoxes = loadBoxes(this.mapData);
     this.loadPickups();
     this.tickInterval = setInterval(() => this.tick(), TICK_MS);
-    // Spawn initial bots
-    for (let i = 0; i < botCount; i++) this.addBot();
+    // Bots are NOT spawned until a human joins (saves CPU on idle rooms)
   }
 
   destroy(): void {
@@ -162,11 +161,11 @@ export class Room {
   private rebalanceBots(): void {
     const humans = Array.from(this.players.values()).filter(p => !p.isBot).length;
     const bots = this.players.size - humans;
-    // Total active = targetBotCount. Bots fill the gap left by humans.
-    // 0 humans → targetBotCount bots
-    // N humans → max(0, targetBotCount - N) bots
-    // (room cap respected)
-    const desiredBots = Math.max(0, Math.min(this.targetBotCount - humans, this.maxPlayers - humans));
+    // No humans → no bots (rooms are silent until someone joins).
+    // Else: total active = targetBotCount. Each human replaces one bot.
+    const desiredBots = humans === 0
+      ? 0
+      : Math.max(0, Math.min(this.targetBotCount - humans, this.maxPlayers - humans));
     if (bots < desiredBots) {
       for (let i = 0; i < desiredBots - bots; i++) this.addBot();
     } else if (bots > desiredBots) {
