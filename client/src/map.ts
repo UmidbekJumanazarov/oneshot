@@ -1,4 +1,4 @@
-import { Scene, MeshBuilder, StandardMaterial, Color3, Vector3, Mesh } from '@babylonjs/core';
+import { Scene, MeshBuilder, StandardMaterial, Color3, Color4, Vector3, Mesh } from '@babylonjs/core';
 
 interface MapObject {
   type: string;
@@ -6,8 +6,16 @@ interface MapObject {
   size?: number[];
 }
 
+interface MapTheme {
+  ground?: number[];
+  wall?: number[];
+  sky?: number[];
+  ambient?: number[];
+}
+
 interface MapData {
   name: string;
+  theme?: MapTheme;
   objects: MapObject[];
 }
 
@@ -26,19 +34,34 @@ export async function loadMap(scene: Scene, mapName: string): Promise<void> {
 }
 
 function buildMap(scene: Scene, mapData: MapData): void {
+  const theme = mapData.theme || {};
+  const groundColor = theme.ground ? new Color3(theme.ground[0], theme.ground[1], theme.ground[2]) : new Color3(0.3, 0.3, 0.3);
+  const wallColor = theme.wall ? new Color3(theme.wall[0], theme.wall[1], theme.wall[2]) : new Color3(0.6, 0.5, 0.4);
+  const skyColor = theme.sky ? new Color3(theme.sky[0], theme.sky[1], theme.sky[2]) : new Color3(0.5, 0.6, 0.7);
+
+  // Sky / clear color
+  scene.clearColor = new Color4(skyColor.r, skyColor.g, skyColor.b, 1);
+
+  // Fog for atmosphere
+  scene.fogMode = Scene.FOGMODE_EXP2;
+  scene.fogColor = skyColor;
+  scene.fogDensity = 0.015;
+
   // Ground
   const groundObj = mapData.objects.find(o => o.type === 'ground');
   const groundSize = groundObj?.size || [40, 40];
   const ground = MeshBuilder.CreateGround('ground', { width: groundSize[0], height: groundSize[1] }, scene);
   const groundMat = new StandardMaterial('groundMat', scene);
-  groundMat.diffuseColor = new Color3(0.3, 0.3, 0.3);
+  groundMat.diffuseColor = groundColor;
+  groundMat.specularColor = new Color3(0.05, 0.05, 0.05);
   ground.material = groundMat;
   ground.checkCollisions = true;
   mapMeshes.push(ground);
 
   // Boxes
   const wallMat = new StandardMaterial('wallMat', scene);
-  wallMat.diffuseColor = new Color3(0.6, 0.5, 0.4);
+  wallMat.diffuseColor = wallColor;
+  wallMat.specularColor = new Color3(0.1, 0.1, 0.1);
 
   for (const obj of mapData.objects) {
     if (obj.type === 'box' && obj.position && obj.size) {
@@ -55,7 +78,7 @@ function buildMap(scene: Scene, mapData: MapData): void {
   }
 }
 
-// Backwards-compat sync version (loads test_map by default)
+// Backwards-compat sync version
 export function createMap(scene: Scene): void {
   loadMap(scene, 'test_map');
 }

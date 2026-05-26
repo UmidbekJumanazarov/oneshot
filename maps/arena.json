@@ -1,17 +1,29 @@
 {
   "name": "arena",
+  "theme": {
+    "ground": [0.15, 0.1, 0.12],
+    "wall": [0.4, 0.15, 0.2],
+    "sky": [0.1, 0.05, 0.08],
+    "ambient": [0.3, 0.15, 0.2]
+  },
   "spawnPoints": {
     "blue": [[-12, 1.8, 0], [-12, 1.8, 3], [-12, 1.8, -3]],
     "red": [[12, 1.8, 0], [12, 1.8, 3], [12, 1.8, -3]]
   },
   "objects": [
     { "type": "ground", "size": [30, 30] },
-    { "type": "box", "position": [0, 1.5, 0], "size": [2, 3, 2] },
+    { "type": "box", "position": [0, 2, 0], "size": [3, 4, 3] },
     { "type": "box", "position": [-5, 1, 5], "size": [3, 2, 1] },
     { "type": "box", "position": [-5, 1, -5], "size": [3, 2, 1] },
     { "type": "box", "position": [5, 1, 5], "size": [3, 2, 1] },
     { "type": "box", "position": [5, 1, -5], "size": [3, 2, 1] },
     { "type": "box", "position": [0, 1, 8], "size": [8, 2, 1] },
-    { "type": "box", "position": [0, 1, -8], "size": [8, 2, 1] }
+    { "type": "box", "position": [0, 1, -8], "size": [8, 2, 1] },
+    { "type": "box", "position": [-8, 1, 0], "size": [1, 2, 4] },
+    { "type": "box", "position": [8, 1, 0], "size": [1, 2, 4] },
+    { "type": "box", "position": [-3, 0.5, 3], "size": [1, 1, 1] },
+    { "type": "box", "position": [3, 0.5, -3], "size": [1, 1, 1] },
+    { "type": "box", "position": [-3, 0.5, -3], "size": [1, 1, 1] },
+    { "type": "box", "position": [3, 0.5, 3], "size": [1, 1, 1] }
   ]
 }
