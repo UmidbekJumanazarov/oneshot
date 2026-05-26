@@ -29,8 +29,9 @@ export class ShootingManager {
 
     this.armsRoot = new TransformNode('armsRoot', this.scene);
     this.armsRoot.parent = this.camera;
-    this.armsRoot.position = new Vector3(0.2, -2.6, 0.15);
-    this.armsRoot.scaling.setAll(0.85);
+    this.armsRoot.position = new Vector3(0.2, -2.7, 0.30);
+    this.armsRoot.rotation = new Vector3(-0.08, 0, 0);
+    this.armsRoot.scaling.setAll(0.89);
 
     for (const node of instance.rootNodes) {
       node.parent = this.armsRoot;
