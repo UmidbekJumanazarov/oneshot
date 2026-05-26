@@ -19,6 +19,7 @@ export class NetworkClient {
   public onRoomList: ((rooms: any[]) => void) | null = null;
   public onConnect: (() => void) | null = null;
   public connected: boolean = false;
+  public currentMap: string = 'test_map';
   public myHp: number = 100;
   public ping: number = 0;
   private pingInterval: number = 0;
@@ -83,7 +84,10 @@ export class NetworkClient {
           this.myId = packet.player.id;
           this.myTeam = packet.player.team;
         }
-        if (packet.mapName) this.onMapChange?.(packet.mapName);
+        if (packet.mapName) {
+          this.currentMap = packet.mapName;
+          this.onMapChange?.(packet.mapName);
+        }
         break;
         break;
       case PacketType.PlayerLeft:
@@ -106,7 +110,10 @@ export class NetworkClient {
         break;
       case PacketType.RoundStart:
         this.onRoundStart?.();
-        if (packet.mapName) this.onMapChange?.(packet.mapName);
+        if (packet.mapName) {
+          this.currentMap = packet.mapName;
+          this.onMapChange?.(packet.mapName);
+        }
         break;
       case PacketType.RoomList:
         this.onRoomList?.(packet.rooms);

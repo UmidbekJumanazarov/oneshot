@@ -156,7 +156,7 @@ async function startGameAfterJoin() {
   sun.intensity = 0.8;
 
   const camera = createFPSCamera(scene, canvas);
-  await loadMap(scene, 'test_map');
+  await loadMap(scene, network.currentMap || 'test_map');
 
   loading.textContent = 'Loading models...';
   const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
