@@ -391,7 +391,7 @@ export class Room {
     }
 
     if (bestTarget) {
-      const multiplier = bestBodyPart === 'head' ? 4.0 : bestBodyPart === 'torso' ? 1.0 : 0.5;
+      const multiplier = bestBodyPart === 'head' ? 2.0 : bestBodyPart === 'torso' ? 1.0 : 0.5;
       this.applyDamage(shooter, bestTarget, multiplier);
     }
   }

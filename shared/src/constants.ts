@@ -1,9 +1,9 @@
 export const TICK_RATE = 20;
 export const TICK_MS = 1000 / TICK_RATE;
-export const PLAYER_SPEED = 5.5;
-export const PLAYER_SPRINT_SPEED = 8.5;
-export const PLAYER_CROUCH_SPEED = 3;
-export const PLAYER_SLIDE_SPEED = 11;
+export const PLAYER_SPEED = 4.0;
+export const PLAYER_SPRINT_SPEED = 6.5;
+export const PLAYER_CROUCH_SPEED = 2.5;
+export const PLAYER_SLIDE_SPEED = 9;
 export const PLAYER_SLIDE_DURATION = 0.5; // seconds
 export const PLAYER_JUMP_FORCE = 8;
 export const GRAVITY = -20;

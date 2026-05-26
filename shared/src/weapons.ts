@@ -10,14 +10,15 @@ export interface WeaponConfig {
   reloadTimeMs: number;
 }
 
-// AK-47: high damage, medium fire rate (~600 RPM = 10/s), strong recoil/bloom
-// Damage tuned CS-style: 36 body × ~3 = 108 (3 hits to kill 100 HP)
-// With armor (50% absorb), 6 hits required.
-// Headshot 36 × 4 = 144 (1-shot to head no armor, 2-shot through armor)
+// AK-47: lower TTK feel (less instant-kill)
+// Damage tuned between old hitshot (18) and CS (36) → 22.
+// Body 22 × ~5 = 110 (5 hits to kill 100 HP no armor)
+// With armor (50% absorb), ~10 hits required.
+// Headshot 22 × 2 = 44 (2-3 hits to head)
 export const WEAPONS: Record<string, WeaponConfig> = {
   rifle: {
     name: 'AK-47',
-    damage: 36,
+    damage: 22,
     fireRate: 10,
     range: 120,
     spread: 0.08,
