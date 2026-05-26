@@ -6,9 +6,14 @@ const rooms = new Map<string, Room>();
 let nextRoomId = 1;
 const pendingClients = new Map<uWS.WebSocket<PlayerData>, { username: string }>();
 
-// Default room
-const defaultRoom = new Room(String(nextRoomId++), 'Public Server', 'test_map');
-rooms.set(defaultRoom.id, defaultRoom);
+// Default rooms for each map
+const defaultRooms = [
+  new Room(String(nextRoomId++), 'Test Map Server', 'test_map'),
+  new Room(String(nextRoomId++), 'Dust Server', 'dust'),
+  new Room(String(nextRoomId++), 'Arena Server', 'arena'),
+];
+for (const r of defaultRooms) rooms.set(r.id, r);
+const defaultRoomIds = new Set(defaultRooms.map(r => r.id));
 
 function listRooms(): RoomInfo[] {
   return Array.from(rooms.values()).map(r => ({
@@ -120,7 +125,7 @@ app.ws<PlayerData>('/*', {
     if (room && userData.id) {
       room.removePlayer(userData.id);
       // Cleanup empty non-default rooms
-      if (room.players.size === 0 && room.id !== defaultRoom.id) {
+      if (room.players.size === 0 && !defaultRoomIds.has(room.id)) {
         room.destroy();
         rooms.delete(room.id);
       }
@@ -132,7 +137,7 @@ app.ws<PlayerData>('/*', {
 app.listen('0.0.0.0', 9001, (token) => {
   if (token) {
     console.log('Server running on ws://0.0.0.0:9001');
-    console.log(`Default room: ${defaultRoom.id} (${defaultRoom.name}) on map ${defaultRoom.mapName}`);
+    console.log(`Default rooms: ${defaultRooms.length} created`);
   } else {
     console.error('Failed to start server');
   }
