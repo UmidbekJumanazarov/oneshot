@@ -249,9 +249,36 @@ async function startGameAfterJoin() {
   });
 
   window.addEventListener('resize', () => engine.resize());
-  canvas.addEventListener('click', () => canvas.requestPointerLock());
+  canvas.addEventListener('click', () => {
+    if (!pauseVisible) canvas.requestPointerLock();
+  });
+
+  // Pause menu
+  const pauseMenu = createPauseMenu(() => {
+    // Continue
+    setPauseVisible(false);
+    canvas.requestPointerLock();
+  }, () => {
+    // Leave room
+    location.reload();
+  });
+  let pauseVisible = false;
+  const setPauseVisible = (v: boolean) => {
+    pauseVisible = v;
+    pauseMenu.style.display = v ? 'flex' : 'none';
+  };
 
   window.addEventListener('keydown', async (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (pauseVisible) {
+        setPauseVisible(false);
+        canvas.requestPointerLock();
+      } else {
+        setPauseVisible(true);
+        document.exitPointerLock();
+      }
+    }
     if (e.key === 'F1') {
       e.preventDefault();
       document.exitPointerLock();
@@ -259,4 +286,23 @@ async function startGameAfterJoin() {
       scene.debugLayer.show();
     }
   });
+}
+
+function createPauseMenu(onContinue: () => void, onLeave: () => void): HTMLElement {
+  const overlay = document.createElement('div');
+  overlay.style.cssText = `position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:50;background:rgba(0,0,0,0.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-family:'JetBrains Mono',monospace;`;
+
+  overlay.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:14px;align-items:center;background:rgba(19,19,24,0.92);border:1px solid rgba(255,255,255,0.08);padding:48px 56px;min-width:340px;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
+      <div style="font-size:10px;letter-spacing:0.4em;color:#c3f400;opacity:0.7;">⏸ GAME PAUSED</div>
+      <div style="font-family:'Anton','Impact',sans-serif;font-size:48px;letter-spacing:0.15em;color:#fff;line-height:1;margin-bottom:12px;">PAUSED</div>
+      <button id="pause-continue" style="background:#c3f400;border:none;padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#161e00;cursor:pointer;box-shadow:0 0 20px rgba(195,244,0,0.3);">▶ CONTINUE</button>
+      <button id="pause-leave" style="background:transparent;border:1px solid rgba(255,87,26,0.5);padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#ff571a;cursor:pointer;">⏏ LEAVE ROOM</button>
+      <div style="font-size:10px;color:#666;letter-spacing:0.2em;margin-top:8px;">[ ESC TO CLOSE ]</div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  overlay.querySelector('#pause-continue')!.addEventListener('click', onContinue);
+  overlay.querySelector('#pause-leave')!.addEventListener('click', onLeave);
+  return overlay;
 }
