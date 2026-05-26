@@ -48,7 +48,10 @@ export interface PlayerState {
   rotationY: number;
   hp: number;
   team: number;
-  anim: string; // current animation name
+  anim: string;
+  kills: number;
+  deaths: number;
+  ping?: number;
   seq?: number;
 }
 

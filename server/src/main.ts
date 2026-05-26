@@ -18,6 +18,8 @@ interface Player {
   rotationY: number;
   hp: number;
   team: number;
+  kills: number;
+  deaths: number;
   velocityY: number;
   grounded: boolean;
   lastSeq: number;
@@ -133,7 +135,7 @@ function tick(): void {
     type: PacketType.GameState,
     tick: Date.now(),
     players: Array.from(players.values()).map(p => ({
-      id: p.id, position: p.position, rotationY: p.rotationY, hp: p.hp, team: p.team, anim: getAnim(p), seq: p.lastSeq,
+      id: p.id, position: p.position, rotationY: p.rotationY, hp: p.hp, team: p.team, anim: getAnim(p), kills: p.kills, deaths: p.deaths, ping: p.lastPingTime, seq: p.lastSeq,
     })),
   };
   broadcast(state);
@@ -176,6 +178,8 @@ function applyDamage(shooter: Player, target: Player, multiplier: number): void 
   send(target.ws, { type: PacketType.Damaged, fromX: shooter.position.x, fromZ: shooter.position.z, damage: dmg });
 
   if (target.hp <= 0) {
+    target.deaths++;
+    shooter.kills++;
     const deathPacket: PlayerDiedPacket = {
       type: PacketType.PlayerDied,
       id: target.id,
@@ -189,7 +193,7 @@ function applyDamage(shooter: Player, target: Player, multiplier: number): void 
       target.position = randomSpawn(target.team);
       const spawnPacket: PlayerSpawnedPacket = {
         type: PacketType.PlayerSpawned,
-        player: { id: target.id, position: target.position, rotationY: target.rotationY, hp: target.hp, team: target.team, anim: 'idle' },
+        player: { id: target.id, position: target.position, rotationY: target.rotationY, hp: target.hp, team: target.team, anim: 'idle', kills: target.kills, deaths: target.deaths },
       };
       broadcast(spawnPacket);
     }, 3000);
@@ -314,6 +318,8 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
     send(closestHit.ws, { type: PacketType.Damaged, fromX: shooter.position.x, fromZ: shooter.position.z, damage: dmg });
 
     if (closestHit.hp <= 0) {
+      closestHit.deaths++;
+      shooter.kills++;
       const deathPacket: PlayerDiedPacket = {
         type: PacketType.PlayerDied,
         id: closestHit.id,
@@ -329,7 +335,7 @@ function handleShoot(shooter: Player, origin: Vec3, direction: Vec3): void {
         closestHit!.spawnProtectedUntil = Date.now() + 2000;
         const spawnPacket: PlayerSpawnedPacket = {
           type: PacketType.PlayerSpawned,
-          player: { id: closestHit!.id, position: closestHit!.position, rotationY: closestHit!.rotationY, hp: closestHit!.hp, team: closestHit!.team, anim: 'idle' },
+          player: { id: closestHit!.id, position: closestHit!.position, rotationY: closestHit!.rotationY, hp: closestHit!.hp, team: closestHit!.team, anim: 'idle', kills: closestHit!.kills, deaths: closestHit!.deaths },
         };
         broadcast(spawnPacket);
       }, 3000);
@@ -349,6 +355,7 @@ app.ws<PlayerData>('/*', {
     const spawn = randomSpawn(team);
     const player: Player = {
       id, ws, position: spawn, rotationY: 0, hp: MAX_HP, team,
+      kills: 0, deaths: 0,
       velocityY: 0, grounded: true, lastSeq: 0, lastPingTime: 50,
       lastShootTime: 0, packetCount: 0, packetResetTime: Date.now(),
       spawnProtectedUntil: Date.now() + 2000,
@@ -357,7 +364,7 @@ app.ws<PlayerData>('/*', {
     players.set(id, player);
 
     // Tell this player their id
-    const joinPacket: PlayerJoinedPacket = { type: PacketType.PlayerJoined, player: { id, position: spawn, rotationY: 0, hp: MAX_HP, team: player.team, anim: 'idle' } };
+    const joinPacket: PlayerJoinedPacket = { type: PacketType.PlayerJoined, player: { id, position: spawn, rotationY: 0, hp: MAX_HP, team: player.team, anim: 'idle', kills: 0, deaths: 0 } };
     send(ws, joinPacket);
 
     // Tell others
