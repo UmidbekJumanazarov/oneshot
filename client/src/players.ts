@@ -284,7 +284,7 @@ export class PlayerRenderer {
             remote!.hitboxes.push({ mesh, bone, bodyPart, childBone });
           };
 
-          const addSphere = (boneKw: string, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3) => {
+          const addSphere = (boneKw: string, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3, offsetY: number = 0) => {
             const bone = findNode(boneKw);
             if (!bone) return;
             const mesh = MeshBuilder.CreateSphere(`hb_${id}_${boneKw}`, { diameter: radius * 2 }, this.scene);
@@ -293,11 +293,15 @@ export class PlayerRenderer {
             (mesh as any).isHitbox = true;
             (mesh as any).bodyPart = bodyPart;
             (mesh as any).targetId = id;
-            remote!.hitboxes.push({ mesh, bone, bodyPart });
+            remote!.hitboxes.push({ mesh, bone, bodyPart, offsetY });
           };
 
-          // Head (red, 4x)
-          addSphere('Head', 0.13, 'head', new Color3(1, 0, 0));
+          // Head (red, 4x) - capsule from Head bone to HeadTop_End for proper centering
+          addCapsule('Head', 'HeadTop_End', 0.14, 'head', new Color3(1, 0, 0));
+          // Fallback if HeadTop_End not found
+          if (!remote!.hitboxes.find(h => h.bodyPart === 'head')) {
+            addSphere('Head', 0.16, 'head', new Color3(1, 0, 0), 0.12);
+          }
 
           // Torso (yellow, 1x)
           addCapsule('Spine2', 'Neck', 0.22, 'torso', new Color3(1, 1, 0));
@@ -376,6 +380,7 @@ export class PlayerRenderer {
           }
         } else {
           hb.mesh.position.copyFrom(a);
+          if (hb.offsetY) hb.mesh.position.y += hb.offsetY;
         }
       }
 
