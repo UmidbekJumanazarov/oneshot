@@ -1,0 +1,16 @@
+{
+  "name": "test_map",
+  "spawnPoints": {
+    "blue": [[-15, 1.8, -15], [-13, 1.8, -15], [-15, 1.8, -13]],
+    "red": [[15, 1.8, 15], [13, 1.8, 15], [15, 1.8, 13]]
+  },
+  "objects": [
+    { "type": "box", "position": [5, 1, 5], "size": [2, 2, 2] },
+    { "type": "box", "position": [-5, 1, -5], "size": [2, 2, 2] },
+    { "type": "box", "position": [8, 1.5, -3], "size": [4, 3, 1] },
+    { "type": "box", "position": [-8, 1.5, 3], "size": [4, 3, 1] },
+    { "type": "box", "position": [0, 1, -8], "size": [1, 2, 6] },
+    { "type": "box", "position": [0, 1, 8], "size": [6, 2, 1] },
+    { "type": "ground", "size": [40, 40] }
+  ]
+}

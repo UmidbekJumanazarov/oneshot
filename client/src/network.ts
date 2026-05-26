@@ -15,6 +15,7 @@ export class NetworkClient {
   public onDamaged: ((fromX: number, fromZ: number) => void) | null = null;
   public onRoundEnd: ((winnerTeam: number, blue: number, red: number) => void) | null = null;
   public onRoundStart: (() => void) | null = null;
+  public onMapChange: ((mapName: string) => void) | null = null;
   public myHp: number = 100;
   public ping: number = 0;
   private pingInterval: number = 0;
@@ -75,6 +76,8 @@ export class NetworkClient {
           this.myId = packet.player.id;
           this.myTeam = packet.player.team;
         }
+        if (packet.mapName) this.onMapChange?.(packet.mapName);
+        break;
         break;
       case PacketType.PlayerLeft:
         this.players.delete(packet.id);
@@ -96,6 +99,7 @@ export class NetworkClient {
         break;
       case PacketType.RoundStart:
         this.onRoundStart?.();
+        if (packet.mapName) this.onMapChange?.(packet.mapName);
         break;
     }
   }

@@ -9,8 +9,22 @@ import {
 import { readFileSync } from 'fs';
 
 // Load map
-const mapData = JSON.parse(readFileSync(new URL('../../maps/test_map.json', import.meta.url), 'utf-8'));
-const mapBoxes = loadBoxes(mapData);
+// Map rotation
+const MAPS = ['test_map', 'dust', 'arena'];
+let currentMapIndex = 0;
+let mapData = JSON.parse(readFileSync(new URL(`../../maps/${MAPS[currentMapIndex]}.json`, import.meta.url), 'utf-8'));
+let mapBoxes = loadBoxes(mapData);
+
+function loadMap(name: string) {
+  mapData = JSON.parse(readFileSync(new URL(`../../maps/${name}.json`, import.meta.url), 'utf-8'));
+  mapBoxes = loadBoxes(mapData);
+  console.log('Loaded map:', name);
+}
+
+function nextMap() {
+  currentMapIndex = (currentMapIndex + 1) % MAPS.length;
+  loadMap(MAPS[currentMapIndex]);
+}
 
 interface Player {
   id: string;
@@ -184,6 +198,8 @@ function checkRoundEnd(): void {
     broadcast({ type: PacketType.RoundEnd, winnerTeam, blueScore: blue, redScore: red });
 
     setTimeout(() => {
+      // Rotate to next map
+      nextMap();
       for (const p of players.values()) {
         p.kills = 0;
         p.deaths = 0;
@@ -191,7 +207,7 @@ function checkRoundEnd(): void {
         p.position = randomSpawn(p.team);
       }
       roundActive = true;
-      broadcast({ type: PacketType.RoundStart });
+      broadcast({ type: PacketType.RoundStart, mapName: MAPS[currentMapIndex] });
     }, ROUND_END_DELAY_MS);
   }
 }
@@ -400,7 +416,7 @@ app.ws<PlayerData>('/*', {
     players.set(id, player);
 
     // Tell this player their id
-    const joinPacket: PlayerJoinedPacket = { type: PacketType.PlayerJoined, player: { id, position: spawn, rotationY: 0, hp: MAX_HP, team: player.team, anim: 'idle', kills: 0, deaths: 0 } };
+    const joinPacket: PlayerJoinedPacket = { type: PacketType.PlayerJoined, player: { id, position: spawn, rotationY: 0, hp: MAX_HP, team: player.team, anim: 'idle', kills: 0, deaths: 0 }, mapName: MAPS[currentMapIndex] };
     send(ws, joinPacket);
 
     // Tell others

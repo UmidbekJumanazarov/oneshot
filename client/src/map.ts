@@ -1,15 +1,42 @@
-import { Scene, MeshBuilder, StandardMaterial, Color3, Vector3 } from '@babylonjs/core';
-import mapData from '../../maps/test_map.json';
+import { Scene, MeshBuilder, StandardMaterial, Color3, Vector3, Mesh } from '@babylonjs/core';
 
-export function createMap(scene: Scene): void {
+interface MapObject {
+  type: string;
+  position?: number[];
+  size?: number[];
+}
+
+interface MapData {
+  name: string;
+  objects: MapObject[];
+}
+
+const mapMeshes: Mesh[] = [];
+
+export async function loadMap(scene: Scene, mapName: string): Promise<void> {
+  // Clear previous map
+  for (const m of mapMeshes) m.dispose();
+  mapMeshes.length = 0;
+
+  // Fetch map JSON
+  const res = await fetch(`/maps/${mapName}.json`);
+  const mapData: MapData = await res.json();
+
+  buildMap(scene, mapData);
+}
+
+function buildMap(scene: Scene, mapData: MapData): void {
   // Ground
-  const ground = MeshBuilder.CreateGround('ground', { width: 40, height: 40 }, scene);
+  const groundObj = mapData.objects.find(o => o.type === 'ground');
+  const groundSize = groundObj?.size || [40, 40];
+  const ground = MeshBuilder.CreateGround('ground', { width: groundSize[0], height: groundSize[1] }, scene);
   const groundMat = new StandardMaterial('groundMat', scene);
   groundMat.diffuseColor = new Color3(0.3, 0.3, 0.3);
   ground.material = groundMat;
   ground.checkCollisions = true;
+  mapMeshes.push(ground);
 
-  // Boxes/walls from map data
+  // Boxes
   const wallMat = new StandardMaterial('wallMat', scene);
   wallMat.diffuseColor = new Color3(0.6, 0.5, 0.4);
 
@@ -23,6 +50,12 @@ export function createMap(scene: Scene): void {
       box.position = new Vector3(obj.position[0], obj.position[1], obj.position[2]);
       box.material = wallMat;
       box.checkCollisions = true;
+      mapMeshes.push(box);
     }
   }
+}
+
+// Backwards-compat sync version (loads test_map by default)
+export function createMap(scene: Scene): void {
+  loadMap(scene, 'test_map');
 }

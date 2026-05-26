@@ -1,0 +1,17 @@
+{
+  "name": "arena",
+  "spawnPoints": {
+    "blue": [[-12, 1.8, 0], [-12, 1.8, 3], [-12, 1.8, -3]],
+    "red": [[12, 1.8, 0], [12, 1.8, 3], [12, 1.8, -3]]
+  },
+  "objects": [
+    { "type": "ground", "size": [30, 30] },
+    { "type": "box", "position": [0, 1.5, 0], "size": [2, 3, 2] },
+    { "type": "box", "position": [-5, 1, 5], "size": [3, 2, 1] },
+    { "type": "box", "position": [-5, 1, -5], "size": [3, 2, 1] },
+    { "type": "box", "position": [5, 1, 5], "size": [3, 2, 1] },
+    { "type": "box", "position": [5, 1, -5], "size": [3, 2, 1] },
+    { "type": "box", "position": [0, 1, 8], "size": [8, 2, 1] },
+    { "type": "box", "position": [0, 1, -8], "size": [8, 2, 1] }
+  ]
+}

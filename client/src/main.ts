@@ -1,7 +1,7 @@
 import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { createFPSCamera } from './camera.js';
-import { createMap } from './map.js';
+import { loadMap } from './map.js';
 import { NetworkClient } from './network.js';
 import { InputManager } from './input.js';
 import { PlayerRenderer } from './players.js';
@@ -23,7 +23,8 @@ async function startGame(username: string) {
   sun.intensity = 0.8;
 
   const camera = createFPSCamera(scene, canvas);
-  createMap(scene);
+  // Load default map first; will be overwritten by server's map name
+  await loadMap(scene, 'test_map');
 
   loading.textContent = 'Loading models...';
   const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
@@ -44,6 +45,7 @@ async function startGame(username: string) {
   network.onDamaged = (fromX, fromZ) => hud.showDamageIndicator(fromX, fromZ);
   network.onRoundEnd = (winner, blue, red) => hud.showRoundEnd(winner, blue, red);
   network.onRoundStart = () => hud.hideRoundEnd();
+  network.onMapChange = (mapName) => loadMap(scene, mapName);
   hud.setCamera(camera);
 
   engine.runRenderLoop(() => {

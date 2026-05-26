@@ -68,6 +68,7 @@ export interface GameStatePacket {
 export interface PlayerJoinedPacket {
   type: PacketType.PlayerJoined;
   player: PlayerState;
+  mapName?: string;
 }
 
 export interface PlayerLeftPacket {
@@ -98,6 +99,7 @@ export interface RoundEndPacket {
 
 export interface RoundStartPacket {
   type: PacketType.RoundStart;
+  mapName?: string;
 }
 
 export interface PlayerDiedPacket {
