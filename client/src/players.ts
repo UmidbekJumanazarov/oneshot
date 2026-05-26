@@ -162,7 +162,7 @@ export class PlayerRenderer {
     // Fixed feet offset for our specific player model (Mixamo, scale 0.48).
     // Bbox-based detection was unreliable on skinned meshes - some players got
     // wrong values causing legs sinking into ground.
-    const feetLift = 0.2;
+    const feetLift = 0;
 
     const skeleton = inst.skeletons[0] || null;
 
