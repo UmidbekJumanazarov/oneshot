@@ -1,6 +1,6 @@
 import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
-import { createFPSCamera } from './camera.js';
+import { createFPSCamera, cameraSettings, applyCameraSettings } from './camera.js';
 import { loadMap, pickupMeshes } from './map.js';
 import { NetworkClient } from './network.js';
 import { InputManager } from './input.js';
@@ -246,6 +246,7 @@ async function startGameAfterJoin() {
     input.update();
     playerRenderer.update();
     hud.update(engine);
+    applyCameraSettings(camera);
     // Update audio listener to camera (so spatial sounds are positioned correctly)
     const fwd = camera.getForwardRay().direction;
     updateListener(camera.position.x, camera.position.y, camera.position.z, fwd.x, fwd.y, fwd.z);
@@ -296,17 +297,63 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void): HTMLEleme
   const overlay = document.createElement('div');
   overlay.style.cssText = `position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:50;background:rgba(0,0,0,0.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-family:'JetBrains Mono',monospace;`;
 
+  const sensPercent = Math.round((cameraSettings.sensitivity / 0.002) * 100);
+  const fovDeg = Math.round(cameraSettings.fov * 180 / Math.PI);
+
   overlay.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:14px;align-items:center;background:rgba(19,19,24,0.92);border:1px solid rgba(255,255,255,0.08);padding:48px 56px;min-width:340px;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
-      <div style="font-size:10px;letter-spacing:0.4em;color:#c3f400;opacity:0.7;">⏸ GAME PAUSED</div>
-      <div style="font-family:'Anton','Impact',sans-serif;font-size:48px;letter-spacing:0.15em;color:#fff;line-height:1;margin-bottom:12px;">PAUSED</div>
-      <button id="pause-continue" style="background:#c3f400;border:none;padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#161e00;cursor:pointer;box-shadow:0 0 20px rgba(195,244,0,0.3);">▶ CONTINUE</button>
+    <div style="display:flex;flex-direction:column;gap:14px;align-items:stretch;background:rgba(19,19,24,0.92);border:1px solid rgba(255,255,255,0.08);padding:36px 44px;min-width:380px;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
+      <div style="text-align:center;">
+        <div style="font-size:10px;letter-spacing:0.4em;color:#c3f400;opacity:0.7;">⏸ GAME PAUSED</div>
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:42px;letter-spacing:0.15em;color:#fff;line-height:1;margin:4px 0 16px;">PAUSED</div>
+      </div>
+
+      <div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:14px;">
+        <div style="font-size:10px;letter-spacing:0.25em;color:#c3f400;margin-bottom:14px;">⚙ SETTINGS</div>
+
+        <div style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
+            <span>MOUSE SENSITIVITY</span>
+            <span id="sens-value" style="color:#c3f400;font-weight:700;">${sensPercent}%</span>
+          </div>
+          <input id="sens-slider" type="range" min="20" max="300" value="${sensPercent}" style="width:100%;accent-color:#c3f400;cursor:pointer;" />
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
+            <span>FIELD OF VIEW</span>
+            <span id="fov-value" style="color:#c3f400;font-weight:700;">${fovDeg}°</span>
+          </div>
+          <input id="fov-slider" type="range" min="60" max="120" value="${fovDeg}" style="width:100%;accent-color:#c3f400;cursor:pointer;" />
+        </div>
+      </div>
+
+      <button id="pause-continue" style="background:#c3f400;border:none;padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#161e00;cursor:pointer;box-shadow:0 0 20px rgba(195,244,0,0.3);margin-top:8px;">▶ CONTINUE</button>
       <button id="pause-leave" style="background:transparent;border:1px solid rgba(255,87,26,0.5);padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#ff571a;cursor:pointer;">⏏ LEAVE ROOM</button>
-      <div style="font-size:10px;color:#666;letter-spacing:0.2em;margin-top:8px;">[ ESC TO CLOSE ]</div>
+      <div style="text-align:center;font-size:10px;color:#666;letter-spacing:0.2em;margin-top:4px;">[ ESC TO CLOSE ]</div>
     </div>
   `;
   document.body.appendChild(overlay);
   overlay.querySelector('#pause-continue')!.addEventListener('click', onContinue);
   overlay.querySelector('#pause-leave')!.addEventListener('click', onLeave);
+
+  // Settings sliders
+  const sensSlider = overlay.querySelector('#sens-slider') as HTMLInputElement;
+  const sensValue = overlay.querySelector('#sens-value') as HTMLElement;
+  sensSlider.addEventListener('input', () => {
+    const pct = parseInt(sensSlider.value);
+    cameraSettings.sensitivity = (pct / 100) * 0.002;
+    localStorage.setItem('cam_sens', String(cameraSettings.sensitivity));
+    sensValue.textContent = `${pct}%`;
+  });
+
+  const fovSlider = overlay.querySelector('#fov-slider') as HTMLInputElement;
+  const fovValue = overlay.querySelector('#fov-value') as HTMLElement;
+  fovSlider.addEventListener('input', () => {
+    const deg = parseInt(fovSlider.value);
+    cameraSettings.fov = deg * Math.PI / 180;
+    localStorage.setItem('cam_fov', String(cameraSettings.fov));
+    fovValue.textContent = `${deg}°`;
+  });
+
   return overlay;
 }

@@ -36,9 +36,13 @@ app.ws<PlayerData>('/*', {
     pendingClients.set(ws, { username: 'Player', lastCreate: 0 });
   },
 
-  message: (ws, message) => {
+  message: (ws, message, isBinary) => {
     let packet: ClientPacket;
     try {
+      if (isBinary) {
+        // Binary not used from client→server yet, but support if needed
+        return;
+      }
       packet = JSON.parse(Buffer.from(message).toString()) as ClientPacket;
     } catch { return; }
     if (!packet || typeof packet !== 'object' || typeof packet.type !== 'string') return;

@@ -1,4 +1,5 @@
 import uWS from 'uWebSockets.js';
+import { encode } from '@msgpack/msgpack';
 import {
   PacketType, GameStatePacket, PlayerJoinedPacket,
   HitConfirmPacket, PlayerDiedPacket, PlayerSpawnedPacket,
@@ -39,6 +40,7 @@ export interface Player {
   packetCount: number;
   packetResetTime: number;
   spawnProtectedUntil: number;
+  lastDamageTime: number;
   input: MovementInput;
 }
 
@@ -50,12 +52,20 @@ interface PickupRuntime {
   respawnAt: number;
 }
 
+interface PositionSnapshot {
+  time: number;
+  positions: Map<string, Vec3>;
+}
+
 const PICKUP_DEFAULTS = {
   health: { amount: 35, respawnMs: 15000, radius: 1.5 },
   mega: { amount: 100, respawnMs: 30000, radius: 1.5 },
 };
 const MAX_HP_MEGA = 150;
 const SPAWN_PROTECTION_MS = 2000;
+
+function round2(n: number): number { return Math.round(n * 100) / 100; }
+function round3(n: number): number { return Math.round(n * 1000) / 1000; }
 
 export class Room {
   public players = new Map<string, Player>();
@@ -64,6 +74,9 @@ export class Room {
   private mapData: MapData;
   private mapBoxes: AABB[];
   private pickups: PickupRuntime[] = [];
+  private lastPickupChange = false;
+  private positionHistory: PositionSnapshot[] = [];
+  private readonly MAX_HISTORY_MS = 500;
   private tickInterval: NodeJS.Timeout;
   private respawnTimers = new Set<NodeJS.Timeout>();
   private roundEndTimer: NodeJS.Timeout | null = null;
@@ -123,6 +136,14 @@ export class Room {
     }
   }
 
+  // Binary broadcast for hot-path packets (GameState 20 Hz)
+  broadcastBinary(data: object): void {
+    const buf = encode(data);
+    for (const p of this.players.values()) {
+      try { p.ws.send(buf, true); } catch {}
+    }
+  }
+
   addPlayer(ws: uWS.WebSocket<PlayerData>, username: string): Player {
     const id = String(this.nextPlayerId++);
     ws.getUserData().id = id;
@@ -136,6 +157,7 @@ export class Room {
       velocityY: 0, grounded: true, lastSeq: 0, lastPingTime: 50,
       lastShootTime: 0, packetCount: 0, packetResetTime: Date.now(),
       spawnProtectedUntil: Date.now() + SPAWN_PROTECTION_MS,
+      lastDamageTime: 0,
       input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false },
     };
     this.players.set(id, player);
@@ -198,11 +220,43 @@ export class Room {
     this.serverRaycastHit(shooter, validOrigin, validDir);
   }
 
+  private getRewoundPosition(playerId: string, atTime: number): Vec3 | null {
+    if (this.positionHistory.length === 0) return null;
+    // Clamp to history bounds
+    if (atTime <= this.positionHistory[0].time) {
+      return this.positionHistory[0].positions.get(playerId) || null;
+    }
+    if (atTime >= this.positionHistory[this.positionHistory.length - 1].time) {
+      return null; // current state - use live position
+    }
+    // Find two snapshots bracketing the target time
+    for (let i = 0; i < this.positionHistory.length - 1; i++) {
+      const s1 = this.positionHistory[i];
+      const s2 = this.positionHistory[i + 1];
+      if (atTime >= s1.time && atTime <= s2.time) {
+        const p1 = s1.positions.get(playerId);
+        const p2 = s2.positions.get(playerId);
+        if (!p1 || !p2) return p1 || p2 || null;
+        const t = (atTime - s1.time) / (s2.time - s1.time);
+        return {
+          x: p1.x + (p2.x - p1.x) * t,
+          y: p1.y + (p2.y - p1.y) * t,
+          z: p1.z + (p2.z - p1.z) * t,
+        };
+      }
+    }
+    return null;
+  }
+
   private serverRaycastHit(shooter: Player, origin: Vec3, direction: Vec3): void {
     const weapon = WEAPONS.rifle;
     const maxRange = weapon.range;
 
-    // Wall distance limits range
+    // Lag compensation: rewind enemy positions to what shooter saw
+    // Cap at 200ms to prevent abuse with fake high ping
+    const compensateMs = Math.min(shooter.lastPingTime, 200);
+    const rewindTime = Date.now() - compensateMs;
+
     const wallDist = raycastWalls(origin, direction, maxRange, this.mapBoxes);
     const effectiveRange = Math.min(maxRange, wallDist);
 
@@ -215,25 +269,26 @@ export class Room {
       if (target.team === shooter.team) continue;
       if (Date.now() < target.spawnProtectedUntil) continue;
 
-      // Player capsule: vertical line from feet to head with body radius
-      // pos.y is HEAD position (eye level)
-      const headTopY = target.position.y + 0.15; // a bit above eyes
-      const feetY = target.position.y - PLAYER_HEIGHT;
+      // Use rewound position if available (lag compensation)
+      const rewoundPos = this.getRewoundPosition(target.id, rewindTime);
+      const targetPos = rewoundPos || target.position;
+
+      const headTopY = targetPos.y + 0.15;
+      const feetY = targetPos.y - PLAYER_HEIGHT;
 
       const hit = rayVsVerticalCapsule(
         origin, direction,
-        target.position.x, target.position.z,
+        targetPos.x, targetPos.z,
         feetY, headTopY,
-        0.4, // capsule radius
+        0.4,
         effectiveRange
       );
       if (hit !== null && hit.dist < bestDist) {
         bestDist = hit.dist;
         bestTarget = target;
-        // Determine body part by Y of hit point
         const hitY = origin.y + direction.y * hit.dist;
-        const headY = target.position.y - 0.05;     // head zone starts here
-        const torsoY = target.position.y - 0.95;    // torso ends here
+        const headY = targetPos.y - 0.05;
+        const torsoY = targetPos.y - 0.95;
         if (hitY >= headY) bestBodyPart = 'head';
         else if (hitY >= torsoY) bestBodyPart = 'torso';
         else bestBodyPart = 'legs';
@@ -307,6 +362,7 @@ export class Room {
     const weapon = WEAPONS.rifle;
     const dmg = Math.round(weapon.damage * multiplier);
     target.hp = Math.max(0, target.hp - dmg);
+    target.lastDamageTime = Date.now();
 
     this.send(shooter.ws, { type: PacketType.HitConfirm, targetId: target.id, damage: dmg, targetHp: target.hp } as HitConfirmPacket);
     this.send(target.ws, { type: PacketType.Damaged, fromX: shooter.position.x, fromZ: shooter.position.z, damage: dmg });
@@ -368,29 +424,70 @@ export class Room {
   private tick(): void {
     if (this.destroyed) return;
     const dt = TICK_MS / 1000;
+    const now = Date.now();
+    const REGEN_DELAY_MS = 5000;
+    const REGEN_PER_SEC = 8;
 
     for (const player of this.players.values()) {
       simulateMovement(player, player.input, dt, this.mapBoxes);
+
+      // HP regen out of combat
+      if (player.hp > 0 && player.hp < MAX_HP && now - player.lastDamageTime > REGEN_DELAY_MS) {
+        player.hp = Math.min(MAX_HP, player.hp + REGEN_PER_SEC * dt);
+      }
     }
 
     // IMPORTANT: pickup logic BEFORE broadcast so HP changes propagate same tick
     this.updatePickups();
 
+    // Skip broadcast entirely if no players to receive it
+    if (this.players.size === 0) {
+      // Still snapshot for late-joiners? No - history is only useful with players.
+      return;
+    }
+
     const playersArr = new Array(this.players.size);
     let i = 0;
     for (const p of this.players.values()) {
+      // Quantize floats to 2 decimal places - saves significant JSON bytes
+      // (e.g. 1.7999999999 → 1.8, position 5.123456 → 5.12)
       playersArr[i++] = {
-        id: p.id, position: p.position, rotationY: p.rotationY, hp: p.hp, team: p.team,
-        anim: this.getAnim(p), kills: p.kills, deaths: p.deaths, username: p.username,
-        ping: p.lastPingTime, seq: p.lastSeq,
+        id: p.id,
+        position: { x: round2(p.position.x), y: round2(p.position.y), z: round2(p.position.z) },
+        rotationY: round3(p.rotationY),
+        hp: Math.round(p.hp),
+        team: p.team,
+        anim: this.getAnim(p),
+        kills: p.kills,
+        deaths: p.deaths,
+        username: p.username,
+        ping: p.lastPingTime,
+        seq: p.lastSeq,
       };
     }
+
+    // Only include pickups in state if any are inactive (most of the time all are active)
+    const inactivePickups = this.pickups.filter(p => !p.active);
     const state: GameStatePacket = {
       type: PacketType.GameState,
-      tick: Date.now(),
+      tick: now,
       players: playersArr,
-      pickups: this.pickups.map(p => ({ id: p.id, active: p.active })),
     };
-    this.broadcast(state);
+    if (inactivePickups.length > 0 || this.lastPickupChange) {
+      state.pickups = this.pickups.map(p => ({ id: p.id, active: p.active }));
+      this.lastPickupChange = inactivePickups.length > 0;
+    }
+    this.broadcastBinary(state);
+
+    // Save position snapshot for lag compensation
+    const snapshot: PositionSnapshot = { time: now, positions: new Map() };
+    for (const p of this.players.values()) {
+      snapshot.positions.set(p.id, { x: p.position.x, y: p.position.y, z: p.position.z });
+    }
+    this.positionHistory.push(snapshot);
+    // Keep only recent history
+    while (this.positionHistory.length > 0 && now - this.positionHistory[0].time > this.MAX_HISTORY_MS) {
+      this.positionHistory.shift();
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { Scene, UniversalCamera, Vector3, PointLight, Color3, Color4, Ray, SceneLoader, TransformNode, MeshBuilder, Mesh } from '@babylonjs/core';
+import { Scene, UniversalCamera, Vector3, PointLight, Color3, Color4, Ray, SceneLoader, TransformNode, MeshBuilder, Mesh, ParticleSystem, Texture } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { NetworkClient } from './network.js';
 import { PacketType, ShootPacket, WEAPONS } from 'shared';
@@ -11,6 +11,7 @@ export class ShootingManager {
   private canShoot = true;
   private armsRoot: TransformNode | null = null;
   private muzzlePoint: TransformNode | null = null;
+  private tracerSystem: ParticleSystem | null = null;
 
   // AK-47 state
   private isFiring = false;
@@ -22,6 +23,7 @@ export class ShootingManager {
   private armsBaseZ = 0.60;
 
   constructor(private scene: Scene, private camera: UniversalCamera, private network: NetworkClient, private playerRenderer: PlayerRenderer) {
+    this.initTracerSystem();
     window.addEventListener('mousedown', (e) => {
       if (e.button === 0 && document.pointerLockElement) this.isFiring = true;
     });
@@ -148,38 +150,51 @@ export class ShootingManager {
     this.network.send(packet);
   }
 
+  private initTracerSystem(): void {
+    // Procedural texture for tracer particle (white horizontal streak)
+    const tex = new Texture('data:image/svg+xml;base64,' + btoa(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="8"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="white" stop-opacity="0"/><stop offset="0.5" stop-color="white" stop-opacity="1"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient></defs><rect width="64" height="8" fill="url(#g)"/></svg>'
+    ), this.scene);
+
+    const ps = new ParticleSystem('tracers', 200, this.scene);
+    ps.particleTexture = tex;
+    ps.emitter = Vector3.Zero(); // override per emit
+    ps.minEmitBox = Vector3.Zero();
+    ps.maxEmitBox = Vector3.Zero();
+    ps.color1 = new Color4(1, 0.9, 0.4, 1);
+    ps.color2 = new Color4(1, 0.7, 0.2, 1);
+    ps.colorDead = new Color4(1, 0.5, 0, 0);
+    ps.minSize = 0.05;
+    ps.maxSize = 0.1;
+    ps.minLifeTime = 0.08;
+    ps.maxLifeTime = 0.12;
+    ps.emitRate = 0; // manual emit only
+    ps.blendMode = ParticleSystem.BLENDMODE_ADD;
+    ps.gravity = Vector3.Zero();
+    ps.minEmitPower = 0;
+    ps.maxEmitPower = 0;
+    ps.updateSpeed = 0.016;
+    ps.billboardMode = ParticleSystem.BILLBOARDMODE_STRETCHED;
+    ps.minInitialRotation = 0;
+    ps.maxInitialRotation = 0;
+    ps.start();
+    this.tracerSystem = ps;
+  }
+
   private spawnTracer(direction: Vector3): void {
-    // Use real muzzle world position (attached to arms, follows recoil & sway)
+    if (!this.tracerSystem) return;
     const start = this.muzzlePoint
       ? this.muzzlePoint.getAbsolutePosition()
       : this.camera.position.add(direction.scale(0.5));
-
-    // Tracer length
-    const tracerLength = 80;
-    const end = start.add(direction.scale(tracerLength));
-
-    const tracer = MeshBuilder.CreateLines('tracer', {
-      points: [start, end],
-      colors: [
-        new Color4(1, 0.9, 0.4, 1),
-        new Color4(1, 0.9, 0.4, 0),
-      ],
-    }, this.scene);
-    tracer.color = new Color3(1, 0.9, 0.4);
-    tracer.alpha = 0.9;
-    tracer.isPickable = false;
-    tracer.renderingGroupId = 1;
-
-    let life = 0.08;
-    const startTime = performance.now();
-    const fadeObs = this.scene.onBeforeRenderObservable.add(() => {
-      const elapsed = (performance.now() - startTime) / 1000;
-      tracer.alpha = Math.max(0, 0.9 * (1 - elapsed / life));
-      if (elapsed >= life) {
-        tracer.dispose();
-        this.scene.onBeforeRenderObservable.remove(fadeObs);
-      }
-    });
+    const speed = 200; // m/s, very fast - looks like instant beam
+    const ps = this.tracerSystem;
+    // Set emitter to muzzle and direction along ray
+    (ps.emitter as Vector3).copyFrom(start);
+    ps.direction1 = direction.scale(speed);
+    ps.direction2 = direction.scale(speed);
+    ps.minEmitPower = speed;
+    ps.maxEmitPower = speed;
+    ps.manualEmitCount = 1;
   }
 
   private startReload(): void {

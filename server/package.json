@@ -8,12 +8,13 @@
     "build": "tsc"
   },
   "dependencies": {
-    "uWebSockets.js": "uNetworking/uWebSockets.js#v20.44.0",
-    "shared": "*"
+    "@msgpack/msgpack": "^3.1.3",
+    "shared": "*",
+    "uWebSockets.js": "uNetworking/uWebSockets.js#v20.44.0"
   },
   "devDependencies": {
-    "typescript": "^5.4.0",
+    "@types/node": "^20.0.0",
     "tsx": "^4.7.0",
-    "@types/node": "^20.0.0"
+    "typescript": "^5.4.0"
   }
 }

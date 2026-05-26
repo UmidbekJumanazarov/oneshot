@@ -1,4 +1,5 @@
 import { ClientPacket, ServerPacket, PacketType, PlayerState, Vec3, RoomInfo } from 'shared';
+import { decode } from '@msgpack/msgpack';
 
 export type ReconcileCallback = (pos: Vec3) => void;
 
@@ -59,9 +60,26 @@ export class NetworkClient {
 
     this.ws.onmessage = (ev) => {
       let packet: ServerPacket;
-      try { packet = JSON.parse(ev.data) as ServerPacket; } catch { return; }
+      try {
+        if (ev.data instanceof ArrayBuffer) {
+          packet = decode(new Uint8Array(ev.data)) as ServerPacket;
+        } else if (ev.data instanceof Blob) {
+          ev.data.arrayBuffer().then(buf => {
+            try {
+              const p = decode(new Uint8Array(buf)) as ServerPacket;
+              this.handlePacket(p);
+            } catch {}
+          });
+          return;
+        } else {
+          packet = JSON.parse(ev.data) as ServerPacket;
+        }
+      } catch { return; }
       this.handlePacket(packet);
     };
+
+    // Request binary frames as ArrayBuffer for synchronous decode
+    this.ws.binaryType = 'arraybuffer';
 
     this.ws.onclose = () => {
       this.connected = false;
