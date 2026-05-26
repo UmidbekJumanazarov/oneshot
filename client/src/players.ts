@@ -159,17 +159,16 @@ export class PlayerRenderer {
     }
     root.scaling.setAll(0.48);
 
-    // Compute feet offset based on T-pose bbox (animations not started yet).
+    // Force update of all transforms in hierarchy before measuring
     root.computeWorldMatrix(true);
-    let minY = Infinity;
-    for (const mesh of bodyMeshes) {
-      mesh.computeWorldMatrix(true);
-      const info = mesh.getBoundingInfo();
-      const bb = info.boundingBox;
-      if (bb.minimumWorld.y < minY) minY = bb.minimumWorld.y;
-    }
-    // Lift so feet (lowest point of mesh in T-pose) sit at root.y.
-    const feetLift = isFinite(minY) ? -minY : 0;
+    for (const m of bodyMeshes) m.computeWorldMatrix(true);
+    // Use hierarchy bounding which traverses all descendants and their bone deformations
+    const hb = root.getHierarchyBoundingVectors(true);
+    const minY = hb.min.y;
+    // Lift so the lowest visible point in T-pose sits at root.y (feet on ground).
+    // Clamp to a sensible range to avoid wild values from broken meshes.
+    const feetLift = isFinite(minY) ? Math.max(-0.5, Math.min(2.0, -minY)) : 0;
+    console.log(`[Player model] minY=${minY.toFixed(3)} feetLift=${feetLift.toFixed(3)}`);
 
     const skeleton = inst.skeletons[0] || null;
 
