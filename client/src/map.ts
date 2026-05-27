@@ -60,10 +60,10 @@ function buildMap(scene: Scene, mapData: MapData): void {
   // Boxes — low-poly style: flat shading + per-box color variation
   const boxObjects = mapData.objects.filter(o => o.type === 'box' && o.position && o.size);
   if (boxObjects.length > 0) {
-    // CS 1.6-style wooden crate texture, three brightness variants for variety
-    const lightTex = makeCrateTexture(scene, new Color3(0.62, 0.46, 0.28), 256, 'crateLight');
-    const darkTex = makeCrateTexture(scene, new Color3(0.42, 0.30, 0.18), 256, 'crateDark');
-    const accentTex = makeCrateTexture(scene, new Color3(0.55, 0.40, 0.22), 256, 'crateAccent');
+    // CS 1.6 de_dust-style military crates: olive-green metal with hazard stripes
+    const lightTex = makeCrateTexture(scene, new Color3(0.49, 0.52, 0.30), 256, 'crateLight');
+    const darkTex = makeCrateTexture(scene, new Color3(0.36, 0.40, 0.22), 256, 'crateDark');
+    const accentTex = makeCrateTexture(scene, new Color3(0.43, 0.46, 0.26), 256, 'crateAccent');
 
     const lightMat = new StandardMaterial('wallMatLight', scene);
     lightMat.diffuseTexture = lightTex;
@@ -268,7 +268,7 @@ function makeConcreteTexture(scene: Scene, baseColor: Color3, size: number, name
   return tex;
 }
 
-/** CS 1.6-style wooden crate texture: planks + dark frame + corner rivets. */
+/** CS 1.6 de_dust-style military crate: olive green metal + yellow/black hazard stripes. */
 function makeCrateTexture(scene: Scene, baseColor: Color3, size: number, name: string): DynamicTexture {
   const tex = new DynamicTexture(`tex_${name}`, { width: size, height: size }, scene, false);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
@@ -277,75 +277,95 @@ function makeCrateTexture(scene: Scene, baseColor: Color3, size: number, name: s
   const r = Math.round(baseColor.r * 255);
   const g = Math.round(baseColor.g * 255);
   const b = Math.round(baseColor.b * 255);
+
+  // Base olive-green metal
   ctx.fillStyle = `rgb(${r},${g},${b})`;
   ctx.fillRect(0, 0, size, size);
 
-  // Wood grain - vertical lines (plank direction)
-  for (let x = 0; x < size; x += 2) {
-    const a = 0.03 + random() * 0.06;
-    ctx.fillStyle = `rgba(40,25,10,${a})`;
-    ctx.fillRect(x, 0, 1, size);
+  // Subtle metal noise / weathering
+  for (let i = 0; i < 400; i++) {
+    const x = random() * size;
+    const y = random() * size;
+    const a = 0.04 + random() * 0.08;
+    ctx.fillStyle = random() > 0.5 ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a * 0.5})`;
+    ctx.fillRect(x, y, 1 + random() * 2, 1 + random() * 2);
   }
 
-  // Plank seams - 3 horizontal dark grooves dividing into 3 planks
-  const plankH = size / 3;
-  ctx.fillStyle = 'rgba(20,12,5,0.9)';
-  ctx.fillRect(0, plankH - 2, size, 3);
-  ctx.fillRect(0, 2 * plankH - 2, size, 3);
-  // Plank highlight just below each seam
-  ctx.fillStyle = 'rgba(255,220,160,0.15)';
-  ctx.fillRect(0, plankH + 1, size, 1);
-  ctx.fillRect(0, 2 * plankH + 1, size, 1);
+  // Hazard stripes — yellow/black diagonal at top and bottom (signature de_dust look)
+  const stripeH = Math.floor(size * 0.18);
+  const drawHazardStripes = (yStart: number) => {
+    // Background dark
+    ctx.fillStyle = '#1a1a14';
+    ctx.fillRect(0, yStart, size, stripeH);
+    // Diagonal yellow stripes
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, yStart, size, stripeH);
+    ctx.clip();
+    ctx.fillStyle = '#d6c238'; // dirty yellow
+    const stripeW = 18;
+    const period = stripeW * 2;
+    for (let x = -size; x < size * 2; x += period) {
+      ctx.beginPath();
+      ctx.moveTo(x, yStart);
+      ctx.lineTo(x + stripeW, yStart);
+      ctx.lineTo(x + stripeW + stripeH, yStart + stripeH);
+      ctx.lineTo(x + stripeH, yStart + stripeH);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    // Top + bottom edge shadow lines
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(0, yStart, size, 2);
+    ctx.fillRect(0, yStart + stripeH - 2, size, 2);
+  };
+  drawHazardStripes(stripeH);                    // upper stripe band
+  drawHazardStripes(size - 2 * stripeH);          // lower stripe band
 
-  // Knots (random round dark spots)
-  for (let i = 0; i < 4; i++) {
-    const cx = random() * size;
-    const cy = random() * size;
-    const radius = 6 + random() * 10;
-    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-    grad.addColorStop(0, 'rgba(30,18,8,0.7)');
-    grad.addColorStop(0.6, 'rgba(40,25,10,0.3)');
-    grad.addColorStop(1, 'rgba(40,25,10,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
-  }
+  // Center panel (between stripes) — subtle horizontal panel divider
+  const centerY = size / 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(0, centerY - 1, size, 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillRect(0, centerY + 1, size, 1);
 
-  // Dark outer frame (the metal/dark wood border around crate)
-  const frameW = 12;
-  ctx.fillStyle = `rgb(${Math.round(r * 0.45)},${Math.round(g * 0.4)},${Math.round(b * 0.35)})`;
-  ctx.fillRect(0, 0, size, frameW);                  // top
-  ctx.fillRect(0, size - frameW, size, frameW);      // bottom
-  ctx.fillRect(0, 0, frameW, size);                  // left
-  ctx.fillRect(size - frameW, 0, frameW, size);      // right
+  // Outer dark frame (metal edge)
+  const frameW = 6;
+  const dr = Math.round(r * 0.45);
+  const dg = Math.round(g * 0.45);
+  const db = Math.round(b * 0.45);
+  ctx.fillStyle = `rgb(${dr},${dg},${db})`;
+  ctx.fillRect(0, 0, size, frameW);
+  ctx.fillRect(0, size - frameW, size, frameW);
+  ctx.fillRect(0, 0, frameW, size);
+  ctx.fillRect(size - frameW, 0, frameW, size);
 
-  // Frame inner highlight (1px lighter line just inside frame)
-  ctx.fillStyle = 'rgba(255,220,180,0.2)';
+  // Inner highlight + outer shadow on frame
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
   ctx.fillRect(frameW, frameW, size - 2 * frameW, 1);
   ctx.fillRect(frameW, frameW, 1, size - 2 * frameW);
-  // Frame outer shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
   ctx.fillRect(frameW - 1, frameW - 1, size - 2 * frameW + 2, 1);
-  ctx.fillRect(frameW - 1, frameW - 1, 1, size - 2 * frameW + 2);
 
-  // Rivets in 4 corners (dark dots with bright highlights = metal nails)
-  const rivets: [number, number][] = [
-    [frameW / 2 + 2, frameW / 2 + 2],
-    [size - frameW / 2 - 2, frameW / 2 + 2],
-    [frameW / 2 + 2, size - frameW / 2 - 2],
-    [size - frameW / 2 - 2, size - frameW / 2 - 2],
-  ];
-  for (const [cx, cy] of rivets) {
-    // Dark base
+  // Rivets in corners + along top/bottom of stripes
+  const drawRivet = (cx: number, cy: number) => {
     ctx.fillStyle = 'rgba(15,15,15,0.95)';
     ctx.beginPath();
-    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
     ctx.fill();
-    // Highlight (top-left of rivet, simulating light from upper-left)
-    ctx.fillStyle = 'rgba(200,200,200,0.6)';
+    ctx.fillStyle = 'rgba(220,220,200,0.55)';
     ctx.beginPath();
-    ctx.arc(cx - 1, cy - 1, 1.5, 0, Math.PI * 2);
+    ctx.arc(cx - 1, cy - 1, 1.3, 0, Math.PI * 2);
     ctx.fill();
-  }
+  };
+  drawRivet(frameW + 4, frameW + 4);
+  drawRivet(size - frameW - 4, frameW + 4);
+  drawRivet(frameW + 4, size - frameW - 4);
+  drawRivet(size - frameW - 4, size - frameW - 4);
+  // 2 extra rivets in middle of left and right edges
+  drawRivet(frameW + 4, size / 2);
+  drawRivet(size - frameW - 4, size / 2);
 
   tex.update();
   return tex;
