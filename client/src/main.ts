@@ -704,7 +704,8 @@ async function startGameAfterJoin() {
   loadingTextEl.textContent = t('loadingAssets');
   const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
   // Apply character texture (cyborgFemaleA palette) to all materials.
-  const charTex = new Texture('/models/Textures/cyborgFemaleA.png', scene);
+  // invertY=false to match glTF's UV convention (V=0 at bottom-left).
+  const charTex = new Texture('/models/Textures/cyborgFemaleA.png', scene, false, false);
   for (const mat of playerModel.materials) {
     const m: any = mat;
     if ('albedoTexture' in m) m.albedoTexture = charTex;
