@@ -52,11 +52,12 @@ function buildMap(scene: Scene, mapData: MapData): void {
   const groundSize = groundObj?.size || [40, 40];
   const ground = MeshBuilder.CreateGround('ground', { width: groundSize[0], height: groundSize[1] }, scene);
   const groundMat = new StandardMaterial('groundMat', scene);
-  // de_dust-style sand floor
-  const groundTex = makeSandTexture(scene, new Color3(0.85, 0.74, 0.50), 512, 'sandGround');
-  (groundTex as any).uScale = groundSize[0] / 5;
-  (groundTex as any).vScale = groundSize[1] / 5;
+  // de_dust-style sandy floor — greyscale detail texture tinted to sand color
+  const groundTex = new Texture('/textures/dt_ground1.png', scene);
+  groundTex.uScale = groundSize[0] / 4;
+  groundTex.vScale = groundSize[1] / 4;
   groundMat.diffuseTexture = groundTex;
+  groundMat.diffuseColor = new Color3(1.7, 1.45, 0.95); // warm sand multiplier
   groundMat.specularColor = new Color3(0, 0, 0);
   ground.material = groundMat;
   mapMeshes.push(ground);
@@ -64,23 +65,26 @@ function buildMap(scene: Scene, mapData: MapData): void {
   // Boxes — low-poly style: flat shading + per-box color variation
   const boxObjects = mapData.objects.filter(o => o.type === 'box' && o.position && o.size);
   if (boxObjects.length > 0) {
-    // CS 1.6 de_dust-style military crates (small boxes)
-    const crateLightTex = makeCrateTexture(scene, new Color3(0.49, 0.52, 0.30), 256, 'crateLight');
-    const crateDarkTex = makeCrateTexture(scene, new Color3(0.36, 0.40, 0.22), 256, 'crateDark');
+    // Wood crate texture (small boxes) - warm brown tint
+    const crateTex = new Texture('/textures/dt_wood3.png', scene);
+    crateTex.uScale = 1; crateTex.vScale = 1;
     const crateLightMat = new StandardMaterial('crateLightMat', scene);
-    crateLightMat.diffuseTexture = crateLightTex;
+    crateLightMat.diffuseTexture = crateTex;
+    crateLightMat.diffuseColor = new Color3(1.3, 0.95, 0.55); // warm wood
     crateLightMat.specularColor = new Color3(0.05, 0.05, 0.05);
+
     const crateDarkMat = new StandardMaterial('crateDarkMat', scene);
-    crateDarkMat.diffuseTexture = crateDarkTex;
+    crateDarkMat.diffuseTexture = crateTex;
+    crateDarkMat.diffuseColor = new Color3(0.85, 0.55, 0.30);
     crateDarkMat.specularColor = new Color3(0.05, 0.05, 0.05);
 
-    // de_dust-style sandstone brick wall (tall walls)
-    const wallTex = makeBrickWallTexture(scene, new Color3(0.52, 0.42, 0.27), 512, 'brickWall');
-    // Tile texture - more repeats = smaller bricks visually on big walls
-    (wallTex as any).uScale = 2;
-    (wallTex as any).vScale = 2;
+    // Sandstone brick wall (large boxes) - tinted sand-yellow
+    const wallTex = new Texture('/textures/dt_brick.png', scene);
+    wallTex.uScale = 3;
+    wallTex.vScale = 3;
     const wallMat = new StandardMaterial('wallMat', scene);
     wallMat.diffuseTexture = wallTex;
+    wallMat.diffuseColor = new Color3(1.6, 1.35, 0.85); // warm sandstone tint
     wallMat.specularColor = new Color3(0.02, 0.02, 0.02);
 
     for (let bi = 0; bi < boxObjects.length; bi++) {
@@ -92,13 +96,7 @@ function buildMap(scene: Scene, mapData: MapData): void {
 
       // Heuristic: if any side is large (>= 4m), treat as a wall - else crate
       const isWall = Math.max(sx, sy, sz) >= 4;
-      if (isWall) {
-        box.material = wallMat;
-        // Tile brick texture - 1 tile per ~3 meters
-        // Note: shared material for all walls; UV tile depends on per-face size
-      } else {
-        box.material = (bi % 2 === 0) ? crateLightMat : crateDarkMat;
-      }
+      box.material = isWall ? wallMat : ((bi % 2 === 0) ? crateLightMat : crateDarkMat);
       box.freezeWorldMatrix();
       box.isPickable = false;
       mapMeshes.push(box);
