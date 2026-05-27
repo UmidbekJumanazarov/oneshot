@@ -733,17 +733,7 @@ async function startGameAfterJoin() {
   };
   hud.setCamera(camera);
 
-  // Cap FPS to 60 for stability (avoids 120↔60 jitter on high-refresh displays).
-  // Render loop ticks at display rate via requestAnimationFrame, but we skip
-  // frames if less than 16ms elapsed since last render.
-  const TARGET_FRAME_MS = 1000 / 60;
-  let lastFrameTime = 0;
-
   engine.runRenderLoop(() => {
-    const now = performance.now();
-    if (now - lastFrameTime < TARGET_FRAME_MS - 0.5) return; // small tolerance
-    lastFrameTime = now;
-
     input.update();
     playerRenderer.update();
     hud.update(engine);
