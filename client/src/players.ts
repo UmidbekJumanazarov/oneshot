@@ -39,7 +39,9 @@ export class PlayerRenderer {
       const path = team === 0
         ? '/models/Textures/cyborgFemaleA.png'
         : '/models/Textures/skaterFemaleA.png';
-      const tex = new Texture(path, this.scene);
+      // invertY=false to match glTF's UV convention (V=0 at bottom-left)
+      // since the model UVs were authored expecting that orientation.
+      const tex = new Texture(path, this.scene, false, false);
       tex.anisotropicFilteringLevel = 8;
       this.teamTextures[team] = tex;
     }
@@ -346,12 +348,9 @@ export class PlayerRenderer {
             if (!m.material) continue;
             const cloned: any = m.material.clone(`mat_${id}_${m.name}`);
             if (!cloned) continue;
-            // Replace base diffuse/albedo texture with team texture
-            if (cloned.albedoTexture !== undefined) cloned.albedoTexture = teamTex;
-            if (cloned.diffuseTexture !== undefined) cloned.diffuseTexture = teamTex;
-            // Reset color tint to white so texture shows as-is
-            if (cloned.albedoColor !== undefined) cloned.albedoColor = new Color3(1, 1, 1);
-            if (cloned.diffuseColor !== undefined) cloned.diffuseColor = new Color3(1, 1, 1);
+            // Replace base diffuse/albedo texture with team texture (preserve color)
+            if (cloned.albedoTexture !== undefined && cloned.albedoTexture !== null) cloned.albedoTexture = teamTex;
+            if (cloned.diffuseTexture !== undefined && cloned.diffuseTexture !== null) cloned.diffuseTexture = teamTex;
             m.material = cloned;
           }
           remote.feetLift = feetLift;
