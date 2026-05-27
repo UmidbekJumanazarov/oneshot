@@ -37,9 +37,10 @@ function buildMap(scene: Scene, mapData: MapData): void {
   const skyColor = theme.sky ? new Color3(theme.sky[0], theme.sky[1], theme.sky[2]) : new Color3(0.5, 0.6, 0.7);
 
   scene.clearColor = new Color4(skyColor.r, skyColor.g, skyColor.b, 1);
+  // Very light fog (was 0.015 - too dense, hid players at distance)
   scene.fogMode = Scene.FOGMODE_EXP2;
-  scene.fogColor = skyColor;
-  scene.fogDensity = 0.015;
+  scene.fogColor = new Color3(0.85, 0.88, 0.92); // light hazy blue
+  scene.fogDensity = 0.003;
 
   // Ensure GlowLayer exists (created once per scene)
   if (!glowLayer) {
