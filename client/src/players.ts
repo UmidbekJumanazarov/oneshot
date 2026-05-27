@@ -335,7 +335,7 @@ export class PlayerRenderer {
           // Skip per-frame frustum culling for skinned meshes (expensive to compute
           // proper bounds with skeleton). Players are usually visible anyway.
           for (const m of bodyMeshes) {
-            m.alwaysSelectAsActiveMesh = true;
+            // m.alwaysSelectAsActiveMesh = true; // disabled - was breaking textures
             m.isPickable = false;
           }
           // Team-specific textures temporarily disabled while debugging
