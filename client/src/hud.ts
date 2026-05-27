@@ -62,6 +62,30 @@ export class HUD {
       document.head.appendChild(link);
     }
 
+    // Inject HUD mobile-friendly CSS once
+    if (!document.getElementById('hud-mobile-style')) {
+      const style = document.createElement('style');
+      style.id = 'hud-mobile-style';
+      style.textContent = `
+        @media (max-width: 700px) {
+          /* HUD shrinks on small screens */
+          body > div[style*="bottom:24px"][style*="left:24px"] { width: 200px !important; bottom: 12px !important; left: 12px !important; }
+          body > div[style*="bottom:24px"][style*="right:24px"] { bottom: 12px !important; right: 12px !important; }
+          /* HP / armor / ammo numbers smaller */
+          #hud-hp { font-size: 28px !important; }
+          #hud-armor { font-size: 22px !important; }
+          #hud-ammo { font-size: 36px !important; }
+          /* Hide top-left FPS/PING tags on small screens */
+          body > div[style*="top:16px"][style*="left:16px"] { display: none !important; }
+          /* Top-center smaller */
+          body > div[style*="top:12px"][style*="left:50%"] { transform: translateX(-50%) scale(0.85) !important; }
+          /* Kill feed compact */
+          body > div[style*="top:56px"][style*="right:16px"] { right: 8px !important; max-width: 50%; }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
     this.buildCrosshair();
     this.buildTopLeft();
     this.buildTopCenter();

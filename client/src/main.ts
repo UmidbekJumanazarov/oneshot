@@ -238,6 +238,19 @@ async function startGameAfterJoin() {
   gameStarted = true;
   showScreen('none');
 
+  // Try lock orientation to landscape on mobile
+  if (isMobile) {
+    try {
+      if ((screen.orientation as any)?.lock) {
+        await (screen.orientation as any).lock('landscape').catch(() => {});
+      }
+      // Try fullscreen on first user gesture
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    } catch {}
+  }
+
   // Remove focus from any input field so WSAD goes to game
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur();
@@ -262,6 +275,10 @@ async function startGameAfterJoin() {
   loadingTextEl.textContent = t('buildingWorld');
 
   const engine = new Engine(canvas, true);
+  // On mobile - render at lower resolution + disable expensive post-processing
+  if (isMobile) {
+    engine.setHardwareScalingLevel(1.5); // 1.5x lower res = ~2.25x fewer pixels
+  }
   const scene = new Scene(engine);
 
   new HemisphericLight('ambient', new Vector3(0, 1, 0), scene);
@@ -271,15 +288,18 @@ async function startGameAfterJoin() {
   const camera = createFPSCamera(scene, canvas);
 
   // DefaultRenderingPipeline: FXAA + subtle bloom on emissives (tracers, pickups)
-  const pipeline = new DefaultRenderingPipeline('pipeline', true, scene, [camera]);
-  pipeline.fxaaEnabled = true;
-  pipeline.bloomEnabled = true;
-  pipeline.bloomThreshold = 0.85;
-  pipeline.bloomWeight = 0.3;
-  pipeline.bloomKernel = 32;
-  pipeline.bloomScale = 0.5;
-  pipeline.imageProcessing.contrast = 1.1;
+  // Skip on mobile - GPU expensive
+  if (!isMobile) {
+    const pipeline = new DefaultRenderingPipeline('pipeline', true, scene, [camera]);
+    pipeline.fxaaEnabled = true;
+    pipeline.bloomEnabled = true;
+    pipeline.bloomThreshold = 0.85;
+    pipeline.bloomWeight = 0.3;
+    pipeline.bloomKernel = 32;
+    pipeline.bloomScale = 0.5;
+    pipeline.imageProcessing.contrast = 1.1;
   pipeline.imageProcessing.exposure = 1.0;
+  }
   console.log('Loading map:', network.currentMap);
   await loadMap(scene, network.currentMap || 'test_map');
 
@@ -335,6 +355,7 @@ async function startGameAfterJoin() {
   network.onDamaged = (fromX, fromZ) => {
     hud.showDamageIndicator(fromX, fromZ);
     playTakeDamage();
+    if ('vibrate' in navigator) navigator.vibrate(50);
   };
   network.onRoundEnd = (winner, blue, red) => hud.showRoundEnd(winner, blue, red);
   network.onRoundEndDetail = (winner, blue, red, topPlayers, mvpId) => hud.showRoundEnd(winner, blue, red, topPlayers, mvpId);

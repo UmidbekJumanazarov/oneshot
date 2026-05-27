@@ -3,6 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <title>ONESHOT | MULTIPLAYER FPS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#c3f400" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon-192.svg" />
+  <link rel="apple-touch-icon" href="/icon-192.svg" />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;700&display=swap" rel="stylesheet"/>
   <style>
     :root {
@@ -21,7 +28,8 @@
       --inter: 'Inter', sans-serif;
     }
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--inter); }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--inter); -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+    input, select { font-size: 16px; } /* prevents iOS zoom on focus */
     #canvas { width: 100%; height: 100%; display: block; }
 
     /* ─── Scanlines + ambient glow on lobby ─── */
@@ -320,6 +328,55 @@
     ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
     ::-webkit-scrollbar-thumb { background: rgba(195,244,0,0.2); }
     ::-webkit-scrollbar-thumb:hover { background: rgba(195,244,0,0.4); }
+
+    /* ─── MOBILE / TABLET (≤ 900px) ─── */
+    @media (max-width: 900px) {
+      .menu-screen { flex-direction: column; }
+      .sidebar {
+        width: 100%; height: auto;
+        flex-direction: row; align-items: center;
+        padding: 8px 12px; flex-wrap: wrap; gap: 8px;
+        border-right: none; border-bottom: 1px solid var(--border);
+      }
+      .sidebar > div { display: flex; align-items: center; gap: 8px; }
+      .brand { padding: 0 8px 0 0; border: none; margin: 0; display: flex; align-items: center; gap: 8px; text-align: left; }
+      .brand-icon { font-size: 20px; margin: 0; }
+      .brand-name { font-size: 18px; }
+      .brand-sub { display: none; }
+      #locale-switcher { margin-top: 0 !important; }
+      .section { padding: 0; margin: 0; flex: 1; min-width: 120px; }
+      .section .input-wrap { padding-bottom: 4px; }
+      .name-input { font-size: 14px; }
+      .quick-btn { padding: 10px 12px; font-size: 13px; }
+      nav { display: none; }
+      .stats-box { padding: 6px 12px; }
+      .stats-title { display: none; }
+      .stats-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+      .stat-num { font-size: 14px; }
+      .stat-lbl { font-size: 7px; }
+
+      .header { height: auto; padding: 12px 16px; }
+      .header-title { font-size: 16px; }
+      .header-right { display: none; }
+
+      .room-area { padding: 12px 16px; }
+      .room-card { padding: 10px 14px; gap: 10px; }
+      .map-preview { width: 36px !important; height: 36px !important; }
+      .room-name { font-size: 13px; }
+      .room-meta { font-size: 9px; }
+      .room-count { font-size: 16px; }
+      .room-count-lbl { font-size: 8px; }
+
+      /* Modal full-screen on mobile */
+      #create-modal > div {
+        min-width: unset !important;
+        width: 100%; max-width: 420px;
+        margin: 16px;
+      }
+    }
+
+    /* On true touch devices, prevent double-tap zoom on buttons */
+    button, .nav-item, .room-card { touch-action: manipulation; }
   </style>
 </head>
 <body>
