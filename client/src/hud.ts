@@ -362,7 +362,12 @@ export class HUD {
 
   private buildScoreboard(): void {
     this.scoreboard = document.createElement('div');
-    this.scoreboard.style.cssText = `position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:${GLASS};backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:white;font-family:${MONO};padding:28px 32px;border:1px solid ${BORDER};border-radius:4px;display:none;z-index:30;min-width:720px;max-width:90vw;box-shadow:0 20px 60px rgba(0,0,0,0.7);`;
+    if (isMobile) {
+      // Mobile: smaller, fits screen, above touch buttons (z-index > 50)
+      this.scoreboard.style.cssText = `position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:${GLASS};backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:white;font-family:${MONO};padding:14px 16px 16px;border:1px solid ${BORDER};border-radius:4px;display:none;z-index:200;width:94vw;max-width:380px;max-height:80vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.7);pointer-events:auto;`;
+    } else {
+      this.scoreboard.style.cssText = `position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:${GLASS};backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:white;font-family:${MONO};padding:28px 32px;border:1px solid ${BORDER};border-radius:4px;display:none;z-index:30;min-width:720px;max-width:90vw;box-shadow:0 20px 60px rgba(0,0,0,0.7);`;
+    }
     document.body.appendChild(this.scoreboard);
   }
 
@@ -654,40 +659,52 @@ export class HUD {
     const redPlayers = players.filter(p => p.team === 1).sort((a, b) => (b.kills || 0) - (a.kills || 0));
 
     const renderTeam = (teamPlayers: any[], teamColor: string, teamName: string, score: number) => {
+      const M = isMobile;
+      const headerPad = M ? '8px 10px' : '14px 18px';
+      const teamLabelSize = M ? 8 : 9;
+      const teamNameSize = M ? 16 : 24;
+      const scoreLabelSize = M ? 8 : 9;
+      const scoreNumSize = M ? 22 : 32;
+      const tableSize = M ? 11 : 12;
+      const cellPad = M ? '6px 6px' : '8px 10px';
+      const cellPadStat = M ? '6px 4px' : '8px 6px';
+      const nameSize = M ? 12 : 14;
+      const colHeadSize = M ? 8 : 9;
+      const minWidth = M ? 0 : 280;
       const rows = teamPlayers.length === 0
-        ? `<tr><td colspan="4" style="text-align:center;padding:20px;color:#555;font-size:11px;">— NO OPERATIVES —</td></tr>`
-        : teamPlayers.map((p, i) => {
+        ? `<tr><td colspan="4" style="text-align:center;padding:${M ? 12 : 20}px;color:#555;font-size:${M ? 9 : 11}px;">— NO OPERATIVES —</td></tr>`
+        : teamPlayers.map((p) => {
             const isMe = p.id === myId;
             const name = p.username || `Player ${p.id}`;
             const kd = (p.deaths || 0) > 0 ? ((p.kills || 0) / p.deaths).toFixed(2) : (p.kills || 0).toFixed(2);
             return `<tr style="${isMe ? `background:rgba(195,244,0,0.06);` : ''}border-bottom:1px solid rgba(255,255,255,0.04);">
-              <td style="padding:8px 10px;color:${teamColor};font-family:'Anton','Impact',sans-serif;font-size:14px;letter-spacing:0.05em;">
+              <td style="padding:${cellPad};color:${teamColor};font-family:'Anton','Impact',sans-serif;font-size:${nameSize}px;letter-spacing:0.05em;max-width:${M ? 120 : 'none'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                 ${isMe ? '★ ' : ''}${name}
               </td>
-              <td style="text-align:center;padding:8px 6px;color:#fff;font-weight:700;">${p.kills || 0}</td>
-              <td style="text-align:center;padding:8px 6px;color:#aaa;">${p.deaths || 0}</td>
-              <td style="text-align:center;padding:8px 6px;color:${G};font-size:11px;">${kd}</td>
+              <td style="text-align:center;padding:${cellPadStat};color:#fff;font-weight:700;">${p.kills || 0}</td>
+              <td style="text-align:center;padding:${cellPadStat};color:#aaa;">${p.deaths || 0}</td>
+              <td style="text-align:center;padding:${cellPadStat};color:${G};font-size:${M ? 10 : 11}px;">${kd}</td>
             </tr>`;
           }).join('');
       return `
-        <div style="flex:1;min-width:280px;background:rgba(31,31,37,0.6);border:1px solid ${BORDER};border-top:3px solid ${teamColor};">
-          <div style="padding:14px 18px;display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,0.3);">
+        <div style="flex:1;min-width:${minWidth}px;background:rgba(31,31,37,0.6);border:1px solid ${BORDER};border-top:3px solid ${teamColor};">
+          <div style="padding:${headerPad};display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,0.3);">
             <div>
-              <div style="font-size:9px;color:${teamColor};letter-spacing:0.3em;opacity:0.7;">TEAM</div>
-              <div style="font-family:'Anton','Impact',sans-serif;font-size:24px;letter-spacing:0.1em;color:${teamColor};line-height:1;">${teamName}</div>
+              <div style="font-size:${teamLabelSize}px;color:${teamColor};letter-spacing:0.3em;opacity:0.7;">TEAM</div>
+              <div style="font-family:'Anton','Impact',sans-serif;font-size:${teamNameSize}px;letter-spacing:0.1em;color:${teamColor};line-height:1;">${teamName}</div>
             </div>
             <div style="text-align:right;">
-              <div style="font-size:9px;color:${teamColor};letter-spacing:0.3em;opacity:0.7;">SCORE</div>
-              <div style="font-family:'Anton','Impact',sans-serif;font-size:32px;color:${teamColor};line-height:1;">${score}</div>
+              <div style="font-size:${scoreLabelSize}px;color:${teamColor};letter-spacing:0.3em;opacity:0.7;">SCORE</div>
+              <div style="font-family:'Anton','Impact',sans-serif;font-size:${scoreNumSize}px;color:${teamColor};line-height:1;">${score}</div>
             </div>
           </div>
-          <table style="width:100%;border-collapse:collapse;font-family:${MONO};font-size:12px;">
+          <table style="width:100%;border-collapse:collapse;font-family:${MONO};font-size:${tableSize}px;">
             <thead>
               <tr style="border-bottom:1px solid ${teamColor};">
-                <th style="text-align:left;padding:8px 10px;font-size:9px;color:${G};letter-spacing:0.15em;font-weight:700;">${t('operative')}</th>
-                <th style="text-align:center;padding:8px 6px;font-size:9px;color:${G};letter-spacing:0.15em;font-weight:700;">K</th>
-                <th style="text-align:center;padding:8px 6px;font-size:9px;color:${G};letter-spacing:0.15em;font-weight:700;">D</th>
-                <th style="text-align:center;padding:8px 6px;font-size:9px;color:${G};letter-spacing:0.15em;font-weight:700;">K/D</th>
+                <th style="text-align:left;padding:${cellPad};font-size:${colHeadSize}px;color:${G};letter-spacing:0.15em;font-weight:700;">${t('operative')}</th>
+                <th style="text-align:center;padding:${cellPadStat};font-size:${colHeadSize}px;color:${G};letter-spacing:0.15em;font-weight:700;">K</th>
+                <th style="text-align:center;padding:${cellPadStat};font-size:${colHeadSize}px;color:${G};letter-spacing:0.15em;font-weight:700;">D</th>
+                <th style="text-align:center;padding:${cellPadStat};font-size:${colHeadSize}px;color:${G};letter-spacing:0.15em;font-weight:700;">K/D</th>
               </tr>
             </thead>
             <tbody>${rows}</tbody>
@@ -695,29 +712,51 @@ export class HUD {
         </div>`;
     };
 
+    const M = isMobile;
+    const closeBtn = M
+      ? `<div id="sb-close" style="position:absolute;top:6px;right:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;cursor:pointer;background:rgba(255,87,26,0.15);border:1px solid rgba(255,87,26,0.5);border-radius:4px;-webkit-tap-highlight-color:transparent;">✕</div>`
+      : '';
+
     this.scoreboard.innerHTML = `
-      <div style="text-align:center;margin-bottom:20px;">
-        <div style="font-size:10px;color:${G};letter-spacing:0.4em;opacity:0.8;display:inline-flex;align-items:center;gap:8px;justify-content:center;width:100%;">${icon('swords', 14, G)} ${t('tacticalOverview')} ${icon('swords', 14, G)}</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:32px;letter-spacing:0.15em;color:#fff;margin-top:4px;">${t('scoreboard')}</div>
-        <div style="display:flex;align-items:center;justify-content:center;gap:24px;margin-top:14px;padding:10px 24px;background:rgba(0,0,0,0.3);border:1px solid ${BORDER};border-radius:2px;">
+      <div style="position:relative;">
+      ${closeBtn}
+      <div style="text-align:center;margin-bottom:${M ? 10 : 20}px;">
+        ${M ? '' : `<div style="font-size:10px;color:${G};letter-spacing:0.4em;opacity:0.8;display:inline-flex;align-items:center;gap:8px;justify-content:center;width:100%;">${icon('swords', 14, G)} ${t('tacticalOverview')} ${icon('swords', 14, G)}</div>`}
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:${M ? 18 : 32}px;letter-spacing:0.15em;color:#fff;margin-top:4px;">${t('scoreboard')}</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:${M ? 14 : 24}px;margin-top:${M ? 8 : 14}px;padding:${M ? '6px 14px' : '10px 24px'};background:rgba(0,0,0,0.3);border:1px solid ${BORDER};border-radius:2px;">
           <div style="text-align:right;">
-            <span style="color:${B};font-size:10px;letter-spacing:0.2em;">${t('blue')}</span>
-            <span style="font-family:'Anton','Impact',sans-serif;font-size:32px;color:${B};margin-left:8px;">${blueScore}</span>
+            <span style="color:${B};font-size:${M ? 8 : 10}px;letter-spacing:0.2em;">${t('blue')}</span>
+            <span style="font-family:'Anton','Impact',sans-serif;font-size:${M ? 22 : 32}px;color:${B};margin-left:6px;">${blueScore}</span>
           </div>
-          <div style="font-size:14px;color:rgba(255,255,255,0.3);">VS</div>
+          <div style="font-size:${M ? 11 : 14}px;color:rgba(255,255,255,0.3);">VS</div>
           <div style="text-align:left;">
-            <span style="font-family:'Anton','Impact',sans-serif;font-size:32px;color:${O};">${redScore}</span>
-            <span style="color:${O};font-size:10px;letter-spacing:0.2em;margin-left:8px;">${t('red')}</span>
+            <span style="font-family:'Anton','Impact',sans-serif;font-size:${M ? 22 : 32}px;color:${O};">${redScore}</span>
+            <span style="color:${O};font-size:${M ? 8 : 10}px;letter-spacing:0.2em;margin-left:6px;">${t('red')}</span>
           </div>
         </div>
-        <div style="font-size:9px;color:#666;letter-spacing:0.2em;margin-top:8px;">FIRST TO 30 KILLS WINS</div>
       </div>
-      <div style="display:flex;gap:16px;">
+      <div style="display:flex;flex-direction:${M ? 'column' : 'row'};gap:${M ? 8 : 16}px;">
         ${renderTeam(bluePlayers, B, 'BLUE', blueScore)}
         ${renderTeam(redPlayers, O, 'RED', redScore)}
       </div>
-      <div style="text-align:center;margin-top:14px;font-size:9px;color:#555;letter-spacing:0.25em;">[ HOLD TAB ]</div>
+      <div style="text-align:center;margin-top:${M ? 8 : 14}px;font-size:9px;color:#555;letter-spacing:0.25em;">[ ${M ? 'TAP TO CLOSE' : 'HOLD TAB'} ]</div>
+      </div>
     `;
+
+    // Close button handler (mobile)
+    if (M) {
+      const closeEl = this.scoreboard.querySelector('#sb-close') as HTMLElement | null;
+      if (closeEl) {
+        const close = (e: Event) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.scoreboardVisible = false;
+          this.scoreboard.style.display = 'none';
+        };
+        closeEl.addEventListener('click', close);
+        closeEl.addEventListener('touchend', close, { passive: false });
+      }
+    }
   }
 
   update(engine: Engine): void {
