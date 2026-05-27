@@ -775,25 +775,10 @@ async function startGameAfterJoin() {
   };
   hud.setCamera(camera);
 
-  // Pre-warm: force shader compilation by rendering a few frames before
-  // the main loop starts. Otherwise first appearance of each new mesh/material
-  // causes a 50-200ms shader compile spike, leading to 120->60 FPS jitter.
+  // (Pre-warm + SceneOptimizer disabled - were interfering with texture loading)
   scene.executeWhenReady(() => {
-    // Trigger ready - all currently loaded materials will compile here
-    for (let i = 0; i < 3; i++) scene.render();
-
-    // Auto-adapt quality if FPS drops
-    // Targets 50 FPS; gracefully degrades by reducing render res, post-fx, etc.
-    import('@babylonjs/core').then(({
-      SceneOptimizer, SceneOptimizerOptions,
-      HardwareScalingOptimization, PostProcessesOptimization, ParticlesOptimization,
-    }) => {
-      const opts = new SceneOptimizerOptions(50, 2000); // 50fps target, check every 2s
-      opts.optimizations.push(new PostProcessesOptimization(0));
-      opts.optimizations.push(new ParticlesOptimization(1));
-      opts.optimizations.push(new HardwareScalingOptimization(2, 1.5, 0.25));
-      SceneOptimizer.OptimizeAsync(scene, opts);
-    }).catch(() => { /* skip optimizer if not available */ });
+    // Single render to flush initial state - lighter than before
+    scene.render();
   });
 
   engine.runRenderLoop(() => {
