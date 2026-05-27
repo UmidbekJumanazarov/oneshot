@@ -623,6 +623,9 @@ async function startGameAfterJoin() {
     engine.setHardwareScalingLevel(1 / Math.min(2, dpr));
   }
   const scene = new Scene(engine);
+  // Scene-level optimizations
+  scene.skipPointerMovePicking = true; // we don't use hover picking
+  scene.blockMaterialDirtyMechanism = true; // we set materials once, don't recompute
 
   const ambient = new HemisphericLight('ambient', new Vector3(0, 1, 0), scene);
   ambient.intensity = 0.55;

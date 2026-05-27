@@ -82,9 +82,21 @@ function buildMap(scene: Scene, mapData: MapData): void {
       box.material = matChoice === 0 ? lightMat : matChoice === 1 ? darkMat : accentMat;
       // Flat shading - each face has its own normal (no smooth shading between faces)
       box.convertToFlatShadedMesh();
+      // Static - never moves; freeze world matrix to skip recomputation each frame
+      box.freezeWorldMatrix();
+      box.isPickable = false;
       mapMeshes.push(box);
     }
+    // Freeze materials (we never change them)
+    lightMat.freeze();
+    darkMat.freeze();
+    accentMat.freeze();
   }
+
+  // Freeze ground too
+  ground.freezeWorldMatrix();
+  ground.isPickable = false;
+  groundMat.freeze();
 
   // Pickups
   for (const m of pickupMeshes.values()) m.dispose();
