@@ -7,6 +7,10 @@ export const PLAYER_SLIDE_SPEED = 9;
 export const GROUND_ACCEL = 20;       // m/s² - reach max speed in ~0.2s
 export const GROUND_FRICTION = 15;    // 1/s - decelerate when no input
 export const AIR_ACCEL = 3;           // weaker control in air
+// Max speed gained per tick from air-input. Quake/CS-style: small value
+// means you can't accelerate by just pressing forward in air, but mouse
+// air-strafing still adds speed (well-known bhop technique).
+export const AIR_WISHSPEED = 1.0;
 export const PLAYER_SLIDE_DURATION = 0.5; // seconds
 export const PLAYER_JUMP_FORCE = 8;
 export const GRAVITY = -20;

@@ -3,7 +3,7 @@ import { AABB, resolveCollisions } from './collision.js';
 import {
   PLAYER_SPEED, PLAYER_SPRINT_SPEED, PLAYER_CROUCH_SPEED,
   PLAYER_JUMP_FORCE, GRAVITY, PLAYER_HEIGHT, PLAYER_CROUCH_HEIGHT,
-  GROUND_ACCEL, GROUND_FRICTION, AIR_ACCEL,
+  GROUND_ACCEL, GROUND_FRICTION, AIR_ACCEL, AIR_WISHSPEED,
 } from './constants.js';
 
 export interface MovementInput {
@@ -90,7 +90,10 @@ export function simulateMovement(
   // Accelerate toward wishVel
   if (wishLen > 0) {
     const accel = state.grounded ? GROUND_ACCEL : AIR_ACCEL;
-    const wishSpeed = maxSpeed;
+    // In air, cap wishSpeed to a small value (Quake/CS bhop physics).
+    // Means forward-only input can't accelerate in air, but mouse strafe
+    // still adds speed via the dot-product trick.
+    const wishSpeed = state.grounded ? maxSpeed : AIR_WISHSPEED;
     // Quake-style: only accelerate if current speed in wishDir < wishSpeed
     const currentSpeedInWishDir = state.velocityX * wishX + state.velocityZ * wishZ;
     const addSpeed = wishSpeed - currentSpeedInWishDir;
@@ -104,6 +107,16 @@ export function simulateMovement(
   // Apply horizontal velocity
   state.position.x += state.velocityX * dt;
   state.position.z += state.velocityZ * dt;
+
+  // Soft cap on horizontal speed to prevent infinite bhop air-strafe gain.
+  // Allows up to 1.5x sprint speed for skilled bhop, then clamps.
+  const MAX_BHOP_SPEED = PLAYER_SPRINT_SPEED * 1.5;
+  const horizSpeed = Math.sqrt(state.velocityX * state.velocityX + state.velocityZ * state.velocityZ);
+  if (horizSpeed > MAX_BHOP_SPEED) {
+    const f = MAX_BHOP_SPEED / horizSpeed;
+    state.velocityX *= f;
+    state.velocityZ *= f;
+  }
 
   // Vertical: gravity + integrate
   state.velocityY += GRAVITY * dt;
