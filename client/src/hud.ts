@@ -3,6 +3,7 @@ import { NetworkClient } from './network.js';
 import { playHit } from './audio.js';
 import { icon } from './icons.js';
 import { t } from './i18n.js';
+import { isMobile } from './touch.js';
 
 // Color palette (from old hitshot tactical HUD)
 const G = '#c3f400';   // primary green accent
@@ -402,10 +403,16 @@ export class HUD {
 
     const subText = isMe ? username : username;
 
+    // Mobile gets smaller text (was 64/40, now 36/24 on mobile)
+    const mainSize = isMobile ? (isMe ? 36 : 24) : (isMe ? 64 : 40);
+    const labelSize = isMobile ? 9 : 10;
+    const subSize = isMobile ? 9 : 11;
+    const iconSize = isMobile ? 10 : 12;
+
     this.streakOverlay.innerHTML = `
-      <div style="font-size:10px;letter-spacing:0.4em;color:${info.color};opacity:0.7;margin-bottom:6px;display:inline-flex;align-items:center;gap:6px;justify-content:center;">${icon('swords', 12, info.color)} ${isMe ? t('youGot') : t('killEvent')} ${icon('swords', 12, info.color)}</div>
-      <div style="font-family:'Anton','Impact',sans-serif;font-size:${isMe ? 64 : 40}px;letter-spacing:0.1em;color:${info.color};text-shadow:0 0 30px ${info.color}, 0 0 8px ${info.color};line-height:1;">${info.label}</div>
-      <div style="font-size:11px;letter-spacing:0.2em;color:#fff;margin-top:8px;opacity:0.8;">${subText}</div>
+      <div style="font-size:${labelSize}px;letter-spacing:0.4em;color:${info.color};opacity:0.7;margin-bottom:4px;display:inline-flex;align-items:center;gap:6px;justify-content:center;">${icon('swords', iconSize, info.color)} ${isMe ? t('youGot') : t('killEvent')} ${icon('swords', iconSize, info.color)}</div>
+      <div style="font-family:'Anton','Impact',sans-serif;font-size:${mainSize}px;letter-spacing:0.1em;color:${info.color};text-shadow:0 0 30px ${info.color}, 0 0 8px ${info.color};line-height:1;">${info.label}</div>
+      <div style="font-size:${subSize}px;letter-spacing:0.2em;color:#fff;margin-top:6px;opacity:0.8;">${subText}</div>
     `;
     this.streakOverlay.style.opacity = '1';
     this.streakOverlay.style.transform = 'translateX(-50%) scale(1)';
