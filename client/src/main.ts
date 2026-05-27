@@ -627,7 +627,6 @@ async function startGameAfterJoin() {
   const scene = new Scene(engine);
   // Scene-level optimizations
   scene.skipPointerMovePicking = true; // we don't use hover picking
-  scene.blockMaterialDirtyMechanism = true; // we set materials once, don't recompute
 
   // dust2 atmosphere — sky-blue background
   scene.clearColor.set(0.65, 0.72, 0.78, 1.0);
