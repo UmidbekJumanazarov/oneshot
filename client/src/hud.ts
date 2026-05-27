@@ -67,20 +67,67 @@ export class HUD {
       const style = document.createElement('style');
       style.id = 'hud-mobile-style';
       style.textContent = `
-        @media (max-width: 700px) {
-          /* HUD shrinks on small screens */
-          body > div[style*="bottom:24px"][style*="left:24px"] { width: 200px !important; bottom: 12px !important; left: 12px !important; }
-          body > div[style*="bottom:24px"][style*="right:24px"] { bottom: 12px !important; right: 12px !important; }
-          /* HP / armor / ammo numbers smaller */
-          #hud-hp { font-size: 28px !important; }
-          #hud-armor { font-size: 22px !important; }
-          #hud-ammo { font-size: 36px !important; }
-          /* Hide top-left FPS/PING tags on small screens */
+        @media (max-width: 900px) and (orientation: landscape), (max-width: 700px) {
+          /* === HP / Armor block - move from bottom-left to top-left === */
+          body > div[style*="bottom:24px"][style*="left:24px"] {
+            width: auto !important;
+            bottom: auto !important;
+            top: 10px !important;
+            left: 10px !important;
+            font-size: 12px;
+          }
+          #hud-hp { font-size: 22px !important; }
+          #hud-armor { font-size: 18px !important; }
+          /* HP/Armor labels smaller */
+          body > div[style*="bottom:24px"][style*="left:24px"] div[style*="font-size:11px"] {
+            font-size: 8px !important;
+            letter-spacing: 0.05em !important;
+          }
+          /* HP/Armor bars thinner */
+          body > div[style*="bottom:24px"][style*="left:24px"] div[style*="height:14px"] {
+            height: 8px !important;
+            width: 140px !important;
+          }
+          body > div[style*="bottom:24px"][style*="left:24px"] div[style*="height:8px"] {
+            height: 5px !important;
+            width: 140px !important;
+          }
+          /* Tighter spacing inside HP/Armor */
+          body > div[style*="bottom:24px"][style*="left:24px"] > div:first-child {
+            margin-bottom: 4px !important;
+            gap: 12px !important;
+          }
+
+          /* === Ammo block - move from bottom-right to top-right (below gear) === */
+          body > div[style*="bottom:24px"][style*="right:24px"] {
+            bottom: auto !important;
+            top: 70px !important;
+            right: 10px !important;
+            font-size: 11px;
+          }
+          #hud-ammo { font-size: 28px !important; }
+          #hud-weapon-name { font-size: 9px !important; }
+          /* Hide ammo bar (vertical bars) on mobile - just the number is enough */
+          #hud-ammo-bar { display: none !important; }
+
+          /* === Top-left FPS/PING tags hidden === */
           body > div[style*="top:16px"][style*="left:16px"] { display: none !important; }
-          /* Top-center smaller */
-          body > div[style*="top:12px"][style*="left:50%"] { transform: translateX(-50%) scale(0.85) !important; }
-          /* Kill feed compact */
-          body > div[style*="top:56px"][style*="right:16px"] { right: 8px !important; max-width: 50%; }
+
+          /* === Top-center scoreboard smaller === */
+          body > div[style*="top:12px"][style*="left:50%"] { transform: translateX(-50%) scale(0.7) !important; }
+
+          /* === Kill feed - move below scoreboard, smaller === */
+          body > div[style*="top:56px"][style*="right:16px"] {
+            top: 130px !important;
+            right: 8px !important;
+            max-width: 45% !important;
+            font-size: 10px !important;
+          }
+
+          /* === Crosshair contrast boost on mobile === */
+          #hud-crosshair { filter: drop-shadow(0 0 2px rgba(0,0,0,0.8)) !important; }
+
+          /* === Gear button is already 44px (top:14;right:14) - leave alone === */
         }
       `;
       document.head.appendChild(style);
