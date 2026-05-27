@@ -651,13 +651,27 @@ async function startGameAfterJoin() {
   if (!isMobile) {
     const pipeline = new DefaultRenderingPipeline('pipeline', true, scene, [camera]);
     pipeline.fxaaEnabled = true;
+    pipeline.samples = 4; // MSAA 4x for sharp edges (only on desktop)
     pipeline.bloomEnabled = true;
     pipeline.bloomThreshold = 0.85;
-    pipeline.bloomWeight = 0.3;
-    pipeline.bloomKernel = 32;
+    pipeline.bloomWeight = 0.25;
+    pipeline.bloomKernel = 24;
     pipeline.bloomScale = 0.5;
-    pipeline.imageProcessing.contrast = 1.1;
-  pipeline.imageProcessing.exposure = 1.0;
+    // Image processing - dust2 warm tone + slight contrast boost
+    pipeline.imageProcessing.contrast = 1.15;
+    pipeline.imageProcessing.exposure = 1.05;
+    pipeline.imageProcessing.toneMappingEnabled = true;
+    pipeline.imageProcessing.colorCurvesEnabled = true;
+    if (pipeline.imageProcessing.colorCurves) {
+      // Slight warm tint - boost reds/yellows in midtones
+      pipeline.imageProcessing.colorCurves.globalSaturation = 110; // slightly more colorful
+      pipeline.imageProcessing.colorCurves.midtonesHue = 30; // warm bias
+      pipeline.imageProcessing.colorCurves.midtonesDensity = 8;
+    }
+    // Subtle sharpen (helps low-res CS textures)
+    pipeline.sharpenEnabled = true;
+    pipeline.sharpen.edgeAmount = 0.3;
+    pipeline.sharpen.colorAmount = 1.0;
   }
   console.log('Loading map:', network.currentMap);
   await loadMap(scene, network.currentMap || 'test_map');

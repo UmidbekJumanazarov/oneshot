@@ -56,6 +56,7 @@ function buildMap(scene: Scene, mapData: MapData): void {
   const groundTex = new Texture('/textures/dust_0Sand.png', scene);
   groundTex.uScale = groundSize[0] / 4;
   groundTex.vScale = groundSize[1] / 4;
+  groundTex.anisotropicFilteringLevel = 16; // sharp at oblique angles
   groundMat.diffuseTexture = groundTex;
   groundMat.specularColor = new Color3(0, 0, 0);
   ground.material = groundMat;
@@ -68,16 +69,19 @@ function buildMap(scene: Scene, mapData: MapData): void {
 
     // CRATE materials - 3 variants (military + 2 wood sizes)
     const crateMilTex = new Texture('/textures/dust_MltryCrteSd.png', scene);
+    crateMilTex.anisotropicFilteringLevel = 16;
     const crateMilMat = new StandardMaterial('crateMilMat', scene);
     crateMilMat.diffuseTexture = crateMilTex;
     crateMilMat.specularColor = new Color3(0.05, 0.05, 0.05);
 
     const crateMilTex2 = new Texture('/textures/dust_MltryCrteSd2.png', scene);
+    crateMilTex2.anisotropicFilteringLevel = 16;
     const crateMilMat2 = new StandardMaterial('crateMilMat2', scene);
     crateMilMat2.diffuseTexture = crateMilTex2;
     crateMilMat2.specularColor = new Color3(0.05, 0.05, 0.05);
 
     const crateWoodTex = new Texture('/textures/dust_SandCrtLrgSd.png', scene);
+    crateWoodTex.anisotropicFilteringLevel = 16;
     const crateWoodMat = new StandardMaterial('crateWoodMat', scene);
     crateWoodMat.diffuseTexture = crateWoodTex;
     crateWoodMat.specularColor = new Color3(0.05, 0.05, 0.05);
@@ -85,12 +89,14 @@ function buildMap(scene: Scene, mapData: MapData): void {
     // WALL materials - 3 variants of dust2 sandstone (clean, no windows)
     const wallTexA = new Texture('/textures/dust_0csSandWall.png', scene);
     wallTexA.uScale = 1.5; wallTexA.vScale = 1.5;
+    wallTexA.anisotropicFilteringLevel = 16;
     const wallMatA = new StandardMaterial('wallMatA', scene);
     wallMatA.diffuseTexture = wallTexA;
     wallMatA.specularColor = new Color3(0.02, 0.02, 0.02);
 
     const wallTexB = new Texture('/textures/dust_1csSandWall.png', scene);
     wallTexB.uScale = 1.5; wallTexB.vScale = 1.5;
+    wallTexB.anisotropicFilteringLevel = 16;
     const wallMatB = new StandardMaterial('wallMatB', scene);
     wallMatB.diffuseTexture = wallTexB;
     wallMatB.specularColor = new Color3(0.02, 0.02, 0.02);
