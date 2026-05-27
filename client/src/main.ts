@@ -54,97 +54,91 @@ document.querySelectorAll<HTMLButtonElement>('#locale-switcher button').forEach(
 
 // ─── Lobby Settings Modal ───
 function openLobbySettings(): void {
-  // Remove old if exists
-  document.getElementById('lobby-settings-modal')?.remove();
+  const container = document.querySelector('#settings-content > div') as HTMLElement;
+  if (!container) return;
 
   const sensPercent = Math.round((cameraSettings.sensitivity / 0.002) * 100);
   const touchSensPercent = Math.round((cameraSettings.touchSensitivity / 0.005) * 100);
   const btnScalePercent = Math.round(touchSettings.buttonScale * 100);
 
-  const overlay = document.createElement('div');
-  overlay.id = 'lobby-settings-modal';
-  overlay.style.cssText = `position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:100;background:rgba(0,0,0,0.7);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-family:'JetBrains Mono',monospace;padding:16px;`;
+  const sectionStyle = `background:rgba(19,19,24,0.6);border:1px solid rgba(255,255,255,0.08);padding:18px;`;
+  const labelStyle = `font-size:11px;color:#aab;letter-spacing:0.15em;margin-bottom:10px;text-transform:uppercase;`;
+  const valStyle = `color:#c3f400;font-weight:700;`;
 
-  const mobileBlock = isMobile ? `
-    <div style="margin-bottom:18px;">
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
-        <span>${t('touchSensitivity')}</span>
-        <span id="ls-touch-val" style="color:#c3f400;font-weight:700;">${touchSensPercent}%</span>
-      </div>
-      <input id="ls-touch-slider" type="range" min="20" max="300" value="${touchSensPercent}" style="width:100%;accent-color:#c3f400;height:32px;" />
-    </div>
-    <div style="margin-bottom:18px;">
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
-        <span>${t('buttonSize')}</span>
-        <span id="ls-scale-val" style="color:#c3f400;font-weight:700;">${btnScalePercent}%</span>
-      </div>
-      <input id="ls-scale-slider" type="range" min="60" max="160" value="${btnScalePercent}" style="width:100%;accent-color:#c3f400;height:32px;" />
-    </div>
-  ` : `
-    <div style="margin-bottom:18px;">
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
-        <span>${t('mouseSensitivity')}</span>
-        <span id="ls-sens-val" style="color:#c3f400;font-weight:700;">${sensPercent}%</span>
-      </div>
-      <input id="ls-sens-slider" type="range" min="20" max="300" value="${sensPercent}" style="width:100%;accent-color:#c3f400;" />
-    </div>
-  `;
-
-  overlay.innerHTML = `
-    <div style="background:rgba(19,19,24,0.96);border:1px solid rgba(255,255,255,0.08);padding:24px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:22px;letter-spacing:0.15em;color:#fff;">⚙ ${t('settings')}</div>
-        <button id="ls-close" style="background:transparent;border:none;color:#aab;font-size:24px;cursor:pointer;width:36px;height:36px;">✕</button>
-      </div>
-
-      ${mobileBlock}
-
-      <div style="margin-bottom:18px;">
-        <div style="font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:8px;">${t('crosshair')}</div>
-        <div id="ls-crosshair" style="display:flex;gap:6px;">
-          ${(['plus','dot','cross','circle','none'] as const).map(s => `
-            <button data-ls-cs="${s}" style="flex:1;padding:12px 0;background:${cameraSettings.crosshairStyle === s ? 'rgba(195,244,0,0.2)' : 'rgba(255,255,255,0.05)'};border:1px solid ${cameraSettings.crosshairStyle === s ? '#c3f400' : 'rgba(255,255,255,0.1)'};color:${cameraSettings.crosshairStyle === s ? '#c3f400' : '#aab'};font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.1em;cursor:pointer;text-transform:uppercase;min-height:44px;">${s}</button>
-          `).join('')}
+  container.innerHTML = `
+    ${isMobile ? `
+      <div style="${sectionStyle}">
+        <div style="display:flex;justify-content:space-between;${labelStyle}">
+          <span>${t('touchSensitivity')}</span>
+          <span id="ls-touch-val" style="${valStyle}">${touchSensPercent}%</span>
         </div>
+        <input id="ls-touch-slider" type="range" min="20" max="300" value="${touchSensPercent}" style="width:100%;accent-color:#c3f400;height:36px;" />
       </div>
 
-      ${isMobile ? `<button id="ls-customize" style="background:transparent;border:1px solid rgba(195,244,0,0.5);color:#c3f400;width:100%;padding:14px 0;font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:0.15em;cursor:pointer;margin-bottom:12px;text-transform:uppercase;min-height:44px;">${t('customizeButtons')}</button>` : ''}
+      <div style="${sectionStyle}">
+        <div style="display:flex;justify-content:space-between;${labelStyle}">
+          <span>${t('buttonSize')}</span>
+          <span id="ls-scale-val" style="${valStyle}">${btnScalePercent}%</span>
+        </div>
+        <input id="ls-scale-slider" type="range" min="60" max="160" value="${btnScalePercent}" style="width:100%;accent-color:#c3f400;height:36px;" />
+      </div>
+    ` : `
+      <div style="${sectionStyle}">
+        <div style="display:flex;justify-content:space-between;${labelStyle}">
+          <span>${t('mouseSensitivity')}</span>
+          <span id="ls-sens-val" style="${valStyle}">${sensPercent}%</span>
+        </div>
+        <input id="ls-sens-slider" type="range" min="20" max="300" value="${sensPercent}" style="width:100%;accent-color:#c3f400;" />
+      </div>
+    `}
 
-      <button id="ls-done" style="background:#c3f400;border:none;width:100%;padding:14px 0;font-family:'Anton','Impact',sans-serif;font-size:16px;letter-spacing:0.15em;color:#161e00;cursor:pointer;min-height:48px;">${t('continue')}</button>
+    <div style="${sectionStyle}">
+      <div style="${labelStyle}">${t('crosshair')}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${(['plus','dot','cross','circle','none'] as const).map(s => `
+          <button data-ls-cs="${s}" style="flex:1;min-width:60px;padding:14px 8px;background:${cameraSettings.crosshairStyle === s ? 'rgba(195,244,0,0.2)' : 'rgba(255,255,255,0.05)'};border:1px solid ${cameraSettings.crosshairStyle === s ? '#c3f400' : 'rgba(255,255,255,0.1)'};color:${cameraSettings.crosshairStyle === s ? '#c3f400' : '#aab'};font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;cursor:pointer;text-transform:uppercase;min-height:48px;">${s}</button>
+        `).join('')}
+      </div>
     </div>
-  `;
-  document.body.appendChild(overlay);
 
-  const close = () => overlay.remove();
-  overlay.querySelector('#ls-close')!.addEventListener('click', close);
-  overlay.querySelector('#ls-done')!.addEventListener('click', close);
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    <div style="${sectionStyle}">
+      <div style="${labelStyle}">LANGUAGE</div>
+      <div style="display:flex;gap:6px;">
+        ${(['en','ru','uz'] as const).map(l => `
+          <button data-ls-lang="${l}" style="flex:1;padding:14px 0;background:${getLocale() === l ? 'rgba(195,244,0,0.2)' : 'rgba(255,255,255,0.05)'};border:1px solid ${getLocale() === l ? '#c3f400' : 'rgba(255,255,255,0.1)'};color:${getLocale() === l ? '#c3f400' : '#aab'};font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.15em;cursor:pointer;min-height:48px;">${l.toUpperCase()}</button>
+        `).join('')}
+      </div>
+    </div>
+
+    ${isMobile ? `
+      <div style="${sectionStyle}">
+        <div style="${labelStyle}">${t('customizeButtons')}</div>
+        <div style="font-size:11px;color:#888;">${t('availableInGame')}</div>
+      </div>
+    ` : ''}
+  `;
+
+  showScreen('settings');
 
   if (isMobile) {
-    const ts = overlay.querySelector('#ls-touch-slider') as HTMLInputElement;
-    const tv = overlay.querySelector('#ls-touch-val') as HTMLElement;
+    const ts = container.querySelector('#ls-touch-slider') as HTMLInputElement;
+    const tv = container.querySelector('#ls-touch-val') as HTMLElement;
     ts?.addEventListener('input', () => {
       const pct = parseInt(ts.value);
       cameraSettings.touchSensitivity = (pct / 100) * 0.005;
       localStorage.setItem('cam_touch_sens', String(cameraSettings.touchSensitivity));
       tv.textContent = `${pct}%`;
     });
-    const ss = overlay.querySelector('#ls-scale-slider') as HTMLInputElement;
-    const sv = overlay.querySelector('#ls-scale-val') as HTMLElement;
+    const ss = container.querySelector('#ls-scale-slider') as HTMLInputElement;
+    const sv = container.querySelector('#ls-scale-val') as HTMLElement;
     ss?.addEventListener('input', () => {
       const pct = parseInt(ss.value);
       setButtonScale(pct / 100);
       sv.textContent = `${pct}%`;
     });
-    const cb = overlay.querySelector('#ls-customize') as HTMLElement;
-    cb?.addEventListener('click', () => {
-      close();
-      // No game canvas yet in lobby — just inform user
-      alert(t('customizeButtons') + ' — ' + t('availableInGame'));
-    });
   } else {
-    const sens = overlay.querySelector('#ls-sens-slider') as HTMLInputElement;
-    const sv = overlay.querySelector('#ls-sens-val') as HTMLElement;
+    const sens = container.querySelector('#ls-sens-slider') as HTMLInputElement;
+    const sv = container.querySelector('#ls-sens-val') as HTMLElement;
     sens?.addEventListener('input', () => {
       const pct = parseInt(sens.value);
       cameraSettings.sensitivity = (pct / 100) * 0.002;
@@ -153,12 +147,13 @@ function openLobbySettings(): void {
     });
   }
 
-  overlay.querySelectorAll<HTMLElement>('[data-ls-cs]').forEach(btn => {
+  container.querySelectorAll<HTMLElement>('[data-ls-cs]').forEach(btn => {
     btn.addEventListener('click', () => {
+      uiClick();
       const styleName = btn.dataset.lsCs as 'plus' | 'dot' | 'cross' | 'circle' | 'none';
       cameraSettings.crosshairStyle = styleName;
       localStorage.setItem('crosshair_style', styleName);
-      overlay.querySelectorAll<HTMLElement>('[data-ls-cs]').forEach(b => {
+      container.querySelectorAll<HTMLElement>('[data-ls-cs]').forEach(b => {
         const isActive = b.dataset.lsCs === styleName;
         b.style.background = isActive ? 'rgba(195,244,0,0.2)' : 'rgba(255,255,255,0.05)';
         b.style.borderColor = isActive ? '#c3f400' : 'rgba(255,255,255,0.1)';
@@ -166,16 +161,33 @@ function openLobbySettings(): void {
       });
     });
   });
+
+  container.querySelectorAll<HTMLElement>('[data-ls-lang]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      uiClick();
+      const lang = btn.dataset.lsLang as 'en' | 'ru' | 'uz';
+      setLocale(lang);
+      fillTranslations();
+      updateLocaleButtons();
+      if (isMobile && (window as any).__updateRotateOverlay) {
+        (window as any).__updateRotateOverlay(t('rotateDevice'), t('landscapeRequired'), t('tapToFullscreen'));
+      }
+      openLobbySettings(); // re-render with new lang
+    });
+  });
 }
 
+document.getElementById('settings-back-btn')?.addEventListener('click', () => { uiClick(); showScreen('rooms'); });
 document.getElementById('lobby-settings-btn')?.addEventListener('click', () => { uiClick(); openLobbySettings(); });
 document.getElementById('mobile-lobby-settings')?.addEventListener('click', () => { uiClick(); openLobbySettings(); });
 
 const screens = {
   rooms: document.getElementById('menu-rooms') as HTMLElement,
+  settings: document.getElementById('menu-settings') as HTMLElement,
 };
-const showScreen = (name: 'rooms' | 'none') => {
+const showScreen = (name: 'rooms' | 'settings' | 'none') => {
   screens.rooms.style.display = name === 'rooms' ? 'flex' : 'none';
+  screens.settings.style.display = name === 'settings' ? 'flex' : 'none';
 };
 
 // Loading screen

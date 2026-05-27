@@ -2,7 +2,7 @@
 import {
   Target, User, Zap, Home, Server, Users, LayoutGrid, Folder, Gamepad2,
   Swords, Lock, Pause, LogOut, Play, Crosshair, Skull, Trophy,
-  RefreshCw, Plus, ArrowRight, Heart, Shield, Flame,
+  RefreshCw, Plus, ArrowRight, ArrowLeft, Heart, Shield, Flame, Settings,
 } from 'lucide-static';
 
 const MAP: Record<string, string> = {
@@ -26,6 +26,8 @@ const MAP: Record<string, string> = {
   refresh: RefreshCw as any,
   plus: Plus as any,
   arrow: ArrowRight as any,
+  'arrow-left': ArrowLeft as any,
+  settings: Settings as any,
   heart: Heart as any,
   shield: Shield as any,
   flame: Flame as any,

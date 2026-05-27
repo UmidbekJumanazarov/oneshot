@@ -460,6 +460,22 @@
     </main>
   </div>
 
+  <!-- ─── SETTINGS SCREEN ─── -->
+  <div id="menu-settings" class="menu-screen" style="display:none;flex-direction:column;">
+    <div class="scanlines"></div>
+    <header class="header" style="border-bottom:1px solid var(--border);">
+      <div class="header-left" style="cursor:pointer;" id="settings-back-btn">
+        <span data-icon="arrow-left" data-icon-size="20"></span>
+        <span class="header-title" data-t="settings"></span>
+      </div>
+    </header>
+    <div id="settings-content" style="flex:1;overflow-y:auto;padding:24px;font-family:'JetBrains Mono',monospace;display:flex;flex-direction:column;align-items:center;gap:0;">
+      <div style="width:100%;max-width:520px;display:flex;flex-direction:column;gap:24px;">
+        <!-- Sections injected by JS -->
+      </div>
+    </div>
+  </div>
+
   <!-- Create Room Modal -->
   <div id="create-modal" class="menu-screen" style="display:none;background:rgba(0,0,0,0.7);backdrop-filter:blur(12px);align-items:center;justify-content:center;">
     <div style="background:rgba(19,19,24,0.95);border:1px solid rgba(255,255,255,0.08);padding:32px 40px;min-width:480px;box-shadow:0 20px 60px rgba(0,0,0,0.6);">
