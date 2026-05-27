@@ -13,6 +13,7 @@ export interface RemotePlayer {
   hitboxes: { mesh: Mesh; bone: TransformNode | null; bodyPart: 'head' | 'torso' | 'legs'; offsetY?: number; childBone?: TransformNode | null }[];
   bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null };
   bodyMeshes: Mesh[];
+  skeleton: any | null;
   targetPos: Vector3;
   targetRotY: number;
   hp: number;
@@ -294,6 +295,7 @@ export class PlayerRenderer {
           hitboxes,
           bones: { head: null, spine: null, hips: null, leftFoot: null, rightFoot: null },
           bodyMeshes: [],
+          skeleton: null,
           targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z),
           targetRotY: state.rotationY,
           hp: state.hp,
@@ -310,10 +312,17 @@ export class PlayerRenderer {
           remote.anims = anims;
           remote.bones = bones;
           remote.bodyMeshes = bodyMeshes;
+          remote.skeleton = skeleton;
           // Exclude player body from glow layer (no halo on characters)
           const gl = getGlowLayer();
           if (gl) {
             for (const m of bodyMeshes) gl.addExcludedMesh(m);
+          }
+          // Skip per-frame frustum culling for skinned meshes (expensive to compute
+          // proper bounds with skeleton). Players are usually visible anyway.
+          for (const m of bodyMeshes) {
+            m.alwaysSelectAsActiveMesh = true;
+            m.isPickable = false;
           }
           // Tint each player by their team color
           const teamTint = state.team === 0
@@ -434,6 +443,12 @@ export class PlayerRenderer {
           remote.root.position.y = groundY;
           // Stop any active animation
           for (const ag of remote.anims.values()) ag.pause();
+          // Freeze skeleton update - dead body doesn't need bone matrix recalc
+          if (remote.skeleton) {
+            for (const m of remote.bodyMeshes) {
+              (m as any).skeleton = null; // detach so renderer skips skinning evaluation
+            }
+          }
         } else if (remote.hp <= 0 && state.hp > 0) {
           // Respawned - undo flat layout, restore visuals
           remote.deathTime = 0;
@@ -443,6 +458,12 @@ export class PlayerRenderer {
           remote.namePlane.visibility = 1;
           remote.hpBarBg.visibility = 1;
           remote.hpBarFill.visibility = 1;
+          // Re-attach skeleton for animation
+          if (remote.skeleton) {
+            for (const m of remote.bodyMeshes) {
+              (m as any).skeleton = remote.skeleton;
+            }
+          }
           // Resume idle
           this.playAnim(remote, 'idle');
         }

@@ -733,6 +733,14 @@ async function startGameAfterJoin() {
   };
   hud.setCamera(camera);
 
+  // Pre-warm: force shader compilation by rendering a few frames before
+  // the main loop starts. Otherwise first appearance of each new mesh/material
+  // causes a 50-200ms shader compile spike, leading to 120->60 FPS jitter.
+  scene.executeWhenReady(() => {
+    // Trigger ready - all currently loaded materials will compile here
+    for (let i = 0; i < 3; i++) scene.render();
+  });
+
   engine.runRenderLoop(() => {
     input.update();
     playerRenderer.update();
