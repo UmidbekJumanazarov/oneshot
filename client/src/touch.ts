@@ -230,12 +230,28 @@ export function setupMobileOrientation(): void {
 
   const update = () => {
     const isPortrait = window.innerHeight > window.innerWidth;
+    // If user exits fullscreen / rotates to portrait while in-game, return to lobby
+    // instead of showing the rotate overlay over the broken game.
+    const inGame = document.getElementById('menu-rooms')?.style.display === 'none';
+    if (isPortrait && inGame) {
+      // Exit landscape lock if held, then reload to return to lobby
+      try { (screen.orientation as any)?.unlock?.(); } catch {}
+      location.reload();
+      return;
+    }
     overlay.style.display = isPortrait ? 'flex' : 'none';
   };
 
   update();
   window.addEventListener('resize', update);
   window.addEventListener('orientationchange', update);
+  // Also handle browser fullscreen exit (e.g. user swipes from top, or escape)
+  document.addEventListener('fullscreenchange', () => {
+    const inGame = document.getElementById('menu-rooms')?.style.display === 'none';
+    if (!document.fullscreenElement && inGame) {
+      location.reload();
+    }
+  });
 
   fsBtn.addEventListener('click', async () => {
     try {
