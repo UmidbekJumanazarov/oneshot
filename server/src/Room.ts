@@ -405,8 +405,13 @@ export class Room {
         bestDist = hit.dist;
         bestTarget = target;
         const hitY = origin.y + direction.y * hit.dist;
-        const headY = targetPos.y - 0.05;
-        const torsoY = targetPos.y - 0.95;
+        // Player capsule: pos.y is the TOP (head) of capsule.
+        // Hit zones (PLAYER_HEIGHT = 1.8m):
+        //   head:  top 25cm  (pos.y - 0.25 .. pos.y)        - x4 damage
+        //   torso: 80cm      (pos.y - 1.05 .. pos.y - 0.25) - x1 damage
+        //   legs:  75cm      (pos.y - 1.80 .. pos.y - 1.05) - x0.5 damage
+        const headY = targetPos.y - 0.25;
+        const torsoY = targetPos.y - 1.05;
         if (hitY >= headY) bestBodyPart = 'head';
         else if (hitY >= torsoY) bestBodyPart = 'torso';
         else bestBodyPart = 'legs';
@@ -414,7 +419,9 @@ export class Room {
     }
 
     if (bestTarget) {
-      const multiplier = bestBodyPart === 'head' ? 2.0 : bestBodyPart === 'torso' ? 1.0 : 0.5;
+      // CS-style multipliers - clear difference between zones:
+      // head x4 (one-shot at 22 base = 88), torso x1 (22), legs x0.5 (11)
+      const multiplier = bestBodyPart === 'head' ? 4.0 : bestBodyPart === 'torso' ? 1.0 : 0.5;
       this.applyDamage(shooter, bestTarget, multiplier);
     }
   }
