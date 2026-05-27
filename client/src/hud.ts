@@ -660,30 +660,31 @@ export class HUD {
 
     const renderTeam = (teamPlayers: any[], teamColor: string, teamName: string, score: number) => {
       const M = isMobile;
-      const headerPad = M ? '8px 10px' : '14px 18px';
-      const teamLabelSize = M ? 8 : 9;
-      const teamNameSize = M ? 16 : 24;
-      const scoreLabelSize = M ? 8 : 9;
-      const scoreNumSize = M ? 22 : 32;
-      const tableSize = M ? 11 : 12;
-      const cellPad = M ? '6px 6px' : '8px 10px';
-      const cellPadStat = M ? '6px 4px' : '8px 6px';
-      const nameSize = M ? 12 : 14;
-      const colHeadSize = M ? 8 : 9;
+      const headerPad = M ? '6px 8px' : '14px 18px';
+      const teamLabelSize = M ? 7 : 9;
+      const teamNameSize = M ? 12 : 24;
+      const scoreLabelSize = M ? 7 : 9;
+      const scoreNumSize = M ? 16 : 32;
+      const tableSize = M ? 9 : 12;
+      const cellPad = M ? '4px 4px' : '8px 10px';
+      const cellPadStat = M ? '4px 2px' : '8px 6px';
+      const nameSize = M ? 10 : 14;
+      const colHeadSize = M ? 7 : 9;
       const minWidth = M ? 0 : 280;
+      const maxNameW = M ? 70 : undefined;
       const rows = teamPlayers.length === 0
-        ? `<tr><td colspan="4" style="text-align:center;padding:${M ? 12 : 20}px;color:#555;font-size:${M ? 9 : 11}px;">— NO OPERATIVES —</td></tr>`
+        ? `<tr><td colspan="4" style="text-align:center;padding:${M ? 8 : 20}px;color:#555;font-size:${M ? 8 : 11}px;">— EMPTY —</td></tr>`
         : teamPlayers.map((p) => {
             const isMe = p.id === myId;
             const name = p.username || `Player ${p.id}`;
             const kd = (p.deaths || 0) > 0 ? ((p.kills || 0) / p.deaths).toFixed(2) : (p.kills || 0).toFixed(2);
             return `<tr style="${isMe ? `background:rgba(195,244,0,0.06);` : ''}border-bottom:1px solid rgba(255,255,255,0.04);">
-              <td style="padding:${cellPad};color:${teamColor};font-family:'Anton','Impact',sans-serif;font-size:${nameSize}px;letter-spacing:0.05em;max-width:${M ? 120 : 'none'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              <td style="padding:${cellPad};color:${teamColor};font-family:'Anton','Impact',sans-serif;font-size:${nameSize}px;letter-spacing:0.05em;${maxNameW ? `max-width:${maxNameW}px;` : ''}white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                 ${isMe ? '★ ' : ''}${name}
               </td>
               <td style="text-align:center;padding:${cellPadStat};color:#fff;font-weight:700;">${p.kills || 0}</td>
               <td style="text-align:center;padding:${cellPadStat};color:#aaa;">${p.deaths || 0}</td>
-              <td style="text-align:center;padding:${cellPadStat};color:${G};font-size:${M ? 10 : 11}px;">${kd}</td>
+              <td style="text-align:center;padding:${cellPadStat};color:${G};font-size:${M ? 9 : 11}px;">${kd}</td>
             </tr>`;
           }).join('');
       return `
@@ -735,7 +736,7 @@ export class HUD {
           </div>
         </div>
       </div>
-      <div style="display:flex;flex-direction:${M ? 'column' : 'row'};gap:${M ? 8 : 16}px;">
+      <div style="display:flex;gap:${M ? 6 : 16}px;">
         ${renderTeam(bluePlayers, B, 'BLUE', blueScore)}
         ${renderTeam(redPlayers, O, 'RED', redScore)}
       </div>
