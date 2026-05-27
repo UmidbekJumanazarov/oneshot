@@ -268,6 +268,40 @@ document.getElementById('settings-back-btn')?.addEventListener('click', () => { 
 document.getElementById('lobby-settings-btn')?.addEventListener('click', () => { uiClick(); openLobbySettings(); });
 document.getElementById('mobile-lobby-settings')?.addEventListener('click', () => { uiClick(); openLobbySettings(); });
 
+// Mobile bottom tab bar
+function setActiveMobileTab(tab: 'home' | 'quick' | 'create' | 'settings'): void {
+  document.querySelectorAll<HTMLElement>('.mtab').forEach(b => {
+    const isActive = b.dataset.tab === tab;
+    b.style.color = isActive ? '#c3f400' : '#888';
+    const ic = b.querySelector('[data-icon]') as HTMLElement;
+    if (ic) ic.dataset.iconColor = isActive ? '#c3f400' : '#888';
+  });
+  fillIcons();
+}
+
+document.querySelectorAll<HTMLElement>('#mobile-bottom-tabs .mtab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    uiClick();
+    const tab = btn.dataset.tab as 'home' | 'quick' | 'create' | 'settings';
+    if (tab === 'home') {
+      setActiveMobileTab('home');
+      showScreen('rooms');
+    } else if (tab === 'quick') {
+      setActiveMobileTab('home');
+      const room = lastRooms.find(r => r.playerCount < r.maxPlayers);
+      if (room) joinRoom(room.id);
+    } else if (tab === 'create') {
+      setActiveMobileTab('home');
+      const cm = document.getElementById('create-modal') as HTMLElement;
+      cm.style.display = 'flex';
+      (document.getElementById('room-name') as HTMLInputElement)?.focus();
+    } else if (tab === 'settings') {
+      setActiveMobileTab('settings');
+      openLobbySettings();
+    }
+  });
+});
+
 const screens = {
   rooms: document.getElementById('menu-rooms') as HTMLElement,
   settings: document.getElementById('menu-settings') as HTMLElement,
