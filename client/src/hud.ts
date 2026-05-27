@@ -228,7 +228,7 @@ export class HUD {
           <div id="hud-armor" style="font-family:'Anton','Impact',sans-serif;font-size:30px;color:#00bcd4;line-height:1;">100</div>
         </div>
       </div>
-      <div style="height:14px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:2px;box-shadow:0 0 10px rgba(195,244,0,0.2);margin-bottom:4px;">
+      <div style="height:14px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:2px;margin-bottom:4px;">
         <div id="hud-hp-fill" style="height:100%;width:100%;background:${G};display:flex;gap:2px;transition:width 0.2s, background 0.2s;">
           ${Array.from({ length: 10 }).map((_, i) => `<div style="flex:1;border-right:${i < 9 ? '2px solid rgba(0,0,0,0.3)' : 'none'};"></div>`).join('')}
         </div>
