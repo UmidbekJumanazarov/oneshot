@@ -651,14 +651,13 @@ async function startGameAfterJoin() {
   const skyMat = new StandardMaterial('skyMat', scene);
   skyMat.backFaceCulling = false; // render from inside
   skyMat.disableLighting = true;
-  // Gradient texture: clean blue sky with light haze at horizon
+  // Pure blue sky gradient (no yellow tint)
   const skyTex = new DynamicTexture('skyGradient', { width: 16, height: 256 }, scene, false);
   const skyCtx = skyTex.getContext() as CanvasRenderingContext2D;
   const grad = skyCtx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, '#5a8bc4');   // deep sky blue at top
-  grad.addColorStop(0.5, '#9bb8d8');   // lighter blue mid
-  grad.addColorStop(0.85, '#cfd8e0');  // pale haze near horizon
-  grad.addColorStop(1.0, '#e0d9c5');   // very subtle warm tint at very bottom
+  grad.addColorStop(0.0, '#4a7fb8');   // deep sky blue at top
+  grad.addColorStop(0.5, '#8fb1d6');   // mid blue
+  grad.addColorStop(1.0, '#c5d4e2');   // pale blue at horizon
   skyCtx.fillStyle = grad;
   skyCtx.fillRect(0, 0, 16, 256);
   skyTex.update();
