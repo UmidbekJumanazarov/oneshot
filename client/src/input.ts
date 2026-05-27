@@ -7,6 +7,7 @@ import {
 } from 'shared';
 import { playStep } from './audio.js';
 import { currentMapBoxes } from './map.js';
+import { TouchManager } from './touch.js';
 
 export class InputManager {
   private keys: Record<string, boolean> = {};
@@ -19,6 +20,7 @@ export class InputManager {
   };
   private stepTimer = 0;
   private sendTimer = 0;
+  public touch: TouchManager | null = null;
 
   constructor(private camera: UniversalCamera, private network: NetworkClient) {
     window.addEventListener('keydown', (e) => {
@@ -37,14 +39,15 @@ export class InputManager {
       return;
     }
 
+    const touchMove = this.touch?.getMoveInput();
     const input: MovementInput = {
-      forward: !!this.keys['KeyW'],
-      backward: !!this.keys['KeyS'],
-      left: !!this.keys['KeyA'],
-      right: !!this.keys['KeyD'],
-      jump: !!this.keys['Space'],
+      forward: !!this.keys['KeyW'] || !!touchMove?.forward,
+      backward: !!this.keys['KeyS'] || !!touchMove?.backward,
+      left: !!this.keys['KeyA'] || !!touchMove?.left,
+      right: !!this.keys['KeyD'] || !!touchMove?.right,
+      jump: !!this.keys['Space'] || !!this.touch?.isJumping(),
       sprint: !!this.keys['ShiftLeft'],
-      crouch: !!this.keys['KeyC'] || !!this.keys['ControlLeft'],
+      crouch: !!this.keys['KeyC'] || !!this.keys['ControlLeft'] || !!this.touch?.isCrouching(),
     };
 
     // Sync state with camera (input drives camera, camera position is source of truth for visuals)

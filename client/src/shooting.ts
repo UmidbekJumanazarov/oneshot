@@ -12,6 +12,7 @@ export class ShootingManager {
   private armsRoot: TransformNode | null = null;
   private muzzlePoint: TransformNode | null = null;
   private tracerSystem: ParticleSystem | null = null;
+  public touch: { isFiring(): boolean; consumeReload(): boolean } | null = null;
 
   // AK-47 state
   private isFiring = false;
@@ -90,7 +91,11 @@ export class ShootingManager {
     }
 
     // Full-auto fire (only when alive)
-    if (!isDead && this.isFiring && !this.reloading && this.ammo > 0 && this.canShoot) {
+    const fireWanted = (this.isFiring || !!this.touch?.isFiring());
+    if (this.touch?.consumeReload() && !this.reloading && this.ammo < W.magazineSize) {
+      this.startReload();
+    }
+    if (!isDead && fireWanted && !this.reloading && this.ammo > 0 && this.canShoot) {
       const minInterval = 1000 / W.fireRate;
       if (now - this.lastShotTime >= minInterval) {
         this.fire(now);

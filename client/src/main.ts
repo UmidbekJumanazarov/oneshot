@@ -10,6 +10,8 @@ import { HUD } from './hud.js';
 import { updateListener, uiHover, uiClick, playTakeDamage, playShootAt } from './audio.js';
 import { icon, fillIcons } from './icons.js';
 import { fillTranslations, setLocale, getLocale, t } from './i18n.js';
+import { TouchManager, isMobile } from './touch.js';
+import { applyTouchAim } from './camera.js';
 import { PacketType, RoomInfo } from 'shared';
 
 const network = new NetworkClient();
@@ -301,6 +303,16 @@ async function startGameAfterJoin() {
   const hud = new HUD(network);
   hud.shooting = shooting;
 
+  // Mobile: instantiate touch controls and wire to input/shooting
+  const touchManager = isMobile ? new TouchManager() : null;
+  if (touchManager) {
+    input.touch = touchManager;
+    shooting.touch = {
+      isFiring: () => touchManager.isFiring(),
+      consumeReload: () => touchManager.consumeReload(),
+    };
+  }
+
   network.onReconcile = (pos) => input.reconcile(pos);
   network.onHit = (targetId, damage) => {
     hud.showHitMarker();
@@ -356,6 +368,10 @@ async function startGameAfterJoin() {
     playerRenderer.update();
     hud.update(engine);
     applyCameraSettings(camera);
+    if (touchManager) {
+      const d = touchManager.consumeAimDelta();
+      applyTouchAim(camera, d.dx, d.dy);
+    }
     // Update audio listener to camera (so spatial sounds are positioned correctly)
     const fwd = camera.getForwardRay().direction;
     updateListener(camera.position.x, camera.position.y, camera.position.z, fwd.x, fwd.y, fwd.z);
@@ -364,14 +380,14 @@ async function startGameAfterJoin() {
 
   window.addEventListener('resize', () => engine.resize());
   canvas.addEventListener('click', () => {
-    if (!pauseVisible) canvas.requestPointerLock();
+    if (!pauseVisible && !isMobile) canvas.requestPointerLock();
   });
 
   // Pause menu
   const pauseMenu = createPauseMenu(() => {
     // Continue
     setPauseVisible(false);
-    canvas.requestPointerLock();
+    if (!isMobile) canvas.requestPointerLock();
   }, () => {
     // Leave room
     location.reload();
@@ -390,7 +406,7 @@ async function startGameAfterJoin() {
       e.preventDefault();
       if (pauseVisible) {
         setPauseVisible(false);
-        canvas.requestPointerLock();
+        if (!isMobile) canvas.requestPointerLock();
       } else {
         setPauseVisible(true);
         document.exitPointerLock();

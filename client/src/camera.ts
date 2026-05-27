@@ -5,6 +5,7 @@ export const cameraSettings = {
   sensitivity: parseFloat(localStorage.getItem('cam_sens') || '0.002'),
   fov: parseFloat(localStorage.getItem('cam_fov') || '1.0'),
   crosshairStyle: (localStorage.getItem('crosshair_style') || 'plus') as 'plus' | 'dot' | 'cross' | 'circle' | 'none',
+  touchSensitivity: parseFloat(localStorage.getItem('cam_touch_sens') || '0.005'),
 };
 
 export function createFPSCamera(scene: Scene, canvas: HTMLCanvasElement): UniversalCamera {
@@ -20,6 +21,14 @@ export function createFPSCamera(scene: Scene, canvas: HTMLCanvasElement): Univer
   });
 
   return camera;
+}
+
+/** Apply aim delta from touch input. Called each frame. */
+export function applyTouchAim(camera: UniversalCamera, dx: number, dy: number): void {
+  if (dx === 0 && dy === 0) return;
+  camera.rotation.y += dx * cameraSettings.touchSensitivity;
+  camera.rotation.x += dy * cameraSettings.touchSensitivity;
+  camera.rotation.x = Math.max(-1.4, Math.min(1.4, camera.rotation.x));
 }
 
 export function applyCameraSettings(camera: UniversalCamera): void {
