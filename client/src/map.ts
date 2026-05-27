@@ -105,16 +105,19 @@ function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
   if (isMega) {
     const sphere = MeshBuilder.CreateSphere(`mega_${id}`, { diameter: 0.7, segments: 16 }, scene);
     const mat = new StandardMaterial(`megaMat_${id}`, scene);
-    mat.diffuseColor = new Color3(1, 0.85, 0.3);
-    mat.specularColor = new Color3(1, 1, 0.6);
-    mat.emissiveColor = new Color3(0.4, 0.25, 0.05);
+    mat.diffuseColor = new Color3(0, 0, 0);
+    mat.emissiveColor = new Color3(1, 0.7, 0.2);
+    mat.specularColor = new Color3(0, 0, 0);
+    mat.disableLighting = true;
     sphere.material = mat;
     sphere.isPickable = false;
 
     const ring = MeshBuilder.CreateTorus(`megaRing_${id}`, { diameter: 1.0, thickness: 0.05, tessellation: 32 }, scene);
     const ringMat = new StandardMaterial(`megaRingMat_${id}`, scene);
-    ringMat.diffuseColor = new Color3(1, 0.5, 0);
-    ringMat.emissiveColor = new Color3(0.4, 0.2, 0);
+    ringMat.diffuseColor = new Color3(0, 0, 0);
+    ringMat.emissiveColor = new Color3(1, 0.5, 0);
+    ringMat.specularColor = new Color3(0, 0, 0);
+    ringMat.disableLighting = true;
     ringMat.alpha = 0.7;
     ring.material = ringMat;
     ring.parent = sphere;
@@ -131,15 +134,18 @@ function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
 
   const root = MeshBuilder.CreateBox(`health_${id}`, { width: 0.5, height: 0.5, depth: 0.5 }, scene);
   const baseMat = new StandardMaterial(`healthMat_${id}`, scene);
-  baseMat.diffuseColor = new Color3(0.95, 0.95, 0.95);
-  baseMat.emissiveColor = new Color3(0.05, 0.05, 0.05);
+  baseMat.diffuseColor = new Color3(0, 0, 0);
+  baseMat.emissiveColor = new Color3(0.85, 0.85, 0.85);
+  baseMat.specularColor = new Color3(0, 0, 0);
+  baseMat.disableLighting = true;
   root.material = baseMat;
   root.isPickable = false;
 
   const plusMat = new StandardMaterial(`healthPlus_${id}`, scene);
-  plusMat.diffuseColor = new Color3(0.2, 1, 0.3);
-  plusMat.emissiveColor = new Color3(0.05, 0.4, 0.1);
-  plusMat.specularColor = new Color3(0.5, 1, 0.5);
+  plusMat.diffuseColor = new Color3(0, 0, 0);
+  plusMat.emissiveColor = new Color3(0.2, 0.85, 0.25);
+  plusMat.specularColor = new Color3(0, 0, 0);
+  plusMat.disableLighting = true;
 
   const vBar = MeshBuilder.CreateBox(`healthV_${id}`, { width: 0.12, height: 0.36, depth: 0.05 }, scene);
   vBar.material = plusMat;
