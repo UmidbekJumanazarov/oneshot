@@ -233,7 +233,8 @@ export class HUD {
 
   private buildTopCenter(): void {
     const wrap = document.createElement('div');
-    wrap.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10;pointer-events:none;';
+    // Mobile: enable pointer-events so user can tap the score bar to open scoreboard
+    wrap.style.cssText = `position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10;pointer-events:${isMobile ? 'auto' : 'none'};${isMobile ? 'cursor:pointer;-webkit-tap-highlight-color:transparent;' : ''}`;
     wrap.innerHTML = `
       <div style="display:flex;align-items:stretch;overflow:hidden;border-radius:2px;box-shadow:0 4px 20px rgba(0,0,0,0.5);font-family:${MONO};">
         <div style="background:${B};padding:6px 20px;display:flex;flex-direction:column;align-items:center;">
@@ -254,6 +255,33 @@ export class HUD {
     this.blueScoreEl = wrap.querySelector('#hud-blue-score') as HTMLElement;
     this.redScoreEl = wrap.querySelector('#hud-red-score') as HTMLElement;
     this.totalScoreEl = wrap.querySelector('#hud-total-score') as HTMLElement;
+
+    // Mobile: tap top score bar to toggle scoreboard (Tab-key replacement)
+    if (isMobile) {
+      let autoHideTimer: number | null = null;
+      const toggleScoreboard = (e: Event) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (this.scoreboardVisible) {
+          this.scoreboardVisible = false;
+          this.scoreboard.style.display = 'none';
+          if (autoHideTimer) { clearTimeout(autoHideTimer); autoHideTimer = null; }
+        } else {
+          this.scoreboardVisible = true;
+          this.scoreboard.style.display = 'block';
+          this.lastScoreboardDataHash = '';
+          // Auto-hide after 5s on mobile so it doesn't block gameplay
+          if (autoHideTimer) clearTimeout(autoHideTimer);
+          autoHideTimer = window.setTimeout(() => {
+            this.scoreboardVisible = false;
+            this.scoreboard.style.display = 'none';
+            autoHideTimer = null;
+          }, 5000);
+        }
+      };
+      wrap.addEventListener('click', toggleScoreboard);
+      wrap.addEventListener('touchend', toggleScoreboard, { passive: false });
+    }
   }
 
   private buildTopRight(): void {
