@@ -62,7 +62,16 @@ export function simulateMovement(
   const wishLen = Math.sqrt(wishX * wishX + wishZ * wishZ);
   if (wishLen > 0) { wishX /= wishLen; wishZ /= wishLen; }
 
-  // Ground friction (only when grounded)
+  // ─── JUMP FIRST (Quake-style bhop) ───
+  // Process jump BEFORE applying ground friction. This way, when player holds
+  // jump and lands, friction is skipped on the same tick - they keep momentum
+  // for chained bunny hops without "sticky" deceleration on landing.
+  if (input.jump && state.grounded) {
+    state.velocityY = PLAYER_JUMP_FORCE;
+    state.grounded = false; // becomes airborne immediately, friction below skipped
+  }
+
+  // Ground friction (only when grounded - now skipped if just jumped)
   if (state.grounded) {
     const speed = Math.sqrt(state.velocityX * state.velocityX + state.velocityZ * state.velocityZ);
     if (speed > 0.01) {
@@ -96,11 +105,6 @@ export function simulateMovement(
   state.position.x += state.velocityX * dt;
   state.position.z += state.velocityZ * dt;
 
-  // Jump
-  if (input.jump && state.grounded) {
-    state.velocityY = PLAYER_JUMP_FORCE;
-    state.grounded = false;
-  }
   // Vertical: gravity + integrate
   state.velocityY += GRAVITY * dt;
   state.position.y += state.velocityY * dt;
