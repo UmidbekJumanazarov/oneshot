@@ -332,35 +332,20 @@
     /* ─── MOBILE / TABLET (≤ 900px) ─── */
     @media (max-width: 900px) {
       .menu-screen { flex-direction: column; }
-      .sidebar {
-        width: 100%; height: auto;
-        flex-direction: row; align-items: center;
-        padding: 8px 12px; flex-wrap: wrap; gap: 8px;
-        border-right: none; border-bottom: 1px solid var(--border);
-      }
-      .sidebar > div { display: flex; align-items: center; gap: 8px; }
-      .brand { padding: 0 8px 0 0; border: none; margin: 0; display: flex; align-items: center; gap: 8px; text-align: left; }
-      .brand-icon { font-size: 20px; margin: 0; }
-      .brand-name { font-size: 18px; }
-      .brand-sub { display: none; }
-      #locale-switcher { margin-top: 0 !important; }
-      .section { padding: 0; margin: 0; flex: 1; min-width: 120px; }
-      .section .input-wrap { padding-bottom: 4px; }
-      .name-input { font-size: 16px; }
-      nav { display: none; }
-      .stats-box { padding: 6px 12px; }
-      .stats-title { display: none; }
-      .stats-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
-      .stat-num { font-size: 14px; }
-      .stat-lbl { font-size: 7px; }
 
-      .header { height: auto; padding: 12px 16px; }
+      /* Sidebar fully hidden on mobile - replaced by hero in main */
+      .sidebar { display: none !important; }
+
+      /* Mobile hero shown */
+      #mobile-hero { display: flex !important; }
+
+      .header { height: auto; padding: 12px 16px; min-height: 56px; }
       .header-title { font-size: 16px; }
       .header-right { display: none; }
-      #mobile-lobby-settings { display: inline-flex !important; }
+      #mobile-lobby-settings { display: inline-flex !important; margin-left: auto; }
 
-      .room-area { padding: 12px 16px; }
-      .room-card { padding: 14px 14px; gap: 10px; min-height: 60px; }
+      .room-area { padding: 8px 16px 16px; }
+      .room-card { padding: 14px; gap: 10px; min-height: 60px; }
       .map-preview { width: 36px !important; height: 36px !important; }
       .room-name { font-size: 13px; }
       .room-meta { font-size: 9px; }
@@ -368,9 +353,7 @@
       .room-count-lbl { font-size: 8px; }
 
       /* Larger touch targets */
-      .quick-btn { padding: 14px 12px !important; font-size: 14px !important; min-height: 44px; }
-      .name-input { font-size: 16px !important; padding: 12px !important; min-height: 44px; }
-      .nav-item { padding: 12px !important; font-size: 13px !important; min-height: 44px; }
+      .name-input { font-size: 16px !important; }
 
       /* Modal full-screen on mobile */
       #create-modal > div {
@@ -455,6 +438,32 @@
         </div>
         <button id="mobile-lobby-settings" style="display:none;background:transparent;border:1px solid rgba(195,244,0,0.4);color:#c3f400;padding:10px 14px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;cursor:pointer;align-items:center;gap:6px;min-height:44px;"><span data-icon="settings" data-icon-size="16"></span> <span data-t="settings"></span></button>
       </header>
+
+      <!-- Mobile-only hero with name input + Quick Play CTA + Create -->
+      <div id="mobile-hero" style="display:none;padding:20px 16px 8px;flex-direction:column;gap:14px;">
+        <div style="position:relative;">
+          <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);" data-icon="user" data-icon-size="16"></span>
+          <input id="mobile-username-input" class="name-input" maxlength="16" placeholder="NAME" style="width:100%;padding:14px 14px 14px 40px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);color:#fff;font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:0.1em;min-height:48px;" />
+        </div>
+        <button id="mobile-quick-play" style="width:100%;background:#c3f400;border:none;padding:18px 20px;font-family:'Anton','Impact',sans-serif;font-size:20px;letter-spacing:0.18em;color:#161e00;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 30px rgba(195,244,0,0.25);text-transform:uppercase;min-height:60px;">
+          <span data-icon="zap" data-icon-size="22" data-icon-color="#161e00"></span>
+          <span data-t="quickStart"></span>
+        </button>
+        <button id="mobile-create-room" style="width:100%;background:transparent;border:1px solid rgba(195,244,0,0.4);padding:14px 20px;font-family:'Anton','Impact',sans-serif;font-size:15px;letter-spacing:0.15em;color:#c3f400;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;text-transform:uppercase;min-height:50px;">
+          <span data-icon="plus" data-icon-size="18" data-icon-color="#c3f400"></span>
+          <span data-t="createRoom"></span>
+        </button>
+        <div style="display:flex;justify-content:center;gap:6px;margin-top:4px;">
+          <button data-mobile-locale="en" style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.1em;padding:8px 14px;cursor:pointer;background:transparent;color:#8e9379;border:1px solid rgba(255,255,255,0.08);min-height:36px;">EN</button>
+          <button data-mobile-locale="ru" style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.1em;padding:8px 14px;cursor:pointer;background:transparent;color:#8e9379;border:1px solid rgba(255,255,255,0.08);min-height:36px;">RU</button>
+          <button data-mobile-locale="uz" style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.1em;padding:8px 14px;cursor:pointer;background:transparent;color:#8e9379;border:1px solid rgba(255,255,255,0.08);min-height:36px;">UZ</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;margin-top:8px;padding:0 4px;">
+          <div style="flex:1;height:1px;background:rgba(255,255,255,0.08);"></div>
+          <div style="font-family:'Anton','Impact',sans-serif;font-size:12px;letter-spacing:0.2em;color:#888;" data-t="gameRooms"></div>
+          <div style="flex:1;height:1px;background:rgba(255,255,255,0.08);"></div>
+        </div>
+      </div>
 
       <div id="room-area" class="room-area"></div>
     </main>

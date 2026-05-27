@@ -392,6 +392,53 @@ quickPlayBtn.addEventListener('click', () => {
 });
 quickPlayBtn.addEventListener('mouseenter', () => uiHover());
 
+// Mobile hero buttons mirror the desktop sidebar buttons
+const mobileQuickPlay = document.getElementById('mobile-quick-play');
+const mobileCreateRoom = document.getElementById('mobile-create-room');
+const mobileUsernameInput = document.getElementById('mobile-username-input') as HTMLInputElement;
+
+mobileQuickPlay?.addEventListener('click', () => {
+  uiClick();
+  const room = lastRooms.find(r => r.playerCount < r.maxPlayers);
+  if (room) joinRoom(room.id);
+});
+
+// Sync mobile username with main username field both ways
+if (mobileUsernameInput && lobbyUsernameInput) {
+  mobileUsernameInput.value = lobbyUsernameInput.value;
+  mobileUsernameInput.addEventListener('input', () => {
+    lobbyUsernameInput.value = mobileUsernameInput.value;
+    lobbyUsernameInput.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  lobbyUsernameInput.addEventListener('input', () => {
+    mobileUsernameInput.value = lobbyUsernameInput.value;
+  });
+}
+
+// Mobile locale buttons
+document.querySelectorAll<HTMLButtonElement>('[data-mobile-locale]').forEach(b => {
+  const updateActive = () => {
+    document.querySelectorAll<HTMLButtonElement>('[data-mobile-locale]').forEach(btn => {
+      const isActive = btn.dataset.mobileLocale === getLocale();
+      btn.style.background = isActive ? '#c3f400' : 'transparent';
+      btn.style.color = isActive ? '#161e00' : '#8e9379';
+      btn.style.borderColor = isActive ? '#c3f400' : 'rgba(255,255,255,0.08)';
+    });
+  };
+  updateActive();
+  b.addEventListener('click', () => {
+    uiClick();
+    setLocale(b.dataset.mobileLocale as 'en' | 'ru' | 'uz');
+    fillTranslations();
+    updateLocaleButtons();
+    updateActive();
+    if (isMobile && (window as any).__updateRotateOverlay) {
+      (window as any).__updateRotateOverlay(t('rotateDevice'), t('landscapeRequired'), t('tapToFullscreen'));
+    }
+    if (lastRooms.length > 0) network.onRoomList?.(lastRooms);
+  });
+});
+
 // ─── CREATE ROOM ───
 const roomNameInput = document.getElementById('room-name') as HTMLInputElement;
 const roomMapSelect = document.getElementById('room-map') as HTMLSelectElement;
@@ -406,6 +453,12 @@ openCreateBtn.addEventListener('click', () => {
   roomNameInput.focus();
 });
 openCreateBtn.addEventListener('mouseenter', () => uiHover());
+
+mobileCreateRoom?.addEventListener('click', () => {
+  uiClick();
+  createModal.style.display = 'flex';
+  roomNameInput.focus();
+});
 
 createCancelBtn.addEventListener('click', () => {
   uiClick();
