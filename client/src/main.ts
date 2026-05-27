@@ -1,4 +1,4 @@
-import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline, Matrix, Color3 } from '@babylonjs/core';
+import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline, Matrix, Color3, MeshBuilder, StandardMaterial, DynamicTexture } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { createFPSCamera, cameraSettings, applyCameraSettings } from './camera.js';
 import { loadMap, pickupMeshes } from './map.js';
@@ -644,6 +644,29 @@ async function startGameAfterJoin() {
   sun.diffuse = new Color3(1, 0.97, 0.88);
   sun.specular = new Color3(0.3, 0.3, 0.25);
 
+  // ─── SKYBOX (dust2 horizon - gradient from blue top to warm haze) ───
+  const skyboxSize = 200;
+  const skybox = MeshBuilder.CreateBox('skybox', { size: skyboxSize }, scene);
+  skybox.infiniteDistance = true;
+  const skyMat = new StandardMaterial('skyMat', scene);
+  skyMat.backFaceCulling = false; // render from inside
+  skyMat.disableLighting = true;
+  // Gradient texture: top blue, horizon warm haze
+  const skyTex = new DynamicTexture('skyGradient', { width: 16, height: 256 }, scene, false);
+  const skyCtx = skyTex.getContext() as CanvasRenderingContext2D;
+  const grad = skyCtx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0.0, '#9eb6d2');   // sky blue top
+  grad.addColorStop(0.55, '#cdc4a6'); // hazy mid
+  grad.addColorStop(1.0, '#dfc99a');   // warm sand horizon
+  skyCtx.fillStyle = grad;
+  skyCtx.fillRect(0, 0, 16, 256);
+  skyTex.update();
+  skyMat.diffuseTexture = skyTex;
+  skyMat.emissiveTexture = skyTex; // self-lit, ignores scene light
+  skyMat.diffuseColor = new Color3(0, 0, 0);
+  skybox.material = skyMat;
+  skybox.isPickable = false;
+
   const camera = createFPSCamera(scene, canvas);
 
   // DefaultRenderingPipeline: FXAA + subtle bloom on emissives (tracers, pickups)
@@ -672,6 +695,17 @@ async function startGameAfterJoin() {
     pipeline.sharpenEnabled = true;
     pipeline.sharpen.edgeAmount = 0.3;
     pipeline.sharpen.colorAmount = 1.0;
+
+    // SSAO - ambient occlusion in corners and contact shadows under crates
+    import('@babylonjs/core').then(({ SSAO2RenderingPipeline }) => {
+      const ssao = new SSAO2RenderingPipeline('ssao', scene, 0.75, [camera]);
+      ssao.radius = 1.0;
+      ssao.totalStrength = 1.0;
+      ssao.expensiveBlur = false;
+      ssao.samples = 8;
+      ssao.maxZ = 100;
+      ssao.minZAspect = 0.5;
+    }).catch(() => {});
   }
   console.log('Loading map:', network.currentMap);
   await loadMap(scene, network.currentMap || 'test_map');
