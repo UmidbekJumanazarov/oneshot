@@ -1,6 +1,6 @@
 import {
   Scene, MeshBuilder, StandardMaterial, Color3, Color4, Vector3, Mesh,
-  GlowLayer, Observer, AbstractMesh,
+  GlowLayer, Observer, AbstractMesh, DynamicTexture, Texture,
 } from '@babylonjs/core';
 import { loadBoxes, AABB, MapData } from 'shared';
 
@@ -52,21 +52,22 @@ function buildMap(scene: Scene, mapData: MapData): void {
   const groundSize = groundObj?.size || [40, 40];
   const ground = MeshBuilder.CreateGround('ground', { width: groundSize[0], height: groundSize[1] }, scene);
   const groundMat = new StandardMaterial('groundMat', scene);
-  groundMat.diffuseColor = groundColor;
-  groundMat.specularColor = new Color3(0.05, 0.05, 0.05);
+  groundMat.diffuseTexture = makeConcreteTexture(scene, groundColor, 512, 'ground');
+  (groundMat.diffuseTexture as Texture).uScale = groundSize[0] / 4;
+  (groundMat.diffuseTexture as Texture).vScale = groundSize[1] / 4;
+  groundMat.specularColor = new Color3(0.02, 0.02, 0.02);
   ground.material = groundMat;
   mapMeshes.push(ground);
 
   // Boxes — use InstancedMesh: one base mesh, many instances
   const boxObjects = mapData.objects.filter(o => o.type === 'box' && o.position && o.size);
   if (boxObjects.length > 0) {
-    // Master mesh (1×1×1 unit cube), scaled per instance
     const masterBox = MeshBuilder.CreateBox('masterBox', { size: 1 }, scene);
     const wallMat = new StandardMaterial('wallMat', scene);
-    wallMat.diffuseColor = wallColor;
-    wallMat.specularColor = new Color3(0.1, 0.1, 0.1);
+    wallMat.diffuseTexture = makePanelTexture(scene, wallColor, 256, 'wall');
+    wallMat.specularColor = new Color3(0.05, 0.05, 0.05);
     masterBox.material = wallMat;
-    masterBox.isVisible = false; // hide master, only instances render
+    masterBox.isVisible = false;
     mapMeshes.push(masterBox);
 
     for (const obj of boxObjects) {
@@ -177,4 +178,124 @@ function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
 
 export function createMap(scene: Scene): void {
   loadMap(scene, 'test_map');
+}
+
+// ─── Procedural textures ──────────────────────────────────────────
+
+function rand(seed: number): () => number {
+  let s = seed;
+  return () => {
+    s = (s * 9301 + 49297) % 233280;
+    return s / 233280;
+  };
+}
+
+/** Concrete-style ground texture: noise + crack lines + occasional dark spots. */
+function makeConcreteTexture(scene: Scene, baseColor: Color3, size: number, name: string): DynamicTexture {
+  const tex = new DynamicTexture(`tex_${name}`, { width: size, height: size }, scene, false);
+  const ctx = tex.getContext() as CanvasRenderingContext2D;
+  const random = rand(42);
+
+  // Base color
+  const r = Math.round(baseColor.r * 255);
+  const g = Math.round(baseColor.g * 255);
+  const b = Math.round(baseColor.b * 255);
+  ctx.fillStyle = `rgb(${r},${g},${b})`;
+  ctx.fillRect(0, 0, size, size);
+
+  // Pixel-level noise
+  const img = ctx.getImageData(0, 0, size, size);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const n = (random() - 0.5) * 50; // ±25 luminance variation
+    img.data[i]     = Math.max(0, Math.min(255, img.data[i]     + n));
+    img.data[i + 1] = Math.max(0, Math.min(255, img.data[i + 1] + n));
+    img.data[i + 2] = Math.max(0, Math.min(255, img.data[i + 2] + n));
+  }
+  ctx.putImageData(img, 0, 0);
+
+  // Random dark spots (cracks/stains)
+  ctx.globalAlpha = 0.25;
+  ctx.fillStyle = '#000';
+  for (let i = 0; i < 60; i++) {
+    const x = random() * size;
+    const y = random() * size;
+    const radius = 4 + random() * 20;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle horizontal lines (slabs)
+  ctx.globalAlpha = 0.15;
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 1;
+  for (let y = 0; y < size; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size, y);
+    ctx.stroke();
+  }
+  for (let x = 0; x < size; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, size);
+    ctx.stroke();
+  }
+
+  ctx.globalAlpha = 1.0;
+  tex.update();
+  return tex;
+}
+
+/** Industrial panel texture: solid base + rivet dots + edge shadow. */
+function makePanelTexture(scene: Scene, baseColor: Color3, size: number, name: string): DynamicTexture {
+  const tex = new DynamicTexture(`tex_${name}`, { width: size, height: size }, scene, false);
+  const ctx = tex.getContext() as CanvasRenderingContext2D;
+  const random = rand(7);
+
+  const r = Math.round(baseColor.r * 255);
+  const g = Math.round(baseColor.g * 255);
+  const b = Math.round(baseColor.b * 255);
+  ctx.fillStyle = `rgb(${r},${g},${b})`;
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle noise
+  const img = ctx.getImageData(0, 0, size, size);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const n = (random() - 0.5) * 25;
+    img.data[i]     = Math.max(0, Math.min(255, img.data[i]     + n));
+    img.data[i + 1] = Math.max(0, Math.min(255, img.data[i + 1] + n));
+    img.data[i + 2] = Math.max(0, Math.min(255, img.data[i + 2] + n));
+  }
+  ctx.putImageData(img, 0, 0);
+
+  // Edge bevel (darker frame)
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(0, 0, size, 4);
+  ctx.fillRect(0, size - 4, size, 4);
+  ctx.fillRect(0, 0, 4, size);
+  ctx.fillRect(size - 4, 0, 4, size);
+
+  // Inner highlight (top/left lighter)
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(4, 4, size - 8, 2);
+  ctx.fillRect(4, 4, 2, size - 8);
+
+  // Rivet dots in 4 corners
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  for (const [cx, cy] of [[18, 18], [size - 18, 18], [18, size - 18], [size - 18, size - 18]]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Bright center on rivets
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  for (const [cx, cy] of [[18, 18], [size - 18, 18], [18, size - 18], [size - 18, size - 18]]) {
+    ctx.beginPath();
+    ctx.arc(cx - 1, cy - 1, 1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  tex.update();
+  return tex;
 }
