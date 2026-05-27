@@ -441,44 +441,62 @@ export class HUD {
     const winnerColor = winnerTeam === 0 ? B : O;
     const winnerName = winnerTeam === 0 ? t('blue') : t('red');
 
+    // Mobile-friendly sizes
+    const M = isMobile;
+    const titleSize = M ? 48 : 80;
+    const winSize = M ? 18 : 30;
+    const labelSize = M ? 9 : 11;
+    const scoreNumSize = M ? 26 : 38;
+    const scoreLabelSize = M ? 8 : 9;
+    const scorePad = M ? '10px 22px' : '14px 40px';
+    const scoreGap = M ? 18 : 28;
+
     const topRows = (topPlayers || []).map((p, i) => {
       const isMvp = p.id === mvpId;
       const isMe = p.id === this.network.myId;
       const teamColor = p.team === 0 ? B : O;
       const kd = p.deaths > 0 ? (p.kills / p.deaths).toFixed(2) : p.kills.toFixed(2);
+      const rowPad = M ? '7px 12px' : '10px 18px';
+      const rankSize = M ? 16 : 24;
+      const nameSize = M ? 13 : 18;
+      const statSize = M ? 13 : 18;
+      const statLabel = M ? 8 : 9;
+      const sublabel = M ? 9 : 10;
+      const colGap = M ? 10 : 16;
+      const statGap = M ? 12 : 18;
       return `
-        <div style="display:flex;align-items:center;gap:16px;padding:10px 18px;background:${isMvp ? `linear-gradient(90deg, rgba(195,244,0,0.15), rgba(255,215,0,0.05))` : 'rgba(19,19,24,0.5)'};border:1px solid ${isMvp ? G : 'rgba(255,255,255,0.06)'};border-left:3px solid ${teamColor};margin-bottom:6px;">
-          <div style="font-family:'Anton','Impact',sans-serif;font-size:24px;color:${isMvp ? G : '#666'};min-width:32px;text-align:center;">${isMvp ? '★' : `#${i + 1}`}</div>
-          <div style="flex:1;text-align:left;">
-            <div style="font-family:'Anton','Impact',sans-serif;font-size:18px;color:${teamColor};letter-spacing:0.05em;">${isMe ? '★ ' : ''}${p.username}${isMvp ? ' <span style="color:'+G+';font-size:10px;letter-spacing:0.3em;margin-left:8px;">'+t('mvp')+'</span>' : ''}</div>
-            <div style="font-size:10px;color:#888;letter-spacing:0.1em;margin-top:2px;">${p.team === 0 ? t('blue') : t('red')}</div>
+        <div style="display:flex;align-items:center;gap:${colGap}px;padding:${rowPad};background:${isMvp ? `linear-gradient(90deg, rgba(195,244,0,0.15), rgba(255,215,0,0.05))` : 'rgba(19,19,24,0.5)'};border:1px solid ${isMvp ? G : 'rgba(255,255,255,0.06)'};border-left:3px solid ${teamColor};margin-bottom:5px;">
+          <div style="font-family:'Anton','Impact',sans-serif;font-size:${rankSize}px;color:${isMvp ? G : '#666'};min-width:${M ? 22 : 32}px;text-align:center;">${isMvp ? '★' : `#${i + 1}`}</div>
+          <div style="flex:1;text-align:left;min-width:0;">
+            <div style="font-family:'Anton','Impact',sans-serif;font-size:${nameSize}px;color:${teamColor};letter-spacing:0.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${isMe ? '★ ' : ''}${p.username}${isMvp ? ' <span style="color:'+G+';font-size:'+statLabel+'px;letter-spacing:0.3em;margin-left:6px;">'+t('mvp')+'</span>' : ''}</div>
+            <div style="font-size:${sublabel}px;color:#888;letter-spacing:0.1em;margin-top:2px;">${p.team === 0 ? t('blue') : t('red')}</div>
           </div>
-          <div style="display:flex;gap:18px;text-align:right;font-family:${MONO};">
-            <div><div style="font-size:9px;color:${G};letter-spacing:0.15em;">K</div><div style="font-size:18px;color:#fff;font-weight:700;">${p.kills}</div></div>
-            <div><div style="font-size:9px;color:${G};letter-spacing:0.15em;">D</div><div style="font-size:18px;color:#aaa;">${p.deaths}</div></div>
-            <div><div style="font-size:9px;color:${G};letter-spacing:0.15em;">K/D</div><div style="font-size:18px;color:${G};">${kd}</div></div>
+          <div style="display:flex;gap:${statGap}px;text-align:right;font-family:${MONO};">
+            <div><div style="font-size:${statLabel}px;color:${G};letter-spacing:0.15em;">K</div><div style="font-size:${statSize}px;color:#fff;font-weight:700;">${p.kills}</div></div>
+            <div><div style="font-size:${statLabel}px;color:${G};letter-spacing:0.15em;">D</div><div style="font-size:${statSize}px;color:#aaa;">${p.deaths}</div></div>
+            <div><div style="font-size:${statLabel}px;color:${G};letter-spacing:0.15em;">K/D</div><div style="font-size:${statSize}px;color:${G};">${kd}</div></div>
           </div>
         </div>`;
     }).join('');
 
     this.roundEndOverlay.innerHTML = `
-      <div style="position:relative;text-align:center;max-width:680px;width:90%;">
-        <div style="font-size:11px;letter-spacing:0.3em;color:${winnerColor};margin-bottom:12px;">${t('roundComplete')}</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:80px;letter-spacing:0.08em;color:${winnerColor};text-shadow:0 0 50px ${winnerColor};line-height:1;">${winnerName}</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:30px;letter-spacing:0.15em;color:#fff;margin-top:-4px;">${t('teamWins')}</div>
-        <div style="display:flex;align-items:center;justify-content:center;gap:28px;margin-top:24px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:14px 40px;">
+      <div style="position:relative;text-align:center;max-width:${M ? 360 : 680}px;width:${M ? 94 : 90}%;">
+        <div style="font-size:${labelSize}px;letter-spacing:0.3em;color:${winnerColor};margin-bottom:${M ? 6 : 12}px;">${t('roundComplete')}</div>
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:${titleSize}px;letter-spacing:0.08em;color:${winnerColor};text-shadow:0 0 50px ${winnerColor};line-height:1;">${winnerName}</div>
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:${winSize}px;letter-spacing:0.15em;color:#fff;margin-top:-2px;">${t('teamWins')}</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:${scoreGap}px;margin-top:${M ? 14 : 24}px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:${scorePad};">
           <div style="text-align:center;">
-            <div style="font-size:9px;color:${B};letter-spacing:0.2em;">${t('blue')}</div>
-            <div id="re-blue-score" style="font-family:'Anton','Impact',sans-serif;font-size:38px;color:${B};line-height:1;">0</div>
+            <div style="font-size:${scoreLabelSize}px;color:${B};letter-spacing:0.2em;">${t('blue')}</div>
+            <div id="re-blue-score" style="font-family:'Anton','Impact',sans-serif;font-size:${scoreNumSize}px;color:${B};line-height:1;">0</div>
           </div>
-          <div style="font-size:20px;color:rgba(255,255,255,0.2);">—</div>
+          <div style="font-size:${M ? 14 : 20}px;color:rgba(255,255,255,0.2);">—</div>
           <div style="text-align:center;">
-            <div style="font-size:9px;color:${O};letter-spacing:0.2em;">${t('red')}</div>
-            <div id="re-red-score" style="font-family:'Anton','Impact',sans-serif;font-size:38px;color:${O};line-height:1;">0</div>
+            <div style="font-size:${scoreLabelSize}px;color:${O};letter-spacing:0.2em;">${t('red')}</div>
+            <div id="re-red-score" style="font-family:'Anton','Impact',sans-serif;font-size:${scoreNumSize}px;color:${O};line-height:1;">0</div>
           </div>
         </div>
-        ${topRows ? `<div style="margin-top:24px;text-align:left;"><div style="font-size:10px;color:${G};letter-spacing:0.3em;margin-bottom:8px;text-align:center;display:inline-flex;align-items:center;gap:6px;justify-content:center;width:100%;">${icon('trophy', 14, G)} ${t('topOperatives')} ${icon('trophy', 14, G)}</div>${topRows}</div>` : ''}
-        <div style="font-size:11px;color:${G};letter-spacing:0.25em;margin-top:18px;">${t('newRoundIn')}</div>
+        ${topRows ? `<div style="margin-top:${M ? 14 : 24}px;text-align:left;"><div style="font-size:${labelSize - 1}px;color:${G};letter-spacing:0.3em;margin-bottom:6px;text-align:center;display:inline-flex;align-items:center;gap:6px;justify-content:center;width:100%;">${icon('trophy', M ? 11 : 14, G)} ${t('topOperatives')} ${icon('trophy', M ? 11 : 14, G)}</div>${topRows}</div>` : ''}
+        <div style="font-size:${labelSize}px;color:${G};letter-spacing:0.25em;margin-top:${M ? 12 : 18}px;">${t('newRoundIn')}</div>
       </div>
     `;
     this.roundEndOverlay.style.display = 'flex';
