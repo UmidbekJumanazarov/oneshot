@@ -361,16 +361,25 @@ export class HUD {
     const seconds = (remaining / 1000).toFixed(1);
     const killer = killerName || (this.deathOverlay.dataset.killer || 'enemy');
     if (killerName) this.deathOverlay.dataset.killer = killerName;
+    // Mobile: smaller scale to fit screen
+    const titleSize = isMobile ? 64 : 120;
+    const labelSize = isMobile ? 9 : 11;
+    const subSize = isMobile ? 11 : 14;
+    const respawnLabelSize = isMobile ? 9 : 10;
+    const respawnNumSize = isMobile ? 30 : 48;
+    const respawnPad = isMobile ? '10px 20px' : '16px 32px';
+    const gapTop = isMobile ? 14 : 24;
+    const gapRespawn = isMobile ? 18 : 32;
     this.deathOverlay.innerHTML = `
       <div style="position:relative;text-align:center;">
-        <div style="font-size:11px;letter-spacing:0.4em;color:${O};margin-bottom:14px;opacity:0.7;">${t('youWereEliminated')}</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:120px;letter-spacing:0.08em;color:${O};text-shadow:0 0 40px ${O};line-height:1;margin-bottom:8px;">${t('youDied')}</div>
-        <div style="font-size:14px;color:#c4c9ac;margin-top:24px;letter-spacing:0.05em;">
+        <div style="font-size:${labelSize}px;letter-spacing:0.4em;color:${O};margin-bottom:${isMobile ? 8 : 14}px;opacity:0.7;">${t('youWereEliminated')}</div>
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:${titleSize}px;letter-spacing:0.08em;color:${O};text-shadow:0 0 40px ${O};line-height:1;margin-bottom:6px;">${t('youDied')}</div>
+        <div style="font-size:${subSize}px;color:#c4c9ac;margin-top:${gapTop}px;letter-spacing:0.05em;">
           ${t('killedBy')} <span style="color:#fff;font-weight:700;">${killer.toUpperCase()}</span>
         </div>
-        <div style="margin-top:32px;padding:16px 32px;background:rgba(19,19,24,0.6);border:1px solid rgba(255,255,255,0.08);display:inline-block;">
-          <div style="font-size:10px;color:${G};letter-spacing:0.25em;margin-bottom:6px;">${t('respawningIn')}</div>
-          <div style="font-family:'Anton','Impact',sans-serif;font-size:48px;color:#fff;line-height:1;">${seconds}<span style="font-size:18px;color:${G};">s</span></div>
+        <div style="margin-top:${gapRespawn}px;padding:${respawnPad};background:rgba(19,19,24,0.6);border:1px solid rgba(255,255,255,0.08);display:inline-block;">
+          <div style="font-size:${respawnLabelSize}px;color:${G};letter-spacing:0.25em;margin-bottom:6px;">${t('respawningIn')}</div>
+          <div style="font-family:'Anton','Impact',sans-serif;font-size:${respawnNumSize}px;color:#fff;line-height:1;">${seconds}<span style="font-size:${Math.round(respawnNumSize * 0.4)}px;color:${G};">s</span></div>
         </div>
       </div>
     `;
