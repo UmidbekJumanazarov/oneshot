@@ -629,20 +629,20 @@ async function startGameAfterJoin() {
   scene.skipPointerMovePicking = true; // we don't use hover picking
   scene.blockMaterialDirtyMechanism = true; // we set materials once, don't recompute
 
-  // dust2 atmosphere — bright sky-blue hazy desert background
+  // dust2 atmosphere — sky-blue background
   scene.clearColor.set(0.65, 0.72, 0.78, 1.0);
 
-  // Hemispheric ambient — strong warm light from above (bright daylight)
+  // Hemispheric ambient — bright neutral daylight (textures already warm-colored)
   const ambient = new HemisphericLight('ambient', new Vector3(0, 1, 0), scene);
-  ambient.intensity = 0.85;
-  ambient.diffuse = new Color3(1.0, 0.95, 0.82); // warm sun-side ambient
-  ambient.groundColor = new Color3(0.55, 0.45, 0.32); // sand-bounce light from ground
+  ambient.intensity = 1.0;
+  ambient.diffuse = new Color3(1.0, 1.0, 0.95);
+  ambient.groundColor = new Color3(0.5, 0.45, 0.35);
 
-  // Directional sun — bright warm yellow, slightly low angle
+  // Directional sun — slight warm tone, daytime angle
   const sun = new DirectionalLight('sun', new Vector3(-0.4, -0.8, -0.5), scene);
-  sun.intensity = 1.1;
-  sun.diffuse = new Color3(1, 0.94, 0.78); // warm afternoon sun
-  sun.specular = new Color3(0.5, 0.45, 0.3);
+  sun.intensity = 0.8;
+  sun.diffuse = new Color3(1, 0.97, 0.88);
+  sun.specular = new Color3(0.3, 0.3, 0.25);
 
   const camera = createFPSCamera(scene, canvas);
 

@@ -52,10 +52,10 @@ function buildMap(scene: Scene, mapData: MapData): void {
   const groundSize = groundObj?.size || [40, 40];
   const ground = MeshBuilder.CreateGround('ground', { width: groundSize[0], height: groundSize[1] }, scene);
   const groundMat = new StandardMaterial('groundMat', scene);
-  // dust2 sandy floor — bright warm sand, smooth (not noisy)
-  const groundTex = makeSandTexture(scene, new Color3(0.78, 0.66, 0.45), 512, 'sandGround');
-  groundTex.uScale = groundSize[0] / 6;
-  groundTex.vScale = groundSize[1] / 6;
+  // Real dust2 sandy floor (extracted from cs_dust.wad)
+  const groundTex = new Texture('/textures/dust_0Sand.png', scene);
+  groundTex.uScale = groundSize[0] / 4;
+  groundTex.vScale = groundSize[1] / 4;
   groundMat.diffuseTexture = groundTex;
   groundMat.specularColor = new Color3(0, 0, 0);
   ground.material = groundMat;
@@ -64,51 +64,46 @@ function buildMap(scene: Scene, mapData: MapData): void {
   // Boxes — low-poly style: flat shading + per-box color variation
   const boxObjects = mapData.objects.filter(o => o.type === 'box' && o.position && o.size);
   if (boxObjects.length > 0) {
-    // ─── CRATES (small boxes) ───
-    // Wooden crate variant
-    const woodTex = new Texture('/textures/dt_wood3.png', scene);
-    const crateWoodMat = new StandardMaterial('crateWoodMat', scene);
-    crateWoodMat.diffuseTexture = woodTex;
-    crateWoodMat.diffuseColor = new Color3(1.25, 0.85, 0.45);
-    crateWoodMat.specularColor = new Color3(0.05, 0.05, 0.05);
+    // ─── REAL CS 1.6 DUST2 TEXTURES (extracted from cs_dust.wad) ───
 
-    // Military green crate (procedural with hazard stripes — signature dust2 ammo box)
-    const militaryTex = makeCrateTexture(scene, new Color3(0.49, 0.52, 0.30), 256, 'crateMilitary');
+    // CRATE materials - 3 variants (military + 2 wood sizes)
+    const crateMilTex = new Texture('/textures/dust_MltryCrteSd.png', scene);
     const crateMilMat = new StandardMaterial('crateMilMat', scene);
-    crateMilMat.diffuseTexture = militaryTex;
+    crateMilMat.diffuseTexture = crateMilTex;
     crateMilMat.specularColor = new Color3(0.05, 0.05, 0.05);
 
-    // Dark wood (older/aged) variant
-    const crateDarkWoodMat = new StandardMaterial('crateDarkWoodMat', scene);
-    crateDarkWoodMat.diffuseTexture = woodTex;
-    crateDarkWoodMat.diffuseColor = new Color3(0.85, 0.55, 0.30);
-    crateDarkWoodMat.specularColor = new Color3(0.05, 0.05, 0.05);
+    const crateMilTex2 = new Texture('/textures/dust_MltryCrteSd2.png', scene);
+    const crateMilMat2 = new StandardMaterial('crateMilMat2', scene);
+    crateMilMat2.diffuseTexture = crateMilTex2;
+    crateMilMat2.specularColor = new Color3(0.05, 0.05, 0.05);
 
-    // ─── WALLS (large boxes, side >= 4m) ───
-    // dust2 sandstone brick wall - clear visible bricks
-    const wallTexA = makeBrickWallTexture(scene, new Color3(0.74, 0.62, 0.42), 512, 'wallA');
-    wallTexA.uScale = 2; wallTexA.vScale = 2;
+    const crateWoodTex = new Texture('/textures/dust_SandCrtLrgSd.png', scene);
+    const crateWoodMat = new StandardMaterial('crateWoodMat', scene);
+    crateWoodMat.diffuseTexture = crateWoodTex;
+    crateWoodMat.specularColor = new Color3(0.05, 0.05, 0.05);
+
+    // WALL materials - 3 variants of dust2 sandstone
+    const wallTexA = new Texture('/textures/dust_csSandWall.png', scene);
+    wallTexA.uScale = 1.5; wallTexA.vScale = 1.5;
     const wallMatA = new StandardMaterial('wallMatA', scene);
     wallMatA.diffuseTexture = wallTexA;
     wallMatA.specularColor = new Color3(0.02, 0.02, 0.02);
 
-    // Slightly darker / weathered variant
-    const wallTexB = makeBrickWallTexture(scene, new Color3(0.62, 0.50, 0.34), 512, 'wallB');
-    wallTexB.uScale = 2; wallTexB.vScale = 2;
+    const wallTexB = new Texture('/textures/dust_csSandWall2.png', scene);
+    wallTexB.uScale = 1.5; wallTexB.vScale = 1.5;
     const wallMatB = new StandardMaterial('wallMatB', scene);
     wallMatB.diffuseTexture = wallTexB;
     wallMatB.specularColor = new Color3(0.02, 0.02, 0.02);
 
-    // Lighter / brighter accent variant
-    const wallTexC = makeBrickWallTexture(scene, new Color3(0.82, 0.70, 0.50), 512, 'wallC');
-    wallTexC.uScale = 2; wallTexC.vScale = 2;
+    const wallTexC = new Texture('/textures/dust_1csSandWall.png', scene);
+    wallTexC.uScale = 1.5; wallTexC.vScale = 1.5;
     const wallMatC = new StandardMaterial('wallMatC', scene);
     wallMatC.diffuseTexture = wallTexC;
     wallMatC.specularColor = new Color3(0.02, 0.02, 0.02);
 
     const wallMats = [wallMatA, wallMatB, wallMatC];
-    // Crate variants: 4 of 6 are military green (dominant), 2 are wood (variety)
-    const crateMats = [crateMilMat, crateMilMat, crateMilMat, crateMilMat, crateWoodMat, crateDarkWoodMat];
+    // Crate variants: 4 of 6 are military (dominant), 2 are wood
+    const crateMats = [crateMilMat, crateMilMat2, crateMilMat, crateMilMat2, crateWoodMat, crateWoodMat];
 
     for (let bi = 0; bi < boxObjects.length; bi++) {
       const obj = boxObjects[bi];
@@ -117,16 +112,14 @@ function buildMap(scene: Scene, mapData: MapData): void {
       box.position = new Vector3(obj.position![0], obj.position![1], obj.position![2]);
       box.scaling = new Vector3(sx, sy, sz);
 
-      // Heuristic: if any side is large (>= 4m), treat as a wall - else crate
       const isWall = Math.max(sx, sy, sz) >= 4;
-      // Pick material based on position hash for varied but stable assignment
       const hash = Math.abs(Math.floor(obj.position![0] * 7 + obj.position![2] * 13));
       box.material = isWall ? wallMats[hash % 3] : crateMats[hash % 6];
       box.freezeWorldMatrix();
       box.isPickable = false;
       mapMeshes.push(box);
     }
-    for (const m of [wallMatA, wallMatB, wallMatC, crateWoodMat, crateMilMat, crateDarkWoodMat]) m.freeze();
+    for (const m of [wallMatA, wallMatB, wallMatC, crateMilMat, crateMilMat2, crateWoodMat]) m.freeze();
   }
 
   // Freeze ground too
