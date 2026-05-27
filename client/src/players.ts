@@ -293,6 +293,11 @@ export class PlayerRenderer {
           remote.anims = anims;
           remote.bones = bones;
           remote.bodyMeshes = bodyMeshes;
+          // Exclude player body from glow layer (no halo on characters)
+          const gl = getGlowLayer();
+          if (gl) {
+            for (const m of bodyMeshes) gl.addExcludedMesh(m);
+          }
           remote.feetLift = feetLift;
           // Apply feet lift immediately so model doesn't render in floor for one frame
           remote.root.position.y += feetLift;

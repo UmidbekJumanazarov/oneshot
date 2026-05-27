@@ -275,9 +275,15 @@ async function startGameAfterJoin() {
   loadingTextEl.textContent = t('buildingWorld');
 
   const engine = new Engine(canvas, true);
-  // On mobile - render at lower resolution + disable expensive post-processing
+  // Use device pixel ratio for crisp rendering on high-DPI displays.
+  // On mobile - cap and downscale slightly for performance.
+  const dpr = window.devicePixelRatio || 1;
   if (isMobile) {
-    engine.setHardwareScalingLevel(1.5); // 1.5x lower res = ~2.25x fewer pixels
+    // Mobile: 1/1.0 of DPR (full resolution) but cap DPR at 1.5 for perf
+    engine.setHardwareScalingLevel(1 / Math.min(1.5, dpr));
+  } else {
+    // Desktop: render at full DPR (cap at 2 to limit GPU cost on 4K retina)
+    engine.setHardwareScalingLevel(1 / Math.min(2, dpr));
   }
   const scene = new Scene(engine);
 

@@ -44,7 +44,7 @@ function buildMap(scene: Scene, mapData: MapData): void {
   // Ensure GlowLayer exists (created once per scene)
   if (!glowLayer) {
     glowLayer = new GlowLayer('glow', scene);
-    glowLayer.intensity = 0.25;
+    glowLayer.intensity = 0.15;
   }
 
   // Ground
