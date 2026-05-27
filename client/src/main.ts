@@ -702,7 +702,7 @@ async function startGameAfterJoin() {
   }
 
   loadingTextEl.textContent = t('loadingAssets');
-  const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
+  const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'character-a.glb', scene);
   const models = [playerModel, playerModel];
   loadingEl.style.display = 'none';
 
