@@ -684,13 +684,8 @@ async function startGameAfterJoin() {
     pipeline.imageProcessing.contrast = 1.15;
     pipeline.imageProcessing.exposure = 1.05;
     pipeline.imageProcessing.toneMappingEnabled = true;
-    pipeline.imageProcessing.colorCurvesEnabled = true;
-    if (pipeline.imageProcessing.colorCurves) {
-      // Slight warm tint - boost reds/yellows in midtones
-      pipeline.imageProcessing.colorCurves.globalSaturation = 110; // slightly more colorful
-      pipeline.imageProcessing.colorCurves.midtonesHue = 30; // warm bias
-      pipeline.imageProcessing.colorCurves.midtonesDensity = 8;
-    }
+    // Removed colorCurves warm bias - was tinting the sky yellow
+    // Keep just slight saturation/contrast above
     // Subtle sharpen (helps low-res CS textures)
     pipeline.sharpenEnabled = true;
     pipeline.sharpen.edgeAmount = 0.3;
