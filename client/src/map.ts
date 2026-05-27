@@ -82,23 +82,23 @@ function buildMap(scene: Scene, mapData: MapData): void {
     crateWoodMat.diffuseTexture = crateWoodTex;
     crateWoodMat.specularColor = new Color3(0.05, 0.05, 0.05);
 
-    // WALL materials - 3 variants of dust2 sandstone
-    const wallTexA = new Texture('/textures/dust_csSandWall.png', scene);
+    // WALL materials - 3 variants of dust2 sandstone (clean, no windows)
+    const wallTexA = new Texture('/textures/dust_0csSandWall.png', scene);
     wallTexA.uScale = 1.5; wallTexA.vScale = 1.5;
     const wallMatA = new StandardMaterial('wallMatA', scene);
     wallMatA.diffuseTexture = wallTexA;
     wallMatA.specularColor = new Color3(0.02, 0.02, 0.02);
 
-    const wallTexB = new Texture('/textures/dust_csSandWall2.png', scene);
+    const wallTexB = new Texture('/textures/dust_1csSandWall.png', scene);
     wallTexB.uScale = 1.5; wallTexB.vScale = 1.5;
     const wallMatB = new StandardMaterial('wallMatB', scene);
     wallMatB.diffuseTexture = wallTexB;
     wallMatB.specularColor = new Color3(0.02, 0.02, 0.02);
 
-    const wallTexC = new Texture('/textures/dust_1csSandWall.png', scene);
-    wallTexC.uScale = 1.5; wallTexC.vScale = 1.5;
+    // 3rd variant - reuse 0csSandWall with slight darker tint for variety
     const wallMatC = new StandardMaterial('wallMatC', scene);
-    wallMatC.diffuseTexture = wallTexC;
+    wallMatC.diffuseTexture = wallTexA;
+    wallMatC.diffuseColor = new Color3(0.85, 0.82, 0.78); // slightly darker
     wallMatC.specularColor = new Color3(0.02, 0.02, 0.02);
 
     const wallMats = [wallMatA, wallMatB, wallMatC];
