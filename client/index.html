@@ -10,6 +10,17 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon-192.svg" />
   <link rel="apple-touch-icon" href="/icon-192.svg" />
+  <script>
+    // Early touch detection - applies before CSS evaluates / before body content renders
+    (function() {
+      var isTouch = ('ontouchstart' in window) ||
+        (navigator.maxTouchPoints > 0) ||
+        /Android|webOS|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (isTouch) {
+        document.documentElement.classList.add('is-mobile');
+      }
+    })();
+  </script>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;700&display=swap" rel="stylesheet"/>
   <style>
     :root {
@@ -356,28 +367,28 @@
       #menu-settings { padding-left: 60px; }
     }
     /* Same rules for any device that JS detected as touch (tablets, phones in landscape > 900px) */
-    body.is-mobile .menu-screen { flex-direction: row; }
-    body.is-mobile .sidebar { display: none !important; }
-    body.is-mobile #mobile-icon-sidebar { display: flex !important; }
-    body.is-mobile #mobile-top { display: flex !important; }
-    body.is-mobile .main { margin-left: 60px; flex: 1; min-width: 0; }
-    body.is-mobile .header { height: auto; padding: 12px 16px; min-height: 56px; }
-    body.is-mobile .header-title { font-size: 16px; }
-    body.is-mobile .header-right { display: none; }
-    body.is-mobile #mobile-lobby-settings { display: none !important; }
-    body.is-mobile .room-area { padding: 8px 14px 16px; }
-    body.is-mobile .room-card { padding: 14px; gap: 10px; min-height: 60px; }
-    body.is-mobile .map-preview { width: 36px !important; height: 36px !important; }
-    body.is-mobile .room-name { font-size: 13px; }
-    body.is-mobile .room-meta { font-size: 9px; }
-    body.is-mobile .room-count { font-size: 16px; }
-    body.is-mobile .room-count-lbl { font-size: 8px; }
-    body.is-mobile .name-input { font-size: 16px !important; }
-    body.is-mobile #create-modal > div {
+    .is-mobile .menu-screen { flex-direction: row; }
+    .is-mobile .sidebar { display: none !important; }
+    .is-mobile #mobile-icon-sidebar { display: flex !important; }
+    .is-mobile #mobile-top { display: flex !important; }
+    .is-mobile .main { margin-left: 60px; flex: 1; min-width: 0; }
+    .is-mobile .header { height: auto; padding: 12px 16px; min-height: 56px; }
+    .is-mobile .header-title { font-size: 16px; }
+    .is-mobile .header-right { display: none; }
+    .is-mobile #mobile-lobby-settings { display: none !important; }
+    .is-mobile .room-area { padding: 8px 14px 16px; }
+    .is-mobile .room-card { padding: 14px; gap: 10px; min-height: 60px; }
+    .is-mobile .map-preview { width: 36px !important; height: 36px !important; }
+    .is-mobile .room-name { font-size: 13px; }
+    .is-mobile .room-meta { font-size: 9px; }
+    .is-mobile .room-count { font-size: 16px; }
+    .is-mobile .room-count-lbl { font-size: 8px; }
+    .is-mobile .name-input { font-size: 16px !important; }
+    .is-mobile #create-modal > div {
       min-width: unset !important;
       width: 100%; max-width: 420px; margin: 16px;
     }
-    body.is-mobile #menu-settings { padding-left: 60px; }
+    .is-mobile #menu-settings { padding-left: 60px; }
 
     /* On true touch devices, prevent double-tap zoom on buttons */
     button, .nav-item, .room-card { touch-action: manipulation; }
