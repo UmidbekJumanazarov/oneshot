@@ -3,6 +3,7 @@ import {
   Target, User, Zap, Home, Server, Users, LayoutGrid, Folder, Gamepad2,
   Swords, Lock, Pause, LogOut, Play, Crosshair, Skull, Trophy,
   RefreshCw, Plus, ArrowRight, ArrowLeft, Heart, Shield, Flame, Settings,
+  Volume2, Globe,
 } from 'lucide-static';
 
 const MAP: Record<string, string> = {
@@ -31,6 +32,8 @@ const MAP: Record<string, string> = {
   heart: Heart as any,
   shield: Shield as any,
   flame: Flame as any,
+  volume: Volume2 as any,
+  globe: Globe as any,
 };
 
 export type IconName = keyof typeof MAP;

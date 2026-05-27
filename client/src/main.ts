@@ -57,16 +57,53 @@ function openLobbySettings(): void {
   const container = document.querySelector('#settings-content > div') as HTMLElement;
   if (!container) return;
 
+  // Active tab persisted in localStorage
+  const activeTab: 'game' | 'controls' | 'audio' | 'lang' = (localStorage.getItem('settings_tab') as any) || 'controls';
+
   const sensPercent = Math.round((cameraSettings.sensitivity / 0.002) * 100);
   const touchSensPercent = Math.round((cameraSettings.touchSensitivity / 0.005) * 100);
   const btnScalePercent = Math.round(touchSettings.buttonScale * 100);
+  const masterVol = Math.round(parseFloat(localStorage.getItem('vol_master') || '1') * 100);
 
-  const sectionStyle = `background:rgba(19,19,24,0.6);border:1px solid rgba(255,255,255,0.08);padding:18px;`;
-  const labelStyle = `font-size:11px;color:#aab;letter-spacing:0.15em;margin-bottom:10px;text-transform:uppercase;`;
-  const valStyle = `color:#c3f400;font-weight:700;`;
+  const sectionStyle = `padding:0;margin-bottom:24px;`;
+  const labelStyle = `font-size:11px;color:#888;letter-spacing:0.2em;margin-bottom:14px;text-transform:uppercase;font-weight:700;`;
+  const valStyle = `color:#c3f400;font-weight:700;font-size:13px;`;
+  const tabBtn = (id: string, label: string, ic: string) => `
+    <button data-tab="${id}" style="
+      display:flex;align-items:center;gap:10px;
+      width:100%;padding:14px 16px;
+      background:${activeTab === id ? 'rgba(195,244,0,0.12)' : 'transparent'};
+      border:none;border-left:3px solid ${activeTab === id ? '#c3f400' : 'transparent'};
+      color:${activeTab === id ? '#c3f400' : '#888'};
+      font-family:'Anton','Impact',sans-serif;font-size:13px;letter-spacing:0.18em;
+      cursor:pointer;text-align:left;text-transform:uppercase;min-height:54px;
+    ">
+      <span data-icon="${ic}" data-icon-size="18" data-icon-color="${activeTab === id ? '#c3f400' : '#888'}"></span>
+      ${label}
+    </button>
+  `;
 
-  container.innerHTML = `
-    ${isMobile ? `
+  const game = `
+    <div style="${sectionStyle}">
+      <div style="${labelStyle}">${t('crosshair')}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${(['plus','dot','cross','circle','none'] as const).map(s => `
+          <button data-ls-cs="${s}" style="flex:1;min-width:80px;padding:14px 8px;background:${cameraSettings.crosshairStyle === s ? 'rgba(195,244,0,0.15)' : 'rgba(255,255,255,0.04)'};border:1px solid ${cameraSettings.crosshairStyle === s ? '#c3f400' : 'rgba(255,255,255,0.08)'};color:${cameraSettings.crosshairStyle === s ? '#c3f400' : '#999'};font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;cursor:pointer;text-transform:uppercase;min-height:50px;">${s}</button>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  const controls = `
+    ${!isMobile ? `
+      <div style="${sectionStyle}">
+        <div style="display:flex;justify-content:space-between;${labelStyle}">
+          <span>${t('mouseSensitivity')}</span>
+          <span id="ls-sens-val" style="${valStyle}">${sensPercent}%</span>
+        </div>
+        <input id="ls-sens-slider" type="range" min="20" max="300" value="${sensPercent}" style="width:100%;accent-color:#c3f400;height:36px;" />
+      </div>
+    ` : `
       <div style="${sectionStyle}">
         <div style="display:flex;justify-content:space-between;${labelStyle}">
           <span>${t('touchSensitivity')}</span>
@@ -82,99 +119,149 @@ function openLobbySettings(): void {
         </div>
         <input id="ls-scale-slider" type="range" min="60" max="160" value="${btnScalePercent}" style="width:100%;accent-color:#c3f400;height:36px;" />
       </div>
-    ` : `
-      <div style="${sectionStyle}">
-        <div style="display:flex;justify-content:space-between;${labelStyle}">
-          <span>${t('mouseSensitivity')}</span>
-          <span id="ls-sens-val" style="${valStyle}">${sensPercent}%</span>
-        </div>
-        <input id="ls-sens-slider" type="range" min="20" max="300" value="${sensPercent}" style="width:100%;accent-color:#c3f400;" />
-      </div>
-    `}
 
-    <div style="${sectionStyle}">
-      <div style="${labelStyle}">${t('crosshair')}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        ${(['plus','dot','cross','circle','none'] as const).map(s => `
-          <button data-ls-cs="${s}" style="flex:1;min-width:60px;padding:14px 8px;background:${cameraSettings.crosshairStyle === s ? 'rgba(195,244,0,0.2)' : 'rgba(255,255,255,0.05)'};border:1px solid ${cameraSettings.crosshairStyle === s ? '#c3f400' : 'rgba(255,255,255,0.1)'};color:${cameraSettings.crosshairStyle === s ? '#c3f400' : '#aab'};font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;cursor:pointer;text-transform:uppercase;min-height:48px;">${s}</button>
-        `).join('')}
-      </div>
-    </div>
-
-    <div style="${sectionStyle}">
-      <div style="${labelStyle}">LANGUAGE</div>
-      <div style="display:flex;gap:6px;">
-        ${(['en','ru','uz'] as const).map(l => `
-          <button data-ls-lang="${l}" style="flex:1;padding:14px 0;background:${getLocale() === l ? 'rgba(195,244,0,0.2)' : 'rgba(255,255,255,0.05)'};border:1px solid ${getLocale() === l ? '#c3f400' : 'rgba(255,255,255,0.1)'};color:${getLocale() === l ? '#c3f400' : '#aab'};font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.15em;cursor:pointer;min-height:48px;">${l.toUpperCase()}</button>
-        `).join('')}
-      </div>
-    </div>
-
-    ${isMobile ? `
       <div style="${sectionStyle}">
         <div style="${labelStyle}">${t('customizeButtons')}</div>
-        <div style="font-size:11px;color:#888;">${t('availableInGame')}</div>
+        <div style="font-size:12px;color:#888;line-height:1.5;">${t('availableInGame')}</div>
       </div>
-    ` : ''}
+    `}
   `;
 
+  const audio = `
+    <div style="${sectionStyle}">
+      <div style="display:flex;justify-content:space-between;${labelStyle}">
+        <span>MASTER VOLUME</span>
+        <span id="ls-vol-val" style="${valStyle}">${masterVol}%</span>
+      </div>
+      <input id="ls-vol-slider" type="range" min="0" max="100" value="${masterVol}" style="width:100%;accent-color:#c3f400;height:36px;" />
+    </div>
+  `;
+
+  const lang = `
+    <div style="${sectionStyle}">
+      <div style="${labelStyle}">LANGUAGE</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        ${(['en','ru','uz'] as const).map(l => `
+          <button data-ls-lang="${l}" style="
+            text-align:left;padding:16px 18px;
+            background:${getLocale() === l ? 'rgba(195,244,0,0.12)' : 'rgba(255,255,255,0.04)'};
+            border:1px solid ${getLocale() === l ? '#c3f400' : 'rgba(255,255,255,0.08)'};
+            color:${getLocale() === l ? '#c3f400' : '#bbb'};
+            font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:0.15em;
+            cursor:pointer;min-height:54px;display:flex;align-items:center;gap:14px;">
+            <span style="font-family:'Anton',sans-serif;font-size:18px;width:32px;">${l.toUpperCase()}</span>
+            <span style="opacity:0.7;font-size:11px;">${l === 'en' ? 'English' : l === 'ru' ? 'Русский' : 'Oʻzbekcha'}</span>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  const content = activeTab === 'game' ? game
+    : activeTab === 'controls' ? controls
+    : activeTab === 'audio' ? audio
+    : lang;
+
+  container.innerHTML = `
+    <div style="display:flex;width:100%;max-width:1100px;min-height:480px;background:rgba(19,19,24,0.6);border:1px solid rgba(255,255,255,0.06);">
+      <!-- Left tabs -->
+      <div id="ls-tabs" style="width:220px;flex-shrink:0;border-right:1px solid rgba(255,255,255,0.06);padding:12px 0;display:flex;flex-direction:column;background:rgba(0,0,0,0.3);">
+        ${tabBtn('controls', 'CONTROLS', 'gamepad')}
+        ${tabBtn('game', 'GAMEPLAY', 'crosshair')}
+        ${tabBtn('audio', 'AUDIO', 'volume')}
+        ${tabBtn('lang', 'LANGUAGE', 'globe')}
+      </div>
+      <!-- Right content -->
+      <div style="flex:1;padding:32px 36px;overflow-y:auto;">
+        ${content}
+      </div>
+    </div>
+  `;
+
+  // Re-fill icons after innerHTML
+  fillIcons();
   showScreen('settings');
 
-  if (isMobile) {
-    const ts = container.querySelector('#ls-touch-slider') as HTMLInputElement;
-    const tv = container.querySelector('#ls-touch-val') as HTMLElement;
-    ts?.addEventListener('input', () => {
-      const pct = parseInt(ts.value);
-      cameraSettings.touchSensitivity = (pct / 100) * 0.005;
-      localStorage.setItem('cam_touch_sens', String(cameraSettings.touchSensitivity));
-      tv.textContent = `${pct}%`;
+  // Tab clicks
+  container.querySelectorAll<HTMLElement>('[data-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      uiClick();
+      const tab = btn.dataset.tab as 'game' | 'controls' | 'audio' | 'lang';
+      localStorage.setItem('settings_tab', tab);
+      openLobbySettings();
     });
-    const ss = container.querySelector('#ls-scale-slider') as HTMLInputElement;
-    const sv = container.querySelector('#ls-scale-val') as HTMLElement;
-    ss?.addEventListener('input', () => {
-      const pct = parseInt(ss.value);
-      setButtonScale(pct / 100);
-      sv.textContent = `${pct}%`;
-    });
-  } else {
-    const sens = container.querySelector('#ls-sens-slider') as HTMLInputElement;
-    const sv = container.querySelector('#ls-sens-val') as HTMLElement;
-    sens?.addEventListener('input', () => {
-      const pct = parseInt(sens.value);
-      cameraSettings.sensitivity = (pct / 100) * 0.002;
-      localStorage.setItem('cam_sens', String(cameraSettings.sensitivity));
-      sv.textContent = `${pct}%`;
+  });
+
+  // Wire form controls based on active tab
+  if (activeTab === 'controls') {
+    if (isMobile) {
+      const ts = container.querySelector('#ls-touch-slider') as HTMLInputElement;
+      const tv = container.querySelector('#ls-touch-val') as HTMLElement;
+      ts?.addEventListener('input', () => {
+        const pct = parseInt(ts.value);
+        cameraSettings.touchSensitivity = (pct / 100) * 0.005;
+        localStorage.setItem('cam_touch_sens', String(cameraSettings.touchSensitivity));
+        tv.textContent = `${pct}%`;
+      });
+      const ss = container.querySelector('#ls-scale-slider') as HTMLInputElement;
+      const sv = container.querySelector('#ls-scale-val') as HTMLElement;
+      ss?.addEventListener('input', () => {
+        const pct = parseInt(ss.value);
+        setButtonScale(pct / 100);
+        sv.textContent = `${pct}%`;
+      });
+    } else {
+      const sens = container.querySelector('#ls-sens-slider') as HTMLInputElement;
+      const sv = container.querySelector('#ls-sens-val') as HTMLElement;
+      sens?.addEventListener('input', () => {
+        const pct = parseInt(sens.value);
+        cameraSettings.sensitivity = (pct / 100) * 0.002;
+        localStorage.setItem('cam_sens', String(cameraSettings.sensitivity));
+        sv.textContent = `${pct}%`;
+      });
+    }
+  }
+
+  if (activeTab === 'game') {
+    container.querySelectorAll<HTMLElement>('[data-ls-cs]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        uiClick();
+        const styleName = btn.dataset.lsCs as 'plus' | 'dot' | 'cross' | 'circle' | 'none';
+        cameraSettings.crosshairStyle = styleName;
+        localStorage.setItem('crosshair_style', styleName);
+        openLobbySettings();
+      });
     });
   }
 
-  container.querySelectorAll<HTMLElement>('[data-ls-cs]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      uiClick();
-      const styleName = btn.dataset.lsCs as 'plus' | 'dot' | 'cross' | 'circle' | 'none';
-      cameraSettings.crosshairStyle = styleName;
-      localStorage.setItem('crosshair_style', styleName);
-      container.querySelectorAll<HTMLElement>('[data-ls-cs]').forEach(b => {
-        const isActive = b.dataset.lsCs === styleName;
-        b.style.background = isActive ? 'rgba(195,244,0,0.2)' : 'rgba(255,255,255,0.05)';
-        b.style.borderColor = isActive ? '#c3f400' : 'rgba(255,255,255,0.1)';
-        b.style.color = isActive ? '#c3f400' : '#aab';
+  if (activeTab === 'audio') {
+    const vs = container.querySelector('#ls-vol-slider') as HTMLInputElement;
+    const vv = container.querySelector('#ls-vol-val') as HTMLElement;
+    vs?.addEventListener('input', () => {
+      const pct = parseInt(vs.value);
+      const v = pct / 100;
+      localStorage.setItem('vol_master', String(v));
+      // Apply to audio module if exposed
+      (window as any).__setMasterVolume?.(v);
+      vv.textContent = `${pct}%`;
+    });
+  }
+
+  if (activeTab === 'lang') {
+    container.querySelectorAll<HTMLElement>('[data-ls-lang]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        uiClick();
+        const lang = btn.dataset.lsLang as 'en' | 'ru' | 'uz';
+        setLocale(lang);
+        fillTranslations();
+        updateLocaleButtons();
+        if (isMobile && (window as any).__updateRotateOverlay) {
+          (window as any).__updateRotateOverlay(t('rotateDevice'), t('landscapeRequired'), t('tapToFullscreen'));
+        }
+        openLobbySettings();
       });
     });
-  });
-
-  container.querySelectorAll<HTMLElement>('[data-ls-lang]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      uiClick();
-      const lang = btn.dataset.lsLang as 'en' | 'ru' | 'uz';
-      setLocale(lang);
-      fillTranslations();
-      updateLocaleButtons();
-      if (isMobile && (window as any).__updateRotateOverlay) {
-        (window as any).__updateRotateOverlay(t('rotateDevice'), t('landscapeRequired'), t('tapToFullscreen'));
-      }
-      openLobbySettings(); // re-render with new lang
-    });
-  });
+  }
 }
 
 document.getElementById('settings-back-btn')?.addEventListener('click', () => { uiClick(); showScreen('rooms'); });
