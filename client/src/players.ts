@@ -329,6 +329,8 @@ export class PlayerRenderer {
             ? new Color3(0.5, 0.65, 1.0)  // blue
             : new Color3(1.0, 0.5, 0.45); // red
           for (const m of bodyMeshes) {
+            // Skip InstancedMesh - they share material with sourceMesh
+            if ((m as any).getClassName?.() === 'InstancedMesh') continue;
             if (!m.material) continue;
             const cloned: any = m.material.clone(`mat_${id}_${m.name}`);
             if (!cloned) continue;
@@ -457,7 +459,10 @@ export class PlayerRenderer {
           remote.deathTime = 0;
           remote.root.rotation.x = 0;
           remote.root.position.y = groundY + remote.feetLift;
-          for (const m of remote.bodyMeshes) m.visibility = 1;
+          for (const m of remote.bodyMeshes) {
+            if ((m as any).getClassName?.() === 'InstancedMesh') continue;
+            m.visibility = 1;
+          }
           remote.namePlane.visibility = 1;
           remote.hpBarBg.visibility = 1;
           remote.hpBarFill.visibility = 1;
@@ -593,7 +598,10 @@ export class PlayerRenderer {
         if (elapsed > lingerSec) {
           visibility = Math.max(0, 1 - (elapsed - lingerSec) / fadeSec);
         }
-        for (const m of remote.bodyMeshes) m.visibility = visibility;
+        for (const m of remote.bodyMeshes) {
+          if ((m as any).getClassName?.() === 'InstancedMesh') continue;
+          m.visibility = visibility;
+        }
         remote.namePlane.visibility = visibility;
         remote.hpBarBg.visibility = visibility;
         remote.hpBarFill.visibility = visibility;
