@@ -1,4 +1,4 @@
-import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline, Matrix, Color3, MeshBuilder, StandardMaterial, DynamicTexture } from '@babylonjs/core';
+import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline, Matrix, Color3, MeshBuilder, StandardMaterial, DynamicTexture, Texture } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { createFPSCamera, cameraSettings, applyCameraSettings } from './camera.js';
 import { loadMap, pickupMeshes } from './map.js';
@@ -703,6 +703,14 @@ async function startGameAfterJoin() {
 
   loadingTextEl.textContent = t('loadingAssets');
   const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
+  // Apply Quaternius colormap palette texture to player materials.
+  // The model's UVs are designed to sample specific colors from this 512x512 palette.
+  const colormap = new Texture('/models/Textures/colormap.png', scene);
+  for (const mat of playerModel.materials) {
+    const m: any = mat;
+    if ('albedoTexture' in m) m.albedoTexture = colormap;
+    if ('diffuseTexture' in m) m.diffuseTexture = colormap;
+  }
   const models = [playerModel, playerModel];
   loadingEl.style.display = 'none';
 
