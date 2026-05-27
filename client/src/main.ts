@@ -21,6 +21,10 @@ let gameStarted = false;
 fillIcons();
 fillTranslations();
 setupMobileOrientation();
+// Mark body so CSS can target true touch devices regardless of viewport width
+if (isMobile) {
+  document.body.classList.add('is-mobile');
+}
 // Localize the rotate overlay if it was created
 if (isMobile && (window as any).__updateRotateOverlay) {
   (window as any).__updateRotateOverlay(t('rotateDevice'), t('landscapeRequired'), t('tapToFullscreen'));

@@ -329,27 +329,17 @@
     ::-webkit-scrollbar-thumb { background: rgba(195,244,0,0.2); }
     ::-webkit-scrollbar-thumb:hover { background: rgba(195,244,0,0.4); }
 
-    /* ─── MOBILE / TABLET (≤ 900px) ─── */
+    /* ─── MOBILE / TABLET (≤ 900px) OR any touch device ─── */
     @media (max-width: 900px) {
       .menu-screen { flex-direction: row; }
-
-      /* Original sidebar hidden - replaced by icon sidebar */
       .sidebar { display: none !important; }
-
-      /* Mobile icon sidebar shown */
       #mobile-icon-sidebar { display: flex !important; }
-
-      /* Mobile top bar shown */
       #mobile-top { display: flex !important; }
-
-      /* Main shifted right by sidebar width */
       .main { margin-left: 60px; flex: 1; min-width: 0; }
-
       .header { height: auto; padding: 12px 16px; min-height: 56px; }
       .header-title { font-size: 16px; }
       .header-right { display: none; }
       #mobile-lobby-settings { display: none !important; }
-
       .room-area { padding: 8px 14px 16px; }
       .room-card { padding: 14px; gap: 10px; min-height: 60px; }
       .map-preview { width: 36px !important; height: 36px !important; }
@@ -357,18 +347,37 @@
       .room-meta { font-size: 9px; }
       .room-count { font-size: 16px; }
       .room-count-lbl { font-size: 8px; }
-
       .name-input { font-size: 16px !important; }
-
       #create-modal > div {
         min-width: unset !important;
         width: 100%; max-width: 420px;
         margin: 16px;
       }
-
-      /* Settings screen also leaves space for sidebar */
       #menu-settings { padding-left: 60px; }
     }
+    /* Same rules for any device that JS detected as touch (tablets, phones in landscape > 900px) */
+    body.is-mobile .menu-screen { flex-direction: row; }
+    body.is-mobile .sidebar { display: none !important; }
+    body.is-mobile #mobile-icon-sidebar { display: flex !important; }
+    body.is-mobile #mobile-top { display: flex !important; }
+    body.is-mobile .main { margin-left: 60px; flex: 1; min-width: 0; }
+    body.is-mobile .header { height: auto; padding: 12px 16px; min-height: 56px; }
+    body.is-mobile .header-title { font-size: 16px; }
+    body.is-mobile .header-right { display: none; }
+    body.is-mobile #mobile-lobby-settings { display: none !important; }
+    body.is-mobile .room-area { padding: 8px 14px 16px; }
+    body.is-mobile .room-card { padding: 14px; gap: 10px; min-height: 60px; }
+    body.is-mobile .map-preview { width: 36px !important; height: 36px !important; }
+    body.is-mobile .room-name { font-size: 13px; }
+    body.is-mobile .room-meta { font-size: 9px; }
+    body.is-mobile .room-count { font-size: 16px; }
+    body.is-mobile .room-count-lbl { font-size: 8px; }
+    body.is-mobile .name-input { font-size: 16px !important; }
+    body.is-mobile #create-modal > div {
+      min-width: unset !important;
+      width: 100%; max-width: 420px; margin: 16px;
+    }
+    body.is-mobile #menu-settings { padding-left: 60px; }
 
     /* On true touch devices, prevent double-tap zoom on buttons */
     button, .nav-item, .room-card { touch-action: manipulation; }
