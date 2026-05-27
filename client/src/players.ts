@@ -39,7 +39,8 @@ export class PlayerRenderer {
       const path = team === 0
         ? '/models/Textures/cyborgFemaleA.png'
         : '/models/Textures/skaterFemaleA.png';
-      const tex = new Texture(path, this.scene);
+      // invertY=false matches glTF UV convention (same fix as main.ts)
+      const tex = new Texture(path, this.scene, false, false);
       tex.anisotropicFilteringLevel = 8;
       this.teamTextures[team] = tex;
     }
@@ -338,11 +339,17 @@ export class PlayerRenderer {
             // m.alwaysSelectAsActiveMesh = true; // disabled - was breaking textures
             m.isPickable = false;
           }
-          // Team-specific textures temporarily disabled while debugging
-          // (was breaking model rendering — players appeared without textures)
-          // Falls back to default model texture (texture-a.png from Quaternius)
-          void state.team;
-          void this.getTeamTexture;
+          // Apply team-specific texture (cyborg for blue=0, skater for red=1)
+          const teamTex = this.getTeamTexture(state.team);
+          for (const m of bodyMeshes) {
+            if ((m as any).getClassName?.() === 'InstancedMesh') continue;
+            if (!m.material) continue;
+            const cloned: any = m.material.clone(`mat_${id}_${m.name}`);
+            if (!cloned) continue;
+            if ('albedoTexture' in cloned) cloned.albedoTexture = teamTex;
+            if ('diffuseTexture' in cloned) cloned.diffuseTexture = teamTex;
+            m.material = cloned;
+          }
           remote.feetLift = feetLift;
           // Apply feet lift immediately so model doesn't render in floor for one frame
           remote.root.position.y += feetLift;
