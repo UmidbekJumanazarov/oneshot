@@ -579,6 +579,7 @@ let lobbyRefreshInterval: number = window.setInterval(() => {
 async function startGameAfterJoin() {
   if (gameStarted) return;
   gameStarted = true;
+  (window as any).__gameStarted = true;
   showScreen('none');
 
   // Try lock orientation to landscape on mobile
