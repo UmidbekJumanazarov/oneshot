@@ -299,6 +299,27 @@ export class PlayerRenderer {
           if (gl) {
             for (const m of bodyMeshes) gl.addExcludedMesh(m);
           }
+          // Tint each player by their team color
+          // Blue team = cool blue tint, Red team = warm red tint
+          const teamTint = state.team === 0
+            ? new Color3(0.5, 0.65, 1.0)  // blue
+            : new Color3(1.0, 0.5, 0.45); // red
+          for (const m of bodyMeshes) {
+            // Clone material so we don't tint shared geometry across teams
+            if (m.material) {
+              const cloned = m.material.clone(`mat_${id}_${m.name}`) as StandardMaterial;
+              if (cloned && (cloned as any).diffuseColor !== undefined) {
+                // Blend existing diffuse with team tint
+                const orig = cloned.diffuseColor || new Color3(1, 1, 1);
+                cloned.diffuseColor = new Color3(
+                  orig.r * teamTint.r,
+                  orig.g * teamTint.g,
+                  orig.b * teamTint.b,
+                );
+              }
+              m.material = cloned;
+            }
+          }
           remote.feetLift = feetLift;
           // Apply feet lift immediately so model doesn't render in floor for one frame
           remote.root.position.y += feetLift;
