@@ -207,12 +207,12 @@ export function setupMobileOrientation(): void {
 
   const overlay = document.createElement('div');
   overlay.id = 'rotate-overlay';
-  overlay.style.cssText = `position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;align-items:center;justify-content:center;background:#0a0a0d;color:#c3f400;font-family:'Anton','Impact',sans-serif;text-align:center;padding:24px;gap:16px;`;
+  overlay.style.cssText = `position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;align-items:center;justify-content:center;background:#0a0a0d;color:#c3f400;font-family:'Anton','Impact',sans-serif;text-align:center;padding:16px;gap:12px;box-sizing:border-box;overflow-y:auto;`;
   overlay.innerHTML = `
-    <div style="font-size:80px;animation:rotate-icon 2s ease-in-out infinite;">📱</div>
-    <div id="rotate-title" style="font-size:24px;letter-spacing:0.15em;color:#fff;">ROTATE YOUR DEVICE</div>
-    <div id="rotate-sub" style="font-size:13px;letter-spacing:0.1em;color:#888;font-family:'JetBrains Mono',monospace;max-width:360px;">This game is best in landscape mode</div>
-    <button id="rotate-fs-btn" style="margin-top:24px;background:#c3f400;border:none;padding:14px 28px;font-family:'Anton','Impact',sans-serif;font-size:14px;letter-spacing:0.15em;color:#161e00;cursor:pointer;">TAP TO ENTER FULLSCREEN</button>
+    <div style="font-size:56px;animation:rotate-icon 2s ease-in-out infinite;line-height:1;">📱</div>
+    <div id="rotate-title" style="font-size:18px;letter-spacing:0.12em;color:#fff;line-height:1.2;max-width:90vw;">ROTATE YOUR DEVICE</div>
+    <div id="rotate-sub" style="font-size:11px;letter-spacing:0.08em;color:#888;font-family:'JetBrains Mono',monospace;max-width:90vw;line-height:1.4;">This game is best in landscape mode</div>
+    <button id="rotate-fs-btn" style="margin-top:16px;background:#c3f400;border:none;padding:12px 22px;font-family:'Anton','Impact',sans-serif;font-size:12px;letter-spacing:0.12em;color:#161e00;cursor:pointer;max-width:92vw;word-break:break-word;line-height:1.2;border-radius:2px;">TAP TO ENTER FULLSCREEN</button>
     <style>@keyframes rotate-icon { 0%,100% { transform: rotate(-15deg); } 50% { transform: rotate(75deg); } }</style>
   `;
   document.body.appendChild(overlay);
