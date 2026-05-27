@@ -695,17 +695,6 @@ async function startGameAfterJoin() {
     pipeline.sharpenEnabled = true;
     pipeline.sharpen.edgeAmount = 0.3;
     pipeline.sharpen.colorAmount = 1.0;
-
-    // SSAO - ambient occlusion in corners and contact shadows under crates
-    import('@babylonjs/core').then(({ SSAO2RenderingPipeline }) => {
-      const ssao = new SSAO2RenderingPipeline('ssao', scene, 0.75, [camera]);
-      ssao.radius = 1.0;
-      ssao.totalStrength = 1.0;
-      ssao.expensiveBlur = false;
-      ssao.samples = 8;
-      ssao.maxZ = 100;
-      ssao.minZAspect = 0.5;
-    }).catch(() => {});
   }
   console.log('Loading map:', network.currentMap);
   await loadMap(scene, network.currentMap || 'test_map');
