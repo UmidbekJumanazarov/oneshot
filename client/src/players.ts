@@ -338,26 +338,11 @@ export class PlayerRenderer {
             m.alwaysSelectAsActiveMesh = true;
             m.isPickable = false;
           }
-          // Apply team-specific texture (cyborg for blue, skater for red)
-          // Replace every texture slot the material uses (albedo + ambient/lightmap
-          // often references the same colormap on Quaternius models)
-          const teamTex = this.getTeamTexture(state.team);
-          const TEXTURE_SLOTS = [
-            'albedoTexture', 'diffuseTexture',
-            'ambientTexture', 'lightmapTexture',
-            'emissiveTexture',
-          ];
-          for (const m of bodyMeshes) {
-            // Skip InstancedMesh - they share material with sourceMesh
-            if ((m as any).getClassName?.() === 'InstancedMesh') continue;
-            if (!m.material) continue;
-            const cloned: any = m.material.clone(`mat_${id}_${m.name}`);
-            if (!cloned) continue;
-            for (const slot of TEXTURE_SLOTS) {
-              if (slot in cloned && cloned[slot] != null) cloned[slot] = teamTex;
-            }
-            m.material = cloned;
-          }
+          // Team-specific textures temporarily disabled while debugging
+          // (was breaking model rendering — players appeared without textures)
+          // Falls back to default model texture (texture-a.png from Quaternius)
+          void state.team;
+          void this.getTeamTexture;
           remote.feetLift = feetLift;
           // Apply feet lift immediately so model doesn't render in floor for one frame
           remote.root.position.y += feetLift;
