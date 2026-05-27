@@ -268,28 +268,26 @@ document.getElementById('settings-back-btn')?.addEventListener('click', () => { 
 document.getElementById('lobby-settings-btn')?.addEventListener('click', () => { uiClick(); openLobbySettings(); });
 document.getElementById('mobile-lobby-settings')?.addEventListener('click', () => { uiClick(); openLobbySettings(); });
 
-// Mobile bottom tab bar
-function setActiveMobileTab(tab: 'home' | 'quick' | 'create' | 'settings'): void {
-  document.querySelectorAll<HTMLElement>('.mtab').forEach(b => {
-    const isActive = b.dataset.tab === tab;
+// Mobile icon sidebar
+function setActiveMobileTab(tab: 'home' | 'create' | 'settings'): void {
+  document.querySelectorAll<HTMLElement>('.msb').forEach(b => {
+    const isActive = b.dataset.mtab === tab;
     b.style.color = isActive ? '#c3f400' : '#888';
+    b.style.borderLeft = isActive ? '3px solid #c3f400' : '3px solid transparent';
+    b.style.marginLeft = '-3px';
     const ic = b.querySelector('[data-icon]') as HTMLElement;
     if (ic) ic.dataset.iconColor = isActive ? '#c3f400' : '#888';
   });
   fillIcons();
 }
 
-document.querySelectorAll<HTMLElement>('#mobile-bottom-tabs .mtab').forEach(btn => {
+document.querySelectorAll<HTMLElement>('#mobile-icon-sidebar .msb').forEach(btn => {
   btn.addEventListener('click', () => {
     uiClick();
-    const tab = btn.dataset.tab as 'home' | 'quick' | 'create' | 'settings';
+    const tab = btn.dataset.mtab as 'home' | 'create' | 'settings';
     if (tab === 'home') {
       setActiveMobileTab('home');
       showScreen('rooms');
-    } else if (tab === 'quick') {
-      setActiveMobileTab('home');
-      const room = lastRooms.find(r => r.playerCount < r.maxPlayers);
-      if (room) joinRoom(room.id);
     } else if (tab === 'create') {
       setActiveMobileTab('home');
       const cm = document.getElementById('create-modal') as HTMLElement;

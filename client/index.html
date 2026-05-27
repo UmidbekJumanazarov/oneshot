@@ -331,27 +331,26 @@
 
     /* ─── MOBILE / TABLET (≤ 900px) ─── */
     @media (max-width: 900px) {
-      .menu-screen { flex-direction: column; }
+      .menu-screen { flex-direction: row; }
 
-      /* Sidebar fully hidden on mobile - replaced by bottom tabs */
+      /* Original sidebar hidden - replaced by icon sidebar */
       .sidebar { display: none !important; }
 
-      /* Mobile hero shown */
-      #mobile-hero { display: flex !important; }
+      /* Mobile icon sidebar shown */
+      #mobile-icon-sidebar { display: flex !important; }
 
-      /* Bottom tab bar shown */
-      #mobile-bottom-tabs { display: flex !important; }
+      /* Mobile top bar shown */
+      #mobile-top { display: flex !important; }
 
-      /* Add bottom padding so content not hidden behind tab bar */
-      .main { padding-bottom: 60px; }
+      /* Main shifted right by sidebar width */
+      .main { margin-left: 60px; flex: 1; min-width: 0; }
 
       .header { height: auto; padding: 12px 16px; min-height: 56px; }
       .header-title { font-size: 16px; }
       .header-right { display: none; }
-      /* Settings now accessible from bottom tabs - hide top button */
       #mobile-lobby-settings { display: none !important; }
 
-      .room-area { padding: 8px 16px 16px; }
+      .room-area { padding: 8px 14px 16px; }
       .room-card { padding: 14px; gap: 10px; min-height: 60px; }
       .map-preview { width: 36px !important; height: 36px !important; }
       .room-name { font-size: 13px; }
@@ -359,15 +358,16 @@
       .room-count { font-size: 16px; }
       .room-count-lbl { font-size: 8px; }
 
-      /* Larger touch targets */
       .name-input { font-size: 16px !important; }
 
-      /* Modal full-screen on mobile */
       #create-modal > div {
         min-width: unset !important;
         width: 100%; max-width: 420px;
         margin: 16px;
       }
+
+      /* Settings screen also leaves space for sidebar */
+      #menu-settings { padding-left: 60px; }
     }
 
     /* On true touch devices, prevent double-tap zoom on buttons */
@@ -446,56 +446,35 @@
         <button id="mobile-lobby-settings" style="display:none;background:transparent;border:1px solid rgba(195,244,0,0.4);color:#c3f400;padding:10px 14px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;cursor:pointer;align-items:center;gap:6px;min-height:44px;"><span data-icon="settings" data-icon-size="16"></span> <span data-t="settings"></span></button>
       </header>
 
-      <!-- Mobile-only hero: Standoff 2-style with watermark + 2 big CTAs -->
-      <div id="mobile-hero" style="display:none;position:relative;padding:24px 20px 80px;flex-direction:column;gap:14px;min-height:60vh;justify-content:center;overflow:hidden;">
-        <!-- Watermark logo behind -->
-        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0.05;font-family:'Anton','Impact',sans-serif;font-size:200px;color:#c3f400;letter-spacing:0.08em;line-height:0.8;text-align:center;">
-          ONE<br/>SHOT
+      <!-- Mobile-only top bar with name input + quick play -->
+      <div id="mobile-top" style="display:none;padding:12px 16px;flex-direction:row;gap:10px;align-items:center;border-bottom:1px solid var(--border);">
+        <div style="position:relative;flex:1;">
+          <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);" data-icon="user" data-icon-size="14"></span>
+          <input id="mobile-username-input" class="name-input" maxlength="16" placeholder="NAME" style="width:100%;padding:11px 11px 11px 34px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);color:#fff;font-family:'JetBrains Mono',monospace;font-size:14px;letter-spacing:0.1em;min-height:44px;" />
         </div>
-        <!-- Foreground content -->
-        <div style="position:relative;z-index:1;display:flex;flex-direction:column;gap:14px;">
-          <div style="position:relative;">
-            <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);" data-icon="user" data-icon-size="16"></span>
-            <input id="mobile-username-input" class="name-input" maxlength="16" placeholder="NAME" style="width:100%;padding:14px 14px 14px 40px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);color:#fff;font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:0.1em;min-height:48px;" />
-          </div>
-
-          <button id="mobile-quick-play" style="width:100%;background:#c3f400;border:none;padding:18px 20px;font-family:'Anton','Impact',sans-serif;font-size:20px;letter-spacing:0.18em;color:#161e00;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 30px rgba(195,244,0,0.25);text-transform:uppercase;min-height:64px;">
-            <span data-icon="zap" data-icon-size="22" data-icon-color="#161e00"></span>
-            <span data-t="quickStart"></span>
-          </button>
-
-          <button id="mobile-create-room" style="width:100%;background:transparent;border:2px solid rgba(255,255,255,0.5);padding:16px 20px;font-family:'Anton','Impact',sans-serif;font-size:16px;letter-spacing:0.18em;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;text-transform:uppercase;min-height:56px;">
-            <span data-icon="plus" data-icon-size="18" data-icon-color="#fff"></span>
-            <span data-t="createRoom"></span>
-          </button>
-
-          <div style="display:flex;align-items:center;gap:14px;margin-top:12px;padding:0 4px;">
-            <div style="flex:1;height:1px;background:rgba(255,255,255,0.08);"></div>
-            <div style="font-family:'Anton','Impact',sans-serif;font-size:12px;letter-spacing:0.2em;color:#888;" data-t="gameRooms"></div>
-            <div style="flex:1;height:1px;background:rgba(255,255,255,0.08);"></div>
-          </div>
-        </div>
+        <button id="mobile-quick-play" style="background:#c3f400;border:none;padding:0 18px;font-family:'Anton','Impact',sans-serif;font-size:14px;letter-spacing:0.15em;color:#161e00;cursor:pointer;display:flex;align-items:center;gap:6px;text-transform:uppercase;min-height:44px;flex-shrink:0;">
+          <span data-icon="zap" data-icon-size="16" data-icon-color="#161e00"></span>
+          <span data-t="quickStart"></span>
+        </button>
       </div>
 
       <div id="room-area" class="room-area"></div>
 
-      <!-- Mobile bottom tab bar (Standoff 2 style) -->
-      <nav id="mobile-bottom-tabs" style="display:none;position:fixed;bottom:0;left:0;right:0;height:60px;background:rgba(15,15,20,0.95);border-top:1px solid rgba(255,255,255,0.08);z-index:30;justify-content:space-around;align-items:center;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);">
-        <button data-tab="home" class="mtab active" style="background:transparent;border:none;color:#c3f400;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.15em;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 16px;min-width:60px;min-height:56px;">
+      <!-- Mobile-only icon sidebar (Standoff 2 style) -->
+      <nav id="mobile-icon-sidebar" style="display:none;position:fixed;top:0;left:0;bottom:0;width:60px;background:rgba(15,15,20,0.98);border-right:1px solid rgba(255,255,255,0.08);z-index:25;flex-direction:column;align-items:center;padding:16px 0;gap:8px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);">
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:11px;letter-spacing:0.1em;color:#ff571a;margin-bottom:12px;line-height:1;text-align:center;">
+          <div data-icon="target" data-icon-size="22" data-icon-color="#ff571a"></div>
+          <div style="font-size:7px;color:#888;letter-spacing:0.2em;margin-top:2px;">FPS</div>
+        </div>
+        <button data-mtab="home" class="msb active" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#c3f400;border-left:3px solid #c3f400;margin-left:-3px;">
           <span data-icon="home" data-icon-size="22" data-icon-color="#c3f400"></span>
-          <span data-t="home"></span>
         </button>
-        <button data-tab="quick" class="mtab" style="background:transparent;border:none;color:#888;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.15em;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 16px;min-width:60px;min-height:56px;">
-          <span data-icon="zap" data-icon-size="22" data-icon-color="#888"></span>
-          <span data-t="quickStart"></span>
-        </button>
-        <button data-tab="create" class="mtab" style="background:transparent;border:none;color:#888;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.15em;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 16px;min-width:60px;min-height:56px;">
+        <button data-mtab="create" class="msb" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#888;">
           <span data-icon="plus" data-icon-size="22" data-icon-color="#888"></span>
-          <span data-t="createRoom"></span>
         </button>
-        <button data-tab="settings" class="mtab" style="background:transparent;border:none;color:#888;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.15em;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 16px;min-width:60px;min-height:56px;">
+        <div style="flex:1;"></div>
+        <button data-mtab="settings" class="msb" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#888;">
           <span data-icon="settings" data-icon-size="22" data-icon-color="#888"></span>
-          <span data-t="settings"></span>
         </button>
       </nav>
     </main>
