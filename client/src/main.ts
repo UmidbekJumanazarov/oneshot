@@ -1,4 +1,4 @@
-import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline, Matrix } from '@babylonjs/core';
+import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline, Matrix, Color3 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { createFPSCamera, cameraSettings, applyCameraSettings } from './camera.js';
 import { loadMap, pickupMeshes } from './map.js';
@@ -287,9 +287,12 @@ async function startGameAfterJoin() {
   }
   const scene = new Scene(engine);
 
-  new HemisphericLight('ambient', new Vector3(0, 1, 0), scene);
-  const sun = new DirectionalLight('sun', new Vector3(-1, -2, -1), scene);
-  sun.intensity = 0.8;
+  const ambient = new HemisphericLight('ambient', new Vector3(0, 1, 0), scene);
+  ambient.intensity = 0.55;
+  ambient.groundColor = new Color3(0.15, 0.15, 0.2); // tinted under-light for low-poly contrast
+  const sun = new DirectionalLight('sun', new Vector3(-0.5, -1.0, -0.7), scene);
+  sun.intensity = 1.0;
+  sun.diffuse = new Color3(1, 0.96, 0.85); // warm sun
 
   const camera = createFPSCamera(scene, canvas);
 

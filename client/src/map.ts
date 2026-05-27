@@ -52,29 +52,37 @@ function buildMap(scene: Scene, mapData: MapData): void {
   const groundSize = groundObj?.size || [40, 40];
   const ground = MeshBuilder.CreateGround('ground', { width: groundSize[0], height: groundSize[1] }, scene);
   const groundMat = new StandardMaterial('groundMat', scene);
-  groundMat.diffuseTexture = makeConcreteTexture(scene, groundColor, 512, 'ground');
-  (groundMat.diffuseTexture as Texture).uScale = groundSize[0] / 4;
-  (groundMat.diffuseTexture as Texture).vScale = groundSize[1] / 4;
-  groundMat.specularColor = new Color3(0.02, 0.02, 0.02);
+  groundMat.diffuseColor = groundColor;
+  groundMat.specularColor = new Color3(0, 0, 0);
   ground.material = groundMat;
   mapMeshes.push(ground);
 
-  // Boxes — use InstancedMesh: one base mesh, many instances
+  // Boxes — low-poly style: flat shading + per-box color variation
   const boxObjects = mapData.objects.filter(o => o.type === 'box' && o.position && o.size);
   if (boxObjects.length > 0) {
-    const masterBox = MeshBuilder.CreateBox('masterBox', { size: 1 }, scene);
-    const wallMat = new StandardMaterial('wallMat', scene);
-    wallMat.diffuseTexture = makePanelTexture(scene, wallColor, 256, 'wall');
-    wallMat.specularColor = new Color3(0.05, 0.05, 0.05);
-    masterBox.material = wallMat;
-    masterBox.isVisible = false;
-    mapMeshes.push(masterBox);
+    // Two material variants - light + dark - alternated for visual interest
+    const lightMat = new StandardMaterial('wallMatLight', scene);
+    lightMat.diffuseColor = wallColor;
+    lightMat.specularColor = new Color3(0, 0, 0);
+    const darkMat = new StandardMaterial('wallMatDark', scene);
+    darkMat.diffuseColor = new Color3(wallColor.r * 0.7, wallColor.g * 0.7, wallColor.b * 0.7);
+    darkMat.specularColor = new Color3(0, 0, 0);
+    const accentMat = new StandardMaterial('wallMatAccent', scene);
+    accentMat.diffuseColor = new Color3(wallColor.r * 0.5, wallColor.g * 0.55, wallColor.b * 0.6);
+    accentMat.specularColor = new Color3(0, 0, 0);
 
-    for (const obj of boxObjects) {
-      const inst = masterBox.createInstance(`box_${obj.position!.join('_')}`);
-      inst.position = new Vector3(obj.position![0], obj.position![1], obj.position![2]);
-      inst.scaling = new Vector3(obj.size![0], obj.size![1], obj.size![2]);
-      mapMeshes.push(inst);
+    for (let bi = 0; bi < boxObjects.length; bi++) {
+      const obj = boxObjects[bi];
+      // Use real mesh (not InstancedMesh) so we can apply flat shading + different materials
+      const box = MeshBuilder.CreateBox(`box_${obj.position!.join('_')}`, { size: 1 }, scene);
+      box.position = new Vector3(obj.position![0], obj.position![1], obj.position![2]);
+      box.scaling = new Vector3(obj.size![0], obj.size![1], obj.size![2]);
+      // Pick material by index for variety
+      const matChoice = bi % 3;
+      box.material = matChoice === 0 ? lightMat : matChoice === 1 ? darkMat : accentMat;
+      // Flat shading - each face has its own normal (no smooth shading between faces)
+      box.convertToFlatShadedMesh();
+      mapMeshes.push(box);
     }
   }
 
