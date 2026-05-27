@@ -264,9 +264,22 @@ function openLobbySettings(): void {
   }
 }
 
-document.getElementById('settings-back-btn')?.addEventListener('click', () => { uiClick(); showScreen('rooms'); });
-document.getElementById('lobby-settings-btn')?.addEventListener('click', () => { uiClick(); openLobbySettings(); });
-document.getElementById('mobile-lobby-settings')?.addEventListener('click', () => { uiClick(); openLobbySettings(); });
+// Where to return after closing the full-screen settings page
+let settingsReturnTo: 'pause' | 'rooms' = 'rooms';
+// Holder for the running pause overlay (set by createPauseMenu via game start)
+let activePauseOverlay: HTMLElement | null = null;
+
+document.getElementById('settings-back-btn')?.addEventListener('click', () => {
+  uiClick();
+  if (settingsReturnTo === 'pause' && activePauseOverlay) {
+    screens.settings.style.display = 'none';
+    activePauseOverlay.style.display = 'flex';
+  } else {
+    showScreen('rooms');
+  }
+});
+document.getElementById('lobby-settings-btn')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
+document.getElementById('mobile-lobby-settings')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
 
 // Mobile icon sidebar
 function setActiveMobileTab(tab: 'home' | 'create' | 'settings'): void {
@@ -295,6 +308,7 @@ document.querySelectorAll<HTMLElement>('#mobile-icon-sidebar .msb').forEach(btn 
       (document.getElementById('room-name') as HTMLInputElement)?.focus();
     } else if (tab === 'settings') {
       setActiveMobileTab('settings');
+      settingsReturnTo = 'rooms';
       openLobbySettings();
     }
   });
@@ -736,6 +750,7 @@ async function startGameAfterJoin() {
     // Crosshair changed
     hud.rebuildCrosshair();
   });
+  activePauseOverlay = pauseMenu;
   let pauseVisible = false;
   const setPauseVisible = (v: boolean) => {
     pauseVisible = v;
@@ -786,67 +801,21 @@ async function startGameAfterJoin() {
   });
 }
 
-function createPauseMenu(onContinue: () => void, onLeave: () => void, onCrosshairChange?: () => void): HTMLElement {
+function createPauseMenu(onContinue: () => void, onLeave: () => void, _onCrosshairChange?: () => void): HTMLElement {
   const overlay = document.createElement('div');
   overlay.style.cssText = `position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:50;background:rgba(0,0,0,0.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-family:'JetBrains Mono',monospace;`;
 
-  const sensPercent = Math.round((cameraSettings.sensitivity / 0.002) * 100);
-  const touchSensPercent = Math.round((cameraSettings.touchSensitivity / 0.005) * 100);
-  const btnScalePercent = Math.round(touchSettings.buttonScale * 100);
-
-  const mobileSettings = isMobile ? `
-        <div style="margin-bottom:14px;">
-          <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
-            <span>${t('touchSensitivity')}</span>
-            <span id="touch-sens-value" style="color:#c3f400;font-weight:700;">${touchSensPercent}%</span>
-          </div>
-          <input id="touch-sens-slider" type="range" min="20" max="300" value="${touchSensPercent}" style="width:100%;accent-color:#c3f400;cursor:pointer;" />
-        </div>
-
-        <div style="margin-bottom:14px;">
-          <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
-            <span>${t('buttonSize')}</span>
-            <span id="btn-scale-value" style="color:#c3f400;font-weight:700;">${btnScalePercent}%</span>
-          </div>
-          <input id="btn-scale-slider" type="range" min="60" max="160" value="${btnScalePercent}" style="width:100%;accent-color:#c3f400;cursor:pointer;" />
-        </div>
-
-        <button id="btn-customize-layout" style="background:transparent;border:1px solid rgba(195,244,0,0.5);color:#c3f400;width:100%;padding:10px 0;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.15em;cursor:pointer;margin-bottom:8px;text-transform:uppercase;">${t('customizeButtons')}</button>
-  ` : '';
-
   overlay.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:14px;align-items:stretch;background:rgba(19,19,24,0.92);border:1px solid rgba(255,255,255,0.08);padding:36px 44px;min-width:380px;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
-      <div style="text-align:center;">
+    <div style="display:flex;flex-direction:column;gap:14px;align-items:stretch;background:rgba(19,19,24,0.92);border:1px solid rgba(255,255,255,0.08);padding:36px 44px;min-width:340px;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
+      <div style="text-align:center;margin-bottom:8px;">
         <div style="font-size:10px;letter-spacing:0.4em;color:#c3f400;opacity:0.7;display:inline-flex;align-items:center;gap:6px;">${icon('pause', 12, '#c3f400')} ${t('gamePaused')}</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:42px;letter-spacing:0.15em;color:#fff;line-height:1;margin:4px 0 16px;">${t('paused')}</div>
+        <div style="font-family:'Anton','Impact',sans-serif;font-size:42px;letter-spacing:0.15em;color:#fff;line-height:1;margin:6px 0 0;">${t('paused')}</div>
       </div>
 
-      <div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:14px;">
-        <div style="font-size:10px;letter-spacing:0.25em;color:#c3f400;margin-bottom:14px;">⚙ ${t('settings')}</div>
+      <button id="pause-continue" style="background:#c3f400;border:none;padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#161e00;cursor:pointer;box-shadow:0 0 20px rgba(195,244,0,0.3);display:inline-flex;align-items:center;justify-content:center;gap:8px;">${icon('play', 18, '#161e00')} ${t('continue')}</button>
 
-        <div style="margin-bottom:14px;">
-          <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
-            <span>${t('mouseSensitivity')}</span>
-            <span id="sens-value" style="color:#c3f400;font-weight:700;">${sensPercent}%</span>
-          </div>
-          <input id="sens-slider" type="range" min="20" max="300" value="${sensPercent}" style="width:100%;accent-color:#c3f400;cursor:pointer;" />
-        </div>
+      <button id="pause-settings" style="background:transparent;border:1px solid rgba(255,255,255,0.2);padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:16px;letter-spacing:0.15em;color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;">${icon('settings', 16, '#fff')} ${t('settings')}</button>
 
-        ${mobileSettings}
-
-        <div style="margin-bottom:8px;">
-          <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
-            <span>${t('crosshair')}</span>
-          </div>
-          <div id="crosshair-picker" style="display:flex;gap:6px;">
-            ${(['plus','dot','cross','circle','none'] as const).map(s => `
-              <button data-cs-style="${s}" style="flex:1;padding:8px 0;background:${cameraSettings.crosshairStyle === s ? 'rgba(195,244,0,0.2)' : 'rgba(255,255,255,0.05)'};border:1px solid ${cameraSettings.crosshairStyle === s ? '#c3f400' : 'rgba(255,255,255,0.1)'};color:${cameraSettings.crosshairStyle === s ? '#c3f400' : '#aab'};font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.1em;cursor:pointer;text-transform:uppercase;">${s}</button>
-            `).join('')}
-          </div>
-        </div>
-      </div>
-
-      <button id="pause-continue" style="background:#c3f400;border:none;padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#161e00;cursor:pointer;box-shadow:0 0 20px rgba(195,244,0,0.3);margin-top:8px;display:inline-flex;align-items:center;justify-content:center;gap:8px;">${icon('play', 18, '#161e00')} ${t('continue')}</button>
       <button id="pause-leave" style="background:transparent;border:1px solid rgba(255,87,26,0.5);padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#ff571a;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;">${icon('logout', 18, '#ff571a')} ${t('leaveRoom')}</button>
       <div style="text-align:center;font-size:10px;color:#666;letter-spacing:0.2em;margin-top:4px;">${t('escClose')}</div>
     </div>
@@ -854,63 +823,11 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void, onCrosshai
   document.body.appendChild(overlay);
   overlay.querySelector('#pause-continue')!.addEventListener('click', onContinue);
   overlay.querySelector('#pause-leave')!.addEventListener('click', onLeave);
-
-  // Settings sliders
-  const sensSlider = overlay.querySelector('#sens-slider') as HTMLInputElement;
-  const sensValue = overlay.querySelector('#sens-value') as HTMLElement;
-  sensSlider.addEventListener('input', () => {
-    const pct = parseInt(sensSlider.value);
-    cameraSettings.sensitivity = (pct / 100) * 0.002;
-    localStorage.setItem('cam_sens', String(cameraSettings.sensitivity));
-    sensValue.textContent = `${pct}%`;
-  });
-
-  // Mobile: touch sensitivity + button scale
-  if (isMobile) {
-    const touchSlider = overlay.querySelector('#touch-sens-slider') as HTMLInputElement;
-    const touchValue = overlay.querySelector('#touch-sens-value') as HTMLElement;
-    if (touchSlider && touchValue) {
-      touchSlider.addEventListener('input', () => {
-        const pct = parseInt(touchSlider.value);
-        cameraSettings.touchSensitivity = (pct / 100) * 0.005;
-        localStorage.setItem('cam_touch_sens', String(cameraSettings.touchSensitivity));
-        touchValue.textContent = `${pct}%`;
-      });
-    }
-    const scaleSlider = overlay.querySelector('#btn-scale-slider') as HTMLInputElement;
-    const scaleValue = overlay.querySelector('#btn-scale-value') as HTMLElement;
-    if (scaleSlider && scaleValue) {
-      scaleSlider.addEventListener('input', () => {
-        const pct = parseInt(scaleSlider.value);
-        setButtonScale(pct / 100);
-        scaleValue.textContent = `${pct}%`;
-      });
-    }
-    const customizeBtn = overlay.querySelector('#btn-customize-layout') as HTMLElement;
-    if (customizeBtn) {
-      customizeBtn.addEventListener('click', () => {
-        // Close pause menu and enter edit mode
-        onContinue();
-        toggleButtonEditMode();
-      });
-    }
-  }
-
-  // Crosshair style picker
-  const csButtons = overlay.querySelectorAll<HTMLElement>('[data-cs-style]');
-  csButtons.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const styleName = btn.dataset.csStyle as 'plus' | 'dot' | 'cross' | 'circle' | 'none';
-      cameraSettings.crosshairStyle = styleName;
-      localStorage.setItem('crosshair_style', styleName);
-      csButtons.forEach(b => {
-        const isActive = b.dataset.csStyle === styleName;
-        b.style.background = isActive ? 'rgba(195,244,0,0.2)' : 'rgba(255,255,255,0.05)';
-        b.style.borderColor = isActive ? '#c3f400' : 'rgba(255,255,255,0.1)';
-        b.style.color = isActive ? '#c3f400' : '#aab';
-      });
-      onCrosshairChange?.();
-    });
+  overlay.querySelector('#pause-settings')!.addEventListener('click', () => {
+    // Hide pause overlay, open full-screen settings; back returns to pause
+    overlay.style.display = 'none';
+    settingsReturnTo = 'pause';
+    openLobbySettings();
   });
 
   return overlay;
