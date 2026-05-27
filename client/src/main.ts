@@ -703,13 +703,12 @@ async function startGameAfterJoin() {
 
   loadingTextEl.textContent = t('loadingAssets');
   const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
-  // Apply Quaternius colormap palette texture to player materials.
-  // The model's UVs are designed to sample specific colors from this 512x512 palette.
-  const colormap = new Texture('/models/Textures/colormap.png', scene);
+  // Apply character texture (cyborgFemaleA palette) to all materials.
+  const charTex = new Texture('/models/Textures/cyborgFemaleA.png', scene);
   for (const mat of playerModel.materials) {
     const m: any = mat;
-    if ('albedoTexture' in m) m.albedoTexture = colormap;
-    if ('diffuseTexture' in m) m.diffuseTexture = colormap;
+    if ('albedoTexture' in m) m.albedoTexture = charTex;
+    if ('diffuseTexture' in m) m.diffuseTexture = charTex;
   }
   const models = [playerModel, playerModel];
   loadingEl.style.display = 'none';
