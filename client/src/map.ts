@@ -52,12 +52,11 @@ function buildMap(scene: Scene, mapData: MapData): void {
   const groundSize = groundObj?.size || [40, 40];
   const ground = MeshBuilder.CreateGround('ground', { width: groundSize[0], height: groundSize[1] }, scene);
   const groundMat = new StandardMaterial('groundMat', scene);
-  // de_dust-style sandy floor — greyscale detail texture tinted to sand color
-  const groundTex = new Texture('/textures/dt_ground1.png', scene);
-  groundTex.uScale = groundSize[0] / 4;
-  groundTex.vScale = groundSize[1] / 4;
+  // dust2 sandy floor — bright warm sand, smooth (not noisy)
+  const groundTex = makeSandTexture(scene, new Color3(0.78, 0.66, 0.45), 512, 'sandGround');
+  groundTex.uScale = groundSize[0] / 6;
+  groundTex.vScale = groundSize[1] / 6;
   groundMat.diffuseTexture = groundTex;
-  groundMat.diffuseColor = new Color3(2.0, 1.7, 1.15); // bright dust2 sand
   groundMat.specularColor = new Color3(0, 0, 0);
   ground.material = groundMat;
   mapMeshes.push(ground);
@@ -86,26 +85,25 @@ function buildMap(scene: Scene, mapData: MapData): void {
     crateDarkWoodMat.specularColor = new Color3(0.05, 0.05, 0.05);
 
     // ─── WALLS (large boxes, side >= 4m) ───
-    // 3 wall variants for visual variety, all warm sandstone tints (dust2 palette)
-    const wallTexA = new Texture('/textures/dt_brick.png', scene);
-    wallTexA.uScale = 4; wallTexA.vScale = 4;
+    // dust2 sandstone brick wall - clear visible bricks
+    const wallTexA = makeBrickWallTexture(scene, new Color3(0.74, 0.62, 0.42), 512, 'wallA');
+    wallTexA.uScale = 2; wallTexA.vScale = 2;
     const wallMatA = new StandardMaterial('wallMatA', scene);
     wallMatA.diffuseTexture = wallTexA;
-    wallMatA.diffuseColor = new Color3(2.0, 1.65, 1.05); // bright warm sandstone
     wallMatA.specularColor = new Color3(0.02, 0.02, 0.02);
 
-    const wallTexB = new Texture('/textures/dt_stone1.png', scene);
-    wallTexB.uScale = 3; wallTexB.vScale = 3;
+    // Slightly darker / weathered variant
+    const wallTexB = makeBrickWallTexture(scene, new Color3(0.62, 0.50, 0.34), 512, 'wallB');
+    wallTexB.uScale = 2; wallTexB.vScale = 2;
     const wallMatB = new StandardMaterial('wallMatB', scene);
     wallMatB.diffuseTexture = wallTexB;
-    wallMatB.diffuseColor = new Color3(1.85, 1.50, 0.92); // medium sandstone
     wallMatB.specularColor = new Color3(0.02, 0.02, 0.02);
 
-    const wallTexC = new Texture('/textures/dt_plaster1.png', scene);
+    // Lighter / brighter accent variant
+    const wallTexC = makeBrickWallTexture(scene, new Color3(0.82, 0.70, 0.50), 512, 'wallC');
     wallTexC.uScale = 2; wallTexC.vScale = 2;
     const wallMatC = new StandardMaterial('wallMatC', scene);
     wallMatC.diffuseTexture = wallTexC;
-    wallMatC.diffuseColor = new Color3(2.05, 1.75, 1.15); // smooth tan plaster (brightest)
     wallMatC.specularColor = new Color3(0.02, 0.02, 0.02);
 
     const wallMats = [wallMatA, wallMatB, wallMatC];
@@ -305,7 +303,7 @@ function makeConcreteTexture(scene: Scene, baseColor: Color3, size: number, name
   return tex;
 }
 
-/** de_dust-style sandstone brick wall: rows of bricks with mortar joints. */
+/** dust2-style sandstone brick wall: visible mortar joints + per-brick variation. */
 function makeBrickWallTexture(scene: Scene, baseColor: Color3, size: number, name: string): DynamicTexture {
   const tex = new DynamicTexture(`tex_${name}`, { width: size, height: size }, scene, false);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
@@ -315,49 +313,60 @@ function makeBrickWallTexture(scene: Scene, baseColor: Color3, size: number, nam
   const g = Math.round(baseColor.g * 255);
   const b = Math.round(baseColor.b * 255);
 
-  // Mortar (dark grout) base color
-  ctx.fillStyle = `rgb(${Math.round(r * 0.5)},${Math.round(g * 0.45)},${Math.round(b * 0.4)})`;
+  // Mortar background (dark warm grey-brown)
+  const mr = Math.round(r * 0.35);
+  const mg = Math.round(g * 0.30);
+  const mb = Math.round(b * 0.25);
+  ctx.fillStyle = `rgb(${mr},${mg},${mb})`;
   ctx.fillRect(0, 0, size, size);
 
-  // Brick layout - more, smaller bricks (16 rows x 8 per row), running bond pattern
-  const brickH = Math.floor(size / 16);         // 16 rows
-  const brickW = Math.floor(size / 8);          // 8 bricks per row
-  const mortarW = 2;
-  for (let row = 0; row < 16; row++) {
-    const offsetX = (row % 2) * (brickW / 2);
-    for (let col = -1; col < 9; col++) {
-      const bx = col * brickW + offsetX + mortarW;
-      const by = row * brickH + mortarW;
-      const bw = brickW - mortarW * 2;
-      const bh = brickH - mortarW * 2;
+  // Brick rows - 12 rows (smaller, dust2-feel)
+  const rows = 12;
+  const brickH = Math.floor(size / rows);
+  // Variable brick widths for irregularity, average ~size/5
+  const avgBrickW = size / 5;
+  const mortar = 2;
 
-      // Per-brick color variation (each brick slightly different shade of sand)
-      const varR = (random() - 0.5) * 30;
-      const varG = (random() - 0.5) * 25;
-      const varB = (random() - 0.5) * 20;
-      const br = Math.max(0, Math.min(255, r + varR));
-      const bg = Math.max(0, Math.min(255, g + varG));
-      const bb = Math.max(0, Math.min(255, b + varB));
-      ctx.fillStyle = `rgb(${Math.round(br)},${Math.round(bg)},${Math.round(bb)})`;
-      ctx.fillRect(bx, by, bw, bh);
+  for (let row = 0; row < rows; row++) {
+    const offsetX = (row % 2) * (avgBrickW / 2);
+    let x = -avgBrickW + offsetX;
+    while (x < size + avgBrickW) {
+      // Slight random width variation (±15%)
+      const w = avgBrickW * (0.85 + random() * 0.3);
+      const bx = Math.round(x + mortar);
+      const by = row * brickH + mortar;
+      const bw = Math.round(w - mortar * 2);
+      const bh = brickH - mortar * 2;
 
-      // Brick weathering — 1-2 dark spots
-      for (let s = 0; s < 2; s++) {
-        const sx = bx + random() * bw;
-        const sy = by + random() * bh;
-        const sr = 1 + random() * 2;
-        ctx.fillStyle = `rgba(0,0,0,${0.06 + random() * 0.08})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-        ctx.fill();
+      if (bx + bw > 0 && bx < size && bw > 0 && bh > 0) {
+        // Per-brick color variation (sandstone has many shades)
+        const dr = (random() - 0.4) * 35;
+        const dg = (random() - 0.4) * 30;
+        const db = (random() - 0.4) * 25;
+        const br = Math.max(0, Math.min(255, r + dr));
+        const bgC = Math.max(0, Math.min(255, g + dg));
+        const bbC = Math.max(0, Math.min(255, b + db));
+        ctx.fillStyle = `rgb(${Math.round(br)},${Math.round(bgC)},${Math.round(bbC)})`;
+        ctx.fillRect(Math.max(0, bx), by, Math.min(size - bx, bw), bh);
+
+        // Subtle weathering on each brick (1-3 dark spots)
+        const spots = 1 + Math.floor(random() * 3);
+        for (let s = 0; s < spots; s++) {
+          const sx = bx + random() * bw;
+          const sy = by + random() * bh;
+          ctx.fillStyle = `rgba(0,0,0,${0.05 + random() * 0.10})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 1 + random() * 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Top edge highlight (light from above)
+        ctx.fillStyle = 'rgba(255,235,190,0.20)';
+        ctx.fillRect(Math.max(0, bx), by, Math.min(size - bx, bw), 1);
+        // Bottom edge shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.32)';
+        ctx.fillRect(Math.max(0, bx), by + bh - 1, Math.min(size - bx, bw), 1);
       }
-
-      // Top edge highlight (light from above)
-      ctx.fillStyle = 'rgba(255,240,200,0.18)';
-      ctx.fillRect(bx, by, bw, 1);
-      // Bottom edge shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.3)';
-      ctx.fillRect(bx, by + bh - 1, bw, 1);
+      x += w;
     }
   }
 
@@ -365,7 +374,7 @@ function makeBrickWallTexture(scene: Scene, baseColor: Color3, size: number, nam
   return tex;
 }
 
-/** Sand floor texture - granular noise + subtle directional weathering. */
+/** Smooth dust2-style sand floor texture - bright warm sand with subtle detail. */
 function makeSandTexture(scene: Scene, baseColor: Color3, size: number, name: string): DynamicTexture {
   const tex = new DynamicTexture(`tex_${name}`, { width: size, height: size }, scene, false);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
@@ -379,34 +388,34 @@ function makeSandTexture(scene: Scene, baseColor: Color3, size: number, name: st
   ctx.fillStyle = `rgb(${r},${g},${b})`;
   ctx.fillRect(0, 0, size, size);
 
-  // Per-pixel grain variation
+  // Very subtle per-pixel noise for grain (low amplitude)
   const img = ctx.getImageData(0, 0, size, size);
   for (let i = 0; i < img.data.length; i += 4) {
-    const n = (random() - 0.5) * 35;
+    const n = (random() - 0.5) * 18;
     img.data[i]     = Math.max(0, Math.min(255, img.data[i]     + n));
-    img.data[i + 1] = Math.max(0, Math.min(255, img.data[i + 1] + n * 0.9));
+    img.data[i + 1] = Math.max(0, Math.min(255, img.data[i + 1] + n * 0.85));
     img.data[i + 2] = Math.max(0, Math.min(255, img.data[i + 2] + n * 0.6));
   }
   ctx.putImageData(img, 0, 0);
 
-  // Random darker scuff marks
-  for (let i = 0; i < 30; i++) {
-    const cx = random() * size;
-    const cy = random() * size;
-    const radius = 8 + random() * 18;
-    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-    grad.addColorStop(0, 'rgba(60,45,25,0.18)');
-    grad.addColorStop(1, 'rgba(60,45,25,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
-  }
-
-  // Some small bright sand grains
-  for (let i = 0; i < 200; i++) {
+  // Small bright sand grains scattered (visible only up close)
+  for (let i = 0; i < 600; i++) {
     const x = random() * size;
     const y = random() * size;
-    ctx.fillStyle = `rgba(255,240,200,${0.15 + random() * 0.2})`;
+    ctx.fillStyle = `rgba(255,240,200,${0.08 + random() * 0.12})`;
     ctx.fillRect(x, y, 1, 1);
+  }
+
+  // Few darker scuff spots (very subtle)
+  for (let i = 0; i < 12; i++) {
+    const cx = random() * size;
+    const cy = random() * size;
+    const radius = 12 + random() * 25;
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    grad.addColorStop(0, 'rgba(80,60,30,0.10)');
+    grad.addColorStop(1, 'rgba(80,60,30,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
   }
 
   tex.update();
