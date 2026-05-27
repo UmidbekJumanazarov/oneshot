@@ -65,27 +65,51 @@ function buildMap(scene: Scene, mapData: MapData): void {
   // Boxes — low-poly style: flat shading + per-box color variation
   const boxObjects = mapData.objects.filter(o => o.type === 'box' && o.position && o.size);
   if (boxObjects.length > 0) {
-    // Wood crate texture (small boxes) - warm brown tint
-    const crateTex = new Texture('/textures/dt_wood3.png', scene);
-    crateTex.uScale = 1; crateTex.vScale = 1;
-    const crateLightMat = new StandardMaterial('crateLightMat', scene);
-    crateLightMat.diffuseTexture = crateTex;
-    crateLightMat.diffuseColor = new Color3(1.3, 0.95, 0.55); // warm wood
-    crateLightMat.specularColor = new Color3(0.05, 0.05, 0.05);
+    // ─── CRATES (small boxes) ───
+    // Wooden crate variant
+    const woodTex = new Texture('/textures/dt_wood3.png', scene);
+    const crateWoodMat = new StandardMaterial('crateWoodMat', scene);
+    crateWoodMat.diffuseTexture = woodTex;
+    crateWoodMat.diffuseColor = new Color3(1.25, 0.85, 0.45);
+    crateWoodMat.specularColor = new Color3(0.05, 0.05, 0.05);
 
-    const crateDarkMat = new StandardMaterial('crateDarkMat', scene);
-    crateDarkMat.diffuseTexture = crateTex;
-    crateDarkMat.diffuseColor = new Color3(0.85, 0.55, 0.30);
-    crateDarkMat.specularColor = new Color3(0.05, 0.05, 0.05);
+    // Military green crate (procedural with hazard stripes — signature dust2 ammo box)
+    const militaryTex = makeCrateTexture(scene, new Color3(0.49, 0.52, 0.30), 256, 'crateMilitary');
+    const crateMilMat = new StandardMaterial('crateMilMat', scene);
+    crateMilMat.diffuseTexture = militaryTex;
+    crateMilMat.specularColor = new Color3(0.05, 0.05, 0.05);
 
-    // Sandstone brick wall (large boxes) - tinted sand-yellow
-    const wallTex = new Texture('/textures/dt_brick.png', scene);
-    wallTex.uScale = 3;
-    wallTex.vScale = 3;
-    const wallMat = new StandardMaterial('wallMat', scene);
-    wallMat.diffuseTexture = wallTex;
-    wallMat.diffuseColor = new Color3(1.6, 1.35, 0.85); // warm sandstone tint
-    wallMat.specularColor = new Color3(0.02, 0.02, 0.02);
+    // Dark wood (older/aged) variant
+    const crateDarkWoodMat = new StandardMaterial('crateDarkWoodMat', scene);
+    crateDarkWoodMat.diffuseTexture = woodTex;
+    crateDarkWoodMat.diffuseColor = new Color3(0.85, 0.55, 0.30);
+    crateDarkWoodMat.specularColor = new Color3(0.05, 0.05, 0.05);
+
+    // ─── WALLS (large boxes, side >= 4m) ───
+    // 3 wall variants for visual variety, all warm sandstone tints
+    const wallTexA = new Texture('/textures/dt_brick.png', scene);
+    wallTexA.uScale = 3; wallTexA.vScale = 3;
+    const wallMatA = new StandardMaterial('wallMatA', scene);
+    wallMatA.diffuseTexture = wallTexA;
+    wallMatA.diffuseColor = new Color3(1.65, 1.40, 0.88); // bright sandstone
+    wallMatA.specularColor = new Color3(0.02, 0.02, 0.02);
+
+    const wallTexB = new Texture('/textures/dt_stone1.png', scene);
+    wallTexB.uScale = 2; wallTexB.vScale = 2;
+    const wallMatB = new StandardMaterial('wallMatB', scene);
+    wallMatB.diffuseTexture = wallTexB;
+    wallMatB.diffuseColor = new Color3(1.50, 1.25, 0.78); // medium sandstone
+    wallMatB.specularColor = new Color3(0.02, 0.02, 0.02);
+
+    const wallTexC = new Texture('/textures/dt_plaster1.png', scene);
+    wallTexC.uScale = 2; wallTexC.vScale = 2;
+    const wallMatC = new StandardMaterial('wallMatC', scene);
+    wallMatC.diffuseTexture = wallTexC;
+    wallMatC.diffuseColor = new Color3(1.75, 1.50, 0.95); // smooth tan plaster
+    wallMatC.specularColor = new Color3(0.02, 0.02, 0.02);
+
+    const wallMats = [wallMatA, wallMatB, wallMatC];
+    const crateMats = [crateWoodMat, crateMilMat, crateDarkWoodMat];
 
     for (let bi = 0; bi < boxObjects.length; bi++) {
       const obj = boxObjects[bi];
@@ -96,14 +120,14 @@ function buildMap(scene: Scene, mapData: MapData): void {
 
       // Heuristic: if any side is large (>= 4m), treat as a wall - else crate
       const isWall = Math.max(sx, sy, sz) >= 4;
-      box.material = isWall ? wallMat : ((bi % 2 === 0) ? crateLightMat : crateDarkMat);
+      // Pick material based on position hash for varied but stable assignment
+      const variant = Math.abs(Math.floor(obj.position![0] * 7 + obj.position![2] * 13)) % 3;
+      box.material = isWall ? wallMats[variant] : crateMats[variant];
       box.freezeWorldMatrix();
       box.isPickable = false;
       mapMeshes.push(box);
     }
-    crateLightMat.freeze();
-    crateDarkMat.freeze();
-    wallMat.freeze();
+    for (const m of [...wallMats, ...crateMats]) m.freeze();
   }
 
   // Freeze ground too
