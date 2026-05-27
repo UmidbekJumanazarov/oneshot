@@ -241,6 +241,8 @@ function openLobbySettings(): void {
         const styleName = btn.dataset.lsCs as 'plus' | 'dot' | 'cross' | 'circle' | 'none';
         cameraSettings.crosshairStyle = styleName;
         localStorage.setItem('crosshair_style', styleName);
+        // Apply immediately if HUD exists (in-game)
+        (window as any).__hud?.rebuildCrosshair?.();
         openLobbySettings();
       });
     });
@@ -671,6 +673,7 @@ async function startGameAfterJoin() {
   const shooting = new ShootingManager(scene, camera, network, playerRenderer);
   const hud = new HUD(network);
   hud.shooting = shooting;
+  (window as any).__hud = hud; // expose so settings can rebuild crosshair
 
   // Mobile: instantiate touch controls and wire to input/shooting
   const touchManager = isMobile ? new TouchManager() : null;
