@@ -439,6 +439,30 @@ async function startGameAfterJoin() {
     pauseMenu.style.display = v ? 'flex' : 'none';
   };
 
+  // Mobile: floating gear button (top-right) to open pause menu
+  if (isMobile) {
+    const gearBtn = document.createElement('div');
+    gearBtn.id = 'mobile-menu-btn';
+    gearBtn.style.cssText = `
+      position:fixed;top:14px;right:14px;width:44px;height:44px;
+      border-radius:50%;background:rgba(0,0,0,0.5);border:1px solid rgba(195,244,0,0.4);
+      display:flex;align-items:center;justify-content:center;
+      z-index:60;pointer-events:auto;cursor:pointer;
+      backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+      user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+    `;
+    gearBtn.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c3f400" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
+    document.body.appendChild(gearBtn);
+
+    const onTap = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setPauseVisible(!pauseVisible);
+    };
+    gearBtn.addEventListener('touchstart', onTap, { passive: false });
+    gearBtn.addEventListener('click', onTap);
+  }
+
   window.addEventListener('keydown', async (e) => {
     if (e.key === 'Escape') {
       e.preventDefault();
