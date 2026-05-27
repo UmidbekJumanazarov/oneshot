@@ -120,6 +120,12 @@ function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
     ring.parent = sphere;
     ring.isPickable = false;
 
+    // Exclude pickup meshes from glow layer (no neon halo)
+    if (glowLayer) {
+      glowLayer.addExcludedMesh(sphere);
+      glowLayer.addExcludedMesh(ring);
+    }
+
     return sphere;
   }
 
@@ -153,6 +159,12 @@ function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
   const hBarBack = hBar.clone(`healthHb_${id}`);
   hBarBack.position.z = -0.26;
   hBarBack.parent = root;
+
+  // Exclude health pickup from glow
+  if (glowLayer) {
+    glowLayer.addExcludedMesh(root);
+    for (const child of root.getChildMeshes()) glowLayer.addExcludedMesh(child as Mesh);
+  }
 
   return root;
 }

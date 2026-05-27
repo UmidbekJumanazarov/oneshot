@@ -122,8 +122,8 @@ export class PlayerRenderer {
 
     const fill = MeshBuilder.CreatePlane(`hpFill_${id}`, { width: 0.76, height: 0.06 }, this.scene);
     const fillMat = new StandardMaterial(`hpFillMat_${id}`, this.scene);
-    fillMat.diffuseColor = new Color3(0.15, 0.7, 0.15);
-    fillMat.emissiveColor = new Color3(0.05, 0.2, 0.05);
+    fillMat.diffuseColor = new Color3(0, 0, 0);
+    fillMat.emissiveColor = new Color3(0.2, 0.9, 0.2);
     fillMat.specularColor = new Color3(0, 0, 0);
     fillMat.disableLighting = true;
     fillMat.backFaceCulling = false;
@@ -510,14 +510,11 @@ export class PlayerRenderer {
       remote.hpBarFill.position.x = -(1 - hpPct) * 0.38;
 
       if (hpPct > 0.5) {
-        remote.hpBarMat.diffuseColor.set(0.15, 0.7, 0.15);
-        remote.hpBarMat.emissiveColor.set(0.05, 0.2, 0.05);
+        remote.hpBarMat.emissiveColor.set(0.2, 0.9, 0.2);
       } else if (hpPct > 0.25) {
-        remote.hpBarMat.diffuseColor.set(0.7, 0.7, 0.15);
-        remote.hpBarMat.emissiveColor.set(0.2, 0.2, 0.05);
+        remote.hpBarMat.emissiveColor.set(0.9, 0.9, 0.2);
       } else {
-        remote.hpBarMat.diffuseColor.set(0.7, 0.15, 0.15);
-        remote.hpBarMat.emissiveColor.set(0.2, 0.05, 0.05);
+        remote.hpBarMat.emissiveColor.set(0.9, 0.2, 0.2);
       }
 
       // Death fade: 0.5s linger, then 1.5s fade to invisibility
