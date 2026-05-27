@@ -60,34 +60,35 @@ function buildMap(scene: Scene, mapData: MapData): void {
   // Boxes — low-poly style: flat shading + per-box color variation
   const boxObjects = mapData.objects.filter(o => o.type === 'box' && o.position && o.size);
   if (boxObjects.length > 0) {
-    // Two material variants - light + dark - alternated for visual interest
+    // CS 1.6-style wooden crate texture, three brightness variants for variety
+    const lightTex = makeCrateTexture(scene, new Color3(0.62, 0.46, 0.28), 256, 'crateLight');
+    const darkTex = makeCrateTexture(scene, new Color3(0.42, 0.30, 0.18), 256, 'crateDark');
+    const accentTex = makeCrateTexture(scene, new Color3(0.55, 0.40, 0.22), 256, 'crateAccent');
+
     const lightMat = new StandardMaterial('wallMatLight', scene);
-    lightMat.diffuseColor = wallColor;
-    lightMat.specularColor = new Color3(0, 0, 0);
+    lightMat.diffuseTexture = lightTex;
+    lightMat.specularColor = new Color3(0.05, 0.05, 0.05);
+
     const darkMat = new StandardMaterial('wallMatDark', scene);
-    darkMat.diffuseColor = new Color3(wallColor.r * 0.7, wallColor.g * 0.7, wallColor.b * 0.7);
-    darkMat.specularColor = new Color3(0, 0, 0);
+    darkMat.diffuseTexture = darkTex;
+    darkMat.specularColor = new Color3(0.05, 0.05, 0.05);
+
     const accentMat = new StandardMaterial('wallMatAccent', scene);
-    accentMat.diffuseColor = new Color3(wallColor.r * 0.5, wallColor.g * 0.55, wallColor.b * 0.6);
-    accentMat.specularColor = new Color3(0, 0, 0);
+    accentMat.diffuseTexture = accentTex;
+    accentMat.specularColor = new Color3(0.05, 0.05, 0.05);
 
     for (let bi = 0; bi < boxObjects.length; bi++) {
       const obj = boxObjects[bi];
-      // Use real mesh (not InstancedMesh) so we can apply flat shading + different materials
       const box = MeshBuilder.CreateBox(`box_${obj.position!.join('_')}`, { size: 1 }, scene);
       box.position = new Vector3(obj.position![0], obj.position![1], obj.position![2]);
       box.scaling = new Vector3(obj.size![0], obj.size![1], obj.size![2]);
-      // Pick material by index for variety
       const matChoice = bi % 3;
       box.material = matChoice === 0 ? lightMat : matChoice === 1 ? darkMat : accentMat;
-      // Flat shading - each face has its own normal (no smooth shading between faces)
-      box.convertToFlatShadedMesh();
       // Static - never moves; freeze world matrix to skip recomputation each frame
       box.freezeWorldMatrix();
       box.isPickable = false;
       mapMeshes.push(box);
     }
-    // Freeze materials (we never change them)
     lightMat.freeze();
     darkMat.freeze();
     accentMat.freeze();
@@ -267,11 +268,11 @@ function makeConcreteTexture(scene: Scene, baseColor: Color3, size: number, name
   return tex;
 }
 
-/** Industrial panel texture: solid base + rivet dots + edge shadow. */
-function makePanelTexture(scene: Scene, baseColor: Color3, size: number, name: string): DynamicTexture {
+/** CS 1.6-style wooden crate texture: planks + dark frame + corner rivets. */
+function makeCrateTexture(scene: Scene, baseColor: Color3, size: number, name: string): DynamicTexture {
   const tex = new DynamicTexture(`tex_${name}`, { width: size, height: size }, scene, false);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
-  const random = rand(7);
+  const random = rand(name.charCodeAt(0) * 7 + 13);
 
   const r = Math.round(baseColor.r * 255);
   const g = Math.round(baseColor.g * 255);
@@ -279,40 +280,70 @@ function makePanelTexture(scene: Scene, baseColor: Color3, size: number, name: s
   ctx.fillStyle = `rgb(${r},${g},${b})`;
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle noise
-  const img = ctx.getImageData(0, 0, size, size);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const n = (random() - 0.5) * 25;
-    img.data[i]     = Math.max(0, Math.min(255, img.data[i]     + n));
-    img.data[i + 1] = Math.max(0, Math.min(255, img.data[i + 1] + n));
-    img.data[i + 2] = Math.max(0, Math.min(255, img.data[i + 2] + n));
+  // Wood grain - vertical lines (plank direction)
+  for (let x = 0; x < size; x += 2) {
+    const a = 0.03 + random() * 0.06;
+    ctx.fillStyle = `rgba(40,25,10,${a})`;
+    ctx.fillRect(x, 0, 1, size);
   }
-  ctx.putImageData(img, 0, 0);
 
-  // Edge bevel (darker frame)
+  // Plank seams - 3 horizontal dark grooves dividing into 3 planks
+  const plankH = size / 3;
+  ctx.fillStyle = 'rgba(20,12,5,0.9)';
+  ctx.fillRect(0, plankH - 2, size, 3);
+  ctx.fillRect(0, 2 * plankH - 2, size, 3);
+  // Plank highlight just below each seam
+  ctx.fillStyle = 'rgba(255,220,160,0.15)';
+  ctx.fillRect(0, plankH + 1, size, 1);
+  ctx.fillRect(0, 2 * plankH + 1, size, 1);
+
+  // Knots (random round dark spots)
+  for (let i = 0; i < 4; i++) {
+    const cx = random() * size;
+    const cy = random() * size;
+    const radius = 6 + random() * 10;
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    grad.addColorStop(0, 'rgba(30,18,8,0.7)');
+    grad.addColorStop(0.6, 'rgba(40,25,10,0.3)');
+    grad.addColorStop(1, 'rgba(40,25,10,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+  }
+
+  // Dark outer frame (the metal/dark wood border around crate)
+  const frameW = 12;
+  ctx.fillStyle = `rgb(${Math.round(r * 0.45)},${Math.round(g * 0.4)},${Math.round(b * 0.35)})`;
+  ctx.fillRect(0, 0, size, frameW);                  // top
+  ctx.fillRect(0, size - frameW, size, frameW);      // bottom
+  ctx.fillRect(0, 0, frameW, size);                  // left
+  ctx.fillRect(size - frameW, 0, frameW, size);      // right
+
+  // Frame inner highlight (1px lighter line just inside frame)
+  ctx.fillStyle = 'rgba(255,220,180,0.2)';
+  ctx.fillRect(frameW, frameW, size - 2 * frameW, 1);
+  ctx.fillRect(frameW, frameW, 1, size - 2 * frameW);
+  // Frame outer shadow
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.fillRect(0, 0, size, 4);
-  ctx.fillRect(0, size - 4, size, 4);
-  ctx.fillRect(0, 0, 4, size);
-  ctx.fillRect(size - 4, 0, 4, size);
+  ctx.fillRect(frameW - 1, frameW - 1, size - 2 * frameW + 2, 1);
+  ctx.fillRect(frameW - 1, frameW - 1, 1, size - 2 * frameW + 2);
 
-  // Inner highlight (top/left lighter)
-  ctx.fillStyle = 'rgba(255,255,255,0.12)';
-  ctx.fillRect(4, 4, size - 8, 2);
-  ctx.fillRect(4, 4, 2, size - 8);
-
-  // Rivet dots in 4 corners
-  ctx.fillStyle = 'rgba(0,0,0,0.5)';
-  for (const [cx, cy] of [[18, 18], [size - 18, 18], [18, size - 18], [size - 18, size - 18]]) {
+  // Rivets in 4 corners (dark dots with bright highlights = metal nails)
+  const rivets: [number, number][] = [
+    [frameW / 2 + 2, frameW / 2 + 2],
+    [size - frameW / 2 - 2, frameW / 2 + 2],
+    [frameW / 2 + 2, size - frameW / 2 - 2],
+    [size - frameW / 2 - 2, size - frameW / 2 - 2],
+  ];
+  for (const [cx, cy] of rivets) {
+    // Dark base
+    ctx.fillStyle = 'rgba(15,15,15,0.95)';
     ctx.beginPath();
-    ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
     ctx.fill();
-  }
-  // Bright center on rivets
-  ctx.fillStyle = 'rgba(255,255,255,0.3)';
-  for (const [cx, cy] of [[18, 18], [size - 18, 18], [18, size - 18], [size - 18, size - 18]]) {
+    // Highlight (top-left of rivet, simulating light from upper-left)
+    ctx.fillStyle = 'rgba(200,200,200,0.6)';
     ctx.beginPath();
-    ctx.arc(cx - 1, cy - 1, 1, 0, Math.PI * 2);
+    ctx.arc(cx - 1, cy - 1, 1.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
