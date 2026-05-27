@@ -1,4 +1,4 @@
-import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion } from '@babylonjs/core';
+import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion } from '@babylonjs/core';
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
 import { playShootAt } from './audio.js';
@@ -31,6 +31,20 @@ export class PlayerRenderer {
   private static readonly tmpDir = new Vector3();
   private static readonly tmpAxis = new Vector3();
   private static readonly UP_AXIS = Vector3.Up();
+  // Lazily-loaded team textures (one per team)
+  private teamTextures: (Texture | null)[] = [null, null];
+
+  private getTeamTexture(team: number): Texture {
+    if (!this.teamTextures[team]) {
+      const path = team === 0
+        ? '/models/Textures/cyborgFemaleA.png'
+        : '/models/Textures/skaterFemaleA.png';
+      const tex = new Texture(path, this.scene);
+      tex.anisotropicFilteringLevel = 8;
+      this.teamTextures[team] = tex;
+    }
+    return this.teamTextures[team]!;
+  }
 
   getRemotePlayers() { return this.remotePlayers; }
 
@@ -324,33 +338,20 @@ export class PlayerRenderer {
             m.alwaysSelectAsActiveMesh = true;
             m.isPickable = false;
           }
-          // Tint each player by their team color
-          const teamTint = state.team === 0
-            ? new Color3(0.5, 0.65, 1.0)  // blue
-            : new Color3(1.0, 0.5, 0.45); // red
+          // Apply team-specific texture (cyborg for blue, skater for red)
+          const teamTex = this.getTeamTexture(state.team);
           for (const m of bodyMeshes) {
             // Skip InstancedMesh - they share material with sourceMesh
             if ((m as any).getClassName?.() === 'InstancedMesh') continue;
             if (!m.material) continue;
             const cloned: any = m.material.clone(`mat_${id}_${m.name}`);
             if (!cloned) continue;
-            // PBRMaterial uses albedoColor, StandardMaterial uses diffuseColor
-            if (cloned.albedoColor !== undefined) {
-              const orig = cloned.albedoColor as Color3;
-              cloned.albedoColor = new Color3(
-                Math.min(1, orig.r * teamTint.r * 1.4),
-                Math.min(1, orig.g * teamTint.g * 1.4),
-                Math.min(1, orig.b * teamTint.b * 1.4),
-              );
-            }
-            if (cloned.diffuseColor !== undefined) {
-              const orig = cloned.diffuseColor as Color3;
-              cloned.diffuseColor = new Color3(
-                Math.min(1, orig.r * teamTint.r * 1.4),
-                Math.min(1, orig.g * teamTint.g * 1.4),
-                Math.min(1, orig.b * teamTint.b * 1.4),
-              );
-            }
+            // Replace base diffuse/albedo texture with team texture
+            if (cloned.albedoTexture !== undefined) cloned.albedoTexture = teamTex;
+            if (cloned.diffuseTexture !== undefined) cloned.diffuseTexture = teamTex;
+            // Reset color tint to white so texture shows as-is
+            if (cloned.albedoColor !== undefined) cloned.albedoColor = new Color3(1, 1, 1);
+            if (cloned.diffuseColor !== undefined) cloned.diffuseColor = new Color3(1, 1, 1);
             m.material = cloned;
           }
           remote.feetLift = feetLift;
