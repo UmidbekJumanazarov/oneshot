@@ -339,16 +339,23 @@ export class PlayerRenderer {
             m.isPickable = false;
           }
           // Apply team-specific texture (cyborg for blue, skater for red)
+          // Replace every texture slot the material uses (albedo + ambient/lightmap
+          // often references the same colormap on Quaternius models)
           const teamTex = this.getTeamTexture(state.team);
+          const TEXTURE_SLOTS = [
+            'albedoTexture', 'diffuseTexture',
+            'ambientTexture', 'lightmapTexture',
+            'emissiveTexture',
+          ];
           for (const m of bodyMeshes) {
             // Skip InstancedMesh - they share material with sourceMesh
             if ((m as any).getClassName?.() === 'InstancedMesh') continue;
             if (!m.material) continue;
             const cloned: any = m.material.clone(`mat_${id}_${m.name}`);
             if (!cloned) continue;
-            // Replace base diffuse/albedo texture with team texture
-            if ('albedoTexture' in cloned) cloned.albedoTexture = teamTex;
-            if ('diffuseTexture' in cloned) cloned.diffuseTexture = teamTex;
+            for (const slot of TEXTURE_SLOTS) {
+              if (slot in cloned && cloned[slot] != null) cloned[slot] = teamTex;
+            }
             m.material = cloned;
           }
           remote.feetLift = feetLift;
