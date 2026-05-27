@@ -75,7 +75,10 @@ function buildMap(scene: Scene, mapData: MapData): void {
     crateDarkMat.specularColor = new Color3(0.05, 0.05, 0.05);
 
     // de_dust-style sandstone brick wall (tall walls)
-    const wallTex = makeBrickWallTexture(scene, new Color3(0.78, 0.66, 0.42), 512, 'brickWall');
+    const wallTex = makeBrickWallTexture(scene, new Color3(0.52, 0.42, 0.27), 512, 'brickWall');
+    // Tile texture - more repeats = smaller bricks visually on big walls
+    (wallTex as any).uScale = 2;
+    (wallTex as any).vScale = 2;
     const wallMat = new StandardMaterial('wallMat', scene);
     wallMat.diffuseTexture = wallTex;
     wallMat.specularColor = new Color3(0.02, 0.02, 0.02);
@@ -293,13 +296,13 @@ function makeBrickWallTexture(scene: Scene, baseColor: Color3, size: number, nam
   ctx.fillStyle = `rgb(${Math.round(r * 0.5)},${Math.round(g * 0.45)},${Math.round(b * 0.4)})`;
   ctx.fillRect(0, 0, size, size);
 
-  // Brick layout - rows of bricks, alternating offsets (running bond pattern)
-  const brickH = Math.floor(size / 8);          // 8 rows
-  const brickW = Math.floor(size / 4);          // 4 bricks per row
-  const mortarW = 3;
-  for (let row = 0; row < 8; row++) {
+  // Brick layout - more, smaller bricks (16 rows x 8 per row), running bond pattern
+  const brickH = Math.floor(size / 16);         // 16 rows
+  const brickW = Math.floor(size / 8);          // 8 bricks per row
+  const mortarW = 2;
+  for (let row = 0; row < 16; row++) {
     const offsetX = (row % 2) * (brickW / 2);
-    for (let col = -1; col < 5; col++) {
+    for (let col = -1; col < 9; col++) {
       const bx = col * brickW + offsetX + mortarW;
       const by = row * brickH + mortarW;
       const bw = brickW - mortarW * 2;
@@ -315,11 +318,11 @@ function makeBrickWallTexture(scene: Scene, baseColor: Color3, size: number, nam
       ctx.fillStyle = `rgb(${Math.round(br)},${Math.round(bg)},${Math.round(bb)})`;
       ctx.fillRect(bx, by, bw, bh);
 
-      // Brick weathering — subtle dark spots
-      for (let s = 0; s < 4; s++) {
+      // Brick weathering — 1-2 dark spots
+      for (let s = 0; s < 2; s++) {
         const sx = bx + random() * bw;
         const sy = by + random() * bh;
-        const sr = 1 + random() * 3;
+        const sr = 1 + random() * 2;
         ctx.fillStyle = `rgba(0,0,0,${0.06 + random() * 0.08})`;
         ctx.beginPath();
         ctx.arc(sx, sy, sr, 0, Math.PI * 2);
@@ -330,7 +333,7 @@ function makeBrickWallTexture(scene: Scene, baseColor: Color3, size: number, nam
       ctx.fillStyle = 'rgba(255,240,200,0.18)';
       ctx.fillRect(bx, by, bw, 1);
       // Bottom edge shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
       ctx.fillRect(bx, by + bh - 1, bw, 1);
     }
   }
