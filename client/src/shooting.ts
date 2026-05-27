@@ -102,8 +102,8 @@ export class ShootingManager {
       }
     }
 
-    // Auto-reload when empty
-    if (this.ammo === 0 && !this.reloading && this.isFiring) {
+    // Auto-reload when empty (keyboard OR touch fire pressed)
+    if (this.ammo === 0 && !this.reloading && fireWanted) {
       this.startReload();
     }
   }
