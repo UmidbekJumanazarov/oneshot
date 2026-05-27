@@ -739,6 +739,19 @@ async function startGameAfterJoin() {
   scene.executeWhenReady(() => {
     // Trigger ready - all currently loaded materials will compile here
     for (let i = 0; i < 3; i++) scene.render();
+
+    // Auto-adapt quality if FPS drops
+    // Targets 50 FPS; gracefully degrades by reducing render res, post-fx, etc.
+    import('@babylonjs/core').then(({
+      SceneOptimizer, SceneOptimizerOptions,
+      HardwareScalingOptimization, PostProcessesOptimization, ParticlesOptimization,
+    }) => {
+      const opts = new SceneOptimizerOptions(50, 2000); // 50fps target, check every 2s
+      opts.optimizations.push(new PostProcessesOptimization(0));
+      opts.optimizations.push(new ParticlesOptimization(1));
+      opts.optimizations.push(new HardwareScalingOptimization(2, 1.5, 0.25));
+      SceneOptimizer.OptimizeAsync(scene, opts);
+    }).catch(() => { /* skip optimizer if not available */ });
   });
 
   engine.runRenderLoop(() => {

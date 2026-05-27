@@ -388,6 +388,8 @@ export class PlayerRenderer {
             const mesh = MeshBuilder.CreateCapsule(`hb_${id}_${boneKw}`, { height, radius }, this.scene);
             mesh.material = makeMat(color);
             mesh.visibility = DEBUG_HITBOXES ? 1 : 0;
+            // Skip auto-bound recompute (we manually update positions per frame from bones)
+            mesh.doNotSyncBoundingInfo = true;
             (mesh as any).isHitbox = true;
             (mesh as any).bodyPart = bodyPart;
             (mesh as any).targetId = id;
@@ -400,6 +402,7 @@ export class PlayerRenderer {
             const mesh = MeshBuilder.CreateSphere(`hb_${id}_${boneKw}`, { diameter: radius * 2 }, this.scene);
             mesh.material = makeMat(color);
             mesh.visibility = DEBUG_HITBOXES ? 1 : 0;
+            mesh.doNotSyncBoundingInfo = true;
             (mesh as any).isHitbox = true;
             (mesh as any).bodyPart = bodyPart;
             (mesh as any).targetId = id;
