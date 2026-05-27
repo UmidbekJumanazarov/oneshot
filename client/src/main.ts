@@ -10,7 +10,7 @@ import { HUD } from './hud.js';
 import { updateListener, uiHover, uiClick, playTakeDamage, playShootAt } from './audio.js';
 import { icon, fillIcons } from './icons.js';
 import { fillTranslations, setLocale, getLocale, t } from './i18n.js';
-import { TouchManager, isMobile, touchSettings, setButtonScale, setupMobileOrientation } from './touch.js';
+import { TouchManager, isMobile, touchSettings, setButtonScale, setupMobileOrientation, toggleButtonEditMode } from './touch.js';
 import { applyTouchAim } from './camera.js';
 import { PacketType, RoomInfo } from 'shared';
 
@@ -483,6 +483,8 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void, onCrosshai
           </div>
           <input id="btn-scale-slider" type="range" min="60" max="160" value="${btnScalePercent}" style="width:100%;accent-color:#c3f400;cursor:pointer;" />
         </div>
+
+        <button id="btn-customize-layout" style="background:transparent;border:1px solid rgba(195,244,0,0.5);color:#c3f400;width:100%;padding:10px 0;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.15em;cursor:pointer;margin-bottom:8px;text-transform:uppercase;">${t('customizeButtons')}</button>
   ` : '';
 
   overlay.innerHTML = `
@@ -555,6 +557,14 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void, onCrosshai
         const pct = parseInt(scaleSlider.value);
         setButtonScale(pct / 100);
         scaleValue.textContent = `${pct}%`;
+      });
+    }
+    const customizeBtn = overlay.querySelector('#btn-customize-layout') as HTMLElement;
+    if (customizeBtn) {
+      customizeBtn.addEventListener('click', () => {
+        // Close pause menu and enter edit mode
+        onContinue();
+        toggleButtonEditMode();
       });
     }
   }

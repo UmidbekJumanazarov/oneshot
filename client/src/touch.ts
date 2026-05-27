@@ -43,6 +43,161 @@ function sizeButton(el: HTMLElement, size: number, label: string, color: string)
   el.style.color = color;
 }
 
+interface BtnPos { left?: number; right?: number; top?: number; bottom?: number; }
+
+function applyButtonPosition(el: HTMLElement, key: string, def: BtnPos): void {
+  el.style.position = 'fixed';
+  el.style.zIndex = '50';
+  el.style.pointerEvents = 'auto';
+  // Try load saved position
+  const saved = localStorage.getItem(`touch_pos_${key}`);
+  let pos: BtnPos = def;
+  if (saved) {
+    try { pos = JSON.parse(saved); } catch { pos = def; }
+  }
+  el.style.left = pos.left !== undefined ? `${pos.left}px` : 'auto';
+  el.style.right = pos.right !== undefined ? `${pos.right}px` : 'auto';
+  el.style.top = pos.top !== undefined ? `${pos.top}px` : 'auto';
+  el.style.bottom = pos.bottom !== undefined ? `${pos.bottom}px` : 'auto';
+}
+
+function saveButtonPosition(key: string, left: number, top: number): void {
+  // Convert pixel position to right/bottom from screen edge for stability across rotations
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const pos: BtnPos = { left, top };
+  // Prefer right/bottom anchor if button is on right/bottom half
+  if (left > w / 2) {
+    pos.right = w - left - 60; // approximate button width
+    delete pos.left;
+  }
+  if (top > h / 2) {
+    pos.bottom = h - top - 60;
+    delete pos.top;
+  }
+  localStorage.setItem(`touch_pos_${key}`, JSON.stringify(pos));
+}
+
+const TOUCH_BUTTON_KEYS: Array<{ id: string; key: string }> = [
+  { id: 'touch-fire', key: 'fire' },
+  { id: 'touch-jump', key: 'jump' },
+  { id: 'touch-reload', key: 'reload' },
+  { id: 'touch-crouch', key: 'crouch' },
+];
+
+let editModeActive = false;
+let editOverlay: HTMLElement | null = null;
+
+/** Toggle edit mode for button positioning. */
+export function toggleButtonEditMode(): void {
+  if (!isMobile) return;
+  editModeActive ? exitEditMode() : enterEditMode();
+}
+
+function enterEditMode(): void {
+  editModeActive = true;
+
+  // Dim background overlay (informational only - doesn't capture button taps)
+  const overlay = document.createElement('div');
+  overlay.id = 'btn-edit-overlay';
+  overlay.style.cssText = `position:fixed;inset:0;z-index:48;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:32px;font-family:'Anton','Impact',sans-serif;color:#c3f400;letter-spacing:0.15em;pointer-events:none;`;
+  overlay.innerHTML = `
+    <div style="font-size:18px;text-align:center;">DRAG BUTTONS TO REPOSITION</div>
+    <div style="margin-top:24px;display:flex;gap:12px;pointer-events:auto;">
+      <button id="btn-edit-reset" style="background:transparent;border:1px solid #ff571a;color:#ff571a;padding:10px 20px;font-family:'Anton',sans-serif;font-size:13px;letter-spacing:0.15em;cursor:pointer;">RESET</button>
+      <button id="btn-edit-done" style="background:#c3f400;border:none;color:#161e00;padding:10px 24px;font-family:'Anton',sans-serif;font-size:13px;letter-spacing:0.15em;cursor:pointer;">DONE</button>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  editOverlay = overlay;
+
+  overlay.querySelector('#btn-edit-done')!.addEventListener('click', exitEditMode);
+  overlay.querySelector('#btn-edit-reset')!.addEventListener('click', () => {
+    for (const { key } of TOUCH_BUTTON_KEYS) {
+      localStorage.removeItem(`touch_pos_${key}`);
+    }
+    // Reload to apply defaults cleanly
+    location.reload();
+  });
+
+  // Make each button draggable
+  for (const { id, key } of TOUCH_BUTTON_KEYS) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.dataset.editKey = key;
+    el.style.outline = '3px dashed #c3f400';
+    el.style.outlineOffset = '2px';
+    bindDrag(el, key);
+  }
+}
+
+function exitEditMode(): void {
+  editModeActive = false;
+  if (editOverlay) {
+    editOverlay.remove();
+    editOverlay = null;
+  }
+  for (const { id } of TOUCH_BUTTON_KEYS) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.style.outline = '';
+    el.style.outlineOffset = '';
+    // Drag listeners are bound with named handlers in dataset for cleanup
+    const cleanup = (el as any).__editCleanup;
+    if (cleanup) cleanup();
+  }
+}
+
+function bindDrag(el: HTMLElement, key: string): void {
+  let startX = 0;
+  let startY = 0;
+  let elStartX = 0;
+  let elStartY = 0;
+  let dragging = false;
+
+  const onDown = (e: TouchEvent) => {
+    if (!editModeActive) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const t = e.touches[0];
+    startX = t.clientX;
+    startY = t.clientY;
+    const r = el.getBoundingClientRect();
+    elStartX = r.left;
+    elStartY = r.top;
+    dragging = true;
+  };
+  const onMove = (e: TouchEvent) => {
+    if (!dragging || !editModeActive) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    const dx = t.clientX - startX;
+    const dy = t.clientY - startY;
+    const newLeft = Math.max(0, Math.min(window.innerWidth - el.offsetWidth, elStartX + dx));
+    const newTop = Math.max(0, Math.min(window.innerHeight - el.offsetHeight, elStartY + dy));
+    el.style.left = `${newLeft}px`;
+    el.style.top = `${newTop}px`;
+    el.style.right = 'auto';
+    el.style.bottom = 'auto';
+  };
+  const onUp = () => {
+    if (!dragging) return;
+    dragging = false;
+    const r = el.getBoundingClientRect();
+    saveButtonPosition(key, r.left, r.top);
+    // Re-apply with edge anchors
+    applyButtonPosition(el, key, {});
+  };
+  el.addEventListener('touchstart', onDown, { passive: false });
+  el.addEventListener('touchmove', onMove, { passive: false });
+  el.addEventListener('touchend', onUp);
+  (el as any).__editCleanup = () => {
+    el.removeEventListener('touchstart', onDown);
+    el.removeEventListener('touchmove', onMove);
+    el.removeEventListener('touchend', onUp);
+  };
+}
+
 /**
  * Show orientation warning overlay if portrait, hide when landscape.
  * Auto-attempt fullscreen + landscape lock on tap.
@@ -139,37 +294,37 @@ export class TouchManager {
     this.joystickEl = joystick;
     this.joystickThumbEl = thumb;
 
-    // Action buttons (right side)
-    const btnContainer = document.createElement('div');
-    btnContainer.id = 'touch-buttons';
-    btnContainer.style.cssText = `position:fixed;right:20px;bottom:20px;z-index:50;display:flex;flex-direction:column;gap:14px;align-items:flex-end;pointer-events:none;`;
-
+    // Action buttons - each independently positioned (draggable in edit mode)
     const scale = touchSettings.buttonScale;
+
+    // Default positions: right offset from right edge, bottom offset from bottom
+    // Stored as { right, bottom } in px (or 'auto')
+    const fireDef = { right: 30, bottom: 30 };
+    const jumpDef = { right: 140, bottom: 100 };
+    const reloadDef = { right: 220, bottom: 140 };
+    const crouchDef = { left: 30, bottom: 30 };
+
     const fireBtn = this.makeButton('FIRE', '#ff571a', 96 * scale);
     fireBtn.id = 'touch-fire';
+    applyButtonPosition(fireBtn, 'fire', fireDef);
+
     const jumpBtn = this.makeButton('JUMP', '#c3f400', 76 * scale);
     jumpBtn.id = 'touch-jump';
+    applyButtonPosition(jumpBtn, 'jump', jumpDef);
+
     const reloadBtn = this.makeButton('R', '#00bcd4', 60 * scale);
     reloadBtn.id = 'touch-reload';
+    applyButtonPosition(reloadBtn, 'reload', reloadDef);
 
-    // Group jump+reload row, fire below
-    const topRow = document.createElement('div');
-    topRow.style.cssText = `display:flex;gap:12px;align-items:flex-end;`;
-    topRow.appendChild(reloadBtn);
-    topRow.appendChild(jumpBtn);
-    btnContainer.appendChild(topRow);
-    btnContainer.appendChild(fireBtn);
+    document.body.appendChild(fireBtn);
+    document.body.appendChild(jumpBtn);
+    document.body.appendChild(reloadBtn);
 
     // Crouch (bottom-left, opposite of action buttons but above joystick area)
     const crouchBtn = this.makeButton('C', '#ffd166', 56 * scale);
     crouchBtn.id = 'touch-crouch';
-    crouchBtn.style.position = 'fixed';
-    crouchBtn.style.left = '20px';
-    crouchBtn.style.bottom = '20px';
-    crouchBtn.style.zIndex = '50';
-    crouchBtn.style.pointerEvents = 'auto';
+    applyButtonPosition(crouchBtn, 'crouch', crouchDef);
 
-    document.body.appendChild(btnContainer);
     document.body.appendChild(crouchBtn);
 
     // Wire button events
@@ -188,6 +343,7 @@ export class TouchManager {
 
   private bindButton(el: HTMLElement, cb: (pressed: boolean) => void): void {
     const press = (e: TouchEvent) => {
+      if (editModeActive) return; // ignore presses while editing layout
       e.preventDefault();
       e.stopPropagation();
       el.style.background = `${el.style.borderColor}33`;
@@ -195,6 +351,7 @@ export class TouchManager {
       cb(true);
     };
     const release = (e: TouchEvent) => {
+      if (editModeActive) return;
       e.preventDefault();
       e.stopPropagation();
       el.style.background = 'rgba(0,0,0,0.4)';
