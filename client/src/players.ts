@@ -160,10 +160,9 @@ export class PlayerRenderer {
     }
     root.scaling.setAll(0.48);
 
-    // Fixed feet offset for our specific player model (Mixamo, scale 0.48).
-    // Bbox-based detection was unreliable on skinned meshes - some players got
-    // wrong values causing legs sinking into ground.
-    const feetLift = 0.1;
+    // feetLift is calculated below from actual foot bone world Y once skeleton
+    // is in T-pose (before any animations have moved hips).
+    let feetLift = 0.1;
 
     const skeleton = inst.skeletons[0] || null;
 
@@ -253,6 +252,23 @@ export class PlayerRenderer {
       leftFoot: findBone('LeftToeBase') || findBone('LeftFoot'),
       rightFoot: findBone('RightToeBase') || findBone('RightFoot'),
     };
+
+    // Auto-compute feetLift: lowest foot Y relative to root must be 0 so that
+    // when root.y = server's bottom-of-capsule Y, the feet sit on the ground.
+    // We need the world matrices fresh - force compute on root chain.
+    root.computeWorldMatrix(true);
+    bones.leftFoot?.computeWorldMatrix(true);
+    bones.rightFoot?.computeWorldMatrix(true);
+    if (bones.leftFoot || bones.rightFoot) {
+      const lY = bones.leftFoot?.getAbsolutePosition().y ?? Infinity;
+      const rY = bones.rightFoot?.getAbsolutePosition().y ?? Infinity;
+      const lowestFootWorldY = Math.min(lY, rY);
+      // root world Y is currently 0 (just spawned); offset = -lowest_y
+      // gives us how much to push root up so feet land at root.y baseline
+      feetLift = -lowestFootWorldY;
+      // Sanity clamp - if foot bones not found or weird scale, fall back
+      if (!isFinite(feetLift) || feetLift < -0.5 || feetLift > 1.5) feetLift = 0.1;
+    }
 
     return { anims, bones, bodyMeshes, skeleton, mainMesh, feetLift };
   }

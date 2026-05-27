@@ -122,7 +122,11 @@ function openLobbySettings(): void {
 
       <div style="${sectionStyle}">
         <div style="${labelStyle}">${t('customizeButtons')}</div>
-        <div style="font-size:12px;color:#888;line-height:1.5;">${t('availableInGame')}</div>
+        ${settingsReturnTo === 'pause' ? `
+          <button id="ls-customize-btn" style="background:transparent;border:1px solid rgba(195,244,0,0.5);color:#c3f400;width:100%;padding:14px 0;font-family:'Anton','Impact',sans-serif;font-size:14px;letter-spacing:0.18em;cursor:pointer;text-transform:uppercase;min-height:50px;">${t('customizeButtons')}</button>
+        ` : `
+          <div style="font-size:12px;color:#888;line-height:1.5;">${t('availableInGame')}</div>
+        `}
       </div>
     `}
   `;
@@ -209,6 +213,14 @@ function openLobbySettings(): void {
         const pct = parseInt(ss.value);
         setButtonScale(pct / 100);
         sv.textContent = `${pct}%`;
+      });
+      const cbtn = container.querySelector('#ls-customize-btn') as HTMLElement;
+      cbtn?.addEventListener('click', () => {
+        uiClick();
+        // Close settings + pause, enter edit mode
+        screens.settings.style.display = 'none';
+        if (activePauseOverlay) activePauseOverlay.style.display = 'none';
+        toggleButtonEditMode();
       });
     } else {
       const sens = container.querySelector('#ls-sens-slider') as HTMLInputElement;
