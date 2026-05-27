@@ -10,7 +10,7 @@ import { HUD } from './hud.js';
 import { updateListener, uiHover, uiClick, playTakeDamage, playShootAt } from './audio.js';
 import { icon, fillIcons } from './icons.js';
 import { fillTranslations, setLocale, getLocale, t } from './i18n.js';
-import { TouchManager, isMobile } from './touch.js';
+import { TouchManager, isMobile, touchSettings, setButtonScale, setupMobileOrientation } from './touch.js';
 import { applyTouchAim } from './camera.js';
 import { PacketType, RoomInfo } from 'shared';
 
@@ -20,6 +20,11 @@ let gameStarted = false;
 // Replace data-icon placeholders in HTML with SVG
 fillIcons();
 fillTranslations();
+setupMobileOrientation();
+// Localize the rotate overlay if it was created
+if (isMobile && (window as any).__updateRotateOverlay) {
+  (window as any).__updateRotateOverlay(t('rotateDevice'), t('landscapeRequired'), t('tapToFullscreen'));
+}
 
 // Locale switcher (UZ/EN/RU)
 function updateLocaleButtons() {
@@ -37,6 +42,9 @@ document.querySelectorAll<HTMLButtonElement>('#locale-switcher button').forEach(
     setLocale(b.dataset.locale as 'en' | 'ru' | 'uz');
     fillTranslations();
     updateLocaleButtons();
+    if (isMobile && (window as any).__updateRotateOverlay) {
+      (window as any).__updateRotateOverlay(t('rotateDevice'), t('landscapeRequired'), t('tapToFullscreen'));
+    }
     // Force room list rebuild
     if (lastRooms.length > 0) {
       network.onRoomList?.(lastRooms);
@@ -456,6 +464,26 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void, onCrosshai
   overlay.style.cssText = `position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:50;background:rgba(0,0,0,0.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-family:'JetBrains Mono',monospace;`;
 
   const sensPercent = Math.round((cameraSettings.sensitivity / 0.002) * 100);
+  const touchSensPercent = Math.round((cameraSettings.touchSensitivity / 0.005) * 100);
+  const btnScalePercent = Math.round(touchSettings.buttonScale * 100);
+
+  const mobileSettings = isMobile ? `
+        <div style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
+            <span>${t('touchSensitivity')}</span>
+            <span id="touch-sens-value" style="color:#c3f400;font-weight:700;">${touchSensPercent}%</span>
+          </div>
+          <input id="touch-sens-slider" type="range" min="20" max="300" value="${touchSensPercent}" style="width:100%;accent-color:#c3f400;cursor:pointer;" />
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
+            <span>${t('buttonSize')}</span>
+            <span id="btn-scale-value" style="color:#c3f400;font-weight:700;">${btnScalePercent}%</span>
+          </div>
+          <input id="btn-scale-slider" type="range" min="60" max="160" value="${btnScalePercent}" style="width:100%;accent-color:#c3f400;cursor:pointer;" />
+        </div>
+  ` : '';
 
   overlay.innerHTML = `
     <div style="display:flex;flex-direction:column;gap:14px;align-items:stretch;background:rgba(19,19,24,0.92);border:1px solid rgba(255,255,255,0.08);padding:36px 44px;min-width:380px;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
@@ -474,6 +502,8 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void, onCrosshai
           </div>
           <input id="sens-slider" type="range" min="20" max="300" value="${sensPercent}" style="width:100%;accent-color:#c3f400;cursor:pointer;" />
         </div>
+
+        ${mobileSettings}
 
         <div style="margin-bottom:8px;">
           <div style="display:flex;justify-content:space-between;font-size:11px;color:#aab;letter-spacing:0.1em;margin-bottom:6px;">
@@ -505,6 +535,29 @@ function createPauseMenu(onContinue: () => void, onLeave: () => void, onCrosshai
     localStorage.setItem('cam_sens', String(cameraSettings.sensitivity));
     sensValue.textContent = `${pct}%`;
   });
+
+  // Mobile: touch sensitivity + button scale
+  if (isMobile) {
+    const touchSlider = overlay.querySelector('#touch-sens-slider') as HTMLInputElement;
+    const touchValue = overlay.querySelector('#touch-sens-value') as HTMLElement;
+    if (touchSlider && touchValue) {
+      touchSlider.addEventListener('input', () => {
+        const pct = parseInt(touchSlider.value);
+        cameraSettings.touchSensitivity = (pct / 100) * 0.005;
+        localStorage.setItem('cam_touch_sens', String(cameraSettings.touchSensitivity));
+        touchValue.textContent = `${pct}%`;
+      });
+    }
+    const scaleSlider = overlay.querySelector('#btn-scale-slider') as HTMLInputElement;
+    const scaleValue = overlay.querySelector('#btn-scale-value') as HTMLElement;
+    if (scaleSlider && scaleValue) {
+      scaleSlider.addEventListener('input', () => {
+        const pct = parseInt(scaleSlider.value);
+        setButtonScale(pct / 100);
+        scaleValue.textContent = `${pct}%`;
+      });
+    }
+  }
 
   // Crosshair style picker
   const csButtons = overlay.querySelectorAll<HTMLElement>('[data-cs-style]');
