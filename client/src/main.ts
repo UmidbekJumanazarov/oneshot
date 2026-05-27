@@ -643,28 +643,27 @@ async function startGameAfterJoin() {
   sun.diffuse = new Color3(1, 0.97, 0.88);
   sun.specular = new Color3(0.3, 0.3, 0.25);
 
-  // ─── SKYBOX (dust2 horizon - gradient from blue top to warm haze) ───
-  const skyboxSize = 200;
-  const skybox = MeshBuilder.CreateBox('skybox', { size: skyboxSize }, scene);
-  skybox.infiniteDistance = true;
-  const skyMat = new StandardMaterial('skyMat', scene);
-  skyMat.backFaceCulling = false; // render from inside
-  skyMat.disableLighting = true;
-  // Pure blue sky gradient (no yellow tint)
-  const skyTex = new DynamicTexture('skyGradient', { width: 16, height: 256 }, scene, false);
-  const skyCtx = skyTex.getContext() as CanvasRenderingContext2D;
-  const grad = skyCtx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, '#4a7fb8');   // deep sky blue at top
-  grad.addColorStop(0.5, '#8fb1d6');   // mid blue
-  grad.addColorStop(1.0, '#c5d4e2');   // pale blue at horizon
-  skyCtx.fillStyle = grad;
-  skyCtx.fillRect(0, 0, 16, 256);
-  skyTex.update();
-  skyMat.diffuseTexture = skyTex;
-  skyMat.emissiveTexture = skyTex; // self-lit, ignores scene light
-  skyMat.diffuseColor = new Color3(0, 0, 0);
-  skybox.material = skyMat;
-  skybox.isPickable = false;
+  // ─── SKYBOX disabled (testing if it blocks character rendering) ───
+  // const skyboxSize = 200;
+  // const skybox = MeshBuilder.CreateBox('skybox', { size: skyboxSize }, scene);
+  // skybox.infiniteDistance = true;
+  // const skyMat = new StandardMaterial('skyMat', scene);
+  // skyMat.backFaceCulling = false;
+  // skyMat.disableLighting = true;
+  // const skyTex = new DynamicTexture('skyGradient', { width: 16, height: 256 }, scene, false);
+  // const skyCtx = skyTex.getContext() as CanvasRenderingContext2D;
+  // const grad = skyCtx.createLinearGradient(0, 0, 0, 256);
+  // grad.addColorStop(0.0, '#4a7fb8');
+  // grad.addColorStop(0.5, '#8fb1d6');
+  // grad.addColorStop(1.0, '#c5d4e2');
+  // skyCtx.fillStyle = grad;
+  // skyCtx.fillRect(0, 0, 16, 256);
+  // skyTex.update();
+  // skyMat.diffuseTexture = skyTex;
+  // skyMat.emissiveTexture = skyTex;
+  // skyMat.diffuseColor = new Color3(0, 0, 0);
+  // skybox.material = skyMat;
+  // skybox.isPickable = false;
 
   const camera = createFPSCamera(scene, canvas);
 
