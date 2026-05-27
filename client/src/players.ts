@@ -451,6 +451,7 @@ export class PlayerRenderer {
           // Freeze skeleton update - dead body doesn't need bone matrix recalc
           if (remote.skeleton) {
             for (const m of remote.bodyMeshes) {
+              if ((m as any).getClassName?.() === 'InstancedMesh') continue;
               (m as any).skeleton = null; // detach so renderer skips skinning evaluation
             }
           }
@@ -469,6 +470,7 @@ export class PlayerRenderer {
           // Re-attach skeleton for animation
           if (remote.skeleton) {
             for (const m of remote.bodyMeshes) {
+              if ((m as any).getClassName?.() === 'InstancedMesh') continue;
               (m as any).skeleton = remote.skeleton;
             }
           }
