@@ -30,6 +30,49 @@ if (isMobile && (window as any).__updateRotateOverlay) {
   (window as any).__updateRotateOverlay(t('rotateDevice'), t('landscapeRequired'), t('tapToFullscreen'));
 }
 
+// Global UI sound effects: any button or element with [data-sound] gets click/hover sounds
+function setupGlobalUiSounds(): void {
+  const isClickable = (el: Element): boolean => {
+    const tag = el.tagName;
+    if (tag === 'BUTTON') return true;
+    if (el.classList.contains('nav-item')) return true;
+    if (el.classList.contains('room-card')) return true;
+    if (el.classList.contains('msb')) return true;
+    if (el.hasAttribute('data-tab')) return true;
+    if (el.hasAttribute('data-locale')) return true;
+    if (el.hasAttribute('data-mtab')) return true;
+    return false;
+  };
+  document.addEventListener('click', (e) => {
+    const target = e.target as Element | null;
+    if (!target) return;
+    let cur: Element | null = target;
+    while (cur && cur !== document.body) {
+      if (isClickable(cur)) {
+        try { uiClick(); } catch {}
+        return;
+      }
+      cur = cur.parentElement;
+    }
+  }, true);
+  // Hover (desktop only - skip on touch to avoid spam)
+  if (!isMobile) {
+    document.addEventListener('mouseover', (e) => {
+      const target = e.target as Element | null;
+      if (!target) return;
+      let cur: Element | null = target;
+      while (cur && cur !== document.body) {
+        if (isClickable(cur)) {
+          try { uiHover(); } catch {}
+          return;
+        }
+        cur = cur.parentElement;
+      }
+    }, true);
+  }
+}
+setupGlobalUiSounds();
+
 // Locale switcher (UZ/EN/RU)
 function updateLocaleButtons() {
   document.querySelectorAll<HTMLButtonElement>('#locale-switcher button').forEach(b => {
@@ -69,20 +112,21 @@ function openLobbySettings(): void {
   const btnScalePercent = Math.round(touchSettings.buttonScale * 100);
   const masterVol = Math.round(parseFloat(localStorage.getItem('vol_master') || '1') * 100);
 
-  const sectionStyle = `padding:0;margin-bottom:24px;`;
-  const labelStyle = `font-size:11px;color:#888;letter-spacing:0.2em;margin-bottom:14px;text-transform:uppercase;font-weight:700;`;
-  const valStyle = `color:#c3f400;font-weight:700;font-size:13px;`;
+  const sectionStyle = `padding:18px 20px;margin-bottom:14px;background:rgba(15,17,21,0.5);border:1px solid rgba(255,255,255,0.06);border-radius:8px;`;
+  const labelStyle = `font-family:'JetBrains Mono',monospace;font-size:10px;color:#8e9379;letter-spacing:0.25em;margin-bottom:14px;text-transform:uppercase;font-weight:700;`;
+  const valStyle = `color:#c3f400;font-weight:700;font-size:14px;font-family:'JetBrains Mono',monospace;letter-spacing:0.05em;`;
   const tabBtn = (id: string, label: string, ic: string) => `
     <button data-tab="${id}" style="
-      display:flex;align-items:center;gap:10px;
-      width:100%;padding:14px 16px;
-      background:${activeTab === id ? 'rgba(195,244,0,0.12)' : 'transparent'};
+      display:flex;align-items:center;gap:12px;
+      width:100%;padding:14px 18px;
+      background:${activeTab === id ? 'rgba(195,244,0,0.10)' : 'transparent'};
       border:none;border-left:3px solid ${activeTab === id ? '#c3f400' : 'transparent'};
-      color:${activeTab === id ? '#c3f400' : '#888'};
-      font-family:'Anton','Impact',sans-serif;font-size:13px;letter-spacing:0.18em;
+      color:${activeTab === id ? '#c3f400' : '#8e9379'};
+      font-family:'Anton','Impact',sans-serif;font-size:14px;letter-spacing:0.18em;
       cursor:pointer;text-align:left;text-transform:uppercase;min-height:54px;
+      transition:all 0.15s;
     ">
-      <span data-icon="${ic}" data-icon-size="18" data-icon-color="${activeTab === id ? '#c3f400' : '#888'}"></span>
+      <span data-icon="${ic}" data-icon-size="18" data-icon-color="${activeTab === id ? '#c3f400' : '#8e9379'}"></span>
       ${label}
     </button>
   `;
@@ -90,9 +134,9 @@ function openLobbySettings(): void {
   const game = `
     <div style="${sectionStyle}">
       <div style="${labelStyle}">${t('crosshair')}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${(['plus','dot','cross','circle','none'] as const).map(s => `
-          <button data-ls-cs="${s}" style="flex:1;min-width:80px;padding:14px 8px;background:${cameraSettings.crosshairStyle === s ? 'rgba(195,244,0,0.15)' : 'rgba(255,255,255,0.04)'};border:1px solid ${cameraSettings.crosshairStyle === s ? '#c3f400' : 'rgba(255,255,255,0.08)'};color:${cameraSettings.crosshairStyle === s ? '#c3f400' : '#999'};font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;cursor:pointer;text-transform:uppercase;min-height:50px;">${s}</button>
+          <button data-ls-cs="${s}" style="flex:1;min-width:80px;padding:14px 8px;background:${cameraSettings.crosshairStyle === s ? 'rgba(195,244,0,0.15)' : 'rgba(0,0,0,0.3)'};border:1px solid ${cameraSettings.crosshairStyle === s ? '#c3f400' : 'rgba(255,255,255,0.06)'};border-radius:6px;color:${cameraSettings.crosshairStyle === s ? '#c3f400' : '#8e9379'};font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.15em;cursor:pointer;text-transform:uppercase;min-height:50px;transition:all 0.15s;">${s}</button>
         `).join('')}
       </div>
     </div>
@@ -101,7 +145,7 @@ function openLobbySettings(): void {
   const controls = `
     ${!isMobile ? `
       <div style="${sectionStyle}">
-        <div style="display:flex;justify-content:space-between;${labelStyle}">
+        <div style="display:flex;justify-content:space-between;align-items:center;${labelStyle}">
           <span>${t('mouseSensitivity')}</span>
           <span id="ls-sens-val" style="${valStyle}">${sensPercent}%</span>
         </div>
@@ -109,7 +153,7 @@ function openLobbySettings(): void {
       </div>
     ` : `
       <div style="${sectionStyle}">
-        <div style="display:flex;justify-content:space-between;${labelStyle}">
+        <div style="display:flex;justify-content:space-between;align-items:center;${labelStyle}">
           <span>${t('touchSensitivity')}</span>
           <span id="ls-touch-val" style="${valStyle}">${touchSensPercent}%</span>
         </div>
@@ -117,7 +161,7 @@ function openLobbySettings(): void {
       </div>
 
       <div style="${sectionStyle}">
-        <div style="display:flex;justify-content:space-between;${labelStyle}">
+        <div style="display:flex;justify-content:space-between;align-items:center;${labelStyle}">
           <span>${t('buttonSize')}</span>
           <span id="ls-scale-val" style="${valStyle}">${btnScalePercent}%</span>
         </div>
@@ -127,9 +171,9 @@ function openLobbySettings(): void {
       <div style="${sectionStyle}">
         <div style="${labelStyle}">${t('customizeButtons')}</div>
         ${settingsReturnTo === 'pause' ? `
-          <button id="ls-customize-btn" style="background:transparent;border:1px solid rgba(195,244,0,0.5);color:#c3f400;width:100%;padding:14px 0;font-family:'Anton','Impact',sans-serif;font-size:14px;letter-spacing:0.18em;cursor:pointer;text-transform:uppercase;min-height:50px;">${t('customizeButtons')}</button>
+          <button id="ls-customize-btn" style="background:transparent;border:1px solid rgba(195,244,0,0.5);border-radius:6px;color:#c3f400;width:100%;padding:14px 0;font-family:'Anton','Impact',sans-serif;font-size:14px;letter-spacing:0.18em;cursor:pointer;text-transform:uppercase;min-height:50px;transition:all 0.15s;">${t('customizeButtons')}</button>
         ` : `
-          <div style="font-size:12px;color:#888;line-height:1.5;">${t('availableInGame')}</div>
+          <div style="font-size:12px;color:#8e9379;line-height:1.6;font-family:'JetBrains Mono',monospace;letter-spacing:0.05em;">${t('availableInGame')}</div>
         `}
       </div>
     `}
@@ -137,7 +181,7 @@ function openLobbySettings(): void {
 
   const audio = `
     <div style="${sectionStyle}">
-      <div style="display:flex;justify-content:space-between;${labelStyle}">
+      <div style="display:flex;justify-content:space-between;align-items:center;${labelStyle}">
         <span>MASTER VOLUME</span>
         <span id="ls-vol-val" style="${valStyle}">${masterVol}%</span>
       </div>
@@ -148,17 +192,20 @@ function openLobbySettings(): void {
   const lang = `
     <div style="${sectionStyle}">
       <div style="${labelStyle}">LANGUAGE</div>
-      <div style="display:flex;flex-direction:column;gap:6px;">
+      <div style="display:flex;flex-direction:column;gap:8px;">
         ${(['en','ru','uz'] as const).map(l => `
           <button data-ls-lang="${l}" style="
-            text-align:left;padding:16px 18px;
-            background:${getLocale() === l ? 'rgba(195,244,0,0.12)' : 'rgba(255,255,255,0.04)'};
-            border:1px solid ${getLocale() === l ? '#c3f400' : 'rgba(255,255,255,0.08)'};
+            text-align:left;padding:16px 20px;
+            background:${getLocale() === l ? 'rgba(195,244,0,0.10)' : 'rgba(0,0,0,0.3)'};
+            border:1px solid ${getLocale() === l ? '#c3f400' : 'rgba(255,255,255,0.06)'};
+            border-radius:6px;
             color:${getLocale() === l ? '#c3f400' : '#bbb'};
-            font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:0.15em;
-            cursor:pointer;min-height:54px;display:flex;align-items:center;gap:14px;">
-            <span style="font-family:'Anton',sans-serif;font-size:18px;width:32px;">${l.toUpperCase()}</span>
-            <span style="opacity:0.7;font-size:11px;">${l === 'en' ? 'English' : l === 'ru' ? 'Русский' : 'Oʻzbekcha'}</span>
+            font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;letter-spacing:0.15em;
+            cursor:pointer;min-height:54px;display:flex;align-items:center;gap:14px;
+            transition:all 0.15s;
+          ">
+            <span style="font-family:'Anton',sans-serif;font-size:20px;width:36px;">${l.toUpperCase()}</span>
+            <span style="opacity:0.7;font-size:11px;font-weight:400;letter-spacing:0.1em;">${l === 'en' ? 'English' : l === 'ru' ? 'Русский' : 'Oʻzbekcha'}</span>
           </button>
         `).join('')}
       </div>
@@ -171,16 +218,17 @@ function openLobbySettings(): void {
     : lang;
 
   container.innerHTML = `
-    <div style="display:flex;width:100%;max-width:1100px;min-height:480px;background:rgba(19,19,24,0.6);border:1px solid rgba(255,255,255,0.06);">
+    <div style="display:flex;width:100%;max-width:1100px;min-height:480px;background:rgba(15,17,21,0.78);border:1px solid rgba(255,255,255,0.07);border-radius:10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.5);position:relative;">
+      <div style="position:absolute;top:0;left:14px;right:14px;height:2px;background:#c3f400;border-radius:2px;"></div>
       <!-- Left tabs -->
-      <div id="ls-tabs" style="width:220px;flex-shrink:0;border-right:1px solid rgba(255,255,255,0.06);padding:12px 0;display:flex;flex-direction:column;background:rgba(0,0,0,0.3);">
+      <div id="ls-tabs" style="width:220px;flex-shrink:0;border-right:1px solid rgba(255,255,255,0.06);padding:14px 0;display:flex;flex-direction:column;background:rgba(0,0,0,0.25);">
         ${tabBtn('controls', 'CONTROLS', 'gamepad')}
         ${tabBtn('game', 'GAMEPLAY', 'crosshair')}
         ${tabBtn('audio', 'AUDIO', 'volume')}
         ${tabBtn('lang', 'LANGUAGE', 'globe')}
       </div>
       <!-- Right content -->
-      <div style="flex:1;padding:32px 36px;overflow-y:auto;">
+      <div style="flex:1;padding:24px 28px;overflow-y:auto;">
         ${content}
       </div>
     </div>

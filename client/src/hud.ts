@@ -1,6 +1,6 @@
 import { Engine, UniversalCamera } from '@babylonjs/core';
 import { NetworkClient } from './network.js';
-import { playHit } from './audio.js';
+import { playHit, uiClick } from './audio.js';
 import { icon } from './icons.js';
 import { t } from './i18n.js';
 import { isMobile } from './touch.js';
@@ -636,12 +636,13 @@ export class HUD {
     this.gui.pauseRoot.alpha = 1;
     this.gui.pauseRoot.isVisible = true;
     // Wire button handlers (clear previous)
+    const wrap = (cb: () => void) => () => { try { uiClick(); } catch {} cb(); };
     this.gui.pauseContinueBtn.onPointerUpObservable.clear();
-    this.gui.pauseContinueBtn.onPointerUpObservable.add(onContinue);
+    this.gui.pauseContinueBtn.onPointerUpObservable.add(wrap(onContinue));
     this.gui.pauseSettingsBtn.onPointerUpObservable.clear();
-    this.gui.pauseSettingsBtn.onPointerUpObservable.add(onSettings);
+    this.gui.pauseSettingsBtn.onPointerUpObservable.add(wrap(onSettings));
     this.gui.pauseLeaveBtn.onPointerUpObservable.clear();
-    this.gui.pauseLeaveBtn.onPointerUpObservable.add(onLeave);
+    this.gui.pauseLeaveBtn.onPointerUpObservable.add(wrap(onLeave));
   }
 
   hidePause(): void {
