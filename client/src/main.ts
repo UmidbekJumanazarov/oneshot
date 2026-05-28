@@ -725,8 +725,6 @@ async function startGameAfterJoin() {
   const hud = new HUD(network);
   hud.shooting = shooting;
   (window as any).__hud = hud; // expose so settings can rebuild crosshair
-  const { Minimap } = await import('./minimap.js');
-  const minimap = new Minimap(scene, network, camera);
 
   // Mobile: instantiate touch controls and wire to input/shooting
   const touchManager = isMobile ? new TouchManager() : null;
@@ -799,7 +797,6 @@ async function startGameAfterJoin() {
     input.update();
     playerRenderer.update();
     hud.update(engine);
-    minimap.update();
     applyCameraSettings(camera);
     if (touchManager) {
       const d = touchManager.consumeAimDelta();
