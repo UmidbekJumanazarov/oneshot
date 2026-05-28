@@ -119,24 +119,24 @@ export class PlayerRenderer {
     const textColor = team === 0 ? '#7fcfff' : '#ff8b80';
 
     const wrap = new Rectangle(`nameWrap_${id}`);
-    wrap.width = '160px';
-    wrap.height = '28px';
+    wrap.width = '110px';
+    wrap.height = '18px';
     wrap.thickness = 1;
     wrap.color = textColor; // border
     wrap.background = bgColor;
-    wrap.alpha = 0.9;
-    wrap.cornerRadius = 4;
+    wrap.alpha = 0.85;
+    wrap.cornerRadius = 3;
 
     const label = new TextBlock(`nameText_${id}`, username || `Player ${id}`);
     label.color = '#ffffff';
-    label.fontSize = 14;
+    label.fontSize = 10;
     label.fontFamily = 'JetBrains Mono, monospace';
     label.fontWeight = '700';
     wrap.addControl(label);
 
     this.guiTexture.addControl(wrap);
     wrap.linkWithMesh(anchor);
-    wrap.linkOffsetY = -28; // slightly above the anchor
+    wrap.linkOffsetY = -22; // slightly above the anchor
 
     this.nameControls.set(id, wrap);
     return anchor;
@@ -480,7 +480,7 @@ export class PlayerRenderer {
           remote.namePlane.visibility = 1;
           // Reset GUI label alpha
           const ctrl = this.nameControls.get(id);
-          if (ctrl) ctrl.alpha = 0.9;
+          if (ctrl) ctrl.alpha = 0.85;
           remote.hpBarBg.visibility = 1;
           remote.hpBarFill.visibility = 1;
           // Re-attach skeleton for animation
@@ -626,7 +626,7 @@ export class PlayerRenderer {
         remote.namePlane.visibility = visibility;
         // Fade GUI label alongside body
         const ctrl = this.nameControls.get(id);
-        if (ctrl) ctrl.alpha = 0.9 * visibility;
+        if (ctrl) ctrl.alpha = 0.85 * visibility;
         remote.hpBarBg.visibility = visibility;
         remote.hpBarFill.visibility = visibility;
       }
