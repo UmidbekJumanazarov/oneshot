@@ -13,6 +13,7 @@ const defaultRooms = [
   new Room(String(nextRoomId++), 'Test Map Server', 'test_map', 3),
   new Room(String(nextRoomId++), 'Dustfield Server', 'dustfield', 4),
   new Room(String(nextRoomId++), 'Bunker Server', 'bunker', 2),
+  new Room(String(nextRoomId++), 'Iceworld Server', 'fy_iceworld', 5),
 ];
 for (const r of defaultRooms) rooms.set(r.id, r);
 const defaultRoomIds = new Set(defaultRooms.map(r => r.id));
@@ -91,7 +92,7 @@ app.ws<PlayerData>('/*', {
           if (rooms.size >= MAX_ROOMS) break;
 
           const roomName = sanitizeName(packet.name, 20) || `Room ${nextRoomId}`;
-          const allowedMaps = ['test_map', 'dustfield', 'bunker'];
+          const allowedMaps = ['test_map', 'dustfield', 'bunker', 'fy_iceworld'];
           const mapName = allowedMaps.includes(packet.mapName) ? packet.mapName : 'test_map';
           // Validate duration - allow 5/10/20 minutes
           const allowedDurations = [5, 10, 20];

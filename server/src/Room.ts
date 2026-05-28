@@ -15,7 +15,7 @@ import { BotState, newBotState, pickBotName, updateBot } from './Bot.js';
 
 export interface PlayerData { id?: string; roomId?: string; }
 
-const MAPS = ['test_map', 'dustfield', 'bunker'];
+const MAPS = ['test_map', 'dustfield', 'bunker', 'fy_iceworld'];
 
 // Pre-load all map data once at startup
 const MAP_DATA_CACHE = new Map<string, MapData>();
