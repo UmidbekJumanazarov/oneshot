@@ -2,7 +2,7 @@ import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, 
 import { AdvancedDynamicTexture, TextBlock, Rectangle } from '@babylonjs/gui';
 import {
   PlayerState, PLAYER_HEIGHT, PLAYER_RADIUS, MAX_HP,
-  HITBOX_HEAD_RADIUS, HITBOX_HEAD_OFFSET_Y,
+  HITBOX_HEAD_RADIUS, HITBOX_HEAD_TOP_Y, HITBOX_HEAD_BOT_Y,
   HITBOX_TORSO_RADIUS, HITBOX_TORSO_TOP_Y, HITBOX_TORSO_BOT_Y,
   HITBOX_LEGS_RADIUS, HITBOX_LEGS_TOP_Y, HITBOX_LEGS_BOT_Y,
 } from 'shared';
@@ -418,11 +418,11 @@ export class PlayerRenderer {
         dbgMat.disableLighting = true;
         dbgMat.backFaceCulling = false;
 
-        const headSphere = MeshBuilder.CreateSphere(`hb_head_${id}`,
-          { diameter: HITBOX_HEAD_RADIUS * 2, segments: 12 }, this.scene);
+        const headSphere = MeshBuilder.CreateCylinder(`hb_head_${id}`,
+          { diameter: HITBOX_HEAD_RADIUS * 2, height: HITBOX_HEAD_TOP_Y - HITBOX_HEAD_BOT_Y, tessellation: 12 }, this.scene);
         headSphere.material = dbgMat;
         headSphere.parent = dbg;
-        headSphere.position.y = HITBOX_HEAD_OFFSET_Y;
+        headSphere.position.y = (HITBOX_HEAD_TOP_Y + HITBOX_HEAD_BOT_Y) / 2;
 
         const torsoCap = MeshBuilder.CreateCylinder(`hb_torso_${id}`,
           { diameter: HITBOX_TORSO_RADIUS * 2, height: HITBOX_TORSO_TOP_Y - HITBOX_TORSO_BOT_Y, tessellation: 12 }, this.scene);
