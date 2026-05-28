@@ -104,6 +104,19 @@ export class PlayerRenderer {
             }
           }
         }
+        // Dump per-player diagnostics so we can spot team-specific differences
+        if (DEBUG_SERVER_CAPSULE) {
+          for (const [id, state] of this.network.players) {
+            const r = this.remotePlayers.get(id);
+            console.log(
+              `[hbdbg] ${state.username || id} team:${state.team}`,
+              `serverPos:(${state.position.x.toFixed(2)},${state.position.y.toFixed(2)},${state.position.z.toFixed(2)})`,
+              `rotY:${(state.rotationY ?? 0).toFixed(3)}`,
+              `clientRoot:(${r?.root.position.x.toFixed(2)},${r?.root.position.y.toFixed(2)},${r?.root.position.z.toFixed(2)})`,
+              `clientRotY:${r?.root.rotation.y.toFixed(3)}`,
+            );
+          }
+        }
         console.log('Debug server hitbox:', DEBUG_SERVER_CAPSULE);
       }
       // F5/F6: nudge hitbox left/right; F7/F8: nudge backward/forward
