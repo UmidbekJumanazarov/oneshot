@@ -26,25 +26,28 @@ export const PLAYER_RADIUS = 0.22;
 //   Torso: vertical capsule 1.05m -> 0.40m below pos.y, radius 0.22m (chest / belly)
 //   Legs:  vertical capsule 1.80m -> 1.05m below pos.y, radius 0.20m
 
-// Head: vertical capsule (narrower than torso, taller than a sphere)
-export const HITBOX_HEAD_RADIUS = 0.25;
-export const HITBOX_HEAD_TOP_Y = 0.10;   // crown / hair
-export const HITBOX_HEAD_BOT_Y = -0.55;  // chin
-export const HITBOX_HEAD_OFFSET_Y = -0.22; // legacy (sphere center) - unused
+// Single hit capsule: simple vertical cylinder around server position.
+// Body parts determined by Y zone of the hit point.
+export const HITBOX_RADIUS = 0.45;
+export const HITBOX_TOP_Y = 0.05;          // capsule top relative to server pos.y
+export const HITBOX_BOT_Y = -1.85;         // bottom (slightly below feet)
+export const HITBOX_HEAD_ZONE_BOT = -0.30; // above this = head (top 35cm)
+export const HITBOX_LEGS_ZONE_TOP = -1.10; // below this = legs (bottom 75cm)
+// Between -0.30 and -1.10 = torso
 
-// Hitbox offset: GLB model pivot has been zeroed in player.glb (Sketchfab_model
-// root node translation set to 0,0,0). No offset needed.
-// No offset - client now auto-aligns Hip world position to server pos every frame.
+// Legacy constants kept for backwards compatibility (some imports still use them)
+export const HITBOX_HEAD_RADIUS = HITBOX_RADIUS;
+export const HITBOX_HEAD_TOP_Y = HITBOX_TOP_Y;
+export const HITBOX_HEAD_BOT_Y = HITBOX_HEAD_ZONE_BOT;
+export const HITBOX_HEAD_OFFSET_Y = -0.15;
+export const HITBOX_TORSO_RADIUS = HITBOX_RADIUS;
+export const HITBOX_TORSO_TOP_Y = HITBOX_HEAD_ZONE_BOT;
+export const HITBOX_TORSO_BOT_Y = HITBOX_LEGS_ZONE_TOP;
+export const HITBOX_LEGS_RADIUS = HITBOX_RADIUS;
+export const HITBOX_LEGS_TOP_Y = HITBOX_LEGS_ZONE_TOP;
+export const HITBOX_LEGS_BOT_Y = HITBOX_BOT_Y;
 export const HITBOX_OFFSET_X_LOCAL = 0.0;
 export const HITBOX_OFFSET_Z_LOCAL = 0.0;
-
-export const HITBOX_TORSO_RADIUS = 0.30;
-export const HITBOX_TORSO_TOP_Y = -0.40; // top of torso below pos.y
-export const HITBOX_TORSO_BOT_Y = -1.05; // bottom of torso
-
-export const HITBOX_LEGS_RADIUS = 0.22;
-export const HITBOX_LEGS_TOP_Y = -1.05; // top of legs (= bottom of torso)
-export const HITBOX_LEGS_BOT_Y = -1.80; // feet
 export const MAX_HP = 100;
 export const MAX_ARMOR = 100;
 export const ARMOR_ABSORB = 0.5; // armor absorbs 50% of damage

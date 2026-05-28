@@ -1,10 +1,8 @@
 import { PLAYER_RADIUS, PLAYER_HEIGHT } from './constants.js';
 import { Vec3 } from './packets.js';
 import {
-  HITBOX_HEAD_RADIUS, HITBOX_HEAD_TOP_Y, HITBOX_HEAD_BOT_Y,
-  HITBOX_TORSO_RADIUS, HITBOX_TORSO_TOP_Y, HITBOX_TORSO_BOT_Y,
-  HITBOX_LEGS_RADIUS, HITBOX_LEGS_TOP_Y, HITBOX_LEGS_BOT_Y,
-  HITBOX_OFFSET_X_LOCAL, HITBOX_OFFSET_Z_LOCAL,
+  HITBOX_RADIUS, HITBOX_TOP_Y, HITBOX_BOT_Y,
+  HITBOX_HEAD_ZONE_BOT, HITBOX_LEGS_ZONE_TOP,
 } from './constants.js';
 
 export interface AABB {
@@ -212,55 +210,23 @@ export function rayVsPlayerHitbox(
   maxDist: number,
   yaw: number = 0,
 ): { dist: number; bodyPart: BodyPart } | null {
-  // Apply player-local offset (rotated by yaw) so hitboxes line up with the
-  // visual model regardless of which way the player is facing.
-  const cosY = Math.cos(yaw);
-  const sinY = Math.sin(yaw);
-  const cx = posX + HITBOX_OFFSET_X_LOCAL * cosY + HITBOX_OFFSET_Z_LOCAL * sinY;
-  const cz = posZ - HITBOX_OFFSET_X_LOCAL * sinY + HITBOX_OFFSET_Z_LOCAL * cosY;
-
-  let bestDist = Infinity;
-  let bestPart: BodyPart | null = null;
-
-  // Head: vertical capsule
-  const headHit = rayVsVerticalCapsule(
+  // Single vertical capsule centered on server position. No offset, no rotation.
+  void yaw;
+  const hit = rayVsVerticalCapsule(
     origin, direction,
-    cx, cz,
-    posY + HITBOX_HEAD_BOT_Y,
-    posY + HITBOX_HEAD_TOP_Y,
-    HITBOX_HEAD_RADIUS, maxDist,
+    posX, posZ,
+    posY + HITBOX_BOT_Y,
+    posY + HITBOX_TOP_Y,
+    HITBOX_RADIUS, maxDist,
   );
-  if (headHit !== null && headHit.dist < bestDist) {
-    bestDist = headHit.dist;
-    bestPart = 'head';
-  }
+  if (hit === null) return null;
 
-  // Torso: vertical capsule
-  const torsoHit = rayVsVerticalCapsule(
-    origin, direction,
-    cx, cz,
-    posY + HITBOX_TORSO_BOT_Y,
-    posY + HITBOX_TORSO_TOP_Y,
-    HITBOX_TORSO_RADIUS, maxDist,
-  );
-  if (torsoHit !== null && torsoHit.dist < bestDist) {
-    bestDist = torsoHit.dist;
-    bestPart = 'torso';
-  }
-
-  // Legs: vertical capsule
-  const legsHit = rayVsVerticalCapsule(
-    origin, direction,
-    cx, cz,
-    posY + HITBOX_LEGS_BOT_Y,
-    posY + HITBOX_LEGS_TOP_Y,
-    HITBOX_LEGS_RADIUS, maxDist,
-  );
-  if (legsHit !== null && legsHit.dist < bestDist) {
-    bestDist = legsHit.dist;
-    bestPart = 'legs';
-  }
-
-  if (bestPart === null) return null;
-  return { dist: bestDist, bodyPart: bestPart };
+  // Determine body part by the Y of the hit point relative to server pos.y.
+  const hitY = origin.y + direction.y * hit.dist;
+  const relY = hitY - posY;
+  let bodyPart: BodyPart;
+  if (relY > HITBOX_HEAD_ZONE_BOT) bodyPart = 'head';
+  else if (relY > HITBOX_LEGS_ZONE_TOP) bodyPart = 'torso';
+  else bodyPart = 'legs';
+  return { dist: hit.dist, bodyPart };
 }

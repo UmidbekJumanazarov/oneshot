@@ -393,10 +393,17 @@ export class PlayerRenderer {
     // We need the world matrices fresh - force compute on root chain.
     root.computeWorldMatrix(true);
     bones.leftFoot?.computeWorldMatrix(true);
-    // Fixed feetLift - auto-measurement gave inconsistent results between
-    // players (different anim phase = different foot Y at measure time).
-    // Use a constant that puts feet roughly on ground for the player.glb model.
-    feetLift = 0.85;
+    // Auto-compute feetLift in bind pose (animations not yet started).
+    root.computeWorldMatrix(true);
+    bones.leftFoot?.computeWorldMatrix(true);
+    bones.rightFoot?.computeWorldMatrix(true);
+    if (bones.leftFoot || bones.rightFoot) {
+      const lY = bones.leftFoot?.getAbsolutePosition().y ?? Infinity;
+      const rY = bones.rightFoot?.getAbsolutePosition().y ?? Infinity;
+      const lowestFootWorldY = Math.min(lY, rY);
+      feetLift = -lowestFootWorldY;
+      if (!isFinite(feetLift) || feetLift < -0.5 || feetLift > 1.5) feetLift = 0.1;
+    }
 
     return { anims, bones, bodyMeshes, skeleton, mainMesh, feetLift };
   }
@@ -667,48 +674,11 @@ export class PlayerRenderer {
 
     // Update positions
     for (const [id, remote] of this.remotePlayers) {
-      // Snap to server position - no interpolation. Keeps visual mesh exactly
-      // aligned with server hit detection so shots register where they look.
+      // Snap to server position - no interpolation. Mesh visual may not match
+      // exactly (animation moves bones), but server hit detection uses a wide
+      // capsule that covers the body silhouette regardless.
       remote.root.position.copyFrom(remote.targetPos);
       remote.root.rotation.y = remote.targetRotY;
-
-      // Per-frame XZ correction: animation can move Hip away from root pivot.
-      // Compute current Hip world XZ and shift root by the inverse so the
-      // visible body center stays on remote.targetPos.x/z (= server pos).
-      if (remote.bones.hips) {
-        remote.root.computeWorldMatrix(true);
-        remote.bones.hips.computeWorldMatrix(true);
-        const hp = remote.bones.hips.getAbsolutePosition();
-        const dx = remote.targetPos.x - hp.x;
-        const dz = remote.targetPos.z - hp.z;
-        remote.root.position.x += dx;
-        remote.root.position.z += dz;
-      }
-
-      // Auto-adjust root Y so the lowest foot bone touches the ground line.
-      // Per-frame correction handles all animation poses and removes need for
-      // a fixed feetLift value.
-      if (remote.deathTime === 0 && (remote.bones.leftFoot || remote.bones.rightFoot)) {
-        remote.root.computeWorldMatrix(true);
-        let minFootY = Infinity;
-        if (remote.bones.leftFoot) {
-          const p = remote.bones.leftFoot.getAbsolutePosition();
-          if (p.y < minFootY) minFootY = p.y;
-        }
-        if (remote.bones.rightFoot) {
-          const p = remote.bones.rightFoot.getAbsolutePosition();
-          if (p.y < minFootY) minFootY = p.y;
-        }
-        if (isFinite(minFootY)) {
-          // Ground line for this player. Use server-known feet Y (state.position.y - PLAYER_HEIGHT).
-          // Server stores position.y as head top, so feet are at position.y - PLAYER_HEIGHT.
-          const sp = this.network.players.get(id)?.position;
-          const groundY = sp ? Math.max(0, sp.y - PLAYER_HEIGHT) : 0;
-          // Shift root by exactly the diff so lowest foot lands on groundY.
-          const drop = minFootY - groundY;
-          remote.root.position.y -= drop;
-        }
-      }
 
       // Update hitbox positions from bone world positions
       const tmpDir = PlayerRenderer.tmpDir;
