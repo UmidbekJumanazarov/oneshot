@@ -218,7 +218,10 @@ export class PlayerRenderer {
         }
       }
     }
-    root.scaling.setAll(0.48); // matches PLAYER_HEIGHT (1.8m) and PLAYER_RADIUS in physics
+    // Scale: width matches server capsule (PLAYER_RADIUS), height a bit taller
+    // so model isn't visually stunted. Width-only scaling avoids the
+    // "model peeks past the wall while server thinks player is hidden" bug.
+    root.scaling.set(0.48, 0.58, 0.48);
 
     // feetLift is calculated below from actual foot bone world Y once skeleton
     // is in T-pose (before any animations have moved hips).
