@@ -5,6 +5,8 @@ import {
 import { loadBoxes, AABB, MapData } from 'shared';
 
 const mapMeshes: AbstractMesh[] = [];
+
+export function getMapMeshes(): AbstractMesh[] { return mapMeshes; }
 const mapObservers: Observer<Scene>[] = [];
 let glowLayer: GlowLayer | null = null;
 export function getGlowLayer(): GlowLayer | null { return glowLayer; }

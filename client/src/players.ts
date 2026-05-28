@@ -3,7 +3,7 @@ import { AdvancedDynamicTexture, TextBlock, Rectangle } from '@babylonjs/gui';
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
 import { playShootAt } from './audio.js';
-import { getGlowLayer } from './map.js';
+import { getGlowLayer, getMapMeshes } from './map.js';
 
 export interface RemotePlayer {
   root: TransformNode;
@@ -664,29 +664,22 @@ export class PlayerRenderer {
         // Scale link offsets too so the gap above the head shrinks with distance
         ctrl.linkOffsetY = -14 * scale;
 
-        // Occlusion: hide name when something is between camera and player.
-        // Raycast camera->name anchor, ignore the player's own meshes.
+        // Occlusion: raycast against the map meshes directly (walls, crates, ground).
+        // Using getMapMeshes() instead of scene.pickWithRay because the latter was
+        // unreliable on some mobile devices (different culling/picking behavior).
         const dirX = -dx2 / (dist || 1);
         const dirY = -dy2 / (dist || 1);
         const dirZ = -dz2 / (dist || 1);
         PlayerRenderer.tmpDir.set(dirX, dirY, dirZ);
         const ray = new Ray(cam, PlayerRenderer.tmpDir, dist - 0.2);
-        const hit = this.scene.pickWithRay(ray, (m) => {
-          // Skip the player's own meshes & hp bar / anchor / hitboxes
-          if (remote.bodyMeshes.includes(m as Mesh)) return false;
-          if (m === remote.namePlane) return false;
-          if (m === remote.hpBarBg || m === remote.hpBarFill) return false;
-          if (remote.hitboxes.some(hb => hb.mesh === m)) return false;
-          // Skip any other player's name anchor / hp / hitboxes
-          if (m.name && m.name.startsWith('nameAnchor_')) return false;
-          if (m.name && (m.name.startsWith('hpBg_') || m.name.startsWith('hpFill_'))) return false;
-          if (m.name && m.name.startsWith('hitbox_')) return false;
-          // Note: do NOT filter out isPickable=false here - walls have isPickable=false
-          // but should still occlude the name. Predicate provided => isPickable check
-          // is bypassed by Babylon internally.
-          return m.isVisible !== false;
-        });
-        ctrl.isVisible = !(hit && hit.hit);
+        let occluded = false;
+        for (const mapMesh of getMapMeshes()) {
+          if (!mapMesh.isEnabled()) continue;
+          if (mapMesh.isVisible === false) continue;
+          const info = ray.intersectsMesh(mapMesh as any, true /* fastCheck */);
+          if (info.hit) { occluded = true; break; }
+        }
+        ctrl.isVisible = !occluded;
       }
 
       // HP bar - update GUI controls (mesh hp bars hidden but kept for interface compat)
