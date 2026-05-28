@@ -623,9 +623,20 @@ export class PlayerRenderer {
         }
       }
 
-      // Name + HP bar anchor - placed right above the head (no extra gap)
-      const headY = remote.root.position.y + PLAYER_HEIGHT + 0.05;
-      remote.namePlane.position.set(remote.root.position.x, headY, remote.root.position.z);
+      // Name + HP bar anchor - use the actual head bone position for accuracy
+      // (root + PLAYER_HEIGHT had per-player feetLift drift that varied between teams)
+      let anchorY: number;
+      if (remote.bones.head) {
+        remote.bones.head.computeWorldMatrix(true);
+        const headWorld = remote.bones.head.absolutePosition;
+        anchorY = headWorld.y + 0.15;
+        remote.namePlane.position.set(headWorld.x, anchorY, headWorld.z);
+      } else {
+        // Fallback to old logic
+        anchorY = remote.root.position.y + PLAYER_HEIGHT + 0.05;
+        remote.namePlane.position.set(remote.root.position.x, anchorY, remote.root.position.z);
+      }
+      const headY = anchorY;
 
       // Distance-based scale + occlusion (hide if behind wall) for name label
       const ctrl = this.nameControls.get(id);
