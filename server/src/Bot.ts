@@ -50,6 +50,11 @@ export interface BotState {
   stuckTime: number;
   avoidanceBias: number; // -1 turn left, +1 turn right, 0 none. Decays over time.
   avoidanceUntil: number;
+  // Combat reactions
+  lastHpSeen: number;       // for damage detection
+  dodgeUntil: number;        // strafe override duration
+  dodgeDirection: number;    // -1 left, +1 right
+  crouchUntil: number;       // duration to hold crouch
 }
 
 let botIndex = 0;
@@ -72,6 +77,10 @@ export function newBotState(): BotState {
     stuckTime: 0,
     avoidanceBias: 0,
     avoidanceUntil: 0,
+    lastHpSeen: 100,
+    dodgeUntil: 0,
+    dodgeDirection: 0,
+    crouchUntil: 0,
   };
 }
 
@@ -208,10 +217,28 @@ export function updateBot(
       const aimErr = angDist(state.aimYaw, Math.atan2(dx, dz));
       canShoot = ready && aimErr < AIM_TOLERANCE && state.shootCooldown <= 0;
 
-      // Light strafing while engaged (sin wave for variety)
-      moveStrafe = Math.sin(now / 700 + state.patrolOffset) > 0 ? 1 : -1;
-      if (d > profile.fireRange * 0.8) moveForward = true;
-      else if (d < 4) moveForward = false; // back off via strafe only? simpler: stay
+      // Strafing pattern with random direction switches (less predictable than sin)
+      const strafePeriod = 600 + (state.patrolOffset % 400);
+      moveStrafe = Math.sin((now + state.patrolOffset) / strafePeriod) > 0 ? 1 : -1;
+
+      if (d > profile.fireRange * 0.85) {
+        // Far - close in
+        moveForward = true;
+      } else if (d < 3.5) {
+        // Too close - back off via reverse W (we use forward+rotate, so "back" = press backward key)
+        moveForward = false;
+        // override input with backward by setting a flag we'll consume below
+        (state as any)._backOff = true;
+      } else {
+        moveForward = false;
+        (state as any)._backOff = false;
+      }
+
+      // Crouch occasionally for varied combat (sniper profile crouches more)
+      const crouchChance = state.profileIdx === 3 ? 0.012 : 0.004;
+      if (state.crouchUntil < now && Math.random() < crouchChance) {
+        state.crouchUntil = now + 800 + Math.random() * 1500;
+      }
     }
   } else {
     // PATROL
@@ -296,18 +323,30 @@ export function updateBot(
 
   const newRotY = state.aimYaw;
 
-  // Build input - bot always presses W to move forward in its facing direction.
-  // For strafe in attack mode, use left/right keys.
+  // Damage reaction: if HP dropped this tick, briefly dodge perpendicular
+  if (bot.hp < state.lastHpSeen && bot.hp > 0) {
+    state.dodgeUntil = now + 400;
+    state.dodgeDirection = Math.random() < 0.5 ? -1 : 1;
+  }
+  state.lastHpSeen = bot.hp;
+  if (state.dodgeUntil > now) {
+    moveStrafe = state.dodgeDirection;
+  }
+
+  const isBackOff = (state as any)._backOff === true;
+  const isCrouching = state.crouchUntil > now;
+
+  // Build input
   const input: PlayerInputPacket = {
     type: PacketType.PlayerInput,
     seq: 0,
-    forward: moveForward,
-    backward: false,
+    forward: moveForward && !isBackOff,
+    backward: isBackOff,
     left: moveStrafe < 0,
     right: moveStrafe > 0,
     jump: forceJump || (state.jumpCooldown <= 0 && Math.random() < 0.003),
     sprint: false,
-    crouch: false,
+    crouch: isCrouching,
     rotationY: newRotY,
   };
   if (input.jump) state.jumpCooldown = 0.7;
