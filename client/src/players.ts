@@ -629,7 +629,7 @@ export class PlayerRenderer {
       if (remote.bones.head) {
         remote.bones.head.computeWorldMatrix(true);
         const headWorld = remote.bones.head.absolutePosition;
-        anchorY = headWorld.y + 0.65; // clearly above the top of the head/hair
+        anchorY = headWorld.y + 0.85; // clearly above head/hair (model is taller now)
         remote.namePlane.position.set(headWorld.x, anchorY, headWorld.z);
       } else {
         // Fallback to old logic
