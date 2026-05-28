@@ -232,8 +232,6 @@ export class PlayerRenderer {
     let mainMesh: Mesh | null = null;
     for (const node of inst.rootNodes) {
       node.parent = root;
-      // Force horizontal center under our root so the visual mesh aligns with
-      // the server-side capsule (otherwise hits register on one side).
       (node as any).position.x = 0;
       (node as any).position.z = 0;
       const childMeshes = node.getChildMeshes();
@@ -247,6 +245,26 @@ export class PlayerRenderer {
     // Scale: width 0.52 matches PLAYER_RADIUS=0.43 on server,
     // height 0.58 makes the character look proper height (not stunted).
     root.scaling.set(0.52, 0.56, 0.52);
+
+    // Compute the actual horizontal center of the model's geometry and shift
+    // it so the visual silhouette is centred on root.position. Quaternius
+    // model has a slightly off-center pivot which made the server hitbox
+    // appear shifted to one side.
+    root.computeWorldMatrix(true);
+    for (const m of bodyMeshes) m.computeWorldMatrix(true);
+    const bb = root.getHierarchyBoundingVectors(true);
+    const cx = (bb.min.x + bb.max.x) / 2;
+    const cz = (bb.min.z + bb.max.z) / 2;
+    const offsetWorldX = cx - root.position.x;
+    const offsetWorldZ = cz - root.position.z;
+    if (Math.abs(offsetWorldX) > 0.001 || Math.abs(offsetWorldZ) > 0.001) {
+      const localOffsetX = offsetWorldX / Math.max(0.001, root.scaling.x);
+      const localOffsetZ = offsetWorldZ / Math.max(0.001, root.scaling.z);
+      for (const node of inst.rootNodes) {
+        (node as any).position.x -= localOffsetX;
+        (node as any).position.z -= localOffsetZ;
+      }
+    }
 
     // feetLift is calculated below from actual foot bone world Y once skeleton
     // is in T-pose (before any animations have moved hips).
