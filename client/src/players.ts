@@ -629,11 +629,11 @@ export class PlayerRenderer {
       if (remote.bones.head) {
         remote.bones.head.computeWorldMatrix(true);
         const headWorld = remote.bones.head.absolutePosition;
-        anchorY = headWorld.y + 0.15;
+        anchorY = headWorld.y + 0.45; // above the top of the head, not at eye level
         remote.namePlane.position.set(headWorld.x, anchorY, headWorld.z);
       } else {
         // Fallback to old logic
-        anchorY = remote.root.position.y + PLAYER_HEIGHT + 0.05;
+        anchorY = remote.root.position.y + PLAYER_HEIGHT + 0.25;
         remote.namePlane.position.set(remote.root.position.x, anchorY, remote.root.position.z);
       }
       const headY = anchorY;
