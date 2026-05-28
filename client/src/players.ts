@@ -826,8 +826,9 @@ export class PlayerRenderer {
         const node = remote.serverCapsule as unknown as TransformNode;
         const sp = this.network.players.get(id)?.position;
         if (sp) {
-          // Server pos.y = head top. Hitbox children are relative to this.
-          node.position.set(sp.x, sp.y, sp.z);
+          // sp.y = head top on server. feetLift shifts the visual model up.
+          // Adjust Y so the debug capsule aligns with the visual model.
+          node.position.set(sp.x, sp.y + remote.feetLift, sp.z);
         }
       }
 
