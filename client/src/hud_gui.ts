@@ -238,39 +238,43 @@ export function buildHudGui(scene: Scene): HudGuiHandles {
   }
 
   // ===== Top-left tags (PING / FPS) =====
-  const pingTag = makeGlassTag(36, 16);
+  const pingTag = makeGlassTag(36, 22);
   const pingLabel = new TextBlock('pingLabel', 'PING:');
-  pingLabel.fontSize = 10;
+  pingLabel.fontSize = 13;
   pingLabel.color = G;
   pingLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
-  pingLabel.width = '38px';
+  pingLabel.fontWeight = '700';
+  pingLabel.width = '50px';
   pingLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   pingLabel.left = '10px';
   pingTag.addControl(pingLabel);
   const pingText = new TextBlock('pingText', '0MS');
-  pingText.fontSize = 10;
+  pingText.fontSize = 13;
   pingText.color = '#e4e1e9';
   pingText.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  pingText.fontWeight = '700';
   pingText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  pingText.left = '54px';
+  pingText.left = '60px';
   pingTag.addControl(pingText);
   tex.addControl(pingTag);
 
-  const fpsTag = makeGlassTag(60, 16);
+  const fpsTag = makeGlassTag(64, 22);
   const fpsLabel = new TextBlock('fpsLabel', 'FPS:');
-  fpsLabel.fontSize = 10;
+  fpsLabel.fontSize = 13;
   fpsLabel.color = G;
   fpsLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
-  fpsLabel.width = '38px';
+  fpsLabel.fontWeight = '700';
+  fpsLabel.width = '50px';
   fpsLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   fpsLabel.left = '10px';
   fpsTag.addControl(fpsLabel);
   const fpsText = new TextBlock('fpsText', '0');
-  fpsText.fontSize = 10;
+  fpsText.fontSize = 13;
   fpsText.color = '#e4e1e9';
   fpsText.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  fpsText.fontWeight = '700';
   fpsText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  fpsText.left = '54px';
+  fpsText.left = '60px';
   fpsTag.addControl(fpsText);
   tex.addControl(fpsTag);
 
