@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { t } from './i18n.js';
 import { isMobile } from './touch.js';
 import { buildHudGui, type HudGuiHandles } from './hud_gui.js';
+import { Rectangle as GuiRectangle } from '@babylonjs/gui';
 
 // Color palette (from old hitshot tactical HUD)
 const G = '#c3f400';   // primary green accent
@@ -43,6 +44,7 @@ export class HUD {
     this.scene = scene;
     if (!this.gui && scene) {
       this.gui = buildHudGui(scene);
+      this.buildCrosshair();
       // Mobile: tap top score bar to toggle scoreboard
       if (isMobile) {
         let autoHideTimer: number | null = null;
@@ -156,7 +158,6 @@ export class HUD {
       document.head.appendChild(style);
     }
 
-    this.buildCrosshair();
     this.buildTopRight();
     this.buildDamageVignette();
     this.buildScoreboard();
@@ -184,59 +185,63 @@ export class HUD {
   }
 
   private buildCrosshair(): void {
-    const oldCh = document.getElementById('crosshair');
-    if (oldCh) oldCh.remove();
+    if (!this.gui) return;
+    const crosshair = this.gui.crosshair;
+    crosshair.clearControls();
     const style = (window.localStorage.getItem('crosshair_style') || 'plus') as 'plus' | 'dot' | 'cross' | 'circle' | 'none';
     if (style === 'none') return;
-    const ch = document.createElement('div');
-    ch.id = 'crosshair';
-    ch.style.cssText = 'position:fixed;left:50%;top:50%;width:0;height:0;z-index:5;pointer-events:none;';
     const barColor = G;
-    const shadow = '0 0 3px rgba(0,0,0,0.8)';
-
+    const addBar = (left: number, top: number, w: number, h: number) => {
+      const r = new GuiRectangle();
+      r.width = `${w}px`;
+      r.height = `${h}px`;
+      r.background = barColor;
+      r.thickness = 0;
+      r.shadowColor = 'rgba(0,0,0,0.8)';
+      r.shadowBlur = 3;
+      r.left = `${left}px`;
+      r.top = `${top}px`;
+      r.horizontalAlignment = 2;
+      r.verticalAlignment = 2;
+      crosshair.addControl(r);
+    };
     if (style === 'plus') {
       const t = 2, l = 8, gap = 4;
-      ch.innerHTML = `
-        <div style="position:absolute;top:${-gap - l}px;left:${-t / 2}px;width:${t}px;height:${l}px;background:${barColor};box-shadow:${shadow};"></div>
-        <div style="position:absolute;top:${gap}px;left:${-t / 2}px;width:${t}px;height:${l}px;background:${barColor};box-shadow:${shadow};"></div>
-        <div style="position:absolute;left:${-gap - l}px;top:${-t / 2}px;height:${t}px;width:${l}px;background:${barColor};box-shadow:${shadow};"></div>
-        <div style="position:absolute;left:${gap}px;top:${-t / 2}px;height:${t}px;width:${l}px;background:${barColor};box-shadow:${shadow};"></div>
-      `;
+      addBar(0, -gap - l / 2 - l / 2, t, l); // top
+      addBar(0, gap + l / 2, t, l);          // bottom
+      addBar(-gap - l / 2 - l / 2, 0, l, t); // left
+      addBar(gap + l / 2, 0, l, t);          // right
     } else if (style === 'cross') {
       const t = 2, l = 12;
-      ch.innerHTML = `
-        <div style="position:absolute;top:${-l}px;left:${-t / 2}px;width:${t}px;height:${l * 2}px;background:${barColor};box-shadow:${shadow};"></div>
-        <div style="position:absolute;left:${-l}px;top:${-t / 2}px;height:${t}px;width:${l * 2}px;background:${barColor};box-shadow:${shadow};"></div>
-      `;
+      addBar(0, 0, t, l * 2);
+      addBar(0, 0, l * 2, t);
     } else if (style === 'circle') {
-      ch.innerHTML = `
-        <div style="position:absolute;left:-7px;top:-7px;width:14px;height:14px;border:2px solid ${barColor};border-radius:50%;box-shadow:${shadow};"></div>
-      `;
+      const r = new GuiRectangle();
+      r.width = '14px';
+      r.height = '14px';
+      r.thickness = 2;
+      r.color = barColor;
+      r.cornerRadius = 7;
+      r.background = '';
+      r.shadowColor = 'rgba(0,0,0,0.8)';
+      r.shadowBlur = 3;
+      r.horizontalAlignment = 2;
+      r.verticalAlignment = 2;
+      crosshair.addControl(r);
     } else {
       // dot
-      ch.innerHTML = `
-        <div style="position:absolute;left:-2px;top:-2px;width:4px;height:4px;background:${barColor};border-radius:50%;box-shadow:0 0 6px ${barColor};"></div>
-      `;
+      const r = new GuiRectangle();
+      r.width = '4px';
+      r.height = '4px';
+      r.cornerRadius = 2;
+      r.background = barColor;
+      r.thickness = 0;
+      r.shadowColor = barColor;
+      r.shadowBlur = 6;
+      r.horizontalAlignment = 2;
+      r.verticalAlignment = 2;
+      crosshair.addControl(r);
     }
-    document.body.appendChild(ch);
-
-    // Reload progress ring around crosshair (always present, animated only while reloading)
-    const oldRing = document.getElementById('reload-ring');
-    if (oldRing) oldRing.remove();
-    const ring = document.createElement('div');
-    ring.id = 'reload-ring';
-    ring.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;opacity:0;transition:opacity 0.15s;';
-    const R = 22; // radius
-    const C = 2 * Math.PI * R;
-    ring.innerHTML = `
-      <svg width="${R * 2 + 4}" height="${R * 2 + 4}" viewBox="0 0 ${R * 2 + 4} ${R * 2 + 4}">
-        <circle cx="${R + 2}" cy="${R + 2}" r="${R}" fill="none" stroke="rgba(0,0,0,0.4)" stroke-width="2"/>
-        <circle id="reload-ring-fg" cx="${R + 2}" cy="${R + 2}" r="${R}" fill="none" stroke="${G}" stroke-width="2.5" stroke-linecap="round"
-                stroke-dasharray="${C}" stroke-dashoffset="${C}"
-                transform="rotate(-90 ${R + 2} ${R + 2})"/>
-      </svg>
-    `;
-    document.body.appendChild(ring);
   }
 
   rebuildCrosshair(): void {
@@ -842,18 +847,18 @@ export class HUD {
         this.gui.weaponNameText.text = 'AK-47';
       }
 
-      // Reload ring around crosshair
-      const ring = document.getElementById('reload-ring');
-      const ringFg = document.getElementById('reload-ring-fg') as SVGCircleElement | null;
-      if (ring && ringFg) {
+      // Reload ring around crosshair (24 ticks lit by progress)
+      if (this.gui) {
         if (reloading) {
-          ring.style.opacity = '1';
+          this.gui.reloadRing.alpha = 1;
           const progress = this.shooting.getReloadProgress();
-          const R = 22;
-          const C = 2 * Math.PI * R;
-          ringFg.setAttribute('stroke-dashoffset', String(C * (1 - progress)));
+          const total = this.gui.reloadRingTicks.length;
+          const filledTicks = Math.floor(progress * total);
+          for (let i = 0; i < total; i++) {
+            this.gui.reloadRingTicks[i].alpha = i < filledTicks ? 1 : 0.2;
+          }
         } else {
-          ring.style.opacity = '0';
+          this.gui.reloadRing.alpha = 0;
         }
       }
       const filled = Math.ceil((dispAmmo / max) * 10);

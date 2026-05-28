@@ -37,6 +37,10 @@ export interface HudGuiHandles {
   // Center effects
   hitMarker: TextBlock;
   dmgIndicator: Rectangle;
+  // Crosshair + reload ring
+  crosshair: Rectangle;
+  reloadRingTicks: Rectangle[];
+  reloadRing: Rectangle;
 }
 
 export function buildHudGui(scene: Scene): HudGuiHandles {
@@ -386,6 +390,51 @@ export function buildHudGui(scene: Scene): HudGuiHandles {
   dmgArrow.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
   dmgIndicator.addControl(dmgArrow);
 
+  // ===== Crosshair (will be repopulated by buildCrosshair() in HUD) =====
+  const crosshair = new Rectangle('crosshair');
+  crosshair.width = '60px';
+  crosshair.height = '60px';
+  crosshair.thickness = 0;
+  crosshair.background = '';
+  crosshair.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+  crosshair.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+  crosshair.isPointerBlocker = false;
+  tex.addControl(crosshair);
+
+  // ===== Reload ring (24 ticks arranged in a circle) =====
+  const reloadRing = new Rectangle('reloadRing');
+  reloadRing.width = '60px';
+  reloadRing.height = '60px';
+  reloadRing.thickness = 0;
+  reloadRing.background = '';
+  reloadRing.alpha = 0;
+  reloadRing.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+  reloadRing.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+  reloadRing.isPointerBlocker = false;
+  tex.addControl(reloadRing);
+
+  const reloadRingTicks: Rectangle[] = [];
+  const RING_R = 24;
+  const RING_TICKS = 24;
+  for (let i = 0; i < RING_TICKS; i++) {
+    const a = (i / RING_TICKS) * Math.PI * 2 - Math.PI / 2; // start at top
+    const x = Math.cos(a) * RING_R;
+    const y = Math.sin(a) * RING_R;
+    const tick = new Rectangle(`ringTick${i}`);
+    tick.width = '3px';
+    tick.height = '4px';
+    tick.background = G;
+    tick.thickness = 0;
+    tick.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+    tick.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+    tick.left = `${x.toFixed(1)}px`;
+    tick.top = `${y.toFixed(1)}px`;
+    tick.rotation = a + Math.PI / 2;
+    tick.alpha = 0.2;
+    reloadRing.addControl(tick);
+    reloadRingTicks.push(tick);
+  }
+
   return {
     texture: tex,
     hpText, armorText, hpBarFill, armorBarFill, hpWrap,
@@ -393,6 +442,7 @@ export function buildHudGui(scene: Scene): HudGuiHandles {
     pingText, fpsText,
     blueScoreText, redScoreText, totalScoreText, scoreBar,
     hitMarker, dmgIndicator,
+    crosshair, reloadRingTicks, reloadRing,
   };
 }
 
