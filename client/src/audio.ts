@@ -1,5 +1,51 @@
 const ctx = new AudioContext();
 
+// ─── Sample loader: caches decoded AudioBuffers from /sounds/*.ogg ────────
+const sampleCache = new Map<string, AudioBuffer>();
+const samplePromises = new Map<string, Promise<AudioBuffer | null>>();
+function loadSample(url: string): Promise<AudioBuffer | null> {
+  const cached = sampleCache.get(url);
+  if (cached) return Promise.resolve(cached);
+  const inFlight = samplePromises.get(url);
+  if (inFlight) return inFlight;
+  const p = fetch(url)
+    .then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`)))
+    .then(buf => ctx.decodeAudioData(buf))
+    .then(decoded => { sampleCache.set(url, decoded); return decoded; })
+    .catch(err => { console.warn('[audio] failed to load', url, err); return null; });
+  samplePromises.set(url, p);
+  return p;
+}
+
+// Pre-load common samples in background so first shot doesn't lag
+const SHOT_FILES = ['/sounds/shot.ogg', '/sounds/shot2.ogg', '/sounds/shot3.ogg'];
+const STEP_FILES = ['/sounds/step1.ogg', '/sounds/step2.ogg', '/sounds/step3.ogg', '/sounds/step4.ogg'];
+SHOT_FILES.forEach(loadSample);
+STEP_FILES.forEach(loadSample);
+
+function playSample(url: string, volume: number, panner?: PannerNode): boolean {
+  const buffer = sampleCache.get(url);
+  if (!buffer) {
+    // Trigger load for next time but skip this play
+    loadSample(url);
+    return false;
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  // Slight pitch variation for naturalness
+  src.playbackRate.value = 0.92 + Math.random() * 0.16;
+  const g = ctx.createGain();
+  g.gain.value = volume;
+  if (panner) {
+    src.connect(g).connect(panner).connect(ctx.destination);
+  } else {
+    src.connect(g).connect(ctx.destination);
+  }
+  src.start();
+  return true;
+}
+
 // Spatial audio listener - updated each frame from camera position/orientation
 const listener = ctx.listener;
 
@@ -51,15 +97,16 @@ function makePanner(x: number, y: number, z: number): PannerNode {
   return p;
 }
 
-// Local shot - punchy gunshot synth: click + body crack + decay tail
+// Local shot - uses real CC0 gunshot sample with synth fallback
 export function playShoot(): void {
+  const file = SHOT_FILES[Math.floor(Math.random() * SHOT_FILES.length)];
+  if (playSample(file, 0.55)) return;
+  // Fallback to synth if sample not loaded yet
   if (ctx.state === 'suspended') ctx.resume();
   const now = ctx.currentTime;
   const master = ctx.createGain();
   master.gain.value = 0.85;
   master.connect(ctx.destination);
-
-  // 1) Click attack (very brief broadband burst, high-pass)
   const click = noise(0.012, 1.0);
   const clickHP = ctx.createBiquadFilter();
   clickHP.type = 'highpass';
@@ -69,8 +116,6 @@ export function playShoot(): void {
   clickG.gain.exponentialRampToValueAtTime(0.001, now + 0.012);
   click.connect(clickHP).connect(clickG).connect(master);
   click.start(now); click.stop(now + 0.015);
-
-  // 2) Body: filtered white noise burst with descending lowpass for "crack -> thud" feel
   const body = noise(0.18, 0.9);
   const bodyLP = ctx.createBiquadFilter();
   bodyLP.type = 'lowpass';
@@ -83,8 +128,6 @@ export function playShoot(): void {
   bodyG.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
   body.connect(bodyLP).connect(bodyG).connect(master);
   body.start(now); body.stop(now + 0.2);
-
-  // 3) Sub-bass thump (sine drop)
   const sub = ctx.createOscillator();
   sub.type = 'sine';
   sub.frequency.setValueAtTime(120, now);
@@ -99,14 +142,15 @@ export function playShoot(): void {
 
 // Spatial shot from another player
 export function playShootAt(x: number, y: number, z: number): void {
+  const panner = makePanner(x, y, z);
+  const file = SHOT_FILES[Math.floor(Math.random() * SHOT_FILES.length)];
+  if (playSample(file, 0.85, panner)) return;
+  // Synth fallback
   if (ctx.state === 'suspended') ctx.resume();
   const now = ctx.currentTime;
-  const panner = makePanner(x, y, z);
   const out = ctx.createGain();
   out.gain.value = 1.0;
   out.connect(panner).connect(ctx.destination);
-
-  // Same DSP chain as local but routed through panner for HRTF positioning
   const click = noise(0.012, 1.0);
   const clickHP = ctx.createBiquadFilter();
   clickHP.type = 'highpass';
@@ -116,7 +160,6 @@ export function playShootAt(x: number, y: number, z: number): void {
   clickG.gain.exponentialRampToValueAtTime(0.001, now + 0.014);
   click.connect(clickHP).connect(clickG).connect(out);
   click.start(now); click.stop(now + 0.018);
-
   const body = noise(0.2, 0.9);
   const bodyLP = ctx.createBiquadFilter();
   bodyLP.type = 'lowpass';
@@ -129,7 +172,6 @@ export function playShootAt(x: number, y: number, z: number): void {
   bodyG.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
   body.connect(bodyLP).connect(bodyG).connect(out);
   body.start(now); body.stop(now + 0.22);
-
   const sub = ctx.createOscillator();
   sub.type = 'sine';
   sub.frequency.setValueAtTime(110, now);
@@ -215,11 +257,16 @@ function buildFootstep(panner: PannerNode | null, vol: number): void {
 }
 
 export function playStep(): void {
+  const file = STEP_FILES[Math.floor(Math.random() * STEP_FILES.length)];
+  if (playSample(file, 0.30)) return;
   buildFootstep(null, 0.35);
 }
 
 export function playStepAt(x: number, y: number, z: number): void {
-  buildFootstep(makePanner(x, y, z), 0.55);
+  const panner = makePanner(x, y, z);
+  const file = STEP_FILES[Math.floor(Math.random() * STEP_FILES.length)];
+  if (playSample(file, 0.55, panner)) return;
+  buildFootstep(panner, 0.55);
 }
 
 // ─── Reload sound: mag eject + insert click sequence ────────────
