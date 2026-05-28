@@ -640,6 +640,8 @@ export class PlayerRenderer {
         const scale = 1 - t * 0.7;
         ctrl.scaleX = scale;
         ctrl.scaleY = scale;
+        // Scale link offsets too so the gap above the head shrinks with distance
+        ctrl.linkOffsetY = -14 * scale;
 
         // Occlusion: hide name when something is between camera and player.
         // Raycast camera->name anchor, ignore the player's own meshes.
@@ -685,6 +687,7 @@ export class PlayerRenderer {
           hpUI.bg.scaleX = ctrl.scaleX;
           hpUI.bg.scaleY = ctrl.scaleY;
           hpUI.bg.isVisible = ctrl.isVisible;
+          hpUI.bg.linkOffsetY = -3 * ctrl.scaleX; // shrink gap below name with distance
         }
       }
 
