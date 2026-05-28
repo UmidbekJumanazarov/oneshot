@@ -11,7 +11,7 @@ const MAX_ROOMS = 32;
 // Default rooms for each map (with AI bots to keep them lively)
 const defaultRooms = [
   new Room(String(nextRoomId++), 'Test Map Server', 'test_map', 3),
-  new Room(String(nextRoomId++), 'Dustfield Server', 'dustfield', 4),
+  new Room(String(nextRoomId++), 'Dustfield Server', 'dustfield', 9),
   new Room(String(nextRoomId++), 'Bunker Server', 'bunker', 2),
 ];
 for (const r of defaultRooms) rooms.set(r.id, r);
