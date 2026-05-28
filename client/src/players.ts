@@ -210,6 +210,10 @@ export class PlayerRenderer {
     let mainMesh: Mesh | null = null;
     for (const node of inst.rootNodes) {
       node.parent = root;
+      // Force horizontal center under our root so the visual mesh aligns with
+      // the server-side capsule (otherwise hits register on one side).
+      (node as any).position.x = 0;
+      (node as any).position.z = 0;
       const childMeshes = node.getChildMeshes();
       for (const m of childMeshes) {
         if (m.getTotalVertices && m.getTotalVertices() > 0) {
