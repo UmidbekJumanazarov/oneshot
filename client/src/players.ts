@@ -714,6 +714,27 @@ export class PlayerRenderer {
       remote.root.position.copyFrom(remote.targetPos);
       remote.root.rotation.y = remote.targetRotY;
 
+      // Per-frame Y correction: animations move feet up/down. Lift root so
+      // lowest foot bone touches ground.
+      if (remote.deathTime === 0 && (remote.bones.leftFoot || remote.bones.rightFoot)) {
+        remote.root.computeWorldMatrix(true);
+        let minFootY = Infinity;
+        if (remote.bones.leftFoot) {
+          const p = remote.bones.leftFoot.getAbsolutePosition();
+          if (p.y < minFootY) minFootY = p.y;
+        }
+        if (remote.bones.rightFoot) {
+          const p = remote.bones.rightFoot.getAbsolutePosition();
+          if (p.y < minFootY) minFootY = p.y;
+        }
+        if (isFinite(minFootY)) {
+          const sp = this.network.players.get(id)?.position;
+          const groundY = sp ? Math.max(0, sp.y - PLAYER_HEIGHT) : 0;
+          const drop = minFootY - groundY;
+          remote.root.position.y -= drop;
+        }
+      }
+
       // Update hitbox positions from bone world positions
       const tmpDir = PlayerRenderer.tmpDir;
       const tmpAxis = PlayerRenderer.tmpAxis;
