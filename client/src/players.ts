@@ -1,4 +1,5 @@
 import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion } from '@babylonjs/core';
+import { AdvancedDynamicTexture, TextBlock, Rectangle } from '@babylonjs/gui';
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
 import { playShootAt } from './audio.js';
@@ -33,6 +34,10 @@ export class PlayerRenderer {
   private static readonly UP_AXIS = Vector3.Up();
   // Lazily-loaded team textures (one per team)
   private teamTextures: (Texture | null)[] = [null, null];
+  // Lazily-created Babylon GUI fullscreen overlay - shared by all name labels
+  private guiTexture: AdvancedDynamicTexture | null = null;
+  // Map of player id -> their GUI control (so we can dispose on player remove)
+  private nameControls = new Map<string, Rectangle>();
 
   private getTeamTexture(team: number): Texture {
     if (!this.teamTextures[team]) {
@@ -98,32 +103,43 @@ export class PlayerRenderer {
   }
 
   private createNameLabel(id: string, team: number, username: string): Mesh {
-    const tex = new DynamicTexture(`nameTex_${id}`, { width: 256, height: 64 }, this.scene, false);
-    tex.hasAlpha = true;
-    const ctx = tex.getContext() as any;
-    ctx.clearRect(0, 0, 256, 64);
-    ctx.font = 'bold 32px monospace';
-    // Color reflects actual team, not ally/enemy relationship
-    const color = team === 0 ? '#3aaaff' : '#ff5040'; // blue team / red team
-    ctx.fillStyle = color;
-    ctx.textAlign = 'center';
-    ctx.fillText(username || `Player ${id}`, 128, 40);
-    tex.update();
+    // Lazily create the shared GUI overlay (fullscreen advanced dynamic texture)
+    if (!this.guiTexture) {
+      this.guiTexture = AdvancedDynamicTexture.CreateFullscreenUI('nameLabelsUI', true, this.scene);
+      this.guiTexture.idealWidth = 1280; // logical resolution for control sizes
+    }
 
-    const mat = new StandardMaterial(`nameMat_${id}`, this.scene);
-    mat.diffuseTexture = tex;
-    mat.emissiveTexture = tex;
-    mat.emissiveColor = new Color3(1, 1, 1);
-    mat.disableLighting = true;
-    mat.backFaceCulling = false;
+    // Invisible anchor mesh attached at the label position - GUI control links to it
+    const anchor = MeshBuilder.CreatePlane(`nameAnchor_${id}`, { width: 0.01, height: 0.01 }, this.scene);
+    anchor.isVisible = false;
+    anchor.isPickable = false;
 
-    const plane = MeshBuilder.CreatePlane(`name_${id}`, { width: 1.2, height: 0.3 }, this.scene);
-    plane.material = mat;
-    plane.billboardMode = Mesh.BILLBOARDMODE_ALL;
-    // Exclude from glow layer so labels don't bloom over their actual color
-    const gl = getGlowLayer();
-    if (gl) gl.addExcludedMesh(plane);
-    return plane;
+    // GUI: rounded background + text
+    const bgColor = team === 0 ? '#1f5c8a' : '#8a2f24';
+    const textColor = team === 0 ? '#7fcfff' : '#ff8b80';
+
+    const wrap = new Rectangle(`nameWrap_${id}`);
+    wrap.width = '160px';
+    wrap.height = '28px';
+    wrap.thickness = 1;
+    wrap.color = textColor; // border
+    wrap.background = bgColor;
+    wrap.alpha = 0.9;
+    wrap.cornerRadius = 4;
+
+    const label = new TextBlock(`nameText_${id}`, username || `Player ${id}`);
+    label.color = '#ffffff';
+    label.fontSize = 14;
+    label.fontFamily = 'JetBrains Mono, monospace';
+    label.fontWeight = '700';
+    wrap.addControl(label);
+
+    this.guiTexture.addControl(wrap);
+    wrap.linkWithMesh(anchor);
+    wrap.linkOffsetY = -28; // slightly above the anchor
+
+    this.nameControls.set(id, wrap);
+    return anchor;
   }
 
   private createHpBar(id: string): { bg: Mesh; fill: Mesh; mat: StandardMaterial } {
@@ -462,6 +478,9 @@ export class PlayerRenderer {
             m.visibility = 1;
           }
           remote.namePlane.visibility = 1;
+          // Reset GUI label alpha
+          const ctrl = this.nameControls.get(id);
+          if (ctrl) ctrl.alpha = 0.9;
           remote.hpBarBg.visibility = 1;
           remote.hpBarFill.visibility = 1;
           // Re-attach skeleton for animation
@@ -491,6 +510,9 @@ export class PlayerRenderer {
       if (!this.network.players.has(id)) {
         remote.root.dispose(false, true);
         remote.namePlane.dispose();
+        // Dispose Babylon GUI control associated with this player
+        const ctrl = this.nameControls.get(id);
+        if (ctrl) { ctrl.dispose(); this.nameControls.delete(id); }
         remote.hpBarBg.dispose();
         remote.hpBarFill.dispose();
         for (const hb of remote.hitboxes) hb.mesh.dispose();
@@ -499,7 +521,7 @@ export class PlayerRenderer {
     }
 
     // Update positions
-    for (const remote of this.remotePlayers.values()) {
+    for (const [id, remote] of this.remotePlayers) {
       const dx = remote.targetPos.x - remote.root.position.x;
       const dy = remote.targetPos.y - remote.root.position.y;
       const dz = remote.targetPos.z - remote.root.position.z;
@@ -602,6 +624,9 @@ export class PlayerRenderer {
           m.visibility = visibility;
         }
         remote.namePlane.visibility = visibility;
+        // Fade GUI label alongside body
+        const ctrl = this.nameControls.get(id);
+        if (ctrl) ctrl.alpha = 0.9 * visibility;
         remote.hpBarBg.visibility = visibility;
         remote.hpBarFill.visibility = visibility;
       }
