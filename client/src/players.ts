@@ -1,6 +1,6 @@
 import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion, Ray } from '@babylonjs/core';
 import { AdvancedDynamicTexture, TextBlock, Rectangle } from '@babylonjs/gui';
-import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
+import { PlayerState, PLAYER_HEIGHT, PLAYER_RADIUS, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
 import { playShootAt } from './audio.js';
 import { getGlowLayer, getMapMeshes } from './map.js';
@@ -11,6 +11,8 @@ export interface RemotePlayer {
   hpBarBg: Mesh;
   hpBarFill: Mesh;
   hpBarMat: StandardMaterial;
+  // Debug visualization of the server-side hit capsule (cylinder/wireframe)
+  serverCapsule?: Mesh;
   hitboxes: { mesh: Mesh; bone: TransformNode | null; bodyPart: 'head' | 'torso' | 'legs'; offsetY?: number; childBone?: TransformNode | null }[];
   bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null };
   bodyMeshes: Mesh[];
@@ -25,6 +27,7 @@ export interface RemotePlayer {
 }
 
 let DEBUG_HITBOXES = false;
+let DEBUG_SERVER_CAPSULE = false;
 
 export class PlayerRenderer {
   private remotePlayers = new Map<string, RemotePlayer>();
@@ -75,6 +78,14 @@ export class PlayerRenderer {
           }
         }
         console.log('Debug hitboxes:', DEBUG_HITBOXES, 'total:', count, 'players:', this.remotePlayers.size);
+      }
+      if (e.key === 'F3') {
+        e.preventDefault();
+        DEBUG_SERVER_CAPSULE = !DEBUG_SERVER_CAPSULE;
+        for (const r of this.remotePlayers.values()) {
+          if (r.serverCapsule) r.serverCapsule.isVisible = DEBUG_SERVER_CAPSULE;
+        }
+        console.log('Debug server capsule:', DEBUG_SERVER_CAPSULE);
       }
     });
   }
@@ -352,11 +363,31 @@ export class PlayerRenderer {
         const namePlane = this.createNameLabel(id, state.team, state.username || `Player ${id}`);
         const { bg, fill, mat } = this.createHpBar(id);
 
+        // Server-capsule debug visualization (toggle via F3): a wireframe
+        // cylinder matching the exact shape used by the server for hit detection.
+        const serverCapsule = MeshBuilder.CreateCylinder(
+          `serverCapsule_${id}`,
+          { diameter: PLAYER_RADIUS * 2, height: PLAYER_HEIGHT, tessellation: 16 },
+          this.scene,
+        );
+        const capMat = new StandardMaterial(`serverCapMat_${id}`, this.scene);
+        capMat.wireframe = true;
+        capMat.emissiveColor = new Color3(1, 0.2, 0.2);
+        capMat.disableLighting = true;
+        capMat.backFaceCulling = false;
+        serverCapsule.material = capMat;
+        serverCapsule.isPickable = false;
+        serverCapsule.isVisible = DEBUG_SERVER_CAPSULE;
+        // Exclude from glow so wireframe stays sharp
+        const gl3 = getGlowLayer();
+        if (gl3) gl3.addExcludedMesh(serverCapsule);
+
         // Hitbox debug: empty for now, populated after model loads with bones
         const hitboxes: { mesh: Mesh; bone: TransformNode | null; bodyPart: 'head' | 'torso' | 'legs'; offsetY?: number }[] = [];
 
         remote = {
           root, namePlane, hpBarBg: bg, hpBarFill: fill, hpBarMat: mat,
+          serverCapsule,
           hitboxes,
           bones: { head: null, spine: null, hips: null, leftFoot: null, rightFoot: null },
           bodyMeshes: [],
@@ -553,6 +584,7 @@ export class PlayerRenderer {
         if (hpCtrl) { hpCtrl.bg.dispose(); this.hpBarControls.delete(id); }
         remote.hpBarBg.dispose();
         remote.hpBarFill.dispose();
+        if (remote.serverCapsule) remote.serverCapsule.dispose();
         for (const hb of remote.hitboxes) hb.mesh.dispose();
         this.remotePlayers.delete(id);
       }
@@ -720,6 +752,22 @@ export class PlayerRenderer {
       remote.hpBarBg.isVisible = false;
       remote.hpBarFill.isVisible = false;
       remote.hpBarBg.position.set(remote.root.position.x, headY, remote.root.position.z);
+
+      // Server hit capsule visualization: cylinder centered on player position
+      // (server uses pos.y as TOP of capsule, height = PLAYER_HEIGHT downward)
+      if (remote.serverCapsule) {
+        const sp = this.network.players.get(id)?.position;
+        if (sp) {
+          remote.serverCapsule.position.set(sp.x, sp.y - PLAYER_HEIGHT / 2, sp.z);
+        } else {
+          // Fallback to local root if server state not available
+          remote.serverCapsule.position.set(
+            remote.root.position.x,
+            remote.root.position.y + PLAYER_HEIGHT / 2,
+            remote.root.position.z,
+          );
+        }
+      }
 
       const hpPct = Math.max(0, remote.hp / MAX_HP);
       const hpUI = this.hpBarControls.get(id);
