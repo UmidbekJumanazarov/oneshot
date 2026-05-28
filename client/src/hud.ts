@@ -625,6 +625,25 @@ export class HUD {
     this.gui.scoreboardRoot.isVisible = false;
   }
 
+  showPause(onContinue: () => void, onSettings: () => void, onLeave: () => void): void {
+    if (!this.gui) return;
+    this.gui.pauseRoot.alpha = 1;
+    this.gui.pauseRoot.isVisible = true;
+    // Wire button handlers (clear previous)
+    this.gui.pauseContinueBtn.onPointerUpObservable.clear();
+    this.gui.pauseContinueBtn.onPointerUpObservable.add(onContinue);
+    this.gui.pauseSettingsBtn.onPointerUpObservable.clear();
+    this.gui.pauseSettingsBtn.onPointerUpObservable.add(onSettings);
+    this.gui.pauseLeaveBtn.onPointerUpObservable.clear();
+    this.gui.pauseLeaveBtn.onPointerUpObservable.add(onLeave);
+  }
+
+  hidePause(): void {
+    if (!this.gui) return;
+    this.gui.pauseRoot.alpha = 0;
+    this.gui.pauseRoot.isVisible = false;
+  }
+
   private renderScoreboard(): void {
     const players = Array.from(this.network.players.values());
     const myId = this.network.myId;

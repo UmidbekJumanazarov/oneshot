@@ -223,6 +223,7 @@ function openLobbySettings(): void {
         uiClick();
         // Close settings + pause, enter edit mode
         screens.settings.style.display = 'none';
+        if (hidePauseMenu) hidePauseMenu();
         if (activePauseOverlay) activePauseOverlay.style.display = 'none';
         toggleButtonEditMode();
       });
@@ -286,10 +287,16 @@ function openLobbySettings(): void {
 let settingsReturnTo: 'pause' | 'rooms' = 'rooms';
 // Holder for the running pause overlay (set by createPauseMenu via game start)
 let activePauseOverlay: HTMLElement | null = null;
+// Function to reshow pause menu (set when game starts)
+let reshowPauseMenu: (() => void) | null = null;
+let hidePauseMenu: (() => void) | null = null;
 
 document.getElementById('settings-back-btn')?.addEventListener('click', () => {
   uiClick();
-  if (settingsReturnTo === 'pause' && activePauseOverlay) {
+  if (settingsReturnTo === 'pause' && reshowPauseMenu) {
+    screens.settings.style.display = 'none';
+    reshowPauseMenu();
+  } else if (settingsReturnTo === 'pause' && activePauseOverlay) {
     screens.settings.style.display = 'none';
     activePauseOverlay.style.display = 'flex';
   } else {
@@ -815,24 +822,23 @@ async function startGameAfterJoin() {
     if (!pauseVisible && !isMobile) canvas.requestPointerLock();
   });
 
-  // Pause menu
-  const pauseMenu = createPauseMenu(() => {
-    // Continue
-    setPauseVisible(false);
-    if (!isMobile) canvas.requestPointerLock();
-  }, () => {
-    // Leave room
-    location.reload();
-  }, () => {
-    // Crosshair changed
-    hud.rebuildCrosshair();
-  });
-  activePauseOverlay = pauseMenu;
+  // Pause menu - now on Babylon GUI via HUD
   let pauseVisible = false;
   const setPauseVisible = (v: boolean) => {
     pauseVisible = v;
-    pauseMenu.style.display = v ? 'flex' : 'none';
+    if (v) {
+      hud.showPause(
+        () => { setPauseVisible(false); if (!isMobile) canvas.requestPointerLock(); },
+        () => { setPauseVisible(false); settingsReturnTo = 'pause'; openLobbySettings(); },
+        () => { location.reload(); },
+      );
+    } else {
+      hud.hidePause();
+    }
   };
+  reshowPauseMenu = () => setPauseVisible(true);
+  hidePauseMenu = () => setPauseVisible(false);
+  activePauseOverlay = null;
 
   // Mobile: floating gear button (top-right) to open pause menu
   if (isMobile) {

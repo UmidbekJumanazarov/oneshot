@@ -51,6 +51,11 @@ export interface HudGuiHandles {
   scoreboardRedScore: TextBlock;
   scoreboardBlueRows: StackPanel;
   scoreboardRedRows: StackPanel;
+  // Pause menu (ESC)
+  pauseRoot: Rectangle;
+  pauseContinueBtn: Rectangle;
+  pauseSettingsBtn: Rectangle;
+  pauseLeaveBtn: Rectangle;
 }
 
 export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHandles {
@@ -706,6 +711,96 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   sbFooter.height = '14px';
   scoreboardContent.addControl(sbFooter);
 
+  // ===== Pause menu (ESC) =====
+  // Backdrop covers the whole screen with dim
+  const pauseBackdrop = new Rectangle('pauseBackdrop');
+  pauseBackdrop.width = '100%';
+  pauseBackdrop.height = '100%';
+  pauseBackdrop.background = 'rgba(0,0,0,0.7)';
+  pauseBackdrop.thickness = 0;
+  pauseBackdrop.alpha = 0;
+  pauseBackdrop.isVisible = false;
+  pauseBackdrop.isPointerBlocker = true;
+  tex.addControl(pauseBackdrop);
+
+  // Pause root (the actual modal box)
+  const pauseRoot = new Rectangle('pauseRoot');
+  pauseRoot.width = M ? '88%' : '380px';
+  pauseRoot.height = M ? '380px' : '420px';
+  pauseRoot.background = 'rgba(15,17,21,0.96)';
+  pauseRoot.color = PANEL_BORDER;
+  pauseRoot.thickness = 1;
+  pauseRoot.cornerRadius = 10;
+  pauseRoot.shadowBlur = 80;
+  pauseRoot.shadowColor = 'rgba(0,0,0,0.85)';
+  pauseRoot.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+  pauseRoot.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+  pauseBackdrop.addControl(pauseRoot);
+
+  // Top accent stripe
+  const pauseStripe = new Rectangle('pauseStripe');
+  pauseStripe.width = '100%';
+  pauseStripe.height = '3px';
+  pauseStripe.background = G;
+  pauseStripe.thickness = 0;
+  pauseStripe.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  pauseRoot.addControl(pauseStripe);
+
+  const pauseContent = new StackPanel('pauseContent');
+  pauseContent.isVertical = true;
+  pauseContent.spacing = 14;
+  pauseContent.width = M ? '88%' : '300px';
+  pauseContent.paddingTop = '32px';
+  pauseContent.paddingBottom = '24px';
+  pauseRoot.addControl(pauseContent);
+
+  // "GAME PAUSED" subtitle
+  const pauseSubtitle = new TextBlock('pauseSubtitle', '— GAME PAUSED —');
+  pauseSubtitle.fontSize = 10;
+  pauseSubtitle.color = G;
+  pauseSubtitle.alpha = 0.8;
+  pauseSubtitle.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  pauseSubtitle.fontWeight = '700';
+  pauseSubtitle.height = '14px';
+  pauseContent.addControl(pauseSubtitle);
+
+  // Big PAUSED title
+  const pauseTitle = new TextBlock('pauseTitle', 'PAUSED');
+  pauseTitle.fontSize = M ? 38 : 48;
+  pauseTitle.color = '#fff';
+  pauseTitle.fontFamily = "'Anton', Impact, sans-serif";
+  pauseTitle.height = M ? '46px' : '56px';
+  pauseContent.addControl(pauseTitle);
+
+  // Spacer
+  const pauseSpacer = new Rectangle('pauseSpacer');
+  pauseSpacer.height = '8px';
+  pauseSpacer.width = '100%';
+  pauseSpacer.thickness = 0;
+  pauseSpacer.background = '';
+  pauseContent.addControl(pauseSpacer);
+
+  // CONTINUE button (primary green)
+  const pauseContinueBtn = makePauseButton('▶  CONTINUE', G, '#161e00', true);
+  pauseContent.addControl(pauseContinueBtn);
+
+  // SETTINGS button (outline)
+  const pauseSettingsBtn = makePauseButton('SETTINGS', 'transparent', '#fff', false);
+  pauseContent.addControl(pauseSettingsBtn);
+
+  // LEAVE ROOM button (red outline)
+  const pauseLeaveBtn = makePauseButton('LEAVE ROOM', 'transparent', O, false, true);
+  pauseContent.addControl(pauseLeaveBtn);
+
+  // Footer hint
+  const pauseFooter = new TextBlock('pauseFooter', '[ ESC TO CLOSE ]');
+  pauseFooter.fontSize = 9;
+  pauseFooter.color = '#555';
+  pauseFooter.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  pauseFooter.fontWeight = '700';
+  pauseFooter.height = '14px';
+  pauseContent.addControl(pauseFooter);
+
   return {
     texture: tex,
     hpText, armorText, hpBarFill, armorBarFill, hpWrap,
@@ -718,5 +813,31 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
     scoreboardRoot, scoreboardContent, scoreboardTitle,
     scoreboardBlueScore, scoreboardRedScore,
     scoreboardBlueRows, scoreboardRedRows,
+    pauseRoot: pauseBackdrop,  // pauseBackdrop wraps everything; show/hide on it
+    pauseContinueBtn, pauseSettingsBtn, pauseLeaveBtn,
   };
+}
+
+// Helper: build a pause-menu button
+function makePauseButton(label: string, bg: string, fg: string, glow: boolean = false, danger: boolean = false): Rectangle {
+  const btn = new Rectangle();
+  btn.width = '100%';
+  btn.height = '46px';
+  btn.cornerRadius = 6;
+  btn.thickness = bg === 'transparent' ? 1 : 0;
+  btn.color = danger ? 'rgba(255,87,26,0.5)' : 'rgba(255,255,255,0.2)';
+  btn.background = bg === 'transparent' ? '' : bg;
+  if (glow) {
+    btn.shadowBlur = 20;
+    btn.shadowColor = 'rgba(195,244,0,0.4)';
+  }
+  btn.isPointerBlocker = true;
+  btn.hoverCursor = 'pointer';
+  const txt = new TextBlock();
+  txt.text = label;
+  txt.fontSize = 16;
+  txt.color = fg;
+  txt.fontFamily = "'Anton', Impact, sans-serif";
+  btn.addControl(txt);
+  return btn;
 }
