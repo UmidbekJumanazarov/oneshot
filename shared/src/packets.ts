@@ -90,6 +90,11 @@ export interface HitConfirmPacket {
   targetId: string;
   damage: number;
   targetHp: number;
+  bodyPart?: 'head' | 'torso' | 'legs';
+  // World coordinates of the impact point - used for 3D damage numbers / hit markers
+  hitX?: number;
+  hitY?: number;
+  hitZ?: number;
 }
 
 export interface DamagedPacket {

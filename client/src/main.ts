@@ -723,6 +723,7 @@ async function startGameAfterJoin() {
   const playerRenderer = new PlayerRenderer(scene, network, models);
   const shooting = new ShootingManager(scene, camera, network, playerRenderer);
   const hud = new HUD(network);
+  hud.setScene(scene);
   hud.shooting = shooting;
   (window as any).__hud = hud; // expose so settings can rebuild crosshair
 
@@ -737,22 +738,16 @@ async function startGameAfterJoin() {
   }
 
   network.onReconcile = (pos) => input.reconcile(pos);
-  network.onHit = (targetId, damage) => {
+  network.onHit = (targetId, damage, bodyPart, hitX, hitY, hitZ) => {
     hud.showHitMarker();
-    // Project remote player world position to screen for floating damage number
     const remotes = playerRenderer.getRemotePlayers();
     const remote = remotes.get(targetId);
-    if (remote) {
-      const worldPos = remote.root.position.clone();
-      worldPos.y += 1.5; // offset upward to head
-      const scrCoords = Vector3.Project(
-        worldPos,
-        Matrix.Identity(),
-        scene.getTransformMatrix(),
-        camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight())
-      );
-      hud.showDamageNumber(scrCoords.x, scrCoords.y, damage, damage >= 100);
-    }
+    // Use server-provided hit point if available, otherwise fall back to player position
+    const px = hitX ?? remote?.root.position.x ?? 0;
+    const py = hitY ?? ((remote?.root.position.y ?? 0) + 1.5);
+    const pz = hitZ ?? remote?.root.position.z ?? 0;
+    hud.showDamageNumber3D(px, py, pz, damage, bodyPart === 'head');
+    if (bodyPart) hud.showHitBoneLabel(px, py + 0.25, pz, bodyPart);
   };
   network.onKill = (killerId, victimId) => hud.addKill(killerId, victimId);
   network.onDamaged = (fromX, fromZ) => {

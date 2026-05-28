@@ -47,7 +47,15 @@ export class HUD {
   private ammoMaxEl!: HTMLElement;
   private ammoBarEl!: HTMLElement;
   private weaponNameEl!: HTMLElement;
-  public shooting: { getAmmo(): number; getMagazineSize(): number; isReloading(): boolean } | null = null;
+  public shooting: { getAmmo(): number; getMagazineSize(): number; isReloading(): boolean; getReloadProgress(): number } | null = null;
+
+  // 3D HUD context (scene + camera) - set externally so HUD can spawn GUI controls
+  // attached to world positions for damage numbers / hit-bone labels.
+  private scene: any = null;
+  setScene(scene: any) { this.scene = scene; }
+  private worldGui: any = null; // Lazily-created shared AdvancedDynamicTexture
+  // Each ephemeral world UI control owns its anchor mesh - we keep them so the
+  // animation loop can update positions and clean up on expiry.
 
   constructor(private network: NetworkClient) {
     // Remove default HUD if exists
@@ -203,6 +211,24 @@ export class HUD {
       `;
     }
     document.body.appendChild(ch);
+
+    // Reload progress ring around crosshair (always present, animated only while reloading)
+    const oldRing = document.getElementById('reload-ring');
+    if (oldRing) oldRing.remove();
+    const ring = document.createElement('div');
+    ring.id = 'reload-ring';
+    ring.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;opacity:0;transition:opacity 0.15s;';
+    const R = 22; // radius
+    const C = 2 * Math.PI * R;
+    ring.innerHTML = `
+      <svg width="${R * 2 + 4}" height="${R * 2 + 4}" viewBox="0 0 ${R * 2 + 4} ${R * 2 + 4}">
+        <circle cx="${R + 2}" cy="${R + 2}" r="${R}" fill="none" stroke="rgba(0,0,0,0.4)" stroke-width="2"/>
+        <circle id="reload-ring-fg" cx="${R + 2}" cy="${R + 2}" r="${R}" fill="none" stroke="${G}" stroke-width="2.5" stroke-linecap="round"
+                stroke-dasharray="${C}" stroke-dashoffset="${C}"
+                transform="rotate(-90 ${R + 2} ${R + 2})"/>
+      </svg>
+    `;
+    document.body.appendChild(ring);
   }
 
   rebuildCrosshair(): void {
@@ -568,6 +594,96 @@ export class HUD {
     setTimeout(() => el.remove(), 800);
   }
 
+  /**
+   * 3D damage number: spawns a Babylon GUI text linked to a world point that
+   * was provided by the server. Floats up + fades out over ~700ms.
+   */
+  async showDamageNumber3D(x: number, y: number, z: number, damage: number, isHeadshot: boolean = false): Promise<void> {
+    if (!this.scene) return;
+    if (!this.worldGui) {
+      const { AdvancedDynamicTexture } = await import('@babylonjs/gui');
+      this.worldGui = AdvancedDynamicTexture.CreateFullscreenUI('hudWorldUI', true, this.scene);
+      this.worldGui.idealWidth = 1280;
+    }
+    const { TextBlock } = await import('@babylonjs/gui');
+    const { MeshBuilder } = await import('@babylonjs/core');
+    const anchor = MeshBuilder.CreatePlane(`dmgAnchor_${Date.now()}_${Math.random()}`, { size: 0.01 }, this.scene);
+    anchor.isVisible = false;
+    anchor.isPickable = false;
+    anchor.position.set(x, y, z);
+
+    const tb = new TextBlock();
+    tb.text = isHeadshot ? `${damage}!` : String(damage);
+    tb.color = isHeadshot ? '#ff3030' : (damage > 50 ? '#ffd700' : '#ffffff');
+    tb.fontFamily = 'Anton, Impact, sans-serif';
+    tb.fontSize = isHeadshot ? 28 : 22;
+    tb.fontWeight = '700';
+    tb.outlineWidth = 4;
+    tb.outlineColor = '#000000';
+    tb.shadowColor = '#000';
+    tb.shadowBlur = 4;
+    tb.shadowOffsetY = 2;
+    this.worldGui.addControl(tb);
+    tb.linkWithMesh(anchor);
+    tb.linkOffsetY = 0;
+
+    const start = performance.now();
+    const dur = 700;
+    const animate = () => {
+      const t = Math.min(1, (performance.now() - start) / dur);
+      tb.linkOffsetY = -t * 60; // float up 60px
+      tb.alpha = 1 - t;
+      if (t < 1) requestAnimationFrame(animate);
+      else { tb.dispose(); anchor.dispose(); }
+    };
+    animate();
+  }
+
+  /**
+   * Hit-bone label ("HEAD" / "BODY" / "LEG") shown at the impact point for ~0.4s.
+   */
+  async showHitBoneLabel(x: number, y: number, z: number, bodyPart: 'head' | 'torso' | 'legs'): Promise<void> {
+    if (!this.scene) return;
+    if (!this.worldGui) {
+      const { AdvancedDynamicTexture } = await import('@babylonjs/gui');
+      this.worldGui = AdvancedDynamicTexture.CreateFullscreenUI('hudWorldUI', true, this.scene);
+      this.worldGui.idealWidth = 1280;
+    }
+    const { TextBlock } = await import('@babylonjs/gui');
+    const { MeshBuilder } = await import('@babylonjs/core');
+    const anchor = MeshBuilder.CreatePlane(`hbAnchor_${Date.now()}_${Math.random()}`, { size: 0.01 }, this.scene);
+    anchor.isVisible = false;
+    anchor.isPickable = false;
+    anchor.position.set(x, y, z);
+
+    const labels: Record<typeof bodyPart, string> = { head: 'HEAD', torso: 'BODY', legs: 'LEG' };
+    const colors: Record<typeof bodyPart, string> = { head: '#ff3030', torso: '#ffd700', legs: '#ff8b50' };
+
+    const tb = new TextBlock();
+    tb.text = labels[bodyPart];
+    tb.color = colors[bodyPart];
+    tb.fontFamily = 'Anton, Impact, sans-serif';
+    tb.fontSize = bodyPart === 'head' ? 16 : 13;
+    tb.fontWeight = '700';
+    tb.outlineWidth = 3;
+    tb.outlineColor = '#000';
+    this.worldGui.addControl(tb);
+    tb.linkWithMesh(anchor);
+    tb.linkOffsetX = 30; // sits to the right of the impact point
+    tb.linkOffsetY = -10;
+
+    const start = performance.now();
+    const dur = 400;
+    const animate = () => {
+      const t = Math.min(1, (performance.now() - start) / dur);
+      tb.alpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3; // hold then fade
+      tb.linkOffsetX = 30 + t * 12;
+      if (t < 1) requestAnimationFrame(animate);
+      else { tb.dispose(); anchor.dispose(); }
+    };
+    animate();
+  }
+
   showHitMarker(): void {
     playHit();
     this.hitMarker.style.opacity = '1';
@@ -838,6 +954,21 @@ export class HUD {
         this.ammoEl.textContent = String(dispAmmo);
         this.ammoEl.style.color = ammo === 0 ? O : ammo < max * 0.3 ? '#ffd166' : '#fff';
         this.weaponNameEl.textContent = 'AK-47';
+      }
+
+      // Reload ring around crosshair
+      const ring = document.getElementById('reload-ring');
+      const ringFg = document.getElementById('reload-ring-fg') as SVGCircleElement | null;
+      if (ring && ringFg) {
+        if (reloading) {
+          ring.style.opacity = '1';
+          const progress = this.shooting.getReloadProgress();
+          const R = 22;
+          const C = 2 * Math.PI * R;
+          ringFg.setAttribute('stroke-dashoffset', String(C * (1 - progress)));
+        } else {
+          ring.style.opacity = '0';
+        }
       }
       const ticks = this.ammoBarEl.querySelectorAll('[data-ammo-tick]');
       const filled = Math.ceil((dispAmmo / max) * 10);

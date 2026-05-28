@@ -381,6 +381,7 @@ export class Room {
     let bestTarget: Player | null = null;
     let bestDist = Infinity;
     let bestBodyPart: 'head' | 'torso' | 'legs' = 'torso';
+    let bestHitX = 0, bestHitY = 0, bestHitZ = 0;
 
     for (const target of this.players.values()) {
       if (target.id === shooter.id || target.hp <= 0) continue;
@@ -405,6 +406,9 @@ export class Room {
         bestDist = hit.dist;
         bestTarget = target;
         const hitY = origin.y + direction.y * hit.dist;
+        bestHitX = origin.x + direction.x * hit.dist;
+        bestHitY = hitY;
+        bestHitZ = origin.z + direction.z * hit.dist;
         // Player capsule: pos.y is the TOP (head) of capsule.
         // Hit zones (PLAYER_HEIGHT = 1.8m):
         //   head:  top 25cm  (pos.y - 0.25 .. pos.y)        - x4 damage
@@ -422,7 +426,7 @@ export class Room {
       // CS-style multipliers - clear difference between zones:
       // head x4 (one-shot at 22 base = 88), torso x1 (22), legs x0.5 (11)
       const multiplier = bestBodyPart === 'head' ? 4.0 : bestBodyPart === 'torso' ? 1.0 : 0.5;
-      this.applyDamage(shooter, bestTarget, multiplier);
+      this.applyDamage(shooter, bestTarget, multiplier, bestBodyPart, bestHitX, bestHitY, bestHitZ);
     }
   }
 
@@ -520,7 +524,15 @@ export class Room {
     }
   }
 
-  private applyDamage(shooter: Player, target: Player, multiplier: number): void {
+  private applyDamage(
+    shooter: Player,
+    target: Player,
+    multiplier: number,
+    bodyPart: 'head' | 'torso' | 'legs' = 'torso',
+    hitX = target.position.x,
+    hitY = target.position.y - 0.5,
+    hitZ = target.position.z,
+  ): void {
     const weapon = WEAPONS.rifle;
     const rawDmg = weapon.damage * multiplier;
 
@@ -537,7 +549,14 @@ export class Room {
     target.hp = Math.max(0, target.hp - dmg);
     target.lastDamageTime = Date.now();
 
-    if (shooter.ws) this.send(shooter.ws, { type: PacketType.HitConfirm, targetId: target.id, damage: dmg, targetHp: target.hp } as HitConfirmPacket);
+    if (shooter.ws) this.send(shooter.ws, {
+      type: PacketType.HitConfirm,
+      targetId: target.id,
+      damage: dmg,
+      targetHp: target.hp,
+      bodyPart,
+      hitX, hitY, hitZ,
+    } as HitConfirmPacket);
     if (target.ws) this.send(target.ws, { type: PacketType.Damaged, fromX: shooter.position.x, fromZ: shooter.position.z, damage: dmg });
 
     if (target.hp <= 0) {

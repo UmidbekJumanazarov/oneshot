@@ -209,9 +209,12 @@ export class ShootingManager {
     ps.manualEmitCount = 1;
   }
 
+  private reloadStartTime = 0;
+
   private startReload(): void {
     if (this.reloading || this.ammo === W.magazineSize) return;
     this.reloading = true;
+    this.reloadStartTime = performance.now();
 
     // Visual: arms drop down during reload
     if (this.armsRoot) {
@@ -229,4 +232,8 @@ export class ShootingManager {
   getAmmo(): number { return this.ammo; }
   getMagazineSize(): number { return W.magazineSize; }
   isReloading(): boolean { return this.reloading; }
+  getReloadProgress(): number {
+    if (!this.reloading) return 0;
+    return Math.min(1, (performance.now() - this.reloadStartTime) / W.reloadTimeMs);
+  }
 }

@@ -13,7 +13,7 @@ export class NetworkClient {
   public username: string = 'Player';
   public getMyTeam(): number | null { return this.myTeam; }
   public onReconcile: ReconcileCallback | null = null;
-  public onHit: ((targetId: string, damage: number) => void) | null = null;
+  public onHit: ((targetId: string, damage: number, bodyPart?: 'head' | 'torso' | 'legs', hitX?: number, hitY?: number, hitZ?: number) => void) | null = null;
   public onKill: ((killerId: string, victimId: string) => void) | null = null;
   public onDamaged: ((fromX: number, fromZ: number) => void) | null = null;
   public onRoundEnd: ((winnerTeam: number, blue: number, red: number) => void) | null = null;
@@ -142,7 +142,7 @@ export class NetworkClient {
         this.players.delete(packet.id);
         break;
       case PacketType.HitConfirm:
-        this.onHit?.(packet.targetId, packet.damage);
+        this.onHit?.(packet.targetId, packet.damage, packet.bodyPart, packet.hitX, packet.hitY, packet.hitZ);
         break;
       case PacketType.PlayerDied:
         this.onKill?.(packet.killerId, packet.id);
