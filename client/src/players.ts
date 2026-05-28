@@ -819,23 +819,16 @@ export class PlayerRenderer {
       remote.hpBarFill.isVisible = false;
       remote.hpBarBg.position.set(remote.root.position.x, headY, remote.root.position.z);
 
-      // Server hit capsule visualization: TransformNode positioned at server's
-      // pos.y (which is the head crown). Children (head sphere, torso/legs
-      // capsules) are placed relative to this point matching the constants.
+      // Server hit capsule visualization: use the server's actual position
+      // (from network state) so the debug shapes match exactly what the server
+      // uses for hit detection. No offset, no rotation - server uses pos directly.
       if (remote.serverCapsule) {
         const node = remote.serverCapsule as unknown as TransformNode;
-        // Use INTERPOLATED client root position so viz tracks the visible model,
-        // not the raw server position (which is ahead by interpolation lag).
-        // Server hit detection still uses raw position - this is just visualization.
-        const baseX = remote.root.position.x;
-        const baseY = remote.root.position.y + PLAYER_HEIGHT - remote.feetLift; // back to "head crown"
-        const baseZ = remote.root.position.z;
-        const ry = remote.root.rotation.y + runtimeYawOffset;
-        const cosY = Math.cos(ry);
-        const sinY = Math.sin(ry);
-        const offX = runtimeHitboxOffsetX * cosY + runtimeHitboxOffsetZ * sinY;
-        const offZ = -runtimeHitboxOffsetX * sinY + runtimeHitboxOffsetZ * cosY;
-        node.position.set(baseX + offX, baseY, baseZ + offZ);
+        const sp = this.network.players.get(id)?.position;
+        if (sp) {
+          // Server pos.y = head top. Hitbox children are relative to this.
+          node.position.set(sp.x, sp.y, sp.z);
+        }
       }
 
       const hpPct = Math.max(0, remote.hp / MAX_HP);
