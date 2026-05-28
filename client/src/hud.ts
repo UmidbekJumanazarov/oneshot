@@ -17,6 +17,7 @@ const MONO = "'JetBrains Mono', 'Consolas', monospace";
 
 export class HUD {
   private gui: HudGuiHandles | null = null;
+  private damageVignette!: HTMLElement;
   private streakTimeout = 0;
   private deathRespawnAt: number = 0;
   private hitTimeout = 0;
@@ -151,6 +152,11 @@ export class HUD {
       `;
       document.head.appendChild(style);
     }
+
+    // Damage vignette (DOM - GUI Rectangles can't do gradient)
+    this.damageVignette = document.createElement('div');
+    this.damageVignette.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:8;box-shadow:inset 0 0 100px rgba(255,87,26,0);transition:box-shadow 0.3s;';
+    document.body.appendChild(this.damageVignette);
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
@@ -564,11 +570,13 @@ export class HUD {
   }
 
   private setVignette(alpha: number): void {
-    if (!this.gui) return;
-    this.gui.vignetteTop.alpha = alpha;
-    this.gui.vignetteBottom.alpha = alpha;
-    this.gui.vignetteLeft.alpha = alpha;
-    this.gui.vignetteRight.alpha = alpha;
+    if (!this.damageVignette) return;
+    if (alpha <= 0) {
+      this.damageVignette.style.boxShadow = 'inset 0 0 100px rgba(255,87,26,0)';
+    } else {
+      const blur = 100 + Math.round(alpha * 60);
+      this.damageVignette.style.boxShadow = `inset 0 0 ${blur}px rgba(255,87,26,${alpha.toFixed(2)})`;
+    }
   }
 
   addKill(killerId: string, victimId: string): void {

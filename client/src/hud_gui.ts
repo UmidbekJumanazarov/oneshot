@@ -77,11 +77,6 @@ export interface HudGuiHandles {
   streakLabel: TextBlock;
   streakTitle: TextBlock;
   streakSub: TextBlock;
-  // Damage vignette (4 edge rectangles)
-  vignetteTop: Rectangle;
-  vignetteBottom: Rectangle;
-  vignetteLeft: Rectangle;
-  vignetteRight: Rectangle;
 }
 
 export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHandles {
@@ -737,16 +732,8 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   sbFooter.height = '14px';
   scoreboardContent.addControl(sbFooter);
 
-  // ===== Damage vignette (4 edge bars - simulates inset shadow) =====
-  // Each bar: orange semi-transparent. Bigger = stronger feedback.
-  const vignetteTop = makeVignetteEdge('top');
-  const vignetteBottom = makeVignetteEdge('bottom');
-  const vignetteLeft = makeVignetteEdge('left');
-  const vignetteRight = makeVignetteEdge('right');
-  tex.addControl(vignetteTop);
-  tex.addControl(vignetteBottom);
-  tex.addControl(vignetteLeft);
-  tex.addControl(vignetteRight);
+  // Damage vignette removed from GUI - kept as DOM in hud.ts because
+  // Babylon GUI Rectangle is solid color and can't render gradient/inset shadow.
 
   // ===== Death overlay =====
   const deathRoot = new Rectangle('deathRoot');
@@ -1107,30 +1094,10 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
     roundEndRoot, roundEndLabel, roundEndTitle, roundEndSubtitle,
     roundEndBlueScore, roundEndRedScore, roundEndRows, roundEndFooter,
     streakRoot, streakLabel, streakTitle, streakSub,
-    vignetteTop, vignetteBottom, vignetteLeft, vignetteRight,
   };
 }
 
-// Helper: build a vignette edge bar
-function makeVignetteEdge(side: 'top'|'bottom'|'left'|'right'): Rectangle {
-  const r = new Rectangle();
-  if (side === 'top' || side === 'bottom') {
-    r.width = '100%';
-    r.height = '120px';
-  } else {
-    r.width = '120px';
-    r.height = '100%';
-  }
-  r.background = O;
-  r.thickness = 0;
-  r.alpha = 0;
-  r.isPointerBlocker = false;
-  if (side === 'top') r.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-  else if (side === 'bottom') r.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
-  else if (side === 'left') r.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  else r.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
-  return r;
-}
+// (vignette helper removed - using DOM box-shadow inset for smooth gradient)
 
 // Helper: build a pause-menu button
 function makePauseButton(label: string, bg: string, fg: string, glow: boolean = false, danger: boolean = false): Rectangle {
