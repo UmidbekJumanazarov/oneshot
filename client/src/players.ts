@@ -658,18 +658,9 @@ export class PlayerRenderer {
 
     // Update positions
     for (const [id, remote] of this.remotePlayers) {
-      const dx = remote.targetPos.x - remote.root.position.x;
-      const dy = remote.targetPos.y - remote.root.position.y;
-      const dz = remote.targetPos.z - remote.root.position.z;
-      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-
-      if (dist > 5) {
-        remote.root.position.copyFrom(remote.targetPos);
-      } else {
-        remote.root.position.x += dx * lerpFactor;
-        remote.root.position.y += dy * lerpFactor;
-        remote.root.position.z += dz * lerpFactor;
-      }
+      // Snap to server position - no interpolation. Keeps visual mesh exactly
+      // aligned with server hit detection so shots register where they look.
+      remote.root.position.copyFrom(remote.targetPos);
       remote.root.rotation.y = remote.targetRotY;
 
       // Auto-adjust root Y so the lowest foot bone touches the ground line.

@@ -373,14 +373,10 @@ export class Room {
     const weapon = WEAPONS.rifle;
     const maxRange = weapon.range;
 
-    // Lag compensation: rewind enemy positions to what shooter saw on screen.
-    // What the shooter sees = server state from (fullRTT + interpBuffer) ago:
-    //   - fullRTT: time for server->client packet + client->server shoot packet
-    //   - interpBuffer: client smooths remote players with ~50ms delay
-    // Cap at 300ms to prevent abuse with fake high ping.
-    const fullRtt = shooter.lastPingTime; // lastPingTime is already full RTT
-    const interpBuffer = 50;
-    const compensateMs = Math.min(fullRtt + interpBuffer, 300);
+    // Lag compensation: rewind by half RTT (network latency from server to
+    // client). No interpolation buffer because client now snaps mesh directly.
+    const halfRtt = shooter.lastPingTime / 2;
+    const compensateMs = Math.min(halfRtt, 200);
     const rewindTime = Date.now() - compensateMs;
 
     const wallDist = raycastWalls(origin, direction, maxRange, this.mapBoxes);
