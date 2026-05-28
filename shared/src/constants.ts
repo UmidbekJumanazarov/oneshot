@@ -26,9 +26,11 @@ export const PLAYER_RADIUS = 0.22;
 //   Torso: vertical capsule 1.05m -> 0.40m below pos.y, radius 0.22m (chest / belly)
 //   Legs:  vertical capsule 1.80m -> 1.05m below pos.y, radius 0.20m
 
-// Head: sphere (simple, stable - was changed to capsule but caused issues)
-export const HITBOX_HEAD_RADIUS = 0.30;
-export const HITBOX_HEAD_OFFSET_Y = -0.22; // sphere center relative to pos.y
+// Head: vertical capsule (narrower than torso, taller than a sphere)
+export const HITBOX_HEAD_RADIUS = 0.20;
+export const HITBOX_HEAD_TOP_Y = 0.08;   // crown / hair
+export const HITBOX_HEAD_BOT_Y = -0.52;  // chin
+export const HITBOX_HEAD_OFFSET_Y = -0.22; // legacy (sphere center) - unused
 
 // Per-axis fine-tune offset of all hitboxes in player-local space.
 // X = right (positive), Z = forward (positive).
