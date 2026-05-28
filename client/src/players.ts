@@ -642,9 +642,19 @@ export class PlayerRenderer {
       const ctrl = this.nameControls.get(id);
       if (ctrl && this.scene.activeCamera) {
         const cam = this.scene.activeCamera.position;
-        const dx2 = cam.x - remote.namePlane.position.x;
-        const dy2 = cam.y - remote.namePlane.position.y;
-        const dz2 = cam.z - remote.namePlane.position.z;
+        // For occlusion test, target the player's BODY (head bone or root),
+        // not the floating anchor above the head. Otherwise label can poke
+        // visibly above a crate while the body is hidden.
+        let bodyX = remote.root.position.x;
+        let bodyY = remote.root.position.y + 1.2; // chest area
+        let bodyZ = remote.root.position.z;
+        if (remote.bones.head) {
+          const headW = remote.bones.head.absolutePosition;
+          bodyX = headW.x; bodyY = headW.y; bodyZ = headW.z;
+        }
+        const dx2 = cam.x - bodyX;
+        const dy2 = cam.y - bodyY;
+        const dz2 = cam.z - bodyZ;
         const dist = Math.sqrt(dx2 * dx2 + dy2 * dy2 + dz2 * dz2);
         // Distance-based scale:
         // - Close (< 8m): grow proportional to perspective so labels stay readable
@@ -664,22 +674,30 @@ export class PlayerRenderer {
         // Scale link offsets too so the gap above the head shrinks with distance
         ctrl.linkOffsetY = -14 * scale;
 
-        // Occlusion: raycast against the map meshes directly (walls, crates, ground).
-        // Using getMapMeshes() instead of scene.pickWithRay because the latter was
-        // unreliable on some mobile devices (different culling/picking behavior).
-        const dirX = -dx2 / (dist || 1);
-        const dirY = -dy2 / (dist || 1);
-        const dirZ = -dz2 / (dist || 1);
-        PlayerRenderer.tmpDir.set(dirX, dirY, dirZ);
-        const ray = new Ray(cam, PlayerRenderer.tmpDir, dist - 0.2);
-        let occluded = false;
-        for (const mapMesh of getMapMeshes()) {
-          if (!mapMesh.isEnabled()) continue;
-          if (mapMesh.isVisible === false) continue;
-          const info = ray.intersectsMesh(mapMesh as any, true /* fastCheck */);
-          if (info.hit) { occluded = true; break; }
+        // Occlusion: hide name when the player's body is fully blocked.
+        // Test 3 points (head, chest, feet) - hide only if all 3 are occluded.
+        const testPoints = [
+          { x: bodyX, y: bodyY, z: bodyZ },                   // head
+          { x: bodyX, y: bodyY - 0.6, z: bodyZ },             // chest
+          { x: bodyX, y: bodyY - 1.4, z: bodyZ },             // legs
+        ];
+        let visiblePoints = 0;
+        const meshes = getMapMeshes();
+        for (const p of testPoints) {
+          const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
+          const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
+          if (len < 0.001) { visiblePoints++; continue; }
+          PlayerRenderer.tmpDir.set(ddx / len, ddy / len, ddz / len);
+          const r = new Ray(cam, PlayerRenderer.tmpDir, len - 0.2);
+          let blocked = false;
+          for (const mapMesh of meshes) {
+            if (!mapMesh.isEnabled() || mapMesh.isVisible === false) continue;
+            const info = r.intersectsMesh(mapMesh as any, true);
+            if (info.hit) { blocked = true; break; }
+          }
+          if (!blocked) { visiblePoints++; if (visiblePoints > 0) break; }
         }
-        ctrl.isVisible = !occluded;
+        ctrl.isVisible = visiblePoints > 0;
       }
 
       // HP bar - update GUI controls (mesh hp bars hidden but kept for interface compat)
