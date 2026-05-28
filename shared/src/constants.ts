@@ -34,8 +34,8 @@ export const HITBOX_HEAD_OFFSET_Y = -0.22; // sphere center relative to pos.y
 // X = right (positive), Z = forward (positive).
 // Used to nudge the hit volumes so they line up with the visual model
 // (which has slightly off-center pivot).
-export const HITBOX_OFFSET_X_LOCAL = -0.30; // negative = shift left
-export const HITBOX_OFFSET_Z_LOCAL = -0.10; // negative = shift backward
+export const HITBOX_OFFSET_X_LOCAL = -0.20; // negative = shift left
+export const HITBOX_OFFSET_Z_LOCAL = 0.20;  // positive = shift forward
 
 export const HITBOX_TORSO_RADIUS = 0.26;
 export const HITBOX_TORSO_TOP_Y = -0.40; // top of torso below pos.y

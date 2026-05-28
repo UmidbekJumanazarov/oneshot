@@ -34,6 +34,10 @@ export interface RemotePlayer {
 
 let DEBUG_HITBOXES = false;
 let DEBUG_SERVER_CAPSULE = false;
+// Runtime-tunable hitbox offsets - F5/F6/F7/F8 adjusts at runtime so the user
+// can dial them in by visual feedback (F3 debug). Initialized from constants.
+let runtimeHitboxOffsetX = HITBOX_OFFSET_X_LOCAL;
+let runtimeHitboxOffsetZ = HITBOX_OFFSET_Z_LOCAL;
 
 export class PlayerRenderer {
   private remotePlayers = new Map<string, RemotePlayer>();
@@ -99,6 +103,12 @@ export class PlayerRenderer {
         }
         console.log('Debug server hitbox:', DEBUG_SERVER_CAPSULE);
       }
+      // F5/F6: nudge hitbox left/right; F7/F8: nudge backward/forward
+      const STEP = 0.02;
+      if (e.key === 'F5') { e.preventDefault(); runtimeHitboxOffsetX -= STEP; console.log('hitbox offset X (left/right):', runtimeHitboxOffsetX.toFixed(3), 'Z:', runtimeHitboxOffsetZ.toFixed(3)); }
+      if (e.key === 'F6') { e.preventDefault(); runtimeHitboxOffsetX += STEP; console.log('hitbox offset X (left/right):', runtimeHitboxOffsetX.toFixed(3), 'Z:', runtimeHitboxOffsetZ.toFixed(3)); }
+      if (e.key === 'F7') { e.preventDefault(); runtimeHitboxOffsetZ -= STEP; console.log('hitbox offset Z (back/fwd):', runtimeHitboxOffsetZ.toFixed(3), 'X:', runtimeHitboxOffsetX.toFixed(3)); }
+      if (e.key === 'F8') { e.preventDefault(); runtimeHitboxOffsetZ += STEP; console.log('hitbox offset Z (back/fwd):', runtimeHitboxOffsetZ.toFixed(3), 'X:', runtimeHitboxOffsetX.toFixed(3)); }
     });
   }
 
@@ -800,8 +810,8 @@ export class PlayerRenderer {
           // Apply same local-XZ offset that the server applies in hit detection
           const cosY = Math.cos(ry);
           const sinY = Math.sin(ry);
-          const offX = HITBOX_OFFSET_X_LOCAL * cosY + HITBOX_OFFSET_Z_LOCAL * sinY;
-          const offZ = -HITBOX_OFFSET_X_LOCAL * sinY + HITBOX_OFFSET_Z_LOCAL * cosY;
+          const offX = runtimeHitboxOffsetX * cosY + runtimeHitboxOffsetZ * sinY;
+          const offZ = -runtimeHitboxOffsetX * sinY + runtimeHitboxOffsetZ * cosY;
           node.position.set(sp.x + offX, sp.y, sp.z + offZ);
         } else {
           node.position.set(
