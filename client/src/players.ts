@@ -246,26 +246,6 @@ export class PlayerRenderer {
     // height 0.58 makes the character look proper height (not stunted).
     root.scaling.set(0.52, 0.56, 0.52);
 
-    // Compute the actual horizontal center of the model's geometry and shift
-    // it so the visual silhouette is centred on root.position. Quaternius
-    // model has a slightly off-center pivot which made the server hitbox
-    // appear shifted to one side.
-    root.computeWorldMatrix(true);
-    for (const m of bodyMeshes) m.computeWorldMatrix(true);
-    const bb = root.getHierarchyBoundingVectors(true);
-    const cx = (bb.min.x + bb.max.x) / 2;
-    const cz = (bb.min.z + bb.max.z) / 2;
-    const offsetWorldX = cx - root.position.x;
-    const offsetWorldZ = cz - root.position.z;
-    if (Math.abs(offsetWorldX) > 0.001 || Math.abs(offsetWorldZ) > 0.001) {
-      const localOffsetX = offsetWorldX / Math.max(0.001, root.scaling.x);
-      const localOffsetZ = offsetWorldZ / Math.max(0.001, root.scaling.z);
-      for (const node of inst.rootNodes) {
-        (node as any).position.x -= localOffsetX;
-        (node as any).position.z -= localOffsetZ;
-      }
-    }
-
     // feetLift is calculated below from actual foot bone world Y once skeleton
     // is in T-pose (before any animations have moved hips).
     let feetLift = 0.1;
@@ -358,6 +338,28 @@ export class PlayerRenderer {
       leftFoot: findBone('LeftToeBase') || findBone('LeftFoot'),
       rightFoot: findBone('RightToeBase') || findBone('RightFoot'),
     };
+
+    // Centering: align the model's hip bone with root.position on the XZ plane.
+    // Quaternius model has slightly off-center pivot - using the hip bone as
+    // the body anchor gives a stable reference (unlike bounding box, which
+    // included arms/weapons and shifted the center sideways).
+    root.computeWorldMatrix(true);
+    bones.hips?.computeWorldMatrix(true);
+    if (bones.hips) {
+      const hp = bones.hips.getAbsolutePosition();
+      const offsetWorldX = hp.x - root.position.x;
+      const offsetWorldZ = hp.z - root.position.z;
+      const sx = Math.max(0.001, root.scaling.x);
+      const sz = Math.max(0.001, root.scaling.z);
+      const localOffsetX = offsetWorldX / sx;
+      const localOffsetZ = offsetWorldZ / sz;
+      if (Math.abs(localOffsetX) > 0.001 || Math.abs(localOffsetZ) > 0.001) {
+        for (const node of inst.rootNodes) {
+          (node as any).position.x -= localOffsetX;
+          (node as any).position.z -= localOffsetZ;
+        }
+      }
+    }
 
     // Auto-compute feetLift: lowest foot Y relative to root must be 0 so that
     // when root.y = server's bottom-of-capsule Y, the feet sit on the ground.
