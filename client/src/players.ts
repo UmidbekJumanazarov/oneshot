@@ -830,8 +830,8 @@ export class PlayerRenderer {
           const ry = remote.root.rotation.y;
           const cosY = Math.cos(ry);
           const sinY = Math.sin(ry);
-          const offX = HITBOX_OFFSET_X_LOCAL * cosY + HITBOX_OFFSET_Z_LOCAL * sinY;
-          const offZ = -HITBOX_OFFSET_X_LOCAL * sinY + HITBOX_OFFSET_Z_LOCAL * cosY;
+          const offX = runtimeHitboxOffsetX * cosY + runtimeHitboxOffsetZ * sinY;
+          const offZ = -runtimeHitboxOffsetX * sinY + runtimeHitboxOffsetZ * cosY;
           node.position.set(sp.x + offX, sp.y + remote.feetLift, sp.z + offZ);
         }
       }
