@@ -87,7 +87,7 @@ export class Room {
   private roundDurationMs: number = ROUND_DURATION_MS;
   private botStates = new Map<string, BotState>();
   private targetBotCount: number;
-  private readonly MAX_HISTORY_MS = 500;
+  private readonly MAX_HISTORY_MS = 600;
   private tickInterval: NodeJS.Timeout;
   private respawnTimers = new Set<NodeJS.Timeout>();
   private roundEndTimer: NodeJS.Timeout | null = null;
@@ -374,11 +374,13 @@ export class Room {
     const maxRange = weapon.range;
 
     // Lag compensation: rewind enemy positions to what shooter saw on screen.
-    // Visible lag = half RTT (server->client packet travel) + client interpolation
-    // buffer (~50ms smooth render lag). Cap at 250ms to prevent abuse.
-    const halfRtt = shooter.lastPingTime / 2;
+    // What the shooter sees = server state from (fullRTT + interpBuffer) ago:
+    //   - fullRTT: time for server->client packet + client->server shoot packet
+    //   - interpBuffer: client smooths remote players with ~50ms delay
+    // Cap at 300ms to prevent abuse with fake high ping.
+    const fullRtt = shooter.lastPingTime; // lastPingTime is already full RTT
     const interpBuffer = 50;
-    const compensateMs = Math.min(halfRtt + interpBuffer, 250);
+    const compensateMs = Math.min(fullRtt + interpBuffer, 300);
     const rewindTime = Date.now() - compensateMs;
 
     const wallDist = raycastWalls(origin, direction, maxRange, this.mapBoxes);
