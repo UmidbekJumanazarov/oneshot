@@ -16,7 +16,26 @@ export const PLAYER_JUMP_FORCE = 8;
 export const GRAVITY = -20;
 export const PLAYER_HEIGHT = 1.8;
 export const PLAYER_CROUCH_HEIGHT = 1.2;
+// Movement collision capsule (used for physics - keep slightly wider than visual silhouette)
 export const PLAYER_RADIUS = 0.22;
+
+// ─── Multi-segment hit detection geometry (used by server for ray-cast hits) ───
+// pos.y is the TOP of the player (head crown). All offsets are downward from there.
+//
+//   Head:  sphere centred 0.22m below pos.y, radius 0.20m   (covers face & hair)
+//   Torso: vertical capsule 1.05m -> 0.40m below pos.y, radius 0.22m (chest / belly)
+//   Legs:  vertical capsule 1.80m -> 1.05m below pos.y, radius 0.20m
+
+export const HITBOX_HEAD_RADIUS = 0.20;
+export const HITBOX_HEAD_OFFSET_Y = -0.22; // sphere center relative to pos.y
+
+export const HITBOX_TORSO_RADIUS = 0.22;
+export const HITBOX_TORSO_TOP_Y = -0.40; // top of torso below pos.y
+export const HITBOX_TORSO_BOT_Y = -1.05; // bottom of torso
+
+export const HITBOX_LEGS_RADIUS = 0.20;
+export const HITBOX_LEGS_TOP_Y = -1.05; // top of legs (= bottom of torso)
+export const HITBOX_LEGS_BOT_Y = -1.80; // feet
 export const MAX_HP = 100;
 export const MAX_ARMOR = 100;
 export const ARMOR_ABSORB = 0.5; // armor absorbs 50% of damage

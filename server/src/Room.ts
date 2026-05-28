@@ -6,7 +6,7 @@ import {
   PlayerInputPacket, ShootPacket, MapData,
   Vec3, TICK_MS, MAX_HP, MAX_ARMOR, ARMOR_ABSORB, WEAPONS,
   ROUND_KILLS_TO_WIN, ROUND_DURATION_MS, ROUND_END_DELAY_MS,
-  loadBoxes, raycastWalls, rayVsVerticalCapsule, AABB,
+  loadBoxes, raycastWalls, rayVsPlayerHitbox, AABB,
   PLAYER_HEIGHT, PLAYER_RADIUS,
   simulateMovement, validateInput, MovementInput,
 } from 'shared';
@@ -392,34 +392,21 @@ export class Room {
       const rewoundPos = this.getRewoundPosition(target.id, rewindTime);
       const targetPos = rewoundPos || target.position;
 
-      // Capsule extends 35cm above pos.y to cover head/hair (model is taller
-      // than the strict 1.8m capsule because of upscaling for visuals).
-      const headTopY = targetPos.y + 0.35;
-      const feetY = targetPos.y - PLAYER_HEIGHT;
-
-      const hit = rayVsVerticalCapsule(
+      // Multi-segment hit detection: head sphere + torso capsule + legs capsule
+      // (replaces the old single-capsule check which gave false positives
+      //  outside the visible body silhouette).
+      const hit = rayVsPlayerHitbox(
         origin, direction,
-        targetPos.x, targetPos.z,
-        feetY, headTopY,
-        PLAYER_RADIUS,
-        effectiveRange
+        targetPos.x, targetPos.y, targetPos.z,
+        effectiveRange,
       );
       if (hit !== null && hit.dist < bestDist) {
         bestDist = hit.dist;
         bestTarget = target;
-        const hitY = origin.y + direction.y * hit.dist;
+        bestBodyPart = hit.bodyPart;
         bestHitX = origin.x + direction.x * hit.dist;
-        bestHitY = hitY;
+        bestHitY = origin.y + direction.y * hit.dist;
         bestHitZ = origin.z + direction.z * hit.dist;
-        // Player capsule (PLAYER_HEIGHT = 1.8m, +0.35m head extension):
-        //   head:  pos.y - 0.20 .. pos.y + 0.35  (~55cm covers face + hair)
-        //   torso: pos.y - 1.05 .. pos.y - 0.20  (~85cm chest/belly)
-        //   legs:  pos.y - 1.80 .. pos.y - 1.05  (~75cm)
-        const headY = targetPos.y - 0.20;
-        const torsoY = targetPos.y - 1.05;
-        if (hitY >= headY) bestBodyPart = 'head';
-        else if (hitY >= torsoY) bestBodyPart = 'torso';
-        else bestBodyPart = 'legs';
       }
     }
 

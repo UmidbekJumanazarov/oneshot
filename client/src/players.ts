@@ -1,6 +1,11 @@
 import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion, Ray } from '@babylonjs/core';
 import { AdvancedDynamicTexture, TextBlock, Rectangle } from '@babylonjs/gui';
-import { PlayerState, PLAYER_HEIGHT, PLAYER_RADIUS, MAX_HP } from 'shared';
+import {
+  PlayerState, PLAYER_HEIGHT, PLAYER_RADIUS, MAX_HP,
+  HITBOX_HEAD_RADIUS, HITBOX_HEAD_OFFSET_Y,
+  HITBOX_TORSO_RADIUS, HITBOX_TORSO_TOP_Y, HITBOX_TORSO_BOT_Y,
+  HITBOX_LEGS_RADIUS, HITBOX_LEGS_TOP_Y, HITBOX_LEGS_BOT_Y,
+} from 'shared';
 import { NetworkClient } from './network.js';
 import { playShootAt } from './audio.js';
 import { getGlowLayer, getMapMeshes } from './map.js';
@@ -83,9 +88,15 @@ export class PlayerRenderer {
         e.preventDefault();
         DEBUG_SERVER_CAPSULE = !DEBUG_SERVER_CAPSULE;
         for (const r of this.remotePlayers.values()) {
-          if (r.serverCapsule) r.serverCapsule.isVisible = DEBUG_SERVER_CAPSULE;
+          if (r.serverCapsule) {
+            // serverCapsule is actually a TransformNode parent of head/torso/legs meshes
+            const node = r.serverCapsule as unknown as TransformNode;
+            for (const child of node.getChildMeshes()) {
+              child.isVisible = DEBUG_SERVER_CAPSULE;
+            }
+          }
         }
-        console.log('Debug server capsule:', DEBUG_SERVER_CAPSULE);
+        console.log('Debug server hitbox:', DEBUG_SERVER_CAPSULE);
       }
     });
   }
@@ -363,24 +374,44 @@ export class PlayerRenderer {
         const namePlane = this.createNameLabel(id, state.team, state.username || `Player ${id}`);
         const { bg, fill, mat } = this.createHpBar(id);
 
-        // Server-capsule debug visualization (toggle via F3): a wireframe
-        // cylinder matching the exact shape used by the server for hit detection.
-        const serverCapsule = MeshBuilder.CreateCylinder(
-          `serverCapsule_${id}`,
-          { diameter: PLAYER_RADIUS * 2, height: PLAYER_HEIGHT, tessellation: 16 },
-          this.scene,
-        );
-        const capMat = new StandardMaterial(`serverCapMat_${id}`, this.scene);
-        capMat.wireframe = true;
-        capMat.emissiveColor = new Color3(1, 0.2, 0.2);
-        capMat.disableLighting = true;
-        capMat.backFaceCulling = false;
-        serverCapsule.material = capMat;
-        serverCapsule.isPickable = false;
-        serverCapsule.isVisible = DEBUG_SERVER_CAPSULE;
-        // Exclude from glow so wireframe stays sharp
-        const gl3 = getGlowLayer();
-        if (gl3) gl3.addExcludedMesh(serverCapsule);
+        // Server-hitbox debug visualization (toggle via F3): three meshes
+        // matching the exact shapes used by the server for hit detection -
+        // head sphere, torso capsule, legs capsule. This wraps them all in a
+        // parent TransformNode so we can move/dispose together.
+        const dbg = new TransformNode(`serverHitbox_${id}`, this.scene);
+        const dbgMat = new StandardMaterial(`serverHbMat_${id}`, this.scene);
+        dbgMat.wireframe = true;
+        dbgMat.emissiveColor = new Color3(1, 0.2, 0.2);
+        dbgMat.disableLighting = true;
+        dbgMat.backFaceCulling = false;
+
+        const headSphere = MeshBuilder.CreateSphere(`hb_head_${id}`,
+          { diameter: HITBOX_HEAD_RADIUS * 2, segments: 12 }, this.scene);
+        headSphere.material = dbgMat;
+        headSphere.parent = dbg;
+        headSphere.position.y = HITBOX_HEAD_OFFSET_Y;
+
+        const torsoCap = MeshBuilder.CreateCylinder(`hb_torso_${id}`,
+          { diameter: HITBOX_TORSO_RADIUS * 2, height: HITBOX_TORSO_TOP_Y - HITBOX_TORSO_BOT_Y, tessellation: 12 }, this.scene);
+        torsoCap.material = dbgMat;
+        torsoCap.parent = dbg;
+        torsoCap.position.y = (HITBOX_TORSO_TOP_Y + HITBOX_TORSO_BOT_Y) / 2;
+
+        const legsCap = MeshBuilder.CreateCylinder(`hb_legs_${id}`,
+          { diameter: HITBOX_LEGS_RADIUS * 2, height: HITBOX_LEGS_TOP_Y - HITBOX_LEGS_BOT_Y, tessellation: 12 }, this.scene);
+        legsCap.material = dbgMat;
+        legsCap.parent = dbg;
+        legsCap.position.y = (HITBOX_LEGS_TOP_Y + HITBOX_LEGS_BOT_Y) / 2;
+
+        for (const m of [headSphere, torsoCap, legsCap]) {
+          m.isPickable = false;
+          m.isVisible = DEBUG_SERVER_CAPSULE;
+          const gl3 = getGlowLayer();
+          if (gl3) gl3.addExcludedMesh(m);
+        }
+        // Use serverCapsule slot (TransformNode acts as group root). We type
+        // it as Mesh for interface compat and only use position/dispose.
+        const serverCapsule = dbg as unknown as Mesh;
 
         // Hitbox debug: empty for now, populated after model loads with bones
         const hitboxes: { mesh: Mesh; bone: TransformNode | null; bodyPart: 'head' | 'torso' | 'legs'; offsetY?: number }[] = [];
@@ -584,7 +615,11 @@ export class PlayerRenderer {
         if (hpCtrl) { hpCtrl.bg.dispose(); this.hpBarControls.delete(id); }
         remote.hpBarBg.dispose();
         remote.hpBarFill.dispose();
-        if (remote.serverCapsule) remote.serverCapsule.dispose();
+        if (remote.serverCapsule) {
+          const node = remote.serverCapsule as unknown as TransformNode;
+          for (const child of node.getChildMeshes()) child.dispose();
+          node.dispose();
+        }
         for (const hb of remote.hitboxes) hb.mesh.dispose();
         this.remotePlayers.delete(id);
       }
@@ -753,17 +788,18 @@ export class PlayerRenderer {
       remote.hpBarFill.isVisible = false;
       remote.hpBarBg.position.set(remote.root.position.x, headY, remote.root.position.z);
 
-      // Server hit capsule visualization: cylinder centered on player position
-      // (server uses pos.y as TOP of capsule, height = PLAYER_HEIGHT downward)
+      // Server hit capsule visualization: TransformNode positioned at server's
+      // pos.y (which is the head crown). Children (head sphere, torso/legs
+      // capsules) are placed relative to this point matching the constants.
       if (remote.serverCapsule) {
+        const node = remote.serverCapsule as unknown as TransformNode;
         const sp = this.network.players.get(id)?.position;
         if (sp) {
-          remote.serverCapsule.position.set(sp.x, sp.y - PLAYER_HEIGHT / 2, sp.z);
+          node.position.set(sp.x, sp.y, sp.z);
         } else {
-          // Fallback to local root if server state not available
-          remote.serverCapsule.position.set(
+          node.position.set(
             remote.root.position.x,
-            remote.root.position.y + PLAYER_HEIGHT / 2,
+            remote.root.position.y + PLAYER_HEIGHT,
             remote.root.position.z,
           );
         }

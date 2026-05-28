@@ -1,5 +1,10 @@
 import { PLAYER_RADIUS, PLAYER_HEIGHT } from './constants.js';
 import { Vec3 } from './packets.js';
+import {
+  HITBOX_HEAD_RADIUS, HITBOX_HEAD_OFFSET_Y,
+  HITBOX_TORSO_RADIUS, HITBOX_TORSO_TOP_Y, HITBOX_TORSO_BOT_Y,
+  HITBOX_LEGS_RADIUS, HITBOX_LEGS_TOP_Y, HITBOX_LEGS_BOT_Y,
+} from './constants.js';
 
 export interface AABB {
   minX: number; maxX: number;
@@ -156,4 +161,87 @@ export function rayVsVerticalCapsule(
   const hitY = origin.y + direction.y * t;
   if (hitY < feetY || hitY > headTopY) return null;
   return { dist: t };
+}
+
+
+/**
+ * Ray vs sphere intersection. Returns nearest positive t (distance) or null.
+ */
+export function rayVsSphere(
+  origin: Vec3, direction: Vec3,
+  cx: number, cy: number, cz: number,
+  r: number,
+  maxDist: number,
+): { dist: number } | null {
+  const ox = origin.x - cx;
+  const oy = origin.y - cy;
+  const oz = origin.z - cz;
+  const a = direction.x * direction.x + direction.y * direction.y + direction.z * direction.z;
+  const b = 2 * (ox * direction.x + oy * direction.y + oz * direction.z);
+  const c = ox * ox + oy * oy + oz * oz - r * r;
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return null;
+  const sq = Math.sqrt(disc);
+  const t1 = (-b - sq) / (2 * a);
+  const t2 = (-b + sq) / (2 * a);
+  const t = t1 > 0 ? t1 : t2;
+  if (t < 0 || t > maxDist) return null;
+  return { dist: t };
+}
+
+export type BodyPart = 'head' | 'torso' | 'legs';
+
+/**
+ * Multi-segment player hit detection: head sphere + torso capsule + legs capsule.
+ * Returns the nearest hit and which body part was struck, or null on a miss.
+ *
+ * `posY` is the TOP of the player (matches server's player.position.y convention).
+ */
+export function rayVsPlayerHitbox(
+  origin: Vec3, direction: Vec3,
+  posX: number, posY: number, posZ: number,
+  maxDist: number,
+): { dist: number; bodyPart: BodyPart } | null {
+  let bestDist = Infinity;
+  let bestPart: BodyPart | null = null;
+
+  // Head: sphere
+  const headHit = rayVsSphere(
+    origin, direction,
+    posX, posY + HITBOX_HEAD_OFFSET_Y, posZ,
+    HITBOX_HEAD_RADIUS, maxDist,
+  );
+  if (headHit !== null && headHit.dist < bestDist) {
+    bestDist = headHit.dist;
+    bestPart = 'head';
+  }
+
+  // Torso: vertical capsule
+  const torsoHit = rayVsVerticalCapsule(
+    origin, direction,
+    posX, posZ,
+    posY + HITBOX_TORSO_BOT_Y,
+    posY + HITBOX_TORSO_TOP_Y,
+    HITBOX_TORSO_RADIUS, maxDist,
+  );
+  if (torsoHit !== null && torsoHit.dist < bestDist) {
+    bestDist = torsoHit.dist;
+    bestPart = 'torso';
+  }
+
+  // Legs: vertical capsule
+  const legsHit = rayVsVerticalCapsule(
+    origin, direction,
+    posX, posZ,
+    posY + HITBOX_LEGS_BOT_Y,
+    posY + HITBOX_LEGS_TOP_Y,
+    HITBOX_LEGS_RADIUS, maxDist,
+  );
+  if (legsHit !== null && legsHit.dist < bestDist) {
+    bestDist = legsHit.dist;
+    bestPart = 'legs';
+  }
+
+  if (bestPart === null) return null;
+  return { dist: bestDist, bodyPart: bestPart };
 }
