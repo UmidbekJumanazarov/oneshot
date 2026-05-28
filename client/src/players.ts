@@ -595,6 +595,21 @@ export class PlayerRenderer {
       const headY = remote.root.position.y + PLAYER_HEIGHT + 0.2;
       remote.namePlane.position.set(remote.root.position.x, headY + 0.25, remote.root.position.z);
 
+      // Distance-based scale for name label (so far players don't have giant names)
+      const ctrl = this.nameControls.get(id);
+      if (ctrl && this.scene.activeCamera) {
+        const cam = this.scene.activeCamera.position;
+        const dx2 = cam.x - remote.root.position.x;
+        const dy2 = cam.y - remote.root.position.y;
+        const dz2 = cam.z - remote.root.position.z;
+        const dist = Math.sqrt(dx2 * dx2 + dy2 * dy2 + dz2 * dz2);
+        // At 5m or closer = full size, scales down linearly to 25m+ where it's 0.3x
+        const t = Math.max(0, Math.min(1, (dist - 5) / 20));
+        const scale = 1 - t * 0.7;
+        ctrl.scaleX = scale;
+        ctrl.scaleY = scale;
+      }
+
       // HP bar
       remote.hpBarBg.position.set(remote.root.position.x, headY, remote.root.position.z);
 
