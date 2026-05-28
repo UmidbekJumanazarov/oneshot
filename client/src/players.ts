@@ -287,30 +287,7 @@ export class PlayerRenderer {
     // height 0.58 makes the character look proper height (not stunted).
     root.scaling.set(0.52, 0.56, 0.52);
 
-    // Auto-center the visual mesh on root.position. The GLB has off-center
-    // vertices (Sketchfab_model + skeleton bind pose offsets), so mesh bounds
-    // don't sit on the origin. Compute the bounding-box center and shift the
-    // rootNodes by the inverse so visual = server pos.
-    root.computeWorldMatrix(true);
-    for (const m of bodyMeshes) m.computeWorldMatrix(true);
-    {
-      let cx = 0, cz = 0, n = 0;
-      for (const m of bodyMeshes) {
-        const bb = m.getBoundingInfo().boundingBox.centerWorld;
-        cx += bb.x; cz += bb.z; n++;
-      }
-      if (n > 0) {
-        const meshCx = cx / n;
-        const meshCz = cz / n;
-        const offX = root.position.x - meshCx;
-        const offZ = root.position.z - meshCz;
-        // Apply offset in LOCAL space (divide by scaling) to the rootNodes
-        for (const node of inst.rootNodes) {
-          (node as any).position.x += offX / Math.max(0.001, root.scaling.x);
-          (node as any).position.z += offZ / Math.max(0.001, root.scaling.z);
-        }
-      }
-    }
+    // (mesh centering moved below, after animations are stopped, so bind pose is stable)
 
     // feetLift is calculated below from actual foot bone world Y once skeleton
     // is in T-pose (before any animations have moved hips).
@@ -349,6 +326,28 @@ export class PlayerRenderer {
         });
         if (remain.length > 0) {
           console.log(`anim ${ag.name} still targets:`, remain.map((ta: any) => `${ta.target?.name}.${ta.animation.targetProperty}`));
+        }
+      }
+    }
+
+    // Now that animations are stopped, measure mesh bounds in BIND POSE
+    // and shift rootNodes so visual mesh center = root world position.
+    root.computeWorldMatrix(true);
+    for (const m of bodyMeshes) m.computeWorldMatrix(true);
+    {
+      let cx = 0, cz = 0, n = 0;
+      for (const m of bodyMeshes) {
+        const bb = m.getBoundingInfo().boundingBox.centerWorld;
+        cx += bb.x; cz += bb.z; n++;
+      }
+      if (n > 0) {
+        const meshCx = cx / n;
+        const meshCz = cz / n;
+        const offX = root.position.x - meshCx;
+        const offZ = root.position.z - meshCz;
+        for (const node of inst.rootNodes) {
+          (node as any).position.x += offX / Math.max(0.001, root.scaling.x);
+          (node as any).position.z += offZ / Math.max(0.001, root.scaling.z);
         }
       }
     }
