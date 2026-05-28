@@ -622,7 +622,14 @@ export class PlayerRenderer {
           if (m === remote.namePlane) return false;
           if (m === remote.hpBarBg || m === remote.hpBarFill) return false;
           if (remote.hitboxes.some(hb => hb.mesh === m)) return false;
-          return m.isVisible !== false && (m as any).isPickable !== false;
+          // Skip any other player's name anchor / hp / hitboxes
+          if (m.name && m.name.startsWith('nameAnchor_')) return false;
+          if (m.name && (m.name.startsWith('hpBg_') || m.name.startsWith('hpFill_'))) return false;
+          if (m.name && m.name.startsWith('hitbox_')) return false;
+          // Note: do NOT filter out isPickable=false here - walls have isPickable=false
+          // but should still occlude the name. Predicate provided => isPickable check
+          // is bypassed by Babylon internally.
+          return m.isVisible !== false;
         });
         ctrl.isVisible = !(hit && hit.hit);
       }
