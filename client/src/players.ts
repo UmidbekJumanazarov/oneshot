@@ -724,6 +724,26 @@ export class PlayerRenderer {
       remote.root.position.copyFrom(remote.targetPos);
       remote.root.rotation.y = remote.targetRotY;
 
+      // Per-frame XZ correction: animation moves bones, shifting visible
+      // mesh center. Measure mesh bounds, shift root by inverse so center
+      // stays on server position.
+      if (remote.bodyMeshes.length > 0) {
+        remote.root.computeWorldMatrix(true);
+        let cx = 0, cz = 0, n = 0;
+        for (const m of remote.bodyMeshes) {
+          if ((m as any).getClassName?.() === 'InstancedMesh') continue;
+          m.computeWorldMatrix(true);
+          const bb = m.getBoundingInfo().boundingBox.centerWorld;
+          cx += bb.x; cz += bb.z; n++;
+        }
+        if (n > 0) {
+          const dx = remote.targetPos.x - (cx / n);
+          const dz = remote.targetPos.z - (cz / n);
+          remote.root.position.x += dx;
+          remote.root.position.z += dz;
+        }
+      }
+
       // Per-frame Y correction: animations move feet up/down. Lift root so
       // lowest foot bone touches ground.
       if (remote.deathTime === 0 && (remote.bones.leftFoot || remote.bones.rightFoot)) {
