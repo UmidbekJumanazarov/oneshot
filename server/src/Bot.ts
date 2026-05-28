@@ -45,6 +45,11 @@ export interface BotState {
   aimYaw: number;
   shootCooldown: number;
   jumpCooldown: number;
+  // Wall avoidance + stuck detection
+  lastPosition: Vec3;
+  stuckTime: number;
+  avoidanceBias: number; // -1 turn left, +1 turn right, 0 none. Decays over time.
+  avoidanceUntil: number;
 }
 
 let botIndex = 0;
@@ -63,6 +68,10 @@ export function newBotState(): BotState {
     aimYaw: Math.random() * Math.PI * 2,
     shootCooldown: 0,
     jumpCooldown: 0,
+    lastPosition: { x: 0, y: 0, z: 0 },
+    stuckTime: 0,
+    avoidanceBias: 0,
+    avoidanceUntil: 0,
   };
 }
 
@@ -105,13 +114,21 @@ function hasLOS(from: Vec3, to: Vec3, boxes: AABB[]): boolean {
   return wallDist >= len - 0.5;
 }
 
-function pickPatrolPoint(arenaHalf: number): Vec3 {
+function pickPatrolPoint(arenaHalf: number, from: Vec3, boxes: AABB[]): Vec3 {
   const half = arenaHalf - 2;
-  return {
-    x: (Math.random() * 2 - 1) * half,
-    y: PLAYER_HEIGHT,
-    z: (Math.random() * 2 - 1) * half,
-  };
+  // Try up to 8 random points; prefer one with line-of-sight from current pos
+  // (so bot doesn't pick a target inside a wall).
+  let best: Vec3 | null = null;
+  for (let i = 0; i < 8; i++) {
+    const cand: Vec3 = {
+      x: (Math.random() * 2 - 1) * half,
+      y: PLAYER_HEIGHT,
+      z: (Math.random() * 2 - 1) * half,
+    };
+    if (hasLOS(from, cand, boxes)) return cand;
+    if (!best) best = cand;
+  }
+  return best!;
 }
 
 function chooseTarget(bot: Player, allPlayers: IterableIterator<Player>, senseRange: number, boxes: AABB[]): Player | null {
@@ -204,7 +221,7 @@ export function updateBot(
       now - state.patrolPlannedAt > replanMs ||
       dist3D(bot.position, state.patrolTarget) < PATROL_REACH
     ) {
-      state.patrolTarget = pickPatrolPoint(arenaHalf);
+      state.patrolTarget = pickPatrolPoint(arenaHalf, bot.position, boxes);
       state.patrolPlannedAt = now;
     }
     const dx = state.patrolTarget.x - bot.position.x;
@@ -216,7 +233,59 @@ export function updateBot(
   // Smoothly turn current aim toward target
   const turnStep = profile.aimSpeed * dt;
   state.aimYaw = stepAngle(state.aimYaw, targetYaw, turnStep);
-  // Apply to bot rotationY (this is the rotation used by simulateMovement and aim)
+
+  // ─── Stuck detection ───────────────────────────────────────────────────
+  // If bot didn't move much over the last second, mark stuck and try to
+  // unstick by jumping + biasing turn direction.
+  const moved = dist3D(bot.position, state.lastPosition);
+  if (moved < 0.05 * dt * 60) {
+    state.stuckTime += dt;
+  } else {
+    state.stuckTime = 0;
+  }
+  state.lastPosition = { x: bot.position.x, y: bot.position.y, z: bot.position.z };
+  let forceJump = false;
+  if (state.stuckTime > 0.8) {
+    forceJump = true;
+    if (state.avoidanceUntil < now) {
+      state.avoidanceBias = Math.random() < 0.5 ? -1 : 1;
+      state.avoidanceUntil = now + 800;
+    }
+    if (state.stuckTime > 2.5) {
+      // Really stuck - replan patrol or pick a different yaw
+      state.patrolTarget = null;
+      state.aimYaw += (Math.random() - 0.5) * Math.PI;
+      state.stuckTime = 0;
+    }
+  }
+
+  // ─── Wall avoidance feeler rays ────────────────────────────────────────
+  // Cast 3 short rays from bot eye-level: forward, fwd-left30°, fwd-right30°.
+  // If forward hits something within FEEL_DIST, bias the move-yaw so the bot
+  // turns toward whichever side is clearer.
+  const FEEL_DIST = 2.5;
+  const eye = { x: bot.position.x, y: bot.position.y - 0.4, z: bot.position.z };
+  function feeler(angleOffset: number): number {
+    const a = state.aimYaw + angleOffset;
+    const dir: Vec3 = { x: Math.sin(a), y: 0, z: Math.cos(a) };
+    const d = raycastWalls(eye, dir, FEEL_DIST, boxes);
+    return d; // distance to wall, FEEL_DIST if no hit
+  }
+  const fwdHit = feeler(0);
+  const leftHit = feeler(-0.5);   // ~28°
+  const rightHit = feeler(0.5);
+  let yawTurn = 0;
+  if (fwdHit < FEEL_DIST * 0.95) {
+    if (leftHit > rightHit) yawTurn = -1; else yawTurn = 1;
+  } else if (leftHit < FEEL_DIST * 0.6) {
+    yawTurn = 0.5;
+  } else if (rightHit < FEEL_DIST * 0.6) {
+    yawTurn = -0.5;
+  }
+  if (state.avoidanceUntil > now) yawTurn += state.avoidanceBias * 0.5;
+  // Apply avoidance turn to aim (small step so it doesn't override aim too much)
+  state.aimYaw += yawTurn * Math.min(2.5, profile.aimSpeed) * dt;
+
   const newRotY = state.aimYaw;
 
   // Build input - bot always presses W to move forward in its facing direction.
@@ -228,7 +297,7 @@ export function updateBot(
     backward: false,
     left: moveStrafe < 0,
     right: moveStrafe > 0,
-    jump: state.jumpCooldown <= 0 && Math.random() < 0.003,
+    jump: forceJump || (state.jumpCooldown <= 0 && Math.random() < 0.003),
     sprint: false,
     crouch: false,
     rotationY: newRotY,
