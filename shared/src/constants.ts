@@ -34,11 +34,10 @@ export const HITBOX_HEAD_OFFSET_Y = -0.22; // legacy (sphere center) - unused
 
 // Hitbox offset: GLB model pivot has been zeroed in player.glb (Sketchfab_model
 // root node translation set to 0,0,0). No offset needed.
-// Computed from Hip bone world position vs server pos:
-// Hip is offset from root pivot by local (+0.14, ?, -0.21) in model space.
-// Server hitbox center should match Hip to align with visible body.
-export const HITBOX_OFFSET_X_LOCAL = 0.14;
-export const HITBOX_OFFSET_Z_LOCAL = -0.21;
+// Computed by projecting Hip world offset onto player local axes:
+//   Hip is +0.22 to the right and +0.09 forward of the GLB pivot.
+export const HITBOX_OFFSET_X_LOCAL = 0.22;
+export const HITBOX_OFFSET_Z_LOCAL = 0.09;
 
 export const HITBOX_TORSO_RADIUS = 0.30;
 export const HITBOX_TORSO_TOP_Y = -0.40; // top of torso below pos.y
