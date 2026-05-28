@@ -38,6 +38,9 @@ let DEBUG_SERVER_CAPSULE = false;
 // can dial them in by visual feedback (F3 debug). Initialized from constants.
 let runtimeHitboxOffsetX = HITBOX_OFFSET_X_LOCAL;
 let runtimeHitboxOffsetZ = HITBOX_OFFSET_Z_LOCAL;
+// F9/F10 rotates the offset frame. Useful if model's "forward" axis differs
+// from the rotationY frame used by the server (e.g. by 180°).
+let runtimeYawOffset = 0;
 
 export class PlayerRenderer {
   private remotePlayers = new Map<string, RemotePlayer>();
@@ -109,6 +112,10 @@ export class PlayerRenderer {
       if (e.key === 'F6') { e.preventDefault(); runtimeHitboxOffsetX += STEP; console.log('hitbox offset X (left/right):', runtimeHitboxOffsetX.toFixed(3), 'Z:', runtimeHitboxOffsetZ.toFixed(3)); }
       if (e.key === 'F7') { e.preventDefault(); runtimeHitboxOffsetZ -= STEP; console.log('hitbox offset Z (back/fwd):', runtimeHitboxOffsetZ.toFixed(3), 'X:', runtimeHitboxOffsetX.toFixed(3)); }
       if (e.key === 'F8') { e.preventDefault(); runtimeHitboxOffsetZ += STEP; console.log('hitbox offset Z (back/fwd):', runtimeHitboxOffsetZ.toFixed(3), 'X:', runtimeHitboxOffsetX.toFixed(3)); }
+      // F9/F10: rotate offset frame ±0.1 rad (~5.7°) - to match model's "forward"
+      const YAW_STEP = 0.1;
+      if (e.key === 'F9')  { e.preventDefault(); runtimeYawOffset -= YAW_STEP; console.log('yaw offset:', runtimeYawOffset.toFixed(3), 'rad =', (runtimeYawOffset * 180 / Math.PI).toFixed(1), '°'); }
+      if (e.key === 'F10') { e.preventDefault(); runtimeYawOffset += YAW_STEP; console.log('yaw offset:', runtimeYawOffset.toFixed(3), 'rad =', (runtimeYawOffset * 180 / Math.PI).toFixed(1), '°'); }
     });
   }
 
@@ -805,7 +812,7 @@ export class PlayerRenderer {
       if (remote.serverCapsule) {
         const node = remote.serverCapsule as unknown as TransformNode;
         const sp = this.network.players.get(id)?.position;
-        const ry = (this.network.players.get(id) as any)?.rotationY ?? 0;
+        const ry = ((this.network.players.get(id) as any)?.rotationY ?? 0) + runtimeYawOffset;
         if (sp) {
           // Apply same local-XZ offset that the server applies in hit detection
           const cosY = Math.cos(ry);
