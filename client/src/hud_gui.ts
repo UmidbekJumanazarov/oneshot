@@ -268,7 +268,7 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   pingText.fontFamily = "'JetBrains Mono', Consolas, monospace";
   pingText.fontWeight = '700';
   pingText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  pingText.left = '60px';
+  pingText.left = '70px';
   pingTag.addControl(pingText);
   tex.addControl(pingTag);
 
@@ -289,7 +289,7 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   fpsText.fontFamily = "'JetBrains Mono', Consolas, monospace";
   fpsText.fontWeight = '700';
   fpsText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  fpsText.left = '60px';
+  fpsText.left = '70px';
   fpsTag.addControl(fpsText);
   tex.addControl(fpsTag);
 
@@ -627,7 +627,7 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
 // Helper to build a glass tag for the top-left
 function makeGlassTag(top: number, height: number): Rectangle {
   const r = new Rectangle();
-  r.width = '110px';
+  r.width = '130px';
   r.height = `${height}px`;
   r.thickness = 1;
   r.color = BORDER;
