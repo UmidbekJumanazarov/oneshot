@@ -1,6 +1,6 @@
 import {
   Scene, MeshBuilder, StandardMaterial, Color3, Color4, Vector3, Mesh,
-  GlowLayer, Observer, AbstractMesh, DynamicTexture, Texture,
+  GlowLayer, Observer, AbstractMesh, DynamicTexture, Texture, VertexData,
 } from '@babylonjs/core';
 import { loadBoxes, AABB, MapData } from 'shared';
 
@@ -116,6 +116,9 @@ function buildMap(scene: Scene, mapData: MapData): void {
 
     for (let bi = 0; bi < boxObjects.length; bi++) {
       const obj = boxObjects[bi];
+      // Boxes with the invisible flag are server-collision only - don't render them.
+      // The visual geometry comes from a separate mesh field (BSP imports).
+      if ((obj as any).invisible) continue;
       const sx = obj.size![0], sy = obj.size![1], sz = obj.size![2];
       const box = MeshBuilder.CreateBox(`box_${obj.position!.join('_')}`, { size: 1 }, scene);
       box.position = new Vector3(obj.position![0], obj.position![1], obj.position![2]);
@@ -129,6 +132,29 @@ function buildMap(scene: Scene, mapData: MapData): void {
       mapMeshes.push(box);
     }
     for (const m of [wallMatA, wallMatB, wallMatC, crateMilMat, crateMilMat2, crateWoodMat]) m.freeze();
+  }
+
+  // BSP-imported maps: render the raw triangle mesh
+  if ((mapData as any).mesh) {
+    const md = (mapData as any).mesh as { positions: number[]; indices: number[] };
+    const meshObj = new Mesh('bspWorld', scene);
+    const vd = new VertexData();
+    vd.positions = md.positions;
+    vd.indices = md.indices;
+    // Compute normals so lighting works
+    const normals: number[] = [];
+    VertexData.ComputeNormals(md.positions, md.indices, normals);
+    vd.normals = normals;
+    vd.applyToMesh(meshObj, false);
+
+    const meshMat = new StandardMaterial('bspMat', scene);
+    meshMat.diffuseColor = wallColor;
+    meshMat.specularColor = new Color3(0.05, 0.05, 0.05);
+    meshObj.material = meshMat;
+    meshObj.isPickable = false;
+    meshObj.freezeWorldMatrix();
+    meshMat.freeze();
+    mapMeshes.push(meshObj);
   }
 
   // Freeze ground too
