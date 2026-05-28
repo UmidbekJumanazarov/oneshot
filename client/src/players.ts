@@ -839,13 +839,8 @@ export class PlayerRenderer {
         const node = remote.serverCapsule as unknown as TransformNode;
         const sp = this.network.players.get(id)?.position;
         if (sp) {
-          // Apply same offset as server: model pivot offset rotated by player yaw
-          const ry = remote.root.rotation.y;
-          const cosY = Math.cos(ry);
-          const sinY = Math.sin(ry);
-          const offX = runtimeHitboxOffsetX * cosY + runtimeHitboxOffsetZ * sinY;
-          const offZ = -runtimeHitboxOffsetX * sinY + runtimeHitboxOffsetZ * cosY;
-          node.position.set(sp.x + offX, sp.y + remote.feetLift, sp.z + offZ);
+          // Server uses sp.x/y/z directly with no offset. F3 shows the same.
+          node.position.set(sp.x, sp.y, sp.z);
         }
       }
 
