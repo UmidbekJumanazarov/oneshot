@@ -824,22 +824,18 @@ export class PlayerRenderer {
       // capsules) are placed relative to this point matching the constants.
       if (remote.serverCapsule) {
         const node = remote.serverCapsule as unknown as TransformNode;
-        const sp = this.network.players.get(id)?.position;
-        const ry = ((this.network.players.get(id) as any)?.rotationY ?? 0) + runtimeYawOffset;
-        if (sp) {
-          // Apply same local-XZ offset that the server applies in hit detection
-          const cosY = Math.cos(ry);
-          const sinY = Math.sin(ry);
-          const offX = runtimeHitboxOffsetX * cosY + runtimeHitboxOffsetZ * sinY;
-          const offZ = -runtimeHitboxOffsetX * sinY + runtimeHitboxOffsetZ * cosY;
-          node.position.set(sp.x + offX, sp.y, sp.z + offZ);
-        } else {
-          node.position.set(
-            remote.root.position.x,
-            remote.root.position.y + PLAYER_HEIGHT,
-            remote.root.position.z,
-          );
-        }
+        // Use INTERPOLATED client root position so viz tracks the visible model,
+        // not the raw server position (which is ahead by interpolation lag).
+        // Server hit detection still uses raw position - this is just visualization.
+        const baseX = remote.root.position.x;
+        const baseY = remote.root.position.y + PLAYER_HEIGHT - remote.feetLift; // back to "head crown"
+        const baseZ = remote.root.position.z;
+        const ry = remote.root.rotation.y + runtimeYawOffset;
+        const cosY = Math.cos(ry);
+        const sinY = Math.sin(ry);
+        const offX = runtimeHitboxOffsetX * cosY + runtimeHitboxOffsetZ * sinY;
+        const offZ = -runtimeHitboxOffsetX * sinY + runtimeHitboxOffsetZ * cosY;
+        node.position.set(baseX + offX, baseY, baseZ + offZ);
       }
 
       const hpPct = Math.max(0, remote.hp / MAX_HP);
