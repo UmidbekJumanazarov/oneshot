@@ -339,16 +339,19 @@ export class PlayerRenderer {
       rightFoot: findBone('RightToeBase') || findBone('RightFoot'),
     };
 
-    // Centering: align the model's hip bone with root.position on the XZ plane.
-    // Quaternius model has slightly off-center pivot - using the hip bone as
-    // the body anchor gives a stable reference (unlike bounding box, which
-    // included arms/weapons and shifted the center sideways).
+    // Centering: align the model's foot-midpoint with root.position on the
+    // XZ plane. Foot midpoint is the most stable anchor: it's exactly the
+    // ground contact, on the central axis, unaffected by arms/spine.
     root.computeWorldMatrix(true);
-    bones.hips?.computeWorldMatrix(true);
-    if (bones.hips) {
-      const hp = bones.hips.getAbsolutePosition();
-      const offsetWorldX = hp.x - root.position.x;
-      const offsetWorldZ = hp.z - root.position.z;
+    bones.leftFoot?.computeWorldMatrix(true);
+    bones.rightFoot?.computeWorldMatrix(true);
+    if (bones.leftFoot && bones.rightFoot) {
+      const lf = bones.leftFoot.getAbsolutePosition();
+      const rf = bones.rightFoot.getAbsolutePosition();
+      const midX = (lf.x + rf.x) / 2;
+      const midZ = (lf.z + rf.z) / 2;
+      const offsetWorldX = midX - root.position.x;
+      const offsetWorldZ = midZ - root.position.z;
       const sx = Math.max(0.001, root.scaling.x);
       const sz = Math.max(0.001, root.scaling.z);
       const localOffsetX = offsetWorldX / sx;
@@ -358,6 +361,16 @@ export class PlayerRenderer {
           (node as any).position.x -= localOffsetX;
           (node as any).position.z -= localOffsetZ;
         }
+      }
+    } else if (bones.hips) {
+      const hp = bones.hips.getAbsolutePosition();
+      const sx = Math.max(0.001, root.scaling.x);
+      const sz = Math.max(0.001, root.scaling.z);
+      const localOffsetX = (hp.x - root.position.x) / sx;
+      const localOffsetZ = (hp.z - root.position.z) / sz;
+      for (const node of inst.rootNodes) {
+        (node as any).position.x -= localOffsetX;
+        (node as any).position.z -= localOffsetZ;
       }
     }
 
