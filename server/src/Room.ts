@@ -370,9 +370,12 @@ export class Room {
     const weapon = WEAPONS.rifle;
     const maxRange = weapon.range;
 
-    // Lag compensation: rewind enemy positions to what shooter saw
-    // Cap at 200ms to prevent abuse with fake high ping
-    const compensateMs = Math.min(shooter.lastPingTime, 200);
+    // Lag compensation: rewind enemy positions to what shooter saw on screen.
+    // Visible lag = half RTT (server->client packet travel) + client interpolation
+    // buffer (~50ms smooth render lag). Cap at 250ms to prevent abuse.
+    const halfRtt = shooter.lastPingTime / 2;
+    const interpBuffer = 50;
+    const compensateMs = Math.min(halfRtt + interpBuffer, 250);
     const rewindTime = Date.now() - compensateMs;
 
     const wallDist = raycastWalls(origin, direction, maxRange, this.mapBoxes);
