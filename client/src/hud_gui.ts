@@ -41,6 +41,8 @@ export interface HudGuiHandles {
   crosshair: Rectangle;
   reloadRingTicks: Rectangle[];
   reloadRing: Rectangle;
+  // Kill feed (top-right, entries appended dynamically)
+  killFeedPanel: StackPanel;
 }
 
 export function buildHudGui(scene: Scene): HudGuiHandles {
@@ -435,6 +437,19 @@ export function buildHudGui(scene: Scene): HudGuiHandles {
     reloadRingTicks.push(tick);
   }
 
+  // ===== Kill feed (top-right) =====
+  const killFeedPanel = new StackPanel('killFeed');
+  killFeedPanel.isVertical = true;
+  killFeedPanel.spacing = 4;
+  killFeedPanel.width = '320px';
+  killFeedPanel.height = '180px';
+  killFeedPanel.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
+  killFeedPanel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  killFeedPanel.left = '-16px';
+  killFeedPanel.top = '76px';
+  killFeedPanel.isPointerBlocker = false;
+  tex.addControl(killFeedPanel);
+
   return {
     texture: tex,
     hpText, armorText, hpBarFill, armorBarFill, hpWrap,
@@ -443,6 +458,7 @@ export function buildHudGui(scene: Scene): HudGuiHandles {
     blueScoreText, redScoreText, totalScoreText, scoreBar,
     hitMarker, dmgIndicator,
     crosshair, reloadRingTicks, reloadRing,
+    killFeedPanel,
   };
 }
 

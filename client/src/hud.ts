@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 import { t } from './i18n.js';
 import { isMobile } from './touch.js';
 import { buildHudGui, type HudGuiHandles } from './hud_gui.js';
-import { Rectangle as GuiRectangle } from '@babylonjs/gui';
+import { Rectangle as GuiRectangle, TextBlock as GuiTextBlock } from '@babylonjs/gui';
 
 // Color palette (from old hitshot tactical HUD)
 const G = '#c3f400';   // primary green accent
@@ -17,7 +17,6 @@ const MONO = "'JetBrains Mono', 'Consolas', monospace";
 
 export class HUD {
   private gui: HudGuiHandles | null = null;
-  private killFeed!: HTMLElement;
   private damageVignette!: HTMLElement;
   private scoreboard!: HTMLElement;
   private roundEndOverlay!: HTMLElement;
@@ -158,7 +157,6 @@ export class HUD {
       document.head.appendChild(style);
     }
 
-    this.buildTopRight();
     this.buildDamageVignette();
     this.buildScoreboard();
     this.buildRoundEndOverlay();
@@ -250,12 +248,6 @@ export class HUD {
 
   private glassTagStyle(): string {
     return `background:${GLASS};backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid ${BORDER};padding:4px 10px;display:flex;align-items:center;gap:6px;font-family:${MONO};`;
-  }
-
-  private buildTopRight(): void {
-    this.killFeed = document.createElement('div');
-    this.killFeed.style.cssText = 'position:fixed;top:56px;right:16px;z-index:10;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;';
-    document.body.appendChild(this.killFeed);
   }
 
   private buildDamageVignette(): void {
@@ -594,26 +586,43 @@ export class HUD {
   }
 
   addKill(killerId: string, victimId: string): void {
+    if (!this.gui) return;
     const myId = this.network.myId;
     const isMe = killerId === myId || victimId === myId;
     const killer = this.network.players.get(killerId)?.username || (killerId === myId ? 'YOU' : `P${killerId}`);
     const victim = this.network.players.get(victimId)?.username || (victimId === myId ? 'YOU' : `P${victimId}`);
 
-    const line = document.createElement('div');
-    line.style.cssText = `${this.glassTagStyle()}border-left:2px solid ${isMe ? G : BORDER};gap:10px;`;
-    line.innerHTML = `
-      <span style="font-size:11px;color:${isMe ? G : '#c4c9ac'};font-weight:700;">${killer}</span>
-      <span style="display:inline-flex;align-items:center;gap:4px;color:#fff;">
-        ${icon('crosshair', 14, '#fff')}
-      </span>
-      <span style="font-size:11px;color:#c4c9ac;">${victim}</span>
-    `;
-    this.killFeed.prepend(line);
+    // Build a Rectangle row with text inside
+    const row = new GuiRectangle();
+    row.width = '300px';
+    row.height = '24px';
+    row.background = 'rgba(19,19,24,0.85)';
+    row.thickness = 1;
+    row.color = isMe ? G : 'rgba(255,255,255,0.12)';
+    row.cornerRadius = 2;
+    row.horizontalAlignment = 1; // right
+    row.isPointerBlocker = false;
 
-    while (this.killFeed.childElementCount > 5) {
-      this.killFeed.lastElementChild?.remove();
+    const txt = new GuiTextBlock();
+    txt.text = `${killer}   ✕   ${victim}`;
+    txt.fontSize = 11;
+    txt.fontFamily = "'JetBrains Mono', Consolas, monospace";
+    txt.color = isMe ? G : '#c4c9ac';
+    txt.fontWeight = '700';
+    txt.textHorizontalAlignment = 2; // center
+    txt.paddingLeft = '10px';
+    txt.paddingRight = '10px';
+    row.addControl(txt);
+
+    this.gui.killFeedPanel.addControl(row);
+    // Trim to last 5 entries
+    while (this.gui.killFeedPanel.children.length > 5) {
+      const oldest = this.gui.killFeedPanel.children[0];
+      this.gui.killFeedPanel.removeControl(oldest);
     }
-    setTimeout(() => line.remove(), 5000);
+    setTimeout(() => {
+      if (this.gui) this.gui.killFeedPanel.removeControl(row);
+    }, 5000);
   }
 
   private renderScoreboard(): void {
