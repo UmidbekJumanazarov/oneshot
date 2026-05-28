@@ -287,17 +287,21 @@ export class PlayerRenderer {
     for (const ag of inst.animationGroups) {
       ag.stop();
       if (ag.name === 'T' || ag.name.startsWith('T_')) continue;
-      // Strip root-motion (Hips translation) from ALL anims including death,
-      // otherwise death anim drops hips below ground and corpse appears half-buried.
+      // Strip root-motion (Hips translation) from ALL anims. Also strip from
+      // Armature, Root, RootNode and any node whose name contains 'Hips'.
       const toRemove = ag.targetedAnimations.filter((ta: any) => {
-        const targetName = (ta.target?.name || '');
-        return ta.animation.targetProperty === 'position' && (
-          targetName.startsWith('HipsCtrl') ||
-          targetName === 'Hips' ||
-          targetName.startsWith('mixamorig:Hips') ||
-          targetName.endsWith(':Hips') ||
-          targetName === 'Armature'
-        );
+        const targetName = (ta.target?.name || '').toLowerCase();
+        const prop = (ta.animation.targetProperty || '').toLowerCase();
+        // Strip XZ translations on hip/root nodes (keep Y for jumping anims).
+        const isHipOrRoot =
+          targetName.includes('hips') ||
+          targetName === 'armature' ||
+          targetName === 'root' ||
+          targetName === 'rootnode' ||
+          targetName.endsWith(':hips') ||
+          targetName.startsWith('hipsctrl');
+        const isPositionLike = prop.includes('position') || prop.includes('translation');
+        return isHipOrRoot && isPositionLike;
       });
       for (const ta of toRemove) {
         ag.removeTargetedAnimation(ta.animation);
