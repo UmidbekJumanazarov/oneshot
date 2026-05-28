@@ -131,6 +131,9 @@ export function simulateMovement(
   // Vertical: gravity + integrate
   state.velocityY += GRAVITY * dt;
   state.position.y += state.velocityY * dt;
+  // Resolve horizontal collisions after vertical step too (prevents clipping
+  // when falling into a wall corner).
+  resolveCollisions(state.position, boxes);
 
   // Find highest box top under player for stand-on-box
   const feetY = state.position.y - currentHeight;

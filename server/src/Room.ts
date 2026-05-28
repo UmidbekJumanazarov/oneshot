@@ -703,6 +703,21 @@ export class Room {
       }
       simulateMovement(player, player.input, dt, this.mapBoxes);
 
+      // Boundary clamp: if player escaped the map (fell through floor or
+      // clipped past a wall), teleport back to a spawn point.
+      const half = this.getArenaHalf();
+      if (
+        Math.abs(player.position.x) > half + 5 ||
+        Math.abs(player.position.z) > half + 5 ||
+        player.position.y < -10
+      ) {
+        const spawn = this.randomSpawn(player.team);
+        player.position.x = spawn.x;
+        player.position.y = spawn.y;
+        player.position.z = spawn.z;
+        player.velocityY = 0;
+      }
+
       // HP regen out of combat
       if (player.hp > 0 && player.hp < MAX_HP && now - player.lastDamageTime > REGEN_DELAY_MS) {
         player.hp = Math.min(MAX_HP, player.hp + REGEN_PER_SEC * dt);
