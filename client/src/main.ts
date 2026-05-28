@@ -620,13 +620,20 @@ async function startGameAfterJoin() {
 
   const engine = new Engine(canvas, true);
   // Use device pixel ratio for crisp rendering on high-DPI displays.
-  // On mobile - cap and downscale slightly for performance.
+  // Note: setHardwareScalingLevel(0.5) means render at 2x canvas size (=4x pixels)
+  // so we cap aggressively on mobile and on Apple Silicon retinas.
   const dpr = window.devicePixelRatio || 1;
+  // Detect macOS / Apple Silicon (M-series) - Safari/WebKit on these reports
+  // platform 'MacIntel' even on M-series. Lower upscaling factor for M2 perf.
+  const isAppleSilicon = /Mac/.test(navigator.platform) && (navigator.maxTouchPoints > 0 || (window as any).chrome === undefined);
   if (isMobile) {
-    // Mobile: 1/1.0 of DPR (full resolution) but cap DPR at 1.5 for perf
-    engine.setHardwareScalingLevel(1 / Math.min(1.5, dpr));
+    // Mobile: cap DPR at 1.25 (was 1.5) - mobile GPUs really struggle past this
+    engine.setHardwareScalingLevel(1 / Math.min(1.25, dpr));
+  } else if (isAppleSilicon) {
+    // Apple Silicon retina: cap at 1.4x to balance crispness vs M2 GPU load
+    engine.setHardwareScalingLevel(1 / Math.min(1.4, dpr));
   } else {
-    // Desktop: render at full DPR (cap at 2 to limit GPU cost on 4K retina)
+    // Desktop discrete GPU: render at full DPR (cap at 2 for 4K)
     engine.setHardwareScalingLevel(1 / Math.min(2, dpr));
   }
   const scene = new Scene(engine);
