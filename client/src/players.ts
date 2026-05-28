@@ -292,12 +292,12 @@ export class PlayerRenderer {
       const toRemove = ag.targetedAnimations.filter((ta: any) => {
         const targetName = (ta.target?.name || '').toLowerCase();
         const prop = (ta.animation.targetProperty || '').toLowerCase();
-        // Strip XZ translations on hip/root nodes (keep Y for jumping anims).
         const isHipOrRoot =
           targetName.includes('hips') ||
           targetName === 'armature' ||
           targetName === 'root' ||
           targetName === 'rootnode' ||
+          targetName === 'sketchfab_model' ||
           targetName.endsWith(':hips') ||
           targetName.startsWith('hipsctrl');
         const isPositionLike = prop.includes('position') || prop.includes('translation');
@@ -305,6 +305,16 @@ export class PlayerRenderer {
       });
       for (const ta of toRemove) {
         ag.removeTargetedAnimation(ta.animation);
+      }
+      // Debug: log what remains targeting Hips/Armature
+      if ((window as any).__bonesDebug) {
+        const remain = ag.targetedAnimations.filter((ta: any) => {
+          const n = (ta.target?.name || '').toLowerCase();
+          return n.includes('hip') || n.includes('armature') || n.includes('root');
+        });
+        if (remain.length > 0) {
+          console.log(`anim ${ag.name} still targets:`, remain.map((ta: any) => `${ta.target?.name}.${ta.animation.targetProperty}`));
+        }
       }
     }
 
