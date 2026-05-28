@@ -1,4 +1,4 @@
-import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion } from '@babylonjs/core';
+import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion, Ray } from '@babylonjs/core';
 import { AdvancedDynamicTexture, TextBlock, Rectangle } from '@babylonjs/gui';
 import { PlayerState, PLAYER_HEIGHT, MAX_HP } from 'shared';
 import { NetworkClient } from './network.js';
@@ -136,7 +136,7 @@ export class PlayerRenderer {
 
     this.guiTexture.addControl(wrap);
     wrap.linkWithMesh(anchor);
-    wrap.linkOffsetY = -22; // slightly above the anchor
+    wrap.linkOffsetY = -14; // a small lift above the anchor (above HP bar)
 
     this.nameControls.set(id, wrap);
     return anchor;
@@ -591,23 +591,40 @@ export class PlayerRenderer {
         }
       }
 
-      // Name above head
+      // Name just above HP bar (compact, no big gap)
       const headY = remote.root.position.y + PLAYER_HEIGHT + 0.2;
-      remote.namePlane.position.set(remote.root.position.x, headY + 0.25, remote.root.position.z);
+      remote.namePlane.position.set(remote.root.position.x, headY + 0.08, remote.root.position.z);
 
-      // Distance-based scale for name label (so far players don't have giant names)
+      // Distance-based scale + occlusion (hide if behind wall) for name label
       const ctrl = this.nameControls.get(id);
       if (ctrl && this.scene.activeCamera) {
         const cam = this.scene.activeCamera.position;
-        const dx2 = cam.x - remote.root.position.x;
-        const dy2 = cam.y - remote.root.position.y;
-        const dz2 = cam.z - remote.root.position.z;
+        const dx2 = cam.x - remote.namePlane.position.x;
+        const dy2 = cam.y - remote.namePlane.position.y;
+        const dz2 = cam.z - remote.namePlane.position.z;
         const dist = Math.sqrt(dx2 * dx2 + dy2 * dy2 + dz2 * dz2);
         // At 5m or closer = full size, scales down linearly to 25m+ where it's 0.3x
         const t = Math.max(0, Math.min(1, (dist - 5) / 20));
         const scale = 1 - t * 0.7;
         ctrl.scaleX = scale;
         ctrl.scaleY = scale;
+
+        // Occlusion: hide name when something is between camera and player.
+        // Raycast camera->name anchor, ignore the player's own meshes.
+        const dirX = -dx2 / (dist || 1);
+        const dirY = -dy2 / (dist || 1);
+        const dirZ = -dz2 / (dist || 1);
+        PlayerRenderer.tmpDir.set(dirX, dirY, dirZ);
+        const ray = new Ray(cam, PlayerRenderer.tmpDir, dist - 0.2);
+        const hit = this.scene.pickWithRay(ray, (m) => {
+          // Skip the player's own meshes & hp bar / anchor / hitboxes
+          if (remote.bodyMeshes.includes(m as Mesh)) return false;
+          if (m === remote.namePlane) return false;
+          if (m === remote.hpBarBg || m === remote.hpBarFill) return false;
+          if (remote.hitboxes.some(hb => hb.mesh === m)) return false;
+          return m.isVisible !== false && (m as any).isPickable !== false;
+        });
+        ctrl.isVisible = !(hit && hit.hit);
       }
 
       // HP bar
