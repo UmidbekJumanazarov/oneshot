@@ -1,7 +1,7 @@
 import { PLAYER_RADIUS, PLAYER_HEIGHT } from './constants.js';
 import { Vec3 } from './packets.js';
 import {
-  HITBOX_HEAD_RADIUS, HITBOX_HEAD_TOP_Y, HITBOX_HEAD_BOT_Y,
+  HITBOX_HEAD_RADIUS, HITBOX_HEAD_OFFSET_Y,
   HITBOX_TORSO_RADIUS, HITBOX_TORSO_TOP_Y, HITBOX_TORSO_BOT_Y,
   HITBOX_LEGS_RADIUS, HITBOX_LEGS_TOP_Y, HITBOX_LEGS_BOT_Y,
 } from './constants.js';
@@ -205,12 +205,10 @@ export function rayVsPlayerHitbox(
   let bestDist = Infinity;
   let bestPart: BodyPart | null = null;
 
-  // Head: vertical capsule (taller silhouette than a sphere)
-  const headHit = rayVsVerticalCapsule(
+  // Head: sphere
+  const headHit = rayVsSphere(
     origin, direction,
-    posX, posZ,
-    posY + HITBOX_HEAD_BOT_Y,
-    posY + HITBOX_HEAD_TOP_Y,
+    posX, posY + HITBOX_HEAD_OFFSET_Y, posZ,
     HITBOX_HEAD_RADIUS, maxDist,
   );
   if (headHit !== null && headHit.dist < bestDist) {
