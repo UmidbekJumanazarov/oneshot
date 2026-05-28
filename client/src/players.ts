@@ -646,9 +646,19 @@ export class PlayerRenderer {
         const dy2 = cam.y - remote.namePlane.position.y;
         const dz2 = cam.z - remote.namePlane.position.z;
         const dist = Math.sqrt(dx2 * dx2 + dy2 * dy2 + dz2 * dz2);
-        // At 5m or closer = full size, scales down linearly to 25m+ where it's 0.3x
-        const t = Math.max(0, Math.min(1, (dist - 5) / 20));
-        const scale = 1 - t * 0.7;
+        // Distance-based scale:
+        // - Close (< 8m): grow proportional to perspective so labels stay readable
+        //   relative to the (now larger) character. Capped at 1.4× to avoid huge.
+        // - Mid/far (8m+): shrink linearly to 0.3× at 28m+ so far enemies aren't
+        //   covered by giant text.
+        const baseDist = 8;
+        let scale: number;
+        if (dist <= baseDist) {
+          scale = Math.min(1.4, baseDist / Math.max(3, dist));
+        } else {
+          const t = Math.min(1, (dist - baseDist) / 20);
+          scale = 1 - t * 0.7;
+        }
         ctrl.scaleX = scale;
         ctrl.scaleY = scale;
         // Scale link offsets too so the gap above the head shrinks with distance
