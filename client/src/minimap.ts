@@ -40,10 +40,10 @@ export class Minimap {
     this.root.thickness = 2;
     this.root.color = 'rgba(195,244,0,0.45)';
     this.root.background = 'rgba(10,12,16,0.55)';
-    this.root.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
+    this.root.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
     this.root.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
     this.root.paddingTop = isMobile ? '60px' : '80px';
-    this.root.paddingRight = '14px';
+    this.root.paddingLeft = '14px';
     this.gui.addControl(this.root);
 
     // Inner clip area (hides anything outside the circle visually)
