@@ -108,12 +108,14 @@ export class PlayerRenderer {
         if (DEBUG_SERVER_CAPSULE) {
           for (const [id, state] of this.network.players) {
             const r = this.remotePlayers.get(id);
+            const hipPos = r?.bones.hips?.getAbsolutePosition();
             console.log(
               `[hbdbg] ${state.username || id} team:${state.team}`,
               `serverPos:(${state.position.x.toFixed(2)},${state.position.y.toFixed(2)},${state.position.z.toFixed(2)})`,
               `rotY:${(state.rotationY ?? 0).toFixed(3)}`,
               `clientRoot:(${r?.root.position.x.toFixed(2)},${r?.root.position.y.toFixed(2)},${r?.root.position.z.toFixed(2)})`,
               `clientRotY:${r?.root.rotation.y.toFixed(3)}`,
+              `hipWorld:(${hipPos?.x.toFixed(2)},${hipPos?.y.toFixed(2)},${hipPos?.z.toFixed(2)})`,
             );
           }
         }
