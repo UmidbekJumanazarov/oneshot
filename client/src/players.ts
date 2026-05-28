@@ -393,17 +393,10 @@ export class PlayerRenderer {
     // We need the world matrices fresh - force compute on root chain.
     root.computeWorldMatrix(true);
     bones.leftFoot?.computeWorldMatrix(true);
-    bones.rightFoot?.computeWorldMatrix(true);
-    if (bones.leftFoot || bones.rightFoot) {
-      const lY = bones.leftFoot?.getAbsolutePosition().y ?? Infinity;
-      const rY = bones.rightFoot?.getAbsolutePosition().y ?? Infinity;
-      const lowestFootWorldY = Math.min(lY, rY);
-      // root world Y is currently 0 (just spawned); offset = -lowest_y
-      // gives us how much to push root up so feet land at root.y baseline
-      feetLift = -lowestFootWorldY;
-      // Sanity clamp - if foot bones not found or weird scale, fall back
-      if (!isFinite(feetLift) || feetLift < -0.5 || feetLift > 1.5) feetLift = 0.1;
-    }
+    // Fixed feetLift - auto-measurement gave inconsistent results between
+    // players (different anim phase = different foot Y at measure time).
+    // Use a constant that puts feet roughly on ground for the player.glb model.
+    feetLift = 0.85;
 
     return { anims, bones, bodyMeshes, skeleton, mainMesh, feetLift };
   }
