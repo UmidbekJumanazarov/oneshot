@@ -790,7 +790,7 @@ export class HUD {
       this.gui.hpText.text = String(displayHp);
       const pct = Math.max(0, Math.min(100, this.displayedHp));
       // Bar inner is 296px wide at 100%
-      this.gui.hpBarFill.width = `${Math.round((isMobile ? 150 : 296) * pct / 100)}px`;
+      this.gui.hpBarFill.width = `${Math.round((isMobile ? 100 : 130) * pct / 100)}px`;
       // Color code HP
       if (displayHp > 60) {
         this.gui.hpBarFill.background = G;
@@ -825,14 +825,14 @@ export class HUD {
     const armor = this.network.myArmor;
     if (this.gui) {
       this.gui.armorText.text = String(armor);
-      this.gui.armorBarFill.width = `${Math.round((isMobile ? 150 : 296) * Math.max(0, Math.min(100, armor)) / 100)}px`;
+      this.gui.armorBarFill.width = `${Math.round((isMobile ? 100 : 130) * Math.max(0, Math.min(100, armor)) / 100)}px`;
       this.gui.armorText.alpha = armor > 0 ? 1 : 0.3;
     }
     // Strong smoothing - low-pass filter to hide jitter from packet queue
     this.smoothedPing = this.smoothedPing * 0.95 + ping * 0.05;
     const displayPing = Math.round(this.smoothedPing);
     if (this.gui) {
-      this.gui.pingText.text = `${displayPing}MS`;
+      this.gui.pingText.text = `${displayPing} ms`;
       this.gui.pingText.color = displayPing < 80 ? G : displayPing < 150 ? '#ffd166' : O;
     }
 
