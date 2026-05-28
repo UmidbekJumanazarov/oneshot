@@ -53,97 +53,107 @@ export interface HudGuiHandles {
   scoreboardRedRows: StackPanel;
 }
 
-export function buildHudGui(scene: Scene): HudGuiHandles {
+export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHandles {
   const tex = AdvancedDynamicTexture.CreateFullscreenUI('hudScreen', true, scene);
   // Map fontSize to actual screen pixels: idealWidth = current window width
   tex.idealWidth = window.innerWidth || 1280;
   tex.useSmallestIdeal = false;
+  // Re-fit on viewport change
+  window.addEventListener('resize', () => {
+    tex.idealWidth = window.innerWidth || 1280;
+  });
 
-  // ===== HP / Armor block (bottom-left) =====
+  // Scale factor for mobile vs desktop blocks
+  const M = isMobile;
+
+  // ===== HP / Armor block (bottom-left on desktop, top-left on mobile) =====
   const hpWrap = new Rectangle('hpWrap');
   hpWrap.thickness = 0;
   hpWrap.background = '';
-  hpWrap.width = '300px';
-  hpWrap.height = '92px';
+  hpWrap.width = M ? '170px' : '300px';
+  hpWrap.height = M ? '64px' : '92px';
   hpWrap.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  hpWrap.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
-  hpWrap.left = '24px';
-  hpWrap.top = '-24px';
+  hpWrap.verticalAlignment = M ? Control.VERTICAL_ALIGNMENT_TOP : Control.VERTICAL_ALIGNMENT_BOTTOM;
+  hpWrap.left = M ? '10px' : '24px';
+  hpWrap.top = M ? '10px' : '-24px';
   hpWrap.isPointerBlocker = false;
   tex.addControl(hpWrap);
 
   // Big numbers row
   const numRow = new StackPanel('numRow');
   numRow.isVertical = false;
-  numRow.height = '48px';
-  numRow.width = '300px';
+  numRow.height = M ? '32px' : '48px';
+  numRow.width = M ? '170px' : '300px';
   numRow.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   numRow.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-  numRow.spacing = 18;
+  numRow.spacing = M ? 12 : 18;
   hpWrap.addControl(numRow);
 
   // HP number with label above
   const hpNumWrap = new Rectangle('hpNumWrap');
-  hpNumWrap.width = '110px';
-  hpNumWrap.height = '48px';
+  hpNumWrap.width = M ? '70px' : '110px';
+  hpNumWrap.height = M ? '32px' : '48px';
   hpNumWrap.thickness = 0;
   hpNumWrap.background = '';
   numRow.addControl(hpNumWrap);
   const hpLabel = new TextBlock('hpLabel', 'HEALTH');
-  hpLabel.fontSize = 11;
+  hpLabel.fontSize = M ? 8 : 11;
   hpLabel.color = G;
-  hpLabel.height = '14px';
+  hpLabel.height = M ? '10px' : '14px';
   hpLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
   hpLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   hpLabel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
   hpNumWrap.addControl(hpLabel);
   const hpText = new TextBlock('hpText', '100');
   hpText.fontFamily = "'Anton', Impact, sans-serif";
-  hpText.fontSize = 40;
+  hpText.fontSize = M ? 22 : 40;
   hpText.color = '#fff';
-  hpText.height = '40px';
+  hpText.height = M ? '24px' : '40px';
   hpText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   hpText.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
   hpNumWrap.addControl(hpText);
 
   // Armor number with label above
   const armorNumWrap = new Rectangle('armorNumWrap');
-  armorNumWrap.width = '90px';
-  armorNumWrap.height = '48px';
+  armorNumWrap.width = M ? '60px' : '90px';
+  armorNumWrap.height = M ? '32px' : '48px';
   armorNumWrap.thickness = 0;
   armorNumWrap.background = '';
   numRow.addControl(armorNumWrap);
   const armorLabel = new TextBlock('armorLabel', 'ARMOR');
-  armorLabel.fontSize = 11;
+  armorLabel.fontSize = M ? 8 : 11;
   armorLabel.color = CYAN;
-  armorLabel.height = '14px';
+  armorLabel.height = M ? '10px' : '14px';
   armorLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
   armorLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   armorLabel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
   armorNumWrap.addControl(armorLabel);
   const armorText = new TextBlock('armorText', '100');
   armorText.fontFamily = "'Anton', Impact, sans-serif";
-  armorText.fontSize = 30;
+  armorText.fontSize = M ? 18 : 30;
   armorText.color = CYAN;
-  armorText.height = '36px';
+  armorText.height = M ? '22px' : '36px';
   armorText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   armorText.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
   armorNumWrap.addControl(armorText);
 
+  const barW = M ? 150 : 296;
+  const barWrapW = M ? '160px' : '300px';
+
   // HP bar
   const hpBar = new Rectangle('hpBar');
-  hpBar.width = '300px';
-  hpBar.height = '14px';
+  hpBar.width = barWrapW;
+  hpBar.height = M ? '8px' : '14px';
   hpBar.background = GLASS;
   hpBar.color = BORDER;
   hpBar.thickness = 1;
-  hpBar.top = '54px';
+  hpBar.top = M ? '36px' : '54px';
   hpBar.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
   hpBar.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   hpWrap.addControl(hpBar);
   const hpBarFill = new Rectangle('hpFill');
-  hpBarFill.width = '296px';
-  hpBarFill.height = '10px';
+  hpBarFill.width = `${barW}px`;
+  hpBarFill.height = M ? '6px' : '10px';
   hpBarFill.background = G;
   hpBarFill.thickness = 0;
   hpBarFill.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
@@ -151,40 +161,40 @@ export function buildHudGui(scene: Scene): HudGuiHandles {
 
   // Armor bar
   const armorBar = new Rectangle('armorBar');
-  armorBar.width = '300px';
-  armorBar.height = '8px';
+  armorBar.width = barWrapW;
+  armorBar.height = M ? '5px' : '8px';
   armorBar.background = GLASS;
   armorBar.color = BORDER;
   armorBar.thickness = 1;
-  armorBar.top = '74px';
+  armorBar.top = M ? '50px' : '74px';
   armorBar.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
   armorBar.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   hpWrap.addControl(armorBar);
   const armorBarFill = new Rectangle('armorFill');
-  armorBarFill.width = '296px';
-  armorBarFill.height = '4px';
+  armorBarFill.width = `${barW}px`;
+  armorBarFill.height = M ? '3px' : '4px';
   armorBarFill.background = CYAN;
   armorBarFill.thickness = 0;
   armorBarFill.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   armorBar.addControl(armorBarFill);
 
-  // ===== Ammo block (bottom-right) =====
+  // ===== Ammo block (bottom-right desktop, top-right mobile) =====
   const ammoWrap = new Rectangle('ammoWrap');
   ammoWrap.thickness = 0;
   ammoWrap.background = '';
-  ammoWrap.width = '260px';
-  ammoWrap.height = '92px';
+  ammoWrap.width = M ? '160px' : '260px';
+  ammoWrap.height = M ? '60px' : '92px';
   ammoWrap.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
-  ammoWrap.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
-  ammoWrap.left = '-24px';
-  ammoWrap.top = '-24px';
+  ammoWrap.verticalAlignment = M ? Control.VERTICAL_ALIGNMENT_TOP : Control.VERTICAL_ALIGNMENT_BOTTOM;
+  ammoWrap.left = M ? '-10px' : '-24px';
+  ammoWrap.top = M ? '70px' : '-24px';
   ammoWrap.isPointerBlocker = false;
   tex.addControl(ammoWrap);
 
   const weaponNameText = new TextBlock('weaponName', 'AK-47');
-  weaponNameText.fontSize = 11;
+  weaponNameText.fontSize = M ? 9 : 11;
   weaponNameText.color = G;
-  weaponNameText.height = '14px';
+  weaponNameText.height = M ? '10px' : '14px';
   weaponNameText.fontFamily = "'JetBrains Mono', Consolas, monospace";
   weaponNameText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
   weaponNameText.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
@@ -192,54 +202,57 @@ export function buildHudGui(scene: Scene): HudGuiHandles {
 
   const ammoText = new TextBlock('ammoText', '30');
   ammoText.fontFamily = "'Anton', Impact, sans-serif";
-  ammoText.fontSize = 52;
+  ammoText.fontSize = M ? 28 : 52;
   ammoText.color = '#fff';
-  ammoText.height = '52px';
-  ammoText.width = '160px';
-  ammoText.top = '14px';
+  ammoText.height = M ? '32px' : '52px';
+  ammoText.width = M ? '100px' : '160px';
+  ammoText.top = M ? '12px' : '14px';
   ammoText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
   ammoText.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
   ammoText.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
-  ammoText.left = '-50px';
+  ammoText.left = M ? '-30px' : '-50px';
   ammoWrap.addControl(ammoText);
 
   const ammoMaxText = new TextBlock('ammoMaxText', '/ 30');
-  ammoMaxText.fontSize = 18;
+  ammoMaxText.fontSize = M ? 12 : 18;
   ammoMaxText.color = G;
   ammoMaxText.alpha = 0.6;
-  ammoMaxText.height = '20px';
-  ammoMaxText.width = '50px';
-  ammoMaxText.top = '50px';
+  ammoMaxText.height = M ? '14px' : '20px';
+  ammoMaxText.width = M ? '32px' : '50px';
+  ammoMaxText.top = M ? '32px' : '50px';
   ammoMaxText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
   ammoMaxText.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
   ammoMaxText.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
   ammoWrap.addControl(ammoMaxText);
 
-  // Ammo tick bar (10 ticks)
+  // Ammo tick bar (10 ticks) - hidden on mobile
   const ammoTicks: Rectangle[] = [];
-  const tickStack = new StackPanel('tickStack');
-  tickStack.isVertical = false;
-  tickStack.spacing = 2;
-  tickStack.height = '18px';
-  tickStack.width = '70px';
-  tickStack.top = '74px';
-  tickStack.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
-  tickStack.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-  ammoWrap.addControl(tickStack);
-  for (let i = 0; i < 10; i++) {
-    const tick = new Rectangle(`tick${i}`);
-    tick.width = '5px';
-    const heightPct = 50 + i * 5;
-    tick.height = `${Math.round((heightPct / 100) * 18)}px`;
-    tick.background = G;
-    tick.thickness = 0;
-    tick.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
-    tickStack.addControl(tick);
-    ammoTicks.push(tick);
+  if (!M) {
+    const tickStack = new StackPanel('tickStack');
+    tickStack.isVertical = false;
+    tickStack.spacing = 2;
+    tickStack.height = '18px';
+    tickStack.width = '70px';
+    tickStack.top = '74px';
+    tickStack.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
+    tickStack.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+    ammoWrap.addControl(tickStack);
+    for (let i = 0; i < 10; i++) {
+      const tick = new Rectangle(`tick${i}`);
+      tick.width = '5px';
+      const heightPct = 50 + i * 5;
+      tick.height = `${Math.round((heightPct / 100) * 18)}px`;
+      tick.background = G;
+      tick.thickness = 0;
+      tick.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
+      tickStack.addControl(tick);
+      ammoTicks.push(tick);
+    }
   }
 
-  // ===== Top-left tags (PING / FPS) =====
+  // ===== Top-left tags (PING / FPS) - hidden on mobile =====
   const pingTag = makeGlassTag(36, 22);
+  pingTag.isVisible = !M;
   const pingLabel = new TextBlock('pingLabel', 'PING:');
   pingLabel.fontSize = 13;
   pingLabel.color = G;
@@ -260,6 +273,7 @@ export function buildHudGui(scene: Scene): HudGuiHandles {
   tex.addControl(pingTag);
 
   const fpsTag = makeGlassTag(64, 22);
+  fpsTag.isVisible = !M;
   const fpsLabel = new TextBlock('fpsLabel', 'FPS:');
   fpsLabel.fontSize = 13;
   fpsLabel.color = G;
@@ -281,89 +295,89 @@ export function buildHudGui(scene: Scene): HudGuiHandles {
 
   // ===== Top-center score bar =====
   const scoreBar = new Rectangle('scoreBar');
-  scoreBar.width = '420px';
-  scoreBar.height = '52px';
+  scoreBar.width = M ? '280px' : '420px';
+  scoreBar.height = M ? '38px' : '52px';
   scoreBar.thickness = 0;
   scoreBar.background = '';
   scoreBar.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
   scoreBar.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-  scoreBar.top = '12px';
+  scoreBar.top = M ? '6px' : '12px';
   scoreBar.isPointerBlocker = false;
   tex.addControl(scoreBar);
 
   const scoreRow = new StackPanel('scoreRow');
   scoreRow.isVertical = false;
-  scoreRow.height = '52px';
+  scoreRow.height = M ? '38px' : '52px';
   scoreRow.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
   scoreBar.addControl(scoreRow);
 
   const blueBox = new Rectangle('blueBox');
-  blueBox.width = '120px';
-  blueBox.height = '52px';
+  blueBox.width = M ? '80px' : '120px';
+  blueBox.height = M ? '38px' : '52px';
   blueBox.background = CYAN;
   blueBox.thickness = 0;
   scoreRow.addControl(blueBox);
   const blueLabel = new TextBlock('blueLabel', 'BLUE');
-  blueLabel.fontSize = 9;
+  blueLabel.fontSize = M ? 7 : 9;
   blueLabel.color = 'rgba(255,255,255,0.7)';
   blueLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
-  blueLabel.height = '14px';
-  blueLabel.top = '6px';
+  blueLabel.height = M ? '10px' : '14px';
+  blueLabel.top = M ? '4px' : '6px';
   blueLabel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
   blueBox.addControl(blueLabel);
   const blueScoreText = new TextBlock('blueScoreText', '0');
-  blueScoreText.fontSize = 22;
+  blueScoreText.fontSize = M ? 16 : 22;
   blueScoreText.color = '#fff';
   blueScoreText.fontFamily = "'Anton', Impact, sans-serif";
-  blueScoreText.height = '28px';
-  blueScoreText.top = '-6px';
+  blueScoreText.height = M ? '20px' : '28px';
+  blueScoreText.top = M ? '-4px' : '-6px';
   blueScoreText.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
   blueBox.addControl(blueScoreText);
 
   const centerBox = new Rectangle('centerBox');
-  centerBox.width = '160px';
-  centerBox.height = '52px';
+  centerBox.width = M ? '120px' : '160px';
+  centerBox.height = M ? '38px' : '52px';
   centerBox.background = 'rgba(19,19,24,0.9)';
   centerBox.thickness = 1;
   centerBox.color = BORDER;
   scoreRow.addControl(centerBox);
   const centerLabel = new TextBlock('centerLabel', 'TIME LEFT');
-  centerLabel.fontSize = 9;
+  centerLabel.fontSize = M ? 7 : 9;
   centerLabel.color = G;
   centerLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
-  centerLabel.height = '12px';
-  centerLabel.top = '4px';
+  centerLabel.height = M ? '10px' : '12px';
+  centerLabel.top = M ? '3px' : '4px';
   centerLabel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
   centerBox.addControl(centerLabel);
   const totalScoreText = new TextBlock('totalScoreText', '--:--');
-  totalScoreText.fontSize = 20;
+  totalScoreText.fontSize = M ? 14 : 20;
   totalScoreText.color = G;
   totalScoreText.fontFamily = "'JetBrains Mono', Consolas, monospace";
-  totalScoreText.height = '28px';
-  totalScoreText.top = '-4px';
+  totalScoreText.height = M ? '18px' : '28px';
+  totalScoreText.top = M ? '-2px' : '-4px';
   totalScoreText.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
   centerBox.addControl(totalScoreText);
 
   const redBox = new Rectangle('redBox');
-  redBox.width = '120px';
-  redBox.height = '52px';
+  redBox.width = M ? '80px' : '120px';
+  redBox.height = M ? '38px' : '52px';
   redBox.background = O;
   redBox.thickness = 0;
   scoreRow.addControl(redBox);
   const redLabel = new TextBlock('redLabel', 'RED');
-  redLabel.fontSize = 9;
+  redLabel.fontSize = M ? 7 : 9;
   redLabel.color = 'rgba(255,255,255,0.7)';
   redLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
-  redLabel.height = '14px';
-  redLabel.top = '6px';
+  redLabel.height = M ? '10px' : '14px';
+  redLabel.top = M ? '4px' : '6px';
   redLabel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
   redBox.addControl(redLabel);
   const redScoreText = new TextBlock('redScoreText', '0');
-  redScoreText.fontSize = 22;
+  redScoreText.fontSize = M ? 16 : 22;
   redScoreText.color = '#fff';
   redScoreText.fontFamily = "'Anton', Impact, sans-serif";
-  redScoreText.height = '28px';
-  redScoreText.top = '-6px';
+  redScoreText.height = M ? '20px' : '28px';
+  redScoreText.top = M ? '-4px' : '-6px';
   redScoreText.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
   redBox.addControl(redScoreText);
 
@@ -454,19 +468,19 @@ export function buildHudGui(scene: Scene): HudGuiHandles {
   const killFeedPanel = new StackPanel('killFeed');
   killFeedPanel.isVertical = true;
   killFeedPanel.spacing = 4;
-  killFeedPanel.width = '320px';
-  killFeedPanel.height = '180px';
+  killFeedPanel.width = M ? '220px' : '320px';
+  killFeedPanel.height = M ? '120px' : '180px';
   killFeedPanel.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
   killFeedPanel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-  killFeedPanel.left = '-16px';
-  killFeedPanel.top = '76px';
+  killFeedPanel.left = M ? '-8px' : '-16px';
+  killFeedPanel.top = M ? '140px' : '76px';
   killFeedPanel.isPointerBlocker = false;
   tex.addControl(killFeedPanel);
 
   // ===== Scoreboard (Tab) =====
   const scoreboardRoot = new Rectangle('scoreboardRoot');
-  scoreboardRoot.width = '760px';
-  scoreboardRoot.height = '540px';
+  scoreboardRoot.width = M ? '94%' : '760px';
+  scoreboardRoot.height = M ? '80%' : '540px';
   scoreboardRoot.background = 'rgba(19,19,24,0.92)';
   scoreboardRoot.color = BORDER;
   scoreboardRoot.thickness = 1;
