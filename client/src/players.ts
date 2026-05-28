@@ -36,8 +36,10 @@ export class PlayerRenderer {
   private teamTextures: (Texture | null)[] = [null, null];
   // Lazily-created Babylon GUI fullscreen overlay - shared by all name labels
   private guiTexture: AdvancedDynamicTexture | null = null;
-  // Map of player id -> their GUI control (so we can dispose on player remove)
+  // Map of player id -> their GUI controls (so we can dispose on player remove)
   private nameControls = new Map<string, Rectangle>();
+  // GUI HP bars (per player id): bg + fill rectangles
+  private hpBarControls = new Map<string, { bg: Rectangle; fill: Rectangle }>();
 
   private getTeamTexture(team: number): Texture {
     if (!this.teamTextures[team]) {
@@ -139,6 +141,32 @@ export class PlayerRenderer {
     wrap.linkOffsetY = -14; // a small lift above the anchor (above HP bar)
 
     this.nameControls.set(id, wrap);
+
+    // GUI HP bar (replaces mesh-based one)
+    const hpBg = new Rectangle(`hpBg_${id}`);
+    hpBg.width = '64px';
+    hpBg.height = '6px';
+    hpBg.thickness = 1;
+    hpBg.color = '#000';
+    hpBg.background = '#1a1a1a';
+    hpBg.cornerRadius = 1;
+    hpBg.alpha = 0.9;
+
+    const hpFill = new Rectangle(`hpFill_${id}`);
+    hpFill.width = '60px'; // inset 2px
+    hpFill.height = '4px';
+    hpFill.thickness = 0;
+    hpFill.background = '#3eb84d'; // green by default
+    hpFill.horizontalAlignment = 0; // LEFT
+    hpFill.cornerRadius = 1;
+    hpBg.addControl(hpFill);
+
+    this.guiTexture.addControl(hpBg);
+    hpBg.linkWithMesh(anchor);
+    hpBg.linkOffsetY = -2; // just above the anchor, below the name
+
+    this.hpBarControls.set(id, { bg: hpBg, fill: hpFill });
+
     return anchor;
   }
 
@@ -481,6 +509,8 @@ export class PlayerRenderer {
           // Reset GUI label alpha
           const ctrl = this.nameControls.get(id);
           if (ctrl) ctrl.alpha = 0.85;
+          const hpReset = this.hpBarControls.get(id);
+          if (hpReset) hpReset.bg.alpha = 0.9;
           remote.hpBarBg.visibility = 1;
           remote.hpBarFill.visibility = 1;
           // Re-attach skeleton for animation
@@ -513,6 +543,8 @@ export class PlayerRenderer {
         // Dispose Babylon GUI control associated with this player
         const ctrl = this.nameControls.get(id);
         if (ctrl) { ctrl.dispose(); this.nameControls.delete(id); }
+        const hpCtrl = this.hpBarControls.get(id);
+        if (hpCtrl) { hpCtrl.bg.dispose(); this.hpBarControls.delete(id); }
         remote.hpBarBg.dispose();
         remote.hpBarFill.dispose();
         for (const hb of remote.hitboxes) hb.mesh.dispose();
@@ -634,19 +666,26 @@ export class PlayerRenderer {
         ctrl.isVisible = !(hit && hit.hit);
       }
 
-      // HP bar
+      // HP bar - update GUI controls (mesh hp bars hidden but kept for interface compat)
+      remote.hpBarBg.isVisible = false;
+      remote.hpBarFill.isVisible = false;
       remote.hpBarBg.position.set(remote.root.position.x, headY, remote.root.position.z);
 
       const hpPct = Math.max(0, remote.hp / MAX_HP);
-      remote.hpBarFill.scaling.x = hpPct;
-      remote.hpBarFill.position.x = -(1 - hpPct) * 0.38;
-
-      if (hpPct > 0.5) {
-        remote.hpBarMat.emissiveColor.set(0.2, 0.9, 0.2);
-      } else if (hpPct > 0.25) {
-        remote.hpBarMat.emissiveColor.set(0.9, 0.9, 0.2);
-      } else {
-        remote.hpBarMat.emissiveColor.set(0.9, 0.2, 0.2);
+      const hpUI = this.hpBarControls.get(id);
+      if (hpUI) {
+        // Width animation from 60px max
+        hpUI.fill.width = `${Math.max(0, Math.round(60 * hpPct))}px`;
+        // Color
+        if (hpPct > 0.5) hpUI.fill.background = '#3eb84d';
+        else if (hpPct > 0.25) hpUI.fill.background = '#e6c12c';
+        else hpUI.fill.background = '#e63a2a';
+        // Apply same distance scale as the name (so HP bar shrinks together)
+        if (ctrl) {
+          hpUI.bg.scaleX = ctrl.scaleX;
+          hpUI.bg.scaleY = ctrl.scaleY;
+          hpUI.bg.isVisible = ctrl.isVisible;
+        }
       }
 
       // Death fade: 0.5s linger, then 1.5s fade to invisibility
@@ -666,6 +705,9 @@ export class PlayerRenderer {
         // Fade GUI label alongside body
         const ctrl = this.nameControls.get(id);
         if (ctrl) ctrl.alpha = 0.85 * visibility;
+        // Fade GUI HP bar
+        const hpFade = this.hpBarControls.get(id);
+        if (hpFade) hpFade.bg.alpha = 0.9 * visibility;
         remote.hpBarBg.visibility = visibility;
         remote.hpBarFill.visibility = visibility;
       }
