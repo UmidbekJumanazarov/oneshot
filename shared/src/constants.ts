@@ -34,8 +34,9 @@ export const HITBOX_HEAD_OFFSET_Y = -0.22; // legacy (sphere center) - unused
 
 // Hitbox offset: GLB model pivot has been zeroed in player.glb (Sketchfab_model
 // root node translation set to 0,0,0). No offset needed.
-export const HITBOX_OFFSET_X_LOCAL = 0.30;
-export const HITBOX_OFFSET_Z_LOCAL = -0.13;
+// No offset - client now auto-aligns Hip world position to server pos every frame.
+export const HITBOX_OFFSET_X_LOCAL = 0.0;
+export const HITBOX_OFFSET_Z_LOCAL = 0.0;
 
 export const HITBOX_TORSO_RADIUS = 0.30;
 export const HITBOX_TORSO_TOP_Y = -0.40; // top of torso below pos.y

@@ -672,6 +672,19 @@ export class PlayerRenderer {
       remote.root.position.copyFrom(remote.targetPos);
       remote.root.rotation.y = remote.targetRotY;
 
+      // Per-frame XZ correction: animation can move Hip away from root pivot.
+      // Compute current Hip world XZ and shift root by the inverse so the
+      // visible body center stays on remote.targetPos.x/z (= server pos).
+      if (remote.bones.hips) {
+        remote.root.computeWorldMatrix(true);
+        remote.bones.hips.computeWorldMatrix(true);
+        const hp = remote.bones.hips.getAbsolutePosition();
+        const dx = remote.targetPos.x - hp.x;
+        const dz = remote.targetPos.z - hp.z;
+        remote.root.position.x += dx;
+        remote.root.position.z += dz;
+      }
+
       // Auto-adjust root Y so the lowest foot bone touches the ground line.
       // This is robust across different animations and skeleton variations.
       if (remote.deathTime === 0 && (remote.bones.leftFoot || remote.bones.rightFoot)) {
