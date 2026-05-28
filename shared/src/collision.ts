@@ -35,35 +35,43 @@ export function resolveCollisions(pos: Vec3, boxes: AABB[]): void {
   const feetY = pos.y - PLAYER_HEIGHT;
   const headY = pos.y;
 
-  for (const box of boxes) {
-    // Check Y overlap: player [feetY, headY] vs box [minY, maxY]
-    if (feetY >= box.maxY || headY <= box.minY) continue;
+  // Multiple passes - in tight corners pushing out of one box can poke into
+  // another. 3 passes is enough for typical map geometry.
+  for (let pass = 0; pass < 3; pass++) {
+    let anyResolved = false;
+    for (const box of boxes) {
+      // Check Y overlap: player [feetY, headY] vs box [minY, maxY]
+      if (feetY >= box.maxY || headY <= box.minY) continue;
 
-    // Closest point on box XZ to player
-    const cx = Math.max(box.minX, Math.min(pos.x, box.maxX));
-    const cz = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
+      // Closest point on box XZ to player
+      const cx = Math.max(box.minX, Math.min(pos.x, box.maxX));
+      const cz = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
 
-    const dx = pos.x - cx;
-    const dz = pos.z - cz;
-    const distSq = dx * dx + dz * dz;
+      const dx = pos.x - cx;
+      const dz = pos.z - cz;
+      const distSq = dx * dx + dz * dz;
 
-    if (distSq < r * r && distSq > 0) {
-      const dist = Math.sqrt(distSq);
-      const overlap = r - dist;
-      pos.x += (dx / dist) * overlap;
-      pos.z += (dz / dist) * overlap;
-    } else if (distSq === 0) {
-      // Player center inside box — push out shortest axis
-      const pushX1 = box.maxX - pos.x + r;
-      const pushX2 = pos.x - box.minX + r;
-      const pushZ1 = box.maxZ - pos.z + r;
-      const pushZ2 = pos.z - box.minZ + r;
-      const minPush = Math.min(pushX1, pushX2, pushZ1, pushZ2);
-      if (minPush === pushX1) pos.x = box.maxX + r;
-      else if (minPush === pushX2) pos.x = box.minX - r;
-      else if (minPush === pushZ1) pos.z = box.maxZ + r;
-      else pos.z = box.minZ - r;
+      if (distSq < r * r && distSq > 0) {
+        const dist = Math.sqrt(distSq);
+        const overlap = r - dist;
+        pos.x += (dx / dist) * overlap;
+        pos.z += (dz / dist) * overlap;
+        anyResolved = true;
+      } else if (distSq === 0) {
+        // Player center inside box — push out shortest axis
+        const pushX1 = box.maxX - pos.x + r;
+        const pushX2 = pos.x - box.minX + r;
+        const pushZ1 = box.maxZ - pos.z + r;
+        const pushZ2 = pos.z - box.minZ + r;
+        const minPush = Math.min(pushX1, pushX2, pushZ1, pushZ2);
+        if (minPush === pushX1) pos.x = box.maxX + r;
+        else if (minPush === pushX2) pos.x = box.minX - r;
+        else if (minPush === pushZ1) pos.z = box.maxZ + r;
+        else pos.z = box.minZ - r;
+        anyResolved = true;
+      }
     }
+    if (!anyResolved) break;
   }
 }
 

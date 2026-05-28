@@ -104,9 +104,19 @@ export function simulateMovement(
     }
   }
 
-  // Apply horizontal velocity
-  state.position.x += state.velocityX * dt;
-  state.position.z += state.velocityZ * dt;
+  // Apply horizontal velocity in substeps - prevents tunnelling through thin
+  // walls when speed * dt > PLAYER_RADIUS (e.g. during bhop).
+  const horizDelta = Math.sqrt(
+    (state.velocityX * dt) ** 2 + (state.velocityZ * dt) ** 2
+  );
+  const MAX_STEP = 0.15; // step at most 15cm per substep
+  const subs = Math.max(1, Math.ceil(horizDelta / MAX_STEP));
+  const stepDt = dt / subs;
+  for (let s = 0; s < subs; s++) {
+    state.position.x += state.velocityX * stepDt;
+    state.position.z += state.velocityZ * stepDt;
+    resolveCollisions(state.position, boxes);
+  }
 
   // Soft cap on horizontal speed to prevent infinite bhop air-strafe gain.
   // Allows up to 1.5x sprint speed for skilled bhop, then clamps.
