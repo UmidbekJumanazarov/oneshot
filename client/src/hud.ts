@@ -16,9 +16,7 @@ const MONO = "'JetBrains Mono', 'Consolas', monospace";
 
 export class HUD {
   private gui: HudGuiHandles | null = null;
-  private hitMarker!: HTMLElement;
   private killFeed!: HTMLElement;
-  private dmgIndicator!: HTMLElement;
   private damageVignette!: HTMLElement;
   private scoreboard!: HTMLElement;
   private roundEndOverlay!: HTMLElement;
@@ -160,8 +158,6 @@ export class HUD {
 
     this.buildCrosshair();
     this.buildTopRight();
-    this.buildHitMarker();
-    this.buildDamageIndicator();
     this.buildDamageVignette();
     this.buildScoreboard();
     this.buildRoundEndOverlay();
@@ -255,20 +251,6 @@ export class HUD {
     this.killFeed = document.createElement('div');
     this.killFeed.style.cssText = 'position:fixed;top:56px;right:16px;z-index:10;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;';
     document.body.appendChild(this.killFeed);
-  }
-
-  private buildHitMarker(): void {
-    this.hitMarker = document.createElement('div');
-    this.hitMarker.style.cssText = `position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;font-family:${MONO};font-size:28px;color:${O};font-weight:700;text-shadow:0 0 12px ${O};opacity:0;transition:opacity 0.2s;`;
-    this.hitMarker.textContent = '✕';
-    document.body.appendChild(this.hitMarker);
-  }
-
-  private buildDamageIndicator(): void {
-    this.dmgIndicator = document.createElement('div');
-    this.dmgIndicator.style.cssText = 'position:fixed;top:50%;left:50%;width:120px;height:120px;transform:translate(-50%,-50%);pointer-events:none;z-index:7;opacity:0;transition:opacity 0.3s;';
-    this.dmgIndicator.innerHTML = `<div style="position:absolute;top:0;left:50%;transform:translateX(-50%);width:8px;height:36px;background:${O};border-radius:4px;box-shadow:0 0 12px ${O};"></div>`;
-    document.body.appendChild(this.dmgIndicator);
   }
 
   private buildDamageVignette(): void {
@@ -577,9 +559,13 @@ export class HUD {
 
   showHitMarker(): void {
     playHit();
-    this.hitMarker.style.opacity = '1';
+    if (this.gui) {
+      this.gui.hitMarker.alpha = 1;
+    }
     clearTimeout(this.hitTimeout);
-    this.hitTimeout = window.setTimeout(() => { this.hitMarker.style.opacity = '0'; }, 200);
+    this.hitTimeout = window.setTimeout(() => {
+      if (this.gui) this.gui.hitMarker.alpha = 0;
+    }, 200);
   }
 
   showDamageIndicator(fromX: number, fromZ: number): void {
@@ -589,15 +575,16 @@ export class HUD {
     const attackAngle = Math.atan2(dx, dz);
     const cameraAngle = this.camera.rotation.y;
     const relAngle = attackAngle - cameraAngle;
-    this.dmgIndicator.style.transform = `translate(-50%,-50%) rotate(${relAngle}rad)`;
-    this.dmgIndicator.style.opacity = '1';
+    if (this.gui) {
+      this.gui.dmgIndicator.rotation = relAngle;
+      this.gui.dmgIndicator.alpha = 1;
+    }
     // Damage vignette
     this.damageVignette.style.boxShadow = `inset 0 0 120px rgba(255,87,26,0.6)`;
     this.lastDamageVignetteAt = Date.now();
     clearTimeout(this.dmgTimeout);
     this.dmgTimeout = window.setTimeout(() => {
-      this.dmgIndicator.style.opacity = '0';
-      // Vignette will be re-evaluated by HP regen / pulse
+      if (this.gui) this.gui.dmgIndicator.alpha = 0;
     }, 600);
   }
 

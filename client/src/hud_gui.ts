@@ -34,6 +34,9 @@ export interface HudGuiHandles {
   redScoreText: TextBlock;
   totalScoreText: TextBlock;
   scoreBar: Rectangle;
+  // Center effects
+  hitMarker: TextBlock;
+  dmgIndicator: Rectangle;
 }
 
 export function buildHudGui(scene: Scene): HudGuiHandles {
@@ -345,12 +348,51 @@ export function buildHudGui(scene: Scene): HudGuiHandles {
   redScoreText.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
   redBox.addControl(redScoreText);
 
+  // ===== Hit marker (center) =====
+  const hitMarker = new TextBlock('hitMarker', '✕');
+  hitMarker.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  hitMarker.fontSize = 28;
+  hitMarker.fontWeight = '700';
+  hitMarker.color = O;
+  hitMarker.shadowColor = O;
+  hitMarker.shadowBlur = 12;
+  hitMarker.alpha = 0;
+  hitMarker.width = '60px';
+  hitMarker.height = '40px';
+  hitMarker.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+  hitMarker.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+  tex.addControl(hitMarker);
+
+  // ===== Damage indicator (center, rotating arrow above crosshair) =====
+  const dmgIndicator = new Rectangle('dmgIndicator');
+  dmgIndicator.width = '120px';
+  dmgIndicator.height = '120px';
+  dmgIndicator.thickness = 0;
+  dmgIndicator.background = '';
+  dmgIndicator.alpha = 0;
+  dmgIndicator.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+  dmgIndicator.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+  dmgIndicator.isPointerBlocker = false;
+  tex.addControl(dmgIndicator);
+  // Arrow blade pointing up
+  const dmgArrow = new Rectangle('dmgArrow');
+  dmgArrow.width = '8px';
+  dmgArrow.height = '36px';
+  dmgArrow.background = O;
+  dmgArrow.thickness = 0;
+  dmgArrow.cornerRadius = 4;
+  dmgArrow.shadowColor = O;
+  dmgArrow.shadowBlur = 12;
+  dmgArrow.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  dmgIndicator.addControl(dmgArrow);
+
   return {
     texture: tex,
     hpText, armorText, hpBarFill, armorBarFill, hpWrap,
     ammoText, ammoMaxText, weaponNameText, ammoTicks, ammoWrap,
     pingText, fpsText,
     blueScoreText, redScoreText, totalScoreText, scoreBar,
+    hitMarker, dmgIndicator,
   };
 }
 
