@@ -298,6 +298,9 @@ export class PlayerRenderer {
     const anims = new Map<string, AnimationGroup>();
     for (const ag of inst.animationGroups) {
       ag.stop();
+      ag.reset();
+      // Force all bones back to bind pose by manually evaluating frame 0
+      try { (ag as any).goToFrame?.(0); } catch {}
       if (ag.name === 'T' || ag.name.startsWith('T_')) continue;
       // Strip root-motion (Hips translation) from ALL anims. Also strip from
       // Armature, Root, RootNode and any node whose name contains 'Hips'.
@@ -332,8 +335,15 @@ export class PlayerRenderer {
 
     // Now that animations are stopped, measure mesh bounds in BIND POSE
     // and shift rootNodes so visual mesh center = root world position.
+    // Force skeleton back to rest pose so mesh bounds are deterministic.
+    if (skeleton && (skeleton as any).returnToRest) {
+      (skeleton as any).returnToRest();
+    }
     root.computeWorldMatrix(true);
-    for (const m of bodyMeshes) m.computeWorldMatrix(true);
+    for (const m of bodyMeshes) {
+      m.computeWorldMatrix(true);
+      m.refreshBoundingInfo({ applySkeleton: true });
+    }
     {
       let cx = 0, cz = 0, n = 0;
       for (const m of bodyMeshes) {
