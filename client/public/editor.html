@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ONESHOT — Map Editor</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; background: #1b1b20; color: #e4e1e9; font-family: 'JetBrains Mono', monospace; overflow: hidden; }
+    #app { display: flex; height: 100vh; }
+    #side { width: 320px; background: #131318; border-right: 1px solid rgba(255,255,255,0.08); padding: 16px; overflow-y: auto; }
+    #side h1 { font-size: 14px; letter-spacing: 0.2em; color: #c3f400; margin-bottom: 12px; font-family: 'Anton', Impact, sans-serif; }
+    .group { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .group h2 { font-size: 9px; letter-spacing: 0.2em; color: #8a8a90; margin-bottom: 8px; text-transform: uppercase; }
+    button { background: transparent; border: 1px solid rgba(195,244,0,0.4); color: #c3f400; padding: 8px 10px; cursor: pointer; font-family: inherit; font-size: 11px; letter-spacing: 0.05em; transition: all 0.15s; margin: 0 4px 4px 0; }
+    button:hover { background: rgba(195,244,0,0.15); }
+    button.active { background: #c3f400; color: #161e00; }
+    button.danger { border-color: rgba(255,87,26,0.5); color: #ff571a; }
+    button.danger:hover { background: rgba(255,87,26,0.15); }
+    label { display: block; font-size: 10px; color: #8a8a90; margin-bottom: 4px; }
+    input[type="number"], input[type="text"] { width: 100%; background: #0c0c10; border: 1px solid rgba(255,255,255,0.08); color: #e4e1e9; padding: 6px 8px; font-family: inherit; font-size: 11px; }
+    input[type="range"] { width: 100%; }
+    .row { display: flex; gap: 6px; margin-bottom: 6px; }
+    .row > * { flex: 1; }
+    textarea { width: 100%; height: 200px; background: #0c0c10; border: 1px solid rgba(255,255,255,0.08); color: #e4e1e9; padding: 6px; font-family: inherit; font-size: 9px; resize: none; }
+    #canvasWrap { flex: 1; position: relative; overflow: hidden; }
+    canvas { display: block; cursor: crosshair; background: #0e0e13; }
+    #help { position: absolute; bottom: 12px; left: 12px; font-size: 10px; color: rgba(255,255,255,0.4); padding: 8px 12px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.08); pointer-events: none; max-width: 360px; line-height: 1.5; }
+    #status { position: absolute; top: 12px; right: 12px; font-size: 10px; color: #c3f400; padding: 6px 10px; background: rgba(19,19,24,0.85); border: 1px solid rgba(195,244,0,0.3); }
+    .tag { display: inline-block; padding: 2px 6px; font-size: 9px; letter-spacing: 0.1em; border: 1px solid currentColor; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <h1>ONESHOT MAP EDITOR</h1>
+
+    <div class="group">
+      <h2>Mode</h2>
+      <button id="mode-box" class="active">BOX</button>
+      <button id="mode-wall">WALL</button>
+      <button id="mode-spawn-blue">SPAWN BLUE</button>
+      <button id="mode-spawn-red">SPAWN RED</button>
+      <button id="mode-pickup">PICKUP</button>
+      <button id="mode-select">SELECT/MOVE</button>
+    </div>
+
+    <div class="group">
+      <h2>Box defaults</h2>
+      <div class="row">
+        <div><label>height</label><input id="def-h" type="number" value="2" step="0.5"></div>
+        <div><label>y (centre)</label><input id="def-y" type="number" value="1" step="0.25"></div>
+      </div>
+      <small style="color:#666;font-size:9px;">Hint: y = height/2 puts box on the ground</small>
+    </div>
+
+    <div class="group">
+      <h2>Selection</h2>
+      <div id="sel-info" style="font-size:10px;color:#888;line-height:1.6;">No selection.</div>
+      <div class="row" id="sel-edit" style="display:none;margin-top:6px;">
+        <div><label>x</label><input id="sel-x" type="number" step="0.5"></div>
+        <div><label>y</label><input id="sel-y" type="number" step="0.5"></div>
+        <div><label>z</label><input id="sel-z" type="number" step="0.5"></div>
+      </div>
+      <div class="row" id="sel-edit2" style="display:none;">
+        <div><label>w</label><input id="sel-w" type="number" step="0.5"></div>
+        <div><label>h</label><input id="sel-eh" type="number" step="0.5"></div>
+        <div><label>d</label><input id="sel-d" type="number" step="0.5"></div>
+      </div>
+      <button class="danger" id="sel-delete" style="display:none;">DELETE (Del)</button>
+    </div>
+
+    <div class="group">
+      <h2>Map</h2>
+      <label>Name</label>
+      <input id="map-name" type="text" value="my_map">
+      <div class="row" style="margin-top:6px;">
+        <div><label>Width</label><input id="map-w" type="number" value="40" step="2"></div>
+        <div><label>Depth</label><input id="map-d" type="number" value="40" step="2"></div>
+      </div>
+      <div class="row" style="margin-top:6px;">
+        <div><label>Grid step (m)</label><input id="grid-step" type="number" value="1" step="0.5" min="0.25"></div>
+        <div><label>Snap</label><select id="grid-snap" style="width:100%;background:#0c0c10;border:1px solid rgba(255,255,255,0.08);color:#e4e1e9;padding:6px;"><option value="1">on</option><option value="0">off</option></select></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>Export / Import</h2>
+      <button id="btn-export">EXPORT JSON</button>
+      <button id="btn-clear" class="danger">CLEAR ALL</button>
+      <label style="margin-top:8px;">Paste JSON to import:</label>
+      <textarea id="json-io" placeholder="Paste exported JSON here, then click IMPORT"></textarea>
+      <button id="btn-import" style="margin-top:6px;">IMPORT</button>
+    </div>
+
+    <div class="group">
+      <h2>Test it</h2>
+      <p style="font-size:10px;color:#888;line-height:1.5;">Save the JSON to <code>maps/your_name.json</code> and <code>client/public/maps/your_name.json</code>, then add it to the server's <code>MAPS</code> list and restart.</p>
+    </div>
+  </aside>
+
+  <main id="canvasWrap">
+    <canvas id="cv"></canvas>
+    <div id="status">— pan: middle/RMB drag, zoom: wheel, snap: G —</div>
+    <div id="help">
+      <b>BOX/WALL</b>: click&drag to draw a rectangle. <br>
+      <b>SPAWN/PICKUP</b>: click to place a marker.<br>
+      <b>SELECT</b>: click an object to select. Drag to move. Use Del key to delete.<br>
+      <b>Pan</b>: middle-click drag or right-click drag. <b>Zoom</b>: mouse wheel. <b>G</b>: toggle snap.
+    </div>
+  </main>
+</div>
+
+<script>
+'use strict';
+
+// ─── State ───────────────────────────────────────────────────────────────
+const state = {
+  objects: [],        // {kind:'box', x, y, z, w, h, d}
+  spawns: { blue: [], red: [] }, // each entry [x,y,z]
+  pickups: [],        // {type:'health'|'mega', x, y, z, id}
+  mode: 'box',
+  // canvas/world transforms
+  zoom: 12,           // pixels per meter
+  panX: 0, panY: 0,
+  // current draw state
+  draggingNew: null,  // {startX, startZ, currentX, currentZ}
+  selected: null,     // {kind, ref}
+  draggingSel: null,  // offset from cursor to object centre
+  // map meta
+  name: 'my_map',
+  width: 40,
+  depth: 40,
+  gridStep: 1,
+  snap: true,
+  defaultY: 1,
+  defaultH: 2,
+};
+
+// ─── Canvas + drawing ────────────────────────────────────────────────────
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+
+function resize() {
+  const w = cv.parentElement.clientWidth;
+  const h = cv.parentElement.clientHeight;
+  cv.width = w * devicePixelRatio;
+  cv.height = h * devicePixelRatio;
+  cv.style.width = w + 'px';
+  cv.style.height = h + 'px';
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  draw();
+}
+window.addEventListener('resize', resize);
+
+function worldToScreen(x, z) {
+  const cx = cv.width / (2 * devicePixelRatio);
+  const cy = cv.height / (2 * devicePixelRatio);
+  return [cx + (x - state.panX) * state.zoom, cy + (z - state.panY) * state.zoom];
+}
+function screenToWorld(px, py) {
+  const cx = cv.width / (2 * devicePixelRatio);
+  const cy = cv.height / (2 * devicePixelRatio);
+  return [(px - cx) / state.zoom + state.panX, (py - cy) / state.zoom + state.panY];
+}
+function snap(v) {
+  if (!state.snap) return v;
+  return Math.round(v / state.gridStep) * state.gridStep;
+}
+
+function draw() {
+  const w = cv.width / devicePixelRatio;
+  const h = cv.height / devicePixelRatio;
+  ctx.fillStyle = '#0e0e13';
+  ctx.fillRect(0, 0, w, h);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  const gridStart = -state.gridStep * 100;
+  const gridEnd = state.gridStep * 100;
+  ctx.beginPath();
+  for (let x = gridStart; x <= gridEnd; x += state.gridStep) {
+    const [sx, sy1] = worldToScreen(x, gridStart);
+    const [, sy2] = worldToScreen(x, gridEnd);
+    ctx.moveTo(sx, sy1); ctx.lineTo(sx, sy2);
+  }
+  for (let z = gridStart; z <= gridEnd; z += state.gridStep) {
+    const [sx1, sy] = worldToScreen(gridStart, z);
+    const [sx2] = worldToScreen(gridEnd, z);
+    ctx.moveTo(sx1, sy); ctx.lineTo(sx2, sy);
+  }
+  ctx.stroke();
+
+  // Origin axes
+  ctx.strokeStyle = 'rgba(195,244,0,0.4)';
+  ctx.lineWidth = 1;
+  const [ox, oy] = worldToScreen(0, 0);
+  ctx.beginPath();
+  ctx.moveTo(0, oy); ctx.lineTo(w, oy);
+  ctx.moveTo(ox, 0); ctx.lineTo(ox, h);
+  ctx.stroke();
+
+  // Map outline
+  ctx.strokeStyle = '#c3f400';
+  ctx.lineWidth = 2;
+  const [mx1, my1] = worldToScreen(-state.width/2, -state.depth/2);
+  const [mx2, my2] = worldToScreen(state.width/2, state.depth/2);
+  ctx.strokeRect(mx1, my1, mx2 - mx1, my2 - my1);
+  ctx.fillStyle = 'rgba(195,244,0,0.5)';
+  ctx.font = '10px JetBrains Mono';
+  ctx.fillText(`${state.width} × ${state.depth} m`, mx1 + 4, my1 + 12);
+
+  // Boxes
+  for (const o of state.objects) {
+    const [x1, z1] = worldToScreen(o.x - o.w/2, o.z - o.d/2);
+    const [x2, z2] = worldToScreen(o.x + o.w/2, o.z + o.d/2);
+    const isWall = o.kind === 'wall';
+    const isSel = state.selected && state.selected.kind === 'object' && state.selected.ref === o;
+    ctx.fillStyle = isWall ? 'rgba(180,140,80,0.55)' : 'rgba(140,180,220,0.55)';
+    ctx.strokeStyle = isSel ? '#c3f400' : (isWall ? '#b48c50' : '#8cb4dc');
+    ctx.lineWidth = isSel ? 2.5 : 1;
+    ctx.fillRect(x1, z1, x2-x1, z2-z1);
+    ctx.strokeRect(x1, z1, x2-x1, z2-z1);
+    ctx.fillStyle = '#fff';
+    ctx.font = '9px JetBrains Mono';
+    if (Math.abs(x2-x1) > 30 && Math.abs(z2-z1) > 14) {
+      ctx.fillText(`y=${o.y} h=${o.h}`, x1+3, z1+10);
+    }
+  }
+
+  // Drawing in progress
+  if (state.draggingNew) {
+    const { startX, startZ, currentX, currentZ } = state.draggingNew;
+    const x1 = Math.min(startX, currentX), z1 = Math.min(startZ, currentZ);
+    const x2 = Math.max(startX, currentX), z2 = Math.max(startZ, currentZ);
+    const [sx1, sy1] = worldToScreen(x1, z1);
+    const [sx2, sy2] = worldToScreen(x2, z2);
+    ctx.strokeStyle = '#c3f400';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(sx1, sy1, sx2-sx1, sy2-sy1);
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#c3f400';
+    ctx.font = '10px JetBrains Mono';
+    ctx.fillText(`${(x2-x1).toFixed(1)} × ${(z2-z1).toFixed(1)}`, sx1+4, sy1-4);
+  }
+
+  // Spawn points
+  function drawMark(x, z, color, label) {
+    const [sx, sy] = worldToScreen(x, z);
+    ctx.fillStyle = color; ctx.strokeStyle = '#000';
+    ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '9px JetBrains Mono';
+    ctx.fillText(label, sx+8, sy+3);
+  }
+  state.spawns.blue.forEach((p, i) => drawMark(p[0], p[2], '#3aaaff', 'B'+i));
+  state.spawns.red.forEach((p, i) => drawMark(p[0], p[2], '#ff5040', 'R'+i));
+  state.pickups.forEach(p => drawMark(p.x, p.z, p.type === 'mega' ? '#ffd700' : '#3eb84d', p.type==='mega'?'M':'+'));
+
+  // Selection rings for spawns/pickups
+  if (state.selected) {
+    let pos = null;
+    if (state.selected.kind === 'spawn') pos = state.selected.ref;
+    if (state.selected.kind === 'pickup') pos = [state.selected.ref.x, 0, state.selected.ref.z];
+    if (pos) {
+      const [sx, sy] = worldToScreen(pos[0], pos[2]);
+      ctx.strokeStyle = '#c3f400'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx, sy, 12, 0, Math.PI*2); ctx.stroke();
+    }
+  }
+}
+
+// ─── Input ───────────────────────────────────────────────────────────────
+let isPanning = false;
+let panStart = null;
+
+cv.addEventListener('mousedown', (e) => {
+  const rect = cv.getBoundingClientRect();
+  const px = e.clientX - rect.left, py = e.clientY - rect.top;
+  const [wx, wz] = screenToWorld(px, py);
+
+  if (e.button === 1 || e.button === 2) {
+    isPanning = true;
+    panStart = { px, py, panX: state.panX, panY: state.panY };
+    cv.style.cursor = 'grabbing';
+    return;
+  }
+
+  if (state.mode === 'box' || state.mode === 'wall') {
+    state.draggingNew = { startX: snap(wx), startZ: snap(wz), currentX: snap(wx), currentZ: snap(wz) };
+  } else if (state.mode === 'spawn-blue') {
+    state.spawns.blue.push([snap(wx), 1.8, snap(wz)]);
+  } else if (state.mode === 'spawn-red') {
+    state.spawns.red.push([snap(wx), 1.8, snap(wz)]);
+  } else if (state.mode === 'pickup') {
+    const t = prompt('Type? "health" or "mega"', 'health');
+    if (t === 'health' || t === 'mega') {
+      state.pickups.push({ type: t, x: snap(wx), y: 0.6, z: snap(wz), id: 'p' + (state.pickups.length+1) });
+    }
+  } else if (state.mode === 'select') {
+    state.selected = pickAt(wx, wz);
+    if (state.selected) {
+      if (state.selected.kind === 'object') {
+        state.draggingSel = { dx: state.selected.ref.x - wx, dz: state.selected.ref.z - wz };
+      } else if (state.selected.kind === 'spawn') {
+        state.draggingSel = { dx: state.selected.ref[0] - wx, dz: state.selected.ref[2] - wz };
+      } else if (state.selected.kind === 'pickup') {
+        state.draggingSel = { dx: state.selected.ref.x - wx, dz: state.selected.ref.z - wz };
+      }
+    }
+    updateSelInfo();
+  }
+  draw();
+});
+
+cv.addEventListener('mousemove', (e) => {
+  const rect = cv.getBoundingClientRect();
+  const px = e.clientX - rect.left, py = e.clientY - rect.top;
+  if (isPanning) {
+    state.panX = panStart.panX - (px - panStart.px) / state.zoom;
+    state.panY = panStart.panY - (py - panStart.py) / state.zoom;
+    draw();
+    return;
+  }
+  const [wx, wz] = screenToWorld(px, py);
+  if (state.draggingNew) {
+    state.draggingNew.currentX = snap(wx);
+    state.draggingNew.currentZ = snap(wz);
+    draw();
+  } else if (state.draggingSel && state.selected) {
+    const newX = snap(wx + state.draggingSel.dx);
+    const newZ = snap(wz + state.draggingSel.dz);
+    if (state.selected.kind === 'object') { state.selected.ref.x = newX; state.selected.ref.z = newZ; }
+    else if (state.selected.kind === 'spawn') { state.selected.ref[0] = newX; state.selected.ref[2] = newZ; }
+    else if (state.selected.kind === 'pickup') { state.selected.ref.x = newX; state.selected.ref.z = newZ; }
+    updateSelInfo();
+    draw();
+  }
+});
+
+cv.addEventListener('mouseup', (e) => {
+  if (isPanning) { isPanning = false; cv.style.cursor = 'crosshair'; return; }
+  if (state.draggingNew) {
+    const { startX, startZ, currentX, currentZ } = state.draggingNew;
+    const w = Math.abs(currentX - startX);
+    const d = Math.abs(currentZ - startZ);
+    if (w > 0.1 && d > 0.1) {
+      state.objects.push({
+        kind: state.mode,
+        x: (startX + currentX) / 2,
+        z: (startZ + currentZ) / 2,
+        y: state.defaultY,
+        w: w, d: d, h: state.defaultH,
+      });
+    }
+    state.draggingNew = null;
+    draw();
+  }
+  state.draggingSel = null;
+});
+
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+
+cv.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const dz = e.deltaY > 0 ? 0.9 : 1.111;
+  const rect = cv.getBoundingClientRect();
+  const px = e.clientX - rect.left, py = e.clientY - rect.top;
+  const [bx, bz] = screenToWorld(px, py);
+  state.zoom *= dz;
+  state.zoom = Math.max(2, Math.min(80, state.zoom));
+  // Re-anchor zoom around cursor
+  const [ax, az] = screenToWorld(px, py);
+  state.panX += bx - ax;
+  state.panY += bz - az;
+  draw();
+}, { passive: false });
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (state.selected) deleteSelected();
+  }
+  if (e.key.toLowerCase() === 'g') {
+    state.snap = !state.snap;
+    document.getElementById('grid-snap').value = state.snap ? '1' : '0';
+    draw();
+  }
+});
+
+// ─── Picking ─────────────────────────────────────────────────────────────
+function pickAt(wx, wz) {
+  for (const o of state.objects) {
+    if (Math.abs(wx - o.x) <= o.w/2 && Math.abs(wz - o.z) <= o.d/2) {
+      return { kind: 'object', ref: o };
+    }
+  }
+  for (const s of state.spawns.blue) if (Math.hypot(wx-s[0], wz-s[2]) < 1) return { kind: 'spawn', ref: s, team: 'blue' };
+  for (const s of state.spawns.red)  if (Math.hypot(wx-s[0], wz-s[2]) < 1) return { kind: 'spawn', ref: s, team: 'red'  };
+  for (const p of state.pickups) if (Math.hypot(wx-p.x, wz-p.z) < 1) return { kind: 'pickup', ref: p };
+  return null;
+}
+
+function deleteSelected() {
+  if (!state.selected) return;
+  if (state.selected.kind === 'object') {
+    state.objects = state.objects.filter(x => x !== state.selected.ref);
+  } else if (state.selected.kind === 'spawn') {
+    state.spawns.blue = state.spawns.blue.filter(s => s !== state.selected.ref);
+    state.spawns.red  = state.spawns.red.filter(s => s !== state.selected.ref);
+  } else if (state.selected.kind === 'pickup') {
+    state.pickups = state.pickups.filter(x => x !== state.selected.ref);
+  }
+  state.selected = null;
+  updateSelInfo(); draw();
+}
+
+function updateSelInfo() {
+  const info = document.getElementById('sel-info');
+  const e1 = document.getElementById('sel-edit');
+  const e2 = document.getElementById('sel-edit2');
+  const del = document.getElementById('sel-delete');
+  if (!state.selected) {
+    info.textContent = 'No selection.';
+    e1.style.display = 'none'; e2.style.display = 'none'; del.style.display = 'none';
+    return;
+  }
+  del.style.display = 'inline-block';
+  e1.style.display = 'flex';
+  if (state.selected.kind === 'object') {
+    const o = state.selected.ref;
+    info.innerHTML = `<span class="tag" style="color:#8cb4dc;">${o.kind.toUpperCase()}</span><br>pos: ${o.x.toFixed(1)}, ${o.y.toFixed(1)}, ${o.z.toFixed(1)} | size: ${o.w.toFixed(1)} × ${o.h.toFixed(1)} × ${o.d.toFixed(1)}`;
+    e2.style.display = 'flex';
+    document.getElementById('sel-x').value = o.x;
+    document.getElementById('sel-y').value = o.y;
+    document.getElementById('sel-z').value = o.z;
+    document.getElementById('sel-w').value = o.w;
+    document.getElementById('sel-eh').value = o.h;
+    document.getElementById('sel-d').value = o.d;
+  } else if (state.selected.kind === 'spawn') {
+    const team = state.selected.team;
+    const p = state.selected.ref;
+    info.innerHTML = `<span class="tag" style="color:${team==='blue'?'#3aaaff':'#ff5040'};">SPAWN ${team.toUpperCase()}</span><br>pos: ${p[0].toFixed(1)}, ${p[1].toFixed(1)}, ${p[2].toFixed(1)}`;
+    e2.style.display = 'none';
+    document.getElementById('sel-x').value = p[0];
+    document.getElementById('sel-y').value = p[1];
+    document.getElementById('sel-z').value = p[2];
+  } else if (state.selected.kind === 'pickup') {
+    const p = state.selected.ref;
+    info.innerHTML = `<span class="tag" style="color:#ffd700;">PICKUP ${p.type.toUpperCase()}</span><br>pos: ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`;
+    e2.style.display = 'none';
+    document.getElementById('sel-x').value = p.x;
+    document.getElementById('sel-y').value = p.y;
+    document.getElementById('sel-z').value = p.z;
+  }
+}
+
+['sel-x','sel-y','sel-z','sel-w','sel-eh','sel-d'].forEach(id => {
+  document.getElementById(id).addEventListener('input', (e) => {
+    if (!state.selected) return;
+    const v = parseFloat(e.target.value);
+    if (!isFinite(v)) return;
+    if (state.selected.kind === 'object') {
+      const o = state.selected.ref;
+      if (id === 'sel-x') o.x = v;
+      if (id === 'sel-y') o.y = v;
+      if (id === 'sel-z') o.z = v;
+      if (id === 'sel-w') o.w = v;
+      if (id === 'sel-eh') o.h = v;
+      if (id === 'sel-d') o.d = v;
+    } else if (state.selected.kind === 'spawn') {
+      if (id === 'sel-x') state.selected.ref[0] = v;
+      if (id === 'sel-y') state.selected.ref[1] = v;
+      if (id === 'sel-z') state.selected.ref[2] = v;
+    } else if (state.selected.kind === 'pickup') {
+      if (id === 'sel-x') state.selected.ref.x = v;
+      if (id === 'sel-y') state.selected.ref.y = v;
+      if (id === 'sel-z') state.selected.ref.z = v;
+    }
+    draw();
+  });
+});
+
+document.getElementById('sel-delete').addEventListener('click', deleteSelected);
+
+// ─── Mode toggles ────────────────────────────────────────────────────────
+const modes = ['box', 'wall', 'spawn-blue', 'spawn-red', 'pickup', 'select'];
+for (const m of modes) {
+  document.getElementById('mode-' + m).addEventListener('click', () => {
+    state.mode = m;
+    for (const x of modes) document.getElementById('mode-' + x).classList.toggle('active', x === m);
+  });
+}
+
+document.getElementById('def-y').addEventListener('input', (e) => state.defaultY = parseFloat(e.target.value) || 1);
+document.getElementById('def-h').addEventListener('input', (e) => state.defaultH = parseFloat(e.target.value) || 2);
+document.getElementById('map-name').addEventListener('input', (e) => state.name = e.target.value);
+document.getElementById('map-w').addEventListener('input', (e) => { state.width = parseFloat(e.target.value)||40; draw(); });
+document.getElementById('map-d').addEventListener('input', (e) => { state.depth = parseFloat(e.target.value)||40; draw(); });
+document.getElementById('grid-step').addEventListener('input', (e) => { state.gridStep = parseFloat(e.target.value)||1; draw(); });
+document.getElementById('grid-snap').addEventListener('change', (e) => state.snap = e.target.value === '1');
+
+// ─── Export / Import ─────────────────────────────────────────────────────
+function exportJson() {
+  const out = {
+    name: state.name,
+    theme: { ground:[0.95,0.97,0.99], wall:[0.86,0.91,0.96], sky:[0.55,0.68,0.82], ambient:[0.88,0.92,0.96] },
+    spawnPoints: { blue: state.spawns.blue.map(s => [s[0], s[1], s[2]]), red: state.spawns.red.map(s => [s[0], s[1], s[2]]) },
+    pickups: state.pickups.map(p => ({ id: p.id, type: p.type, pos: [p.x, p.y, p.z] })),
+    objects: [
+      { type: 'ground', size: [state.width, state.depth] },
+      ...state.objects.map(o => ({ type: 'box', position: [o.x, o.y, o.z], size: [o.w, o.h, o.d] })),
+    ],
+  };
+  document.getElementById('json-io').value = JSON.stringify(out, null, 2);
+  navigator.clipboard?.writeText(JSON.stringify(out, null, 2)).catch(()=>{});
+}
+function importJson() {
+  try {
+    const j = JSON.parse(document.getElementById('json-io').value);
+    state.name = j.name || 'imported';
+    state.spawns.blue = (j.spawnPoints?.blue || []).map(p => [...p]);
+    state.spawns.red  = (j.spawnPoints?.red || []).map(p => [...p]);
+    state.pickups = (j.pickups || []).map(p => ({ id: p.id, type: p.type, x: p.pos[0], y: p.pos[1], z: p.pos[2] }));
+    state.objects = [];
+    for (const o of (j.objects || [])) {
+      if (o.type === 'box' && o.position && o.size) {
+        state.objects.push({ kind: 'box', x: o.position[0], y: o.position[1], z: o.position[2], w: o.size[0], h: o.size[1], d: o.size[2] });
+      } else if (o.type === 'ground' && o.size) {
+        state.width = o.size[0]; state.depth = o.size[1];
+        document.getElementById('map-w').value = state.width;
+        document.getElementById('map-d').value = state.depth;
+      }
+    }
+    document.getElementById('map-name').value = state.name;
+    state.selected = null;
+    updateSelInfo(); draw();
+  } catch (e) { alert('Bad JSON: ' + e.message); }
+}
+document.getElementById('btn-export').addEventListener('click', exportJson);
+document.getElementById('btn-import').addEventListener('click', importJson);
+document.getElementById('btn-clear').addEventListener('click', () => {
+  if (!confirm('Clear all objects, spawns, pickups?')) return;
+  state.objects = []; state.spawns = { blue: [], red: [] }; state.pickups = []; state.selected = null;
+  updateSelInfo(); draw();
+});
+
+resize();
+</script>
+</body>
+</html>
