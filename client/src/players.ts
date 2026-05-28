@@ -218,10 +218,9 @@ export class PlayerRenderer {
         }
       }
     }
-    // Scale: width matches server capsule (PLAYER_RADIUS), height a bit taller
-    // so model isn't visually stunted. Width-only scaling avoids the
-    // "model peeks past the wall while server thinks player is hidden" bug.
-    root.scaling.set(0.48, 0.58, 0.48);
+    // Scale: width 0.52 matches PLAYER_RADIUS=0.43 on server,
+    // height 0.58 makes the character look proper height (not stunted).
+    root.scaling.set(0.52, 0.58, 0.52);
 
     // feetLift is calculated below from actual foot bone world Y once skeleton
     // is in T-pose (before any animations have moved hips).

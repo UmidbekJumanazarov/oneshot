@@ -7,7 +7,7 @@ import {
   Vec3, TICK_MS, MAX_HP, MAX_ARMOR, ARMOR_ABSORB, WEAPONS,
   ROUND_KILLS_TO_WIN, ROUND_DURATION_MS, ROUND_END_DELAY_MS,
   loadBoxes, raycastWalls, rayVsVerticalCapsule, AABB,
-  PLAYER_HEIGHT,
+  PLAYER_HEIGHT, PLAYER_RADIUS,
   simulateMovement, validateInput, MovementInput,
 } from 'shared';
 import { readFileSync } from 'fs';
@@ -401,7 +401,7 @@ export class Room {
         origin, direction,
         targetPos.x, targetPos.z,
         feetY, headTopY,
-        0.4,
+        PLAYER_RADIUS,
         effectiveRange
       );
       if (hit !== null && hit.dist < bestDist) {
