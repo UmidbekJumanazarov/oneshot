@@ -109,14 +109,15 @@ export function simulateMovement(
   const horizDelta = Math.sqrt(
     (state.velocityX * dt) ** 2 + (state.velocityZ * dt) ** 2
   );
-  const MAX_STEP = 0.15; // step at most 15cm per substep
+  const MAX_STEP = 0.20; // step at most 20cm per substep (was 15cm - too many substeps)
   const subs = Math.max(1, Math.ceil(horizDelta / MAX_STEP));
   const stepDt = dt / subs;
   for (let s = 0; s < subs; s++) {
     state.position.x += state.velocityX * stepDt;
     state.position.z += state.velocityZ * stepDt;
-    resolveCollisions(state.position, boxes);
   }
+  // Single resolve pass after all substeps (multi-pass inside resolveCollisions handles corners)
+  resolveCollisions(state.position, boxes);
 
   // Soft cap on horizontal speed to prevent infinite bhop air-strafe gain.
   // Allows up to 1.5x sprint speed for skilled bhop, then clamps.
