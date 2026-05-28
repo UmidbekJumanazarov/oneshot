@@ -121,13 +121,13 @@ export class PlayerRenderer {
     const textColor = team === 0 ? '#7fcfff' : '#ff8b80';
 
     const wrap = new Rectangle(`nameWrap_${id}`);
-    wrap.width = '110px';
-    wrap.height = '18px';
+    wrap.width = '90px';
+    wrap.height = '16px';
     wrap.thickness = 1;
     wrap.color = textColor; // border
     wrap.background = bgColor;
     wrap.alpha = 0.85;
-    wrap.cornerRadius = 3;
+    wrap.cornerRadius = 2;
 
     const label = new TextBlock(`nameText_${id}`, username || `Player ${id}`);
     label.color = '#ffffff';
@@ -138,13 +138,13 @@ export class PlayerRenderer {
 
     this.guiTexture.addControl(wrap);
     wrap.linkWithMesh(anchor);
-    wrap.linkOffsetY = -14; // a small lift above the anchor (above HP bar)
+    wrap.linkOffsetY = -14; // name center sits 14px above anchor
 
     this.nameControls.set(id, wrap);
 
-    // GUI HP bar (replaces mesh-based one)
+    // GUI HP bar - stacked snugly under name, same width
     const hpBg = new Rectangle(`hpBg_${id}`);
-    hpBg.width = '64px';
+    hpBg.width = '90px';
     hpBg.height = '6px';
     hpBg.thickness = 1;
     hpBg.color = '#000';
@@ -153,17 +153,17 @@ export class PlayerRenderer {
     hpBg.alpha = 0.9;
 
     const hpFill = new Rectangle(`hpFill_${id}`);
-    hpFill.width = '60px'; // inset 2px
+    hpFill.width = '88px'; // inset 1px each side
     hpFill.height = '4px';
     hpFill.thickness = 0;
-    hpFill.background = '#3eb84d'; // green by default
-    hpFill.horizontalAlignment = 0; // LEFT
+    hpFill.background = '#3eb84d';
+    hpFill.horizontalAlignment = 0;
     hpFill.cornerRadius = 1;
     hpBg.addControl(hpFill);
 
     this.guiTexture.addControl(hpBg);
     hpBg.linkWithMesh(anchor);
-    hpBg.linkOffsetY = -2; // just above the anchor, below the name
+    hpBg.linkOffsetY = -3; // bar top edge meets name bottom edge (no gap)
 
     this.hpBarControls.set(id, { bg: hpBg, fill: hpFill });
 
@@ -623,9 +623,9 @@ export class PlayerRenderer {
         }
       }
 
-      // Name just above HP bar (compact, no big gap)
-      const headY = remote.root.position.y + PLAYER_HEIGHT + 0.2;
-      remote.namePlane.position.set(remote.root.position.x, headY + 0.08, remote.root.position.z);
+      // Name + HP bar anchor - placed right above the head (no extra gap)
+      const headY = remote.root.position.y + PLAYER_HEIGHT + 0.05;
+      remote.namePlane.position.set(remote.root.position.x, headY, remote.root.position.z);
 
       // Distance-based scale + occlusion (hide if behind wall) for name label
       const ctrl = this.nameControls.get(id);
@@ -674,8 +674,8 @@ export class PlayerRenderer {
       const hpPct = Math.max(0, remote.hp / MAX_HP);
       const hpUI = this.hpBarControls.get(id);
       if (hpUI) {
-        // Width animation from 60px max
-        hpUI.fill.width = `${Math.max(0, Math.round(60 * hpPct))}px`;
+        // Width animation from 88px max
+        hpUI.fill.width = `${Math.max(0, Math.round(88 * hpPct))}px`;
         // Color
         if (hpPct > 0.5) hpUI.fill.background = '#3eb84d';
         else if (hpPct > 0.25) hpUI.fill.background = '#e6c12c';
