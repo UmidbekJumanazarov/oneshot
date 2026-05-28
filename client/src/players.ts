@@ -109,13 +109,23 @@ export class PlayerRenderer {
           for (const [id, state] of this.network.players) {
             const r = this.remotePlayers.get(id);
             const hipPos = r?.bones.hips?.getAbsolutePosition();
+            // Compute actual mesh bounding center in world space
+            let meshCenter = { x: 0, y: 0, z: 0 };
+            if (r && r.bodyMeshes.length > 0) {
+              let cx = 0, cy = 0, cz = 0, n = 0;
+              for (const m of r.bodyMeshes) {
+                m.computeWorldMatrix(true);
+                const bb = m.getBoundingInfo().boundingBox.centerWorld;
+                cx += bb.x; cy += bb.y; cz += bb.z; n++;
+              }
+              if (n > 0) meshCenter = { x: cx/n, y: cy/n, z: cz/n };
+            }
             console.log(
               `[hbdbg] ${state.username || id} team:${state.team}`,
               `serverPos:(${state.position.x.toFixed(2)},${state.position.y.toFixed(2)},${state.position.z.toFixed(2)})`,
-              `rotY:${(state.rotationY ?? 0).toFixed(3)}`,
               `clientRoot:(${r?.root.position.x.toFixed(2)},${r?.root.position.y.toFixed(2)},${r?.root.position.z.toFixed(2)})`,
-              `clientRotY:${r?.root.rotation.y.toFixed(3)}`,
               `hipWorld:(${hipPos?.x.toFixed(2)},${hipPos?.y.toFixed(2)},${hipPos?.z.toFixed(2)})`,
+              `meshCenter:(${meshCenter.x.toFixed(2)},${meshCenter.y.toFixed(2)},${meshCenter.z.toFixed(2)})`,
             );
           }
         }
