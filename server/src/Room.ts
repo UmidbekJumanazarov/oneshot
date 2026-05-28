@@ -399,6 +399,7 @@ export class Room {
         origin, direction,
         targetPos.x, targetPos.y, targetPos.z,
         effectiveRange,
+        target.rotationY,
       );
       if (hit !== null && hit.dist < bestDist) {
         bestDist = hit.dist;

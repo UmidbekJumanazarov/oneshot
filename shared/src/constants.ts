@@ -30,6 +30,13 @@ export const PLAYER_RADIUS = 0.22;
 export const HITBOX_HEAD_RADIUS = 0.30;
 export const HITBOX_HEAD_OFFSET_Y = -0.22; // sphere center relative to pos.y
 
+// Per-axis fine-tune offset of all hitboxes in player-local space.
+// X = right (positive), Z = forward (positive).
+// Used to nudge the hit volumes so they line up with the visual model
+// (which has slightly off-center pivot).
+export const HITBOX_OFFSET_X_LOCAL = -0.05; // negative = shift left
+export const HITBOX_OFFSET_Z_LOCAL = 0.05;  // positive = shift forward
+
 export const HITBOX_TORSO_RADIUS = 0.26;
 export const HITBOX_TORSO_TOP_Y = -0.40; // top of torso below pos.y
 export const HITBOX_TORSO_BOT_Y = -1.05; // bottom of torso

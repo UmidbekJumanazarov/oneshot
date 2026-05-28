@@ -4,6 +4,7 @@ import {
   HITBOX_HEAD_RADIUS, HITBOX_HEAD_OFFSET_Y,
   HITBOX_TORSO_RADIUS, HITBOX_TORSO_TOP_Y, HITBOX_TORSO_BOT_Y,
   HITBOX_LEGS_RADIUS, HITBOX_LEGS_TOP_Y, HITBOX_LEGS_BOT_Y,
+  HITBOX_OFFSET_X_LOCAL, HITBOX_OFFSET_Z_LOCAL,
 } from './constants.js';
 
 export interface AABB {
@@ -201,14 +202,22 @@ export function rayVsPlayerHitbox(
   origin: Vec3, direction: Vec3,
   posX: number, posY: number, posZ: number,
   maxDist: number,
+  yaw: number = 0,
 ): { dist: number; bodyPart: BodyPart } | null {
+  // Apply player-local offset (rotated by yaw) so hitboxes line up with the
+  // visual model regardless of which way the player is facing.
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  const cx = posX + HITBOX_OFFSET_X_LOCAL * cosY + HITBOX_OFFSET_Z_LOCAL * sinY;
+  const cz = posZ - HITBOX_OFFSET_X_LOCAL * sinY + HITBOX_OFFSET_Z_LOCAL * cosY;
+
   let bestDist = Infinity;
   let bestPart: BodyPart | null = null;
 
   // Head: sphere
   const headHit = rayVsSphere(
     origin, direction,
-    posX, posY + HITBOX_HEAD_OFFSET_Y, posZ,
+    cx, posY + HITBOX_HEAD_OFFSET_Y, cz,
     HITBOX_HEAD_RADIUS, maxDist,
   );
   if (headHit !== null && headHit.dist < bestDist) {
@@ -219,7 +228,7 @@ export function rayVsPlayerHitbox(
   // Torso: vertical capsule
   const torsoHit = rayVsVerticalCapsule(
     origin, direction,
-    posX, posZ,
+    cx, cz,
     posY + HITBOX_TORSO_BOT_Y,
     posY + HITBOX_TORSO_TOP_Y,
     HITBOX_TORSO_RADIUS, maxDist,
@@ -232,7 +241,7 @@ export function rayVsPlayerHitbox(
   // Legs: vertical capsule
   const legsHit = rayVsVerticalCapsule(
     origin, direction,
-    posX, posZ,
+    cx, cz,
     posY + HITBOX_LEGS_BOT_Y,
     posY + HITBOX_LEGS_TOP_Y,
     HITBOX_LEGS_RADIUS, maxDist,

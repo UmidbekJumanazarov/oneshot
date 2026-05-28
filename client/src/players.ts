@@ -5,6 +5,7 @@ import {
   HITBOX_HEAD_RADIUS, HITBOX_HEAD_OFFSET_Y,
   HITBOX_TORSO_RADIUS, HITBOX_TORSO_TOP_Y, HITBOX_TORSO_BOT_Y,
   HITBOX_LEGS_RADIUS, HITBOX_LEGS_TOP_Y, HITBOX_LEGS_BOT_Y,
+  HITBOX_OFFSET_X_LOCAL, HITBOX_OFFSET_Z_LOCAL,
 } from 'shared';
 import { NetworkClient } from './network.js';
 import { playShootAt } from './audio.js';
@@ -827,8 +828,14 @@ export class PlayerRenderer {
       if (remote.serverCapsule) {
         const node = remote.serverCapsule as unknown as TransformNode;
         const sp = this.network.players.get(id)?.position;
+        const ry = (this.network.players.get(id) as any)?.rotationY ?? 0;
         if (sp) {
-          node.position.set(sp.x, sp.y, sp.z);
+          // Apply same local-XZ offset that the server applies in hit detection
+          const cosY = Math.cos(ry);
+          const sinY = Math.sin(ry);
+          const offX = HITBOX_OFFSET_X_LOCAL * cosY + HITBOX_OFFSET_Z_LOCAL * sinY;
+          const offZ = -HITBOX_OFFSET_X_LOCAL * sinY + HITBOX_OFFSET_Z_LOCAL * cosY;
+          node.position.set(sp.x + offX, sp.y, sp.z + offZ);
         } else {
           node.position.set(
             remote.root.position.x,
