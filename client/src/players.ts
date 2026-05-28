@@ -675,18 +675,28 @@ export class PlayerRenderer {
         ctrl.linkOffsetY = -14 * scale;
 
         // Occlusion: hide name when the player's body is fully blocked.
-        // Test 3 points (head, chest, feet) - hide only if all 3 are occluded.
+        // Sample 7 points spanning head/torso/feet AND left/right shoulder
+        // offsets so a player peeking from a corner is still detected.
+        // Compute a "right" vector perpendicular to camera->body in horizontal plane.
+        const horizLen = Math.sqrt(dx2 * dx2 + dz2 * dz2) || 1;
+        const rightX = -dz2 / horizLen;
+        const rightZ = dx2 / horizLen;
+        const SHOULDER = 0.35;
         const testPoints = [
-          { x: bodyX, y: bodyY, z: bodyZ },                   // head
-          { x: bodyX, y: bodyY - 0.6, z: bodyZ },             // chest
-          { x: bodyX, y: bodyY - 1.4, z: bodyZ },             // legs
+          { x: bodyX, y: bodyY, z: bodyZ },                                   // head center
+          { x: bodyX + rightX * SHOULDER, y: bodyY - 0.2, z: bodyZ + rightZ * SHOULDER }, // right shoulder
+          { x: bodyX - rightX * SHOULDER, y: bodyY - 0.2, z: bodyZ - rightZ * SHOULDER }, // left shoulder
+          { x: bodyX, y: bodyY - 0.6, z: bodyZ },                             // chest
+          { x: bodyX + rightX * SHOULDER, y: bodyY - 0.9, z: bodyZ + rightZ * SHOULDER }, // right hip
+          { x: bodyX - rightX * SHOULDER, y: bodyY - 0.9, z: bodyZ - rightZ * SHOULDER }, // left hip
+          { x: bodyX, y: bodyY - 1.4, z: bodyZ },                             // legs
         ];
-        let visiblePoints = 0;
+        let anyVisible = false;
         const meshes = getMapMeshes();
         for (const p of testPoints) {
           const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
           const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
-          if (len < 0.001) { visiblePoints++; continue; }
+          if (len < 0.001) { anyVisible = true; break; }
           PlayerRenderer.tmpDir.set(ddx / len, ddy / len, ddz / len);
           const r = new Ray(cam, PlayerRenderer.tmpDir, len - 0.2);
           let blocked = false;
@@ -695,9 +705,9 @@ export class PlayerRenderer {
             const info = r.intersectsMesh(mapMesh as any, true);
             if (info.hit) { blocked = true; break; }
           }
-          if (!blocked) { visiblePoints++; if (visiblePoints > 0) break; }
+          if (!blocked) { anyVisible = true; break; }
         }
-        ctrl.isVisible = visiblePoints > 0;
+        ctrl.isVisible = anyVisible;
       }
 
       // HP bar - update GUI controls (mesh hp bars hidden but kept for interface compat)
