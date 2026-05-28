@@ -1,6 +1,6 @@
 export const TICK_RATE = 40;
 export const TICK_MS = 1000 / TICK_RATE;
-export const PLAYER_SPEED = 5.0;
+export const PLAYER_SPEED = 6.0;
 export const PLAYER_SPRINT_SPEED = 6.5;
 export const PLAYER_CROUCH_SPEED = 2.5;
 export const PLAYER_SLIDE_SPEED = 9;
