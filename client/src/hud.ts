@@ -4,6 +4,7 @@ import { playHit } from './audio.js';
 import { icon } from './icons.js';
 import { t } from './i18n.js';
 import { isMobile } from './touch.js';
+import { buildHudGui, type HudGuiHandles } from './hud_gui.js';
 
 // Color palette (from old hitshot tactical HUD)
 const G = '#c3f400';   // primary green accent
@@ -14,10 +15,7 @@ const BORDER = 'rgba(255,255,255,0.1)';
 const MONO = "'JetBrains Mono', 'Consolas', monospace";
 
 export class HUD {
-  private hpValueEl!: HTMLElement;
-  private hpBarFillEl!: HTMLElement;
-  private armorValueEl!: HTMLElement;
-  private armorFillEl!: HTMLElement;
+  private gui: HudGuiHandles | null = null;
   private fpsValueEl!: HTMLElement;
   private pingValueEl!: HTMLElement;
   private hitMarker!: HTMLElement;
@@ -43,16 +41,17 @@ export class HUD {
   private displayedAmmo = 30;
   private lastDamageVignetteAt = 0;
   private lastScoreboardDataHash = '';
-  private ammoEl!: HTMLElement;
-  private ammoMaxEl!: HTMLElement;
-  private ammoBarEl!: HTMLElement;
-  private weaponNameEl!: HTMLElement;
   public shooting: { getAmmo(): number; getMagazineSize(): number; isReloading(): boolean; getReloadProgress(): number } | null = null;
 
   // 3D HUD context (scene + camera) - set externally so HUD can spawn GUI controls
   // attached to world positions for damage numbers / hit-bone labels.
   private scene: any = null;
-  setScene(scene: any) { this.scene = scene; }
+  setScene(scene: any) {
+    this.scene = scene;
+    if (!this.gui && scene) {
+      this.gui = buildHudGui(scene);
+    }
+  }
   private worldGui: any = null; // Lazily-created shared AdvancedDynamicTexture
   // Each ephemeral world UI control owns its anchor mesh - we keep them so the
   // animation loop can update positions and clean up on expiry.
@@ -146,8 +145,6 @@ export class HUD {
     this.buildTopLeft();
     this.buildTopCenter();
     this.buildTopRight();
-    this.buildBottomLeft();
-    this.buildBottomRight();
     this.buildHitMarker();
     this.buildDamageIndicator();
     this.buildDamageVignette();
@@ -314,56 +311,6 @@ export class HUD {
     this.killFeed = document.createElement('div');
     this.killFeed.style.cssText = 'position:fixed;top:56px;right:16px;z-index:10;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;';
     document.body.appendChild(this.killFeed);
-  }
-
-  private buildBottomLeft(): void {
-    const wrap = document.createElement('div');
-    wrap.style.cssText = `position:fixed;bottom:24px;left:24px;z-index:10;pointer-events:none;width:280px;font-family:${MONO};`;
-    wrap.innerHTML = `
-      <div style="display:flex;align-items:flex-end;gap:18px;margin-bottom:10px;">
-        <div>
-          <div style="font-size:11px;color:${G};letter-spacing:0.1em;">${t('health')}</div>
-          <div id="hud-hp" style="font-family:'Anton','Impact',sans-serif;font-size:40px;color:#fff;line-height:1;">100</div>
-        </div>
-        <div>
-          <div style="font-size:11px;color:#00bcd4;letter-spacing:0.1em;">${t('armor')}</div>
-          <div id="hud-armor" style="font-family:'Anton','Impact',sans-serif;font-size:30px;color:#00bcd4;line-height:1;">100</div>
-        </div>
-      </div>
-      <div style="height:14px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:2px;margin-bottom:4px;">
-        <div id="hud-hp-fill" style="height:100%;width:100%;background:${G};display:flex;gap:2px;transition:width 0.2s, background 0.2s;">
-          ${Array.from({ length: 10 }).map((_, i) => `<div style="flex:1;border-right:${i < 9 ? '2px solid rgba(0,0,0,0.3)' : 'none'};"></div>`).join('')}
-        </div>
-      </div>
-      <div style="height:8px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:1px;">
-        <div id="hud-armor-fill" style="height:100%;width:100%;background:#00bcd4;transition:width 0.2s;"></div>
-      </div>
-    `;
-    document.body.appendChild(wrap);
-    this.hpValueEl = wrap.querySelector('#hud-hp') as HTMLElement;
-    this.hpBarFillEl = wrap.querySelector('#hud-hp-fill') as HTMLElement;
-    this.armorValueEl = wrap.querySelector('#hud-armor') as HTMLElement;
-    this.armorFillEl = wrap.querySelector('#hud-armor-fill') as HTMLElement;
-  }
-
-  private buildBottomRight(): void {
-    const wrap = document.createElement('div');
-    wrap.style.cssText = `position:fixed;bottom:24px;right:24px;z-index:10;pointer-events:none;text-align:right;font-family:${MONO};`;
-    wrap.innerHTML = `
-      <div id="hud-weapon-name" style="font-size:11px;color:${G};letter-spacing:0.15em;margin-bottom:2px;">AK-47</div>
-      <div style="display:flex;align-items:baseline;gap:8px;justify-content:flex-end;">
-        <span id="hud-ammo" style="font-family:'Anton','Impact',sans-serif;font-size:52px;color:#fff;line-height:1;">30</span>
-        <span style="font-size:18px;color:${G};opacity:0.6;">/ <span id="hud-ammo-max">30</span></span>
-      </div>
-      <div id="hud-ammo-bar" style="display:flex;gap:2px;height:18px;align-items:flex-end;justify-content:flex-end;margin-top:6px;">
-        ${Array.from({ length: 10 }).map((_, i) => `<div data-ammo-tick="${i}" style="width:5px;height:${50 + i * 5}%;background:${G};"></div>`).join('')}
-      </div>
-    `;
-    document.body.appendChild(wrap);
-    this.ammoEl = wrap.querySelector('#hud-ammo') as HTMLElement;
-    this.ammoMaxEl = wrap.querySelector('#hud-ammo-max') as HTMLElement;
-    this.ammoBarEl = wrap.querySelector('#hud-ammo-bar') as HTMLElement;
-    this.weaponNameEl = wrap.querySelector('#hud-weapon-name') as HTMLElement;
   }
 
   private buildHitMarker(): void {
@@ -890,19 +837,22 @@ export class HUD {
     if (Math.abs(hpDelta) < 0.5) this.displayedHp = hp;
     const displayHp = Math.round(this.displayedHp);
 
-    this.hpValueEl.textContent = String(displayHp);
-    const pct = Math.max(0, Math.min(100, this.displayedHp));
-    this.hpBarFillEl.style.width = `${pct}%`;
-    // Color code HP
-    if (displayHp > 60) {
-      this.hpBarFillEl.style.background = G;
-      this.hpValueEl.style.color = '#fff';
-    } else if (displayHp > 30) {
-      this.hpBarFillEl.style.background = '#ffd166';
-      this.hpValueEl.style.color = '#ffd166';
-    } else {
-      this.hpBarFillEl.style.background = O;
-      this.hpValueEl.style.color = O;
+    if (this.gui) {
+      this.gui.hpText.text = String(displayHp);
+      const pct = Math.max(0, Math.min(100, this.displayedHp));
+      // Bar inner is 296px wide at 100%
+      this.gui.hpBarFill.width = `${Math.round(296 * pct / 100)}px`;
+      // Color code HP
+      if (displayHp > 60) {
+        this.gui.hpBarFill.background = G;
+        this.gui.hpText.color = '#fff';
+      } else if (displayHp > 30) {
+        this.gui.hpBarFill.background = '#ffd166';
+        this.gui.hpText.color = '#ffd166';
+      } else {
+        this.gui.hpBarFill.background = O;
+        this.gui.hpText.color = O;
+      }
     }
 
     // Low HP vignette pulse
@@ -924,9 +874,11 @@ export class HUD {
 
     // Armor
     const armor = this.network.myArmor;
-    this.armorValueEl.textContent = String(armor);
-    this.armorFillEl.style.width = `${Math.max(0, Math.min(100, armor))}%`;
-    this.armorValueEl.style.opacity = armor > 0 ? '1' : '0.3';
+    if (this.gui) {
+      this.gui.armorText.text = String(armor);
+      this.gui.armorBarFill.width = `${Math.round(296 * Math.max(0, Math.min(100, armor)) / 100)}px`;
+      this.gui.armorText.alpha = armor > 0 ? 1 : 0.3;
+    }
     // Strong smoothing - low-pass filter to hide jitter from packet queue
     this.smoothedPing = this.smoothedPing * 0.95 + ping * 0.05;
     const displayPing = Math.round(this.smoothedPing);
@@ -934,11 +886,11 @@ export class HUD {
     this.pingValueEl.style.color = displayPing < 80 ? G : displayPing < 150 ? '#ffd166' : O;
 
     // Ammo with smooth count
-    if (this.shooting) {
+    if (this.shooting && this.gui) {
       const ammo = this.shooting.getAmmo();
       const max = this.shooting.getMagazineSize();
       const reloading = this.shooting.isReloading();
-      this.ammoMaxEl.textContent = String(max);
+      this.gui.ammoMaxText.text = `/ ${max}`;
 
       // Smooth lerp on ammo (only meaningful for reload jump from 0 to max)
       const ammoDelta = ammo - this.displayedAmmo;
@@ -947,13 +899,13 @@ export class HUD {
       const dispAmmo = Math.round(this.displayedAmmo);
 
       if (reloading) {
-        this.ammoEl.textContent = '...';
-        this.ammoEl.style.color = O;
-        this.weaponNameEl.textContent = 'RELOADING';
+        this.gui.ammoText.text = '...';
+        this.gui.ammoText.color = O;
+        this.gui.weaponNameText.text = 'RELOADING';
       } else {
-        this.ammoEl.textContent = String(dispAmmo);
-        this.ammoEl.style.color = ammo === 0 ? O : ammo < max * 0.3 ? '#ffd166' : '#fff';
-        this.weaponNameEl.textContent = 'AK-47';
+        this.gui.ammoText.text = String(dispAmmo);
+        this.gui.ammoText.color = ammo === 0 ? O : ammo < max * 0.3 ? '#ffd166' : '#fff';
+        this.gui.weaponNameText.text = 'AK-47';
       }
 
       // Reload ring around crosshair
@@ -970,11 +922,10 @@ export class HUD {
           ring.style.opacity = '0';
         }
       }
-      const ticks = this.ammoBarEl.querySelectorAll('[data-ammo-tick]');
       const filled = Math.ceil((dispAmmo / max) * 10);
-      ticks.forEach((tick, i) => {
-        (tick as HTMLElement).style.opacity = i < filled ? '1' : '0.2';
-      });
+      for (let i = 0; i < this.gui.ammoTicks.length; i++) {
+        this.gui.ammoTicks[i].alpha = i < filled ? 1 : 0.2;
+      }
     }
 
     this.prevHp = hp;
