@@ -424,12 +424,14 @@
     #create-modal > div { animation: scale-up 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
     #menu-rooms .sidebar { animation: slide-down 0.3s ease-out; }
     #menu-rooms .main { animation: fade-in 0.4s ease-out; }
-    .room-card { animation: slide-down 0.25s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
-    .room-card:nth-child(1) { animation-delay: 0.05s; }
-    .room-card:nth-child(2) { animation-delay: 0.10s; }
-    .room-card:nth-child(3) { animation-delay: 0.15s; }
-    .room-card:nth-child(4) { animation-delay: 0.20s; }
-    .room-card:nth-child(5) { animation-delay: 0.25s; }
+    /* Cards animate only on initial render: removed re-trigger via diff in main.ts.
+       The first batch still slides in via .room-area-anim modifier. */
+    .room-area-anim .room-card { animation: slide-down 0.25s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+    .room-area-anim .room-card:nth-child(1) { animation-delay: 0.05s; }
+    .room-area-anim .room-card:nth-child(2) { animation-delay: 0.10s; }
+    .room-area-anim .room-card:nth-child(3) { animation-delay: 0.15s; }
+    .room-area-anim .room-card:nth-child(4) { animation-delay: 0.20s; }
+    .room-area-anim .room-card:nth-child(5) { animation-delay: 0.25s; }
 
     /* ─── MOBILE / TABLET (≤ 900px) OR any touch device ─── */
     @media (max-width: 900px) {

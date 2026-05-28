@@ -440,14 +440,21 @@ const statOnline = document.getElementById('stat-online')!;
 const statRooms = document.getElementById('stat-rooms')!;
 
 let lastRooms: RoomInfo[] = [];
+let lastRoomsHash = '';
 
 network.onRoomList = (rooms) => {
   lastRooms = rooms;
 
-  // Update stats
+  // Update stats (always, cheap)
   const totalPlayers = rooms.reduce((s, r) => s + r.playerCount, 0);
   statOnline.textContent = String(totalPlayers);
   statRooms.textContent = String(rooms.length);
+
+  // Skip full re-render if rooms list is identical to last update
+  const hash = rooms.map(r => `${r.id}:${r.name}:${r.mapName}:${r.playerCount}/${r.maxPlayers}:${r.blueCount ?? 0}/${r.redCount ?? 0}`).join('|');
+  if (hash === lastRoomsHash) return;
+  const isFirstRender = lastRoomsHash === '';
+  lastRoomsHash = hash;
 
   if (rooms.length === 0) {
     roomAreaEl.innerHTML = `
@@ -493,6 +500,12 @@ network.onRoomList = (rooms) => {
     });
     card.addEventListener('mouseenter', () => uiHover());
   });
+
+  // Add slide-in animation only for the first render
+  if (isFirstRender) {
+    roomAreaEl.classList.add('room-area-anim');
+    setTimeout(() => roomAreaEl.classList.remove('room-area-anim'), 600);
+  }
 };
 
 function mapPreview(mapName: string): { bg: string; iconName: 'crosshair' | 'shield' | 'target' | 'flame' } {
