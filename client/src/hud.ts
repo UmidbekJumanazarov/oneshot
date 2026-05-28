@@ -17,10 +17,6 @@ const MONO = "'JetBrains Mono', 'Consolas', monospace";
 
 export class HUD {
   private gui: HudGuiHandles | null = null;
-  private damageVignette!: HTMLElement;
-  private roundEndOverlay!: HTMLElement;
-  private deathOverlay!: HTMLElement;
-  private streakOverlay!: HTMLElement;
   private streakTimeout = 0;
   private deathRespawnAt: number = 0;
   private hitTimeout = 0;
@@ -156,11 +152,6 @@ export class HUD {
       document.head.appendChild(style);
     }
 
-    this.buildDamageVignette();
-    this.buildRoundEndOverlay();
-    this.buildDeathOverlay();
-    this.buildStreakOverlay();
-
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
         e.preventDefault();
@@ -248,72 +239,31 @@ export class HUD {
     return `background:${GLASS};backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid ${BORDER};padding:4px 10px;display:flex;align-items:center;gap:6px;font-family:${MONO};`;
   }
 
-  private buildDamageVignette(): void {
-    this.damageVignette = document.createElement('div');
-    this.damageVignette.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:8;box-shadow:inset 0 0 100px rgba(255,87,26,0);transition:box-shadow 0.3s;';
-    document.body.appendChild(this.damageVignette);
-  }
-
-
-  private buildRoundEndOverlay(): void {
-    this.roundEndOverlay = document.createElement('div');
-    this.roundEndOverlay.style.cssText = `position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:none;align-items:center;justify-content:center;z-index:40;color:white;font-family:${MONO};text-align:center;pointer-events:none;`;
-    document.body.appendChild(this.roundEndOverlay);
-  }
-
-  private buildDeathOverlay(): void {
-    this.deathOverlay = document.createElement('div');
-    this.deathOverlay.style.cssText = `position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:35;color:white;font-family:${MONO};text-align:center;pointer-events:none;background:radial-gradient(circle at center, rgba(100,0,0,0.6), rgba(0,0,0,0.92));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);`;
-    document.body.appendChild(this.deathOverlay);
-  }
-
   showDeath(killerName: string): void {
+    if (!this.gui) return;
     this.deathRespawnAt = Date.now() + 3000;
-    this.deathOverlay.style.display = 'flex';
-    this.updateDeathOverlay(killerName);
+    this.gui.deathRoot.alpha = 1;
+    this.gui.deathRoot.isVisible = true;
+    this.gui.deathKilledBy.text = `killed by ${killerName.toUpperCase()}`;
+    this.updateDeathOverlay();
   }
 
-  private updateDeathOverlay(killerName?: string): void {
+  private updateDeathOverlay(): void {
+    if (!this.gui) return;
     const remaining = Math.max(0, this.deathRespawnAt - Date.now());
     const seconds = (remaining / 1000).toFixed(1);
-    const killer = killerName || (this.deathOverlay.dataset.killer || 'enemy');
-    if (killerName) this.deathOverlay.dataset.killer = killerName;
-    // Mobile: smaller scale to fit screen
-    const titleSize = isMobile ? 64 : 120;
-    const labelSize = isMobile ? 9 : 11;
-    const subSize = isMobile ? 11 : 14;
-    const respawnLabelSize = isMobile ? 9 : 10;
-    const respawnNumSize = isMobile ? 30 : 48;
-    const respawnPad = isMobile ? '10px 20px' : '16px 32px';
-    const gapTop = isMobile ? 14 : 24;
-    const gapRespawn = isMobile ? 18 : 32;
-    this.deathOverlay.innerHTML = `
-      <div style="position:relative;text-align:center;">
-        <div style="font-size:${labelSize}px;letter-spacing:0.4em;color:${O};margin-bottom:${isMobile ? 8 : 14}px;opacity:0.7;">${t('youWereEliminated')}</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:${titleSize}px;letter-spacing:0.08em;color:${O};text-shadow:0 0 40px ${O};line-height:1;margin-bottom:6px;">${t('youDied')}</div>
-        <div style="font-size:${subSize}px;color:#c4c9ac;margin-top:${gapTop}px;letter-spacing:0.05em;">
-          ${t('killedBy')} <span style="color:#fff;font-weight:700;">${killer.toUpperCase()}</span>
-        </div>
-        <div style="margin-top:${gapRespawn}px;padding:${respawnPad};background:rgba(19,19,24,0.6);border:1px solid rgba(255,255,255,0.08);display:inline-block;">
-          <div style="font-size:${respawnLabelSize}px;color:${G};letter-spacing:0.25em;margin-bottom:6px;">${t('respawningIn')}</div>
-          <div style="font-family:'Anton','Impact',sans-serif;font-size:${respawnNumSize}px;color:#fff;line-height:1;">${seconds}<span style="font-size:${Math.round(respawnNumSize * 0.4)}px;color:${G};">s</span></div>
-        </div>
-      </div>
-    `;
+    this.gui.deathRespawnText.text = `${seconds}s`;
   }
 
   hideDeath(): void {
-    this.deathOverlay.style.display = 'none';
+    if (!this.gui) return;
+    this.gui.deathRoot.alpha = 0;
+    this.gui.deathRoot.isVisible = false;
     this.deathRespawnAt = 0;
   }
 
-  private buildStreakOverlay(): void {
-    this.streakOverlay = document.createElement('div');
-    this.streakOverlay.style.cssText = `position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:25;pointer-events:none;text-align:center;font-family:${MONO};opacity:0;transition:opacity 0.3s, transform 0.3s;`;
-    document.body.appendChild(this.streakOverlay);
-  }
-
   showStreak(kind: string, username: string, isMe: boolean): void {
+    if (!this.gui) return;
     const titles: Record<string, { label: string; color: string }> = {
       first_blood:    { label: t('firstBlood'),    color: '#ff571a' },
       headshot:       { label: t('headshot'),      color: '#ffd700' },
@@ -327,26 +277,18 @@ export class HUD {
     const info = titles[kind];
     if (!info) return;
 
-    const subText = isMe ? username : username;
-
-    // Mobile gets smaller text (was 64/40, now 36/24 on mobile)
-    const mainSize = isMobile ? (isMe ? 36 : 24) : (isMe ? 64 : 40);
-    const labelSize = isMobile ? 9 : 10;
-    const subSize = isMobile ? 9 : 11;
-    const iconSize = isMobile ? 10 : 12;
-
-    this.streakOverlay.innerHTML = `
-      <div style="font-size:${labelSize}px;letter-spacing:0.4em;color:${info.color};opacity:0.7;margin-bottom:4px;display:inline-flex;align-items:center;gap:6px;justify-content:center;">${icon('swords', iconSize, info.color)} ${isMe ? t('youGot') : t('killEvent')} ${icon('swords', iconSize, info.color)}</div>
-      <div style="font-family:'Anton','Impact',sans-serif;font-size:${mainSize}px;letter-spacing:0.1em;color:${info.color};text-shadow:0 0 30px ${info.color}, 0 0 8px ${info.color};line-height:1;">${info.label}</div>
-      <div style="font-size:${subSize}px;letter-spacing:0.2em;color:#fff;margin-top:6px;opacity:0.8;">${subText}</div>
-    `;
-    this.streakOverlay.style.opacity = '1';
-    this.streakOverlay.style.transform = 'translateX(-50%) scale(1)';
+    this.gui.streakLabel.text = `— ${isMe ? t('youGot') : t('killEvent')} —`;
+    this.gui.streakLabel.color = info.color;
+    this.gui.streakTitle.text = info.label;
+    this.gui.streakTitle.color = info.color;
+    this.gui.streakTitle.shadowColor = info.color;
+    this.gui.streakTitle.fontSize = isMobile ? (isMe ? 36 : 28) : (isMe ? 56 : 40);
+    this.gui.streakSub.text = username;
+    this.gui.streakRoot.alpha = 1;
 
     clearTimeout(this.streakTimeout);
     this.streakTimeout = window.setTimeout(() => {
-      this.streakOverlay.style.opacity = '0';
-      this.streakOverlay.style.transform = 'translateX(-50%) scale(0.85)';
+      if (this.gui) this.gui.streakRoot.alpha = 0;
     }, isMe ? 2200 : 1400);
   }
 
@@ -355,88 +297,136 @@ export class HUD {
   }
 
   showRoundEnd(winnerTeam: number, blue: number, red: number, topPlayers?: Array<{id:string;username:string;team:number;kills:number;deaths:number}>, mvpId?: string): void {
+    if (!this.gui) return;
     const winnerColor = winnerTeam === 0 ? B : O;
-    const winnerName = winnerTeam === 0 ? t('blue') : t('red');
+    const winnerName = winnerTeam === 0 ? t('blue').toUpperCase() : t('red').toUpperCase();
 
-    // Mobile-friendly sizes
-    const M = isMobile;
-    const titleSize = M ? 48 : 80;
-    const winSize = M ? 18 : 30;
-    const labelSize = M ? 9 : 11;
-    const scoreNumSize = M ? 26 : 38;
-    const scoreLabelSize = M ? 8 : 9;
-    const scorePad = M ? '10px 22px' : '14px 40px';
-    const scoreGap = M ? 18 : 28;
+    this.gui.roundEndLabel.text = t('roundComplete').toUpperCase();
+    this.gui.roundEndLabel.color = winnerColor;
+    this.gui.roundEndTitle.text = winnerName;
+    this.gui.roundEndTitle.color = winnerColor;
+    this.gui.roundEndTitle.shadowColor = winnerColor;
+    this.gui.roundEndSubtitle.text = t('teamWins').toUpperCase();
+    this.gui.roundEndFooter.text = t('newRoundIn').toUpperCase();
 
-    const topRows = (topPlayers || []).map((p, i) => {
+    // Populate top players rows
+    const panel = this.gui.roundEndRows;
+    while (panel.children.length > 0) {
+      panel.removeControl(panel.children[0]);
+    }
+    const myId = this.network.myId;
+    (topPlayers || []).slice(0, 5).forEach((p, i) => {
       const isMvp = p.id === mvpId;
-      const isMe = p.id === this.network.myId;
+      const isMe = p.id === myId;
       const teamColor = p.team === 0 ? B : O;
       const kd = p.deaths > 0 ? (p.kills / p.deaths).toFixed(2) : p.kills.toFixed(2);
-      const rowPad = M ? '7px 12px' : '10px 18px';
-      const rankSize = M ? 16 : 24;
-      const nameSize = M ? 13 : 18;
-      const statSize = M ? 13 : 18;
-      const statLabel = M ? 8 : 9;
-      const sublabel = M ? 9 : 10;
-      const colGap = M ? 10 : 16;
-      const statGap = M ? 12 : 18;
-      return `
-        <div style="display:flex;align-items:center;gap:${colGap}px;padding:${rowPad};background:${isMvp ? `linear-gradient(90deg, rgba(195,244,0,0.15), rgba(255,215,0,0.05))` : 'rgba(19,19,24,0.5)'};border:1px solid ${isMvp ? G : 'rgba(255,255,255,0.06)'};border-left:3px solid ${teamColor};margin-bottom:5px;">
-          <div style="font-family:'Anton','Impact',sans-serif;font-size:${rankSize}px;color:${isMvp ? G : '#666'};min-width:${M ? 22 : 32}px;text-align:center;">${isMvp ? '★' : `#${i + 1}`}</div>
-          <div style="flex:1;text-align:left;min-width:0;">
-            <div style="font-family:'Anton','Impact',sans-serif;font-size:${nameSize}px;color:${teamColor};letter-spacing:0.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${isMe ? '★ ' : ''}${p.username}${isMvp ? ' <span style="color:'+G+';font-size:'+statLabel+'px;letter-spacing:0.3em;margin-left:6px;">'+t('mvp')+'</span>' : ''}</div>
-            <div style="font-size:${sublabel}px;color:#888;letter-spacing:0.1em;margin-top:2px;">${p.team === 0 ? t('blue') : t('red')}</div>
-          </div>
-          <div style="display:flex;gap:${statGap}px;text-align:right;font-family:${MONO};">
-            <div><div style="font-size:${statLabel}px;color:${G};letter-spacing:0.15em;">K</div><div style="font-size:${statSize}px;color:#fff;font-weight:700;">${p.kills}</div></div>
-            <div><div style="font-size:${statLabel}px;color:${G};letter-spacing:0.15em;">D</div><div style="font-size:${statSize}px;color:#aaa;">${p.deaths}</div></div>
-            <div><div style="font-size:${statLabel}px;color:${G};letter-spacing:0.15em;">K/D</div><div style="font-size:${statSize}px;color:${G};">${kd}</div></div>
-          </div>
-        </div>`;
-    }).join('');
 
-    this.roundEndOverlay.innerHTML = `
-      <div style="position:relative;text-align:center;max-width:${M ? 360 : 680}px;width:${M ? 94 : 90}%;">
-        <div style="font-size:${labelSize}px;letter-spacing:0.3em;color:${winnerColor};margin-bottom:${M ? 6 : 12}px;">${t('roundComplete')}</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:${titleSize}px;letter-spacing:0.08em;color:${winnerColor};text-shadow:0 0 50px ${winnerColor};line-height:1;">${winnerName}</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:${winSize}px;letter-spacing:0.15em;color:#fff;margin-top:-2px;">${t('teamWins')}</div>
-        <div style="display:flex;align-items:center;justify-content:center;gap:${scoreGap}px;margin-top:${M ? 14 : 24}px;background:rgba(19,19,24,0.8);border:1px solid ${BORDER};padding:${scorePad};">
-          <div style="text-align:center;">
-            <div style="font-size:${scoreLabelSize}px;color:${B};letter-spacing:0.2em;">${t('blue')}</div>
-            <div id="re-blue-score" style="font-family:'Anton','Impact',sans-serif;font-size:${scoreNumSize}px;color:${B};line-height:1;">0</div>
-          </div>
-          <div style="font-size:${M ? 14 : 20}px;color:rgba(255,255,255,0.2);">—</div>
-          <div style="text-align:center;">
-            <div style="font-size:${scoreLabelSize}px;color:${O};letter-spacing:0.2em;">${t('red')}</div>
-            <div id="re-red-score" style="font-family:'Anton','Impact',sans-serif;font-size:${scoreNumSize}px;color:${O};line-height:1;">0</div>
-          </div>
-        </div>
-        ${topRows ? `<div style="margin-top:${M ? 14 : 24}px;text-align:left;"><div style="font-size:${labelSize - 1}px;color:${G};letter-spacing:0.3em;margin-bottom:6px;text-align:center;display:inline-flex;align-items:center;gap:6px;justify-content:center;width:100%;">${icon('trophy', M ? 11 : 14, G)} ${t('topOperatives')} ${icon('trophy', M ? 11 : 14, G)}</div>${topRows}</div>` : ''}
-        <div style="font-size:${labelSize}px;color:${G};letter-spacing:0.25em;margin-top:${M ? 12 : 18}px;">${t('newRoundIn')}</div>
-      </div>
-    `;
-    this.roundEndOverlay.style.display = 'flex';
+      const row = new GuiRectangle();
+      row.height = isMobile ? '34px' : '40px';
+      row.width = '100%';
+      row.background = isMvp ? 'rgba(195,244,0,0.10)' : 'rgba(19,19,24,0.5)';
+      row.color = isMvp ? G : 'rgba(255,255,255,0.06)';
+      row.thickness = 1;
+      row.cornerRadius = 4;
+      panel.addControl(row);
 
-    // Count up animation
-    const blueEl = document.getElementById('re-blue-score');
-    const redEl = document.getElementById('re-red-score');
-    if (blueEl && redEl) {
-      const duration = 1200;
-      const start = performance.now();
-      const tick = () => {
-        const t = Math.min(1, (performance.now() - start) / duration);
-        const eased = 1 - Math.pow(1 - t, 3); // ease-out cubic
-        blueEl.textContent = String(Math.round(blue * eased));
-        redEl.textContent = String(Math.round(red * eased));
-        if (t < 1) requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    }
+      // Team color accent
+      const teamAccent = new GuiRectangle();
+      teamAccent.width = '3px';
+      teamAccent.height = '70%';
+      teamAccent.background = teamColor;
+      teamAccent.thickness = 0;
+      teamAccent.horizontalAlignment = 0;
+      row.addControl(teamAccent);
+
+      // Rank/MVP star
+      const rankTxt = new GuiTextBlock();
+      rankTxt.text = isMvp ? '★' : `#${i + 1}`;
+      rankTxt.fontSize = isMobile ? 14 : 18;
+      rankTxt.color = isMvp ? G : '#666';
+      rankTxt.fontFamily = "'Anton', Impact, sans-serif";
+      rankTxt.width = '32px';
+      rankTxt.height = '100%';
+      rankTxt.left = '8px';
+      rankTxt.horizontalAlignment = 0;
+      row.addControl(rankTxt);
+
+      // Name + MVP tag
+      const nameTxt = new GuiTextBlock();
+      const nameStr = (isMe ? '★ ' : '') + p.username + (isMvp ? '  MVP' : '');
+      nameTxt.text = nameStr.length > 22 ? nameStr.slice(0, 22) + '…' : nameStr;
+      nameTxt.fontSize = isMobile ? 13 : 16;
+      nameTxt.color = teamColor;
+      nameTxt.fontFamily = "'Anton', Impact, sans-serif";
+      nameTxt.width = isMobile ? '180px' : '260px';
+      nameTxt.height = '100%';
+      nameTxt.left = '46px';
+      nameTxt.horizontalAlignment = 0;
+      nameTxt.textHorizontalAlignment = 0;
+      row.addControl(nameTxt);
+
+      // K
+      const kTxt = new GuiTextBlock();
+      kTxt.text = `K ${p.kills}`;
+      kTxt.fontSize = isMobile ? 12 : 14;
+      kTxt.color = '#fff';
+      kTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
+      kTxt.fontWeight = '700';
+      kTxt.width = '52px';
+      kTxt.height = '100%';
+      kTxt.left = isMobile ? '-110px' : '-140px';
+      kTxt.horizontalAlignment = 1;
+      kTxt.textHorizontalAlignment = 0;
+      row.addControl(kTxt);
+      // D
+      const dTxt = new GuiTextBlock();
+      dTxt.text = `D ${p.deaths}`;
+      dTxt.fontSize = isMobile ? 12 : 14;
+      dTxt.color = '#aaa';
+      dTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
+      dTxt.width = '52px';
+      dTxt.height = '100%';
+      dTxt.left = isMobile ? '-58px' : '-82px';
+      dTxt.horizontalAlignment = 1;
+      dTxt.textHorizontalAlignment = 0;
+      row.addControl(dTxt);
+      // K/D
+      const kdTxt = new GuiTextBlock();
+      kdTxt.text = kd;
+      kdTxt.fontSize = isMobile ? 12 : 14;
+      kdTxt.color = G;
+      kdTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
+      kdTxt.fontWeight = '700';
+      kdTxt.width = '50px';
+      kdTxt.height = '100%';
+      kdTxt.left = '-12px';
+      kdTxt.horizontalAlignment = 1;
+      kdTxt.textHorizontalAlignment = 1;
+      row.addControl(kdTxt);
+    });
+
+    this.gui.roundEndRoot.alpha = 1;
+    this.gui.roundEndRoot.isVisible = true;
+
+    // Count-up animation
+    const guiBlue = this.gui.roundEndBlueScore;
+    const guiRed = this.gui.roundEndRedScore;
+    const duration = 1200;
+    const startTime = performance.now();
+    const tick = () => {
+      const tt = Math.min(1, (performance.now() - startTime) / duration);
+      const eased = 1 - Math.pow(1 - tt, 3);
+      guiBlue.text = String(Math.round(blue * eased));
+      guiRed.text = String(Math.round(red * eased));
+      if (tt < 1 && this.gui?.roundEndRoot.isVisible) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }
 
   hideRoundEnd(): void {
-    this.roundEndOverlay.style.display = 'none';
+    if (!this.gui) return;
+    this.gui.roundEndRoot.alpha = 0;
+    this.gui.roundEndRoot.isVisible = false;
   }
 
   showDamageNumber(screenX: number, screenY: number, damage: number, isHeadshot: boolean = false): void {
@@ -564,13 +554,21 @@ export class HUD {
       this.gui.dmgIndicator.rotation = relAngle;
       this.gui.dmgIndicator.alpha = 1;
     }
-    // Damage vignette
-    this.damageVignette.style.boxShadow = `inset 0 0 120px rgba(255,87,26,0.6)`;
+    // Damage vignette via 4 edge rectangles
+    this.setVignette(0.6);
     this.lastDamageVignetteAt = Date.now();
     clearTimeout(this.dmgTimeout);
     this.dmgTimeout = window.setTimeout(() => {
       if (this.gui) this.gui.dmgIndicator.alpha = 0;
     }, 600);
+  }
+
+  private setVignette(alpha: number): void {
+    if (!this.gui) return;
+    this.gui.vignetteTop.alpha = alpha;
+    this.gui.vignetteBottom.alpha = alpha;
+    this.gui.vignetteLeft.alpha = alpha;
+    this.gui.vignetteRight.alpha = alpha;
   }
 
   addKill(killerId: string, victimId: string): void {
@@ -873,17 +871,15 @@ export class HUD {
     }
 
     // Low HP vignette pulse
-    if (this.damageVignette) {
+    if (this.gui) {
       if (hp > 0 && hp < 30) {
-        const intensity = (30 - hp) / 30; // 0..1
+        const intensity = (30 - hp) / 30;
         const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 200);
         const alpha = (0.25 + intensity * 0.45) * pulse;
-        this.damageVignette.style.boxShadow = `inset 0 0 140px rgba(255,87,26,${alpha.toFixed(2)})`;
-      } else if (this.damageVignette.style.boxShadow.includes('rgba(255,87,26')) {
-        // Only override if currently in low-HP mode (not active damage)
-        if (Date.now() - this.lastDamageVignetteAt > 600) {
-          this.damageVignette.style.boxShadow = 'inset 0 0 100px rgba(255,87,26,0)';
-        }
+        this.setVignette(alpha);
+      } else if (Date.now() - this.lastDamageVignetteAt > 600) {
+        // Damage flash has expired and HP is healthy
+        this.setVignette(0);
       }
     }
 
@@ -951,7 +947,7 @@ export class HUD {
     this.renderScoreboard();
 
     // Update death overlay countdown
-    if (this.deathOverlay.style.display === 'flex' && this.deathRespawnAt > 0) {
+    if (this.gui && this.gui.deathRoot.isVisible && this.deathRespawnAt > 0) {
       this.updateDeathOverlay();
     }
   }

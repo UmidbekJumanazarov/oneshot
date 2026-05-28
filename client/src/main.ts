@@ -884,34 +884,4 @@ async function startGameAfterJoin() {
   });
 }
 
-function createPauseMenu(onContinue: () => void, onLeave: () => void, _onCrosshairChange?: () => void): HTMLElement {
-  const overlay = document.createElement('div');
-  overlay.style.cssText = `position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:50;background:rgba(0,0,0,0.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-family:'JetBrains Mono',monospace;`;
-
-  overlay.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:14px;align-items:stretch;background:rgba(19,19,24,0.92);border:1px solid rgba(255,255,255,0.08);padding:36px 44px;min-width:340px;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
-      <div style="text-align:center;margin-bottom:8px;">
-        <div style="font-size:10px;letter-spacing:0.4em;color:#c3f400;opacity:0.7;display:inline-flex;align-items:center;gap:6px;">${icon('pause', 12, '#c3f400')} ${t('gamePaused')}</div>
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:42px;letter-spacing:0.15em;color:#fff;line-height:1;margin:6px 0 0;">${t('paused')}</div>
-      </div>
-
-      <button id="pause-continue" style="background:#c3f400;border:none;padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#161e00;cursor:pointer;box-shadow:0 0 20px rgba(195,244,0,0.3);display:inline-flex;align-items:center;justify-content:center;gap:8px;">${icon('play', 18, '#161e00')} ${t('continue')}</button>
-
-      <button id="pause-settings" style="background:transparent;border:1px solid rgba(255,255,255,0.2);padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:16px;letter-spacing:0.15em;color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;">${icon('settings', 16, '#fff')} ${t('settings')}</button>
-
-      <button id="pause-leave" style="background:transparent;border:1px solid rgba(255,87,26,0.5);padding:14px 0;width:100%;font-family:'Anton','Impact',sans-serif;font-size:18px;letter-spacing:0.15em;color:#ff571a;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;">${icon('logout', 18, '#ff571a')} ${t('leaveRoom')}</button>
-      <div style="text-align:center;font-size:10px;color:#666;letter-spacing:0.2em;margin-top:4px;">${t('escClose')}</div>
-    </div>
-  `;
-  document.body.appendChild(overlay);
-  overlay.querySelector('#pause-continue')!.addEventListener('click', onContinue);
-  overlay.querySelector('#pause-leave')!.addEventListener('click', onLeave);
-  overlay.querySelector('#pause-settings')!.addEventListener('click', () => {
-    // Hide pause overlay, open full-screen settings; back returns to pause
-    overlay.style.display = 'none';
-    settingsReturnTo = 'pause';
-    openLobbySettings();
-  });
-
-  return overlay;
-}
+// (createPauseMenu removed - pause menu is now built via Babylon GUI in HUD)

@@ -56,6 +56,32 @@ export interface HudGuiHandles {
   pauseContinueBtn: Rectangle;
   pauseSettingsBtn: Rectangle;
   pauseLeaveBtn: Rectangle;
+  // Death overlay
+  deathRoot: Rectangle;
+  deathTitle: TextBlock;
+  deathSubtitle: TextBlock;
+  deathKilledBy: TextBlock;
+  deathRespawnBox: Rectangle;
+  deathRespawnText: TextBlock;
+  // Round end overlay
+  roundEndRoot: Rectangle;
+  roundEndLabel: TextBlock;
+  roundEndTitle: TextBlock;
+  roundEndSubtitle: TextBlock;
+  roundEndBlueScore: TextBlock;
+  roundEndRedScore: TextBlock;
+  roundEndRows: StackPanel;
+  roundEndFooter: TextBlock;
+  // Streak overlay
+  streakRoot: Rectangle;
+  streakLabel: TextBlock;
+  streakTitle: TextBlock;
+  streakSub: TextBlock;
+  // Damage vignette (4 edge rectangles)
+  vignetteTop: Rectangle;
+  vignetteBottom: Rectangle;
+  vignetteLeft: Rectangle;
+  vignetteRight: Rectangle;
 }
 
 export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHandles {
@@ -711,6 +737,267 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   sbFooter.height = '14px';
   scoreboardContent.addControl(sbFooter);
 
+  // ===== Damage vignette (4 edge bars - simulates inset shadow) =====
+  // Each bar: orange semi-transparent. Bigger = stronger feedback.
+  const vignetteTop = makeVignetteEdge('top');
+  const vignetteBottom = makeVignetteEdge('bottom');
+  const vignetteLeft = makeVignetteEdge('left');
+  const vignetteRight = makeVignetteEdge('right');
+  tex.addControl(vignetteTop);
+  tex.addControl(vignetteBottom);
+  tex.addControl(vignetteLeft);
+  tex.addControl(vignetteRight);
+
+  // ===== Death overlay =====
+  const deathRoot = new Rectangle('deathRoot');
+  deathRoot.width = '100%';
+  deathRoot.height = '100%';
+  deathRoot.background = 'rgba(80,0,0,0.55)';
+  deathRoot.thickness = 0;
+  deathRoot.alpha = 0;
+  deathRoot.isVisible = false;
+  deathRoot.isPointerBlocker = false;
+  tex.addControl(deathRoot);
+
+  const deathContent = new StackPanel('deathContent');
+  deathContent.isVertical = true;
+  deathContent.spacing = 12;
+  deathContent.width = M ? '94%' : '600px';
+  deathRoot.addControl(deathContent);
+
+  const deathSubtitle = new TextBlock('deathSubtitle', 'YOU WERE ELIMINATED');
+  deathSubtitle.fontSize = M ? 9 : 11;
+  deathSubtitle.color = O;
+  deathSubtitle.alpha = 0.8;
+  deathSubtitle.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  deathSubtitle.fontWeight = '700';
+  deathSubtitle.height = '14px';
+  deathContent.addControl(deathSubtitle);
+
+  const deathTitle = new TextBlock('deathTitle', 'YOU DIED');
+  deathTitle.fontSize = M ? 64 : 110;
+  deathTitle.color = O;
+  deathTitle.fontFamily = "'Anton', Impact, sans-serif";
+  deathTitle.shadowColor = O;
+  deathTitle.shadowBlur = 30;
+  deathTitle.height = M ? '70px' : '120px';
+  deathContent.addControl(deathTitle);
+
+  const deathKilledBy = new TextBlock('deathKilledBy', 'killed by ENEMY');
+  deathKilledBy.fontSize = M ? 11 : 14;
+  deathKilledBy.color = '#c4c9ac';
+  deathKilledBy.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  deathKilledBy.height = '20px';
+  deathContent.addControl(deathKilledBy);
+
+  // Spacer
+  const dSpacer = new Rectangle('dSpacer');
+  dSpacer.height = '12px';
+  dSpacer.width = '100%';
+  dSpacer.thickness = 0;
+  dSpacer.background = '';
+  deathContent.addControl(dSpacer);
+
+  // Respawn box
+  const deathRespawnBox = new Rectangle('deathRespawnBox');
+  deathRespawnBox.width = M ? '180px' : '240px';
+  deathRespawnBox.height = M ? '70px' : '90px';
+  deathRespawnBox.background = 'rgba(19,19,24,0.6)';
+  deathRespawnBox.color = PANEL_BORDER;
+  deathRespawnBox.thickness = 1;
+  deathRespawnBox.cornerRadius = 6;
+  deathContent.addControl(deathRespawnBox);
+  const respawnLabel = new TextBlock('respawnLabel', 'RESPAWNING IN');
+  respawnLabel.fontSize = M ? 9 : 10;
+  respawnLabel.color = G;
+  respawnLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  respawnLabel.fontWeight = '700';
+  respawnLabel.height = M ? '14px' : '16px';
+  respawnLabel.top = M ? '8px' : '10px';
+  respawnLabel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  deathRespawnBox.addControl(respawnLabel);
+  const deathRespawnText = new TextBlock('deathRespawnText', '3.0s');
+  deathRespawnText.fontSize = M ? 28 : 42;
+  deathRespawnText.color = '#fff';
+  deathRespawnText.fontFamily = "'Anton', Impact, sans-serif";
+  deathRespawnText.height = M ? '40px' : '50px';
+  deathRespawnText.top = M ? '-8px' : '-10px';
+  deathRespawnText.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
+  deathRespawnBox.addControl(deathRespawnText);
+
+  // ===== Round end overlay =====
+  const roundEndRoot = new Rectangle('roundEndRoot');
+  roundEndRoot.width = '100%';
+  roundEndRoot.height = '100%';
+  roundEndRoot.background = 'rgba(0,0,0,0.78)';
+  roundEndRoot.thickness = 0;
+  roundEndRoot.alpha = 0;
+  roundEndRoot.isVisible = false;
+  roundEndRoot.isPointerBlocker = false;
+  tex.addControl(roundEndRoot);
+
+  const roundEndContent = new StackPanel('roundEndContent');
+  roundEndContent.isVertical = true;
+  roundEndContent.spacing = 10;
+  roundEndContent.width = M ? '94%' : '700px';
+  roundEndRoot.addControl(roundEndContent);
+
+  const roundEndLabel = new TextBlock('roundEndLabel', 'ROUND COMPLETE');
+  roundEndLabel.fontSize = M ? 9 : 11;
+  roundEndLabel.color = G;
+  roundEndLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  roundEndLabel.fontWeight = '700';
+  roundEndLabel.height = '14px';
+  roundEndContent.addControl(roundEndLabel);
+
+  const roundEndTitle = new TextBlock('roundEndTitle', 'BLUE');
+  roundEndTitle.fontSize = M ? 48 : 80;
+  roundEndTitle.color = CYAN;
+  roundEndTitle.fontFamily = "'Anton', Impact, sans-serif";
+  roundEndTitle.shadowColor = CYAN;
+  roundEndTitle.shadowBlur = 40;
+  roundEndTitle.height = M ? '56px' : '90px';
+  roundEndContent.addControl(roundEndTitle);
+
+  const roundEndSubtitle = new TextBlock('roundEndSubtitle', 'TEAM WINS');
+  roundEndSubtitle.fontSize = M ? 18 : 28;
+  roundEndSubtitle.color = '#fff';
+  roundEndSubtitle.fontFamily = "'Anton', Impact, sans-serif";
+  roundEndSubtitle.height = M ? '24px' : '32px';
+  roundEndContent.addControl(roundEndSubtitle);
+
+  // Score line: BLUE 5 — 3 RED
+  const reScoreBox = new Rectangle('reScoreBox');
+  reScoreBox.width = M ? '320px' : '440px';
+  reScoreBox.height = M ? '64px' : '76px';
+  reScoreBox.background = 'rgba(19,19,24,0.8)';
+  reScoreBox.color = PANEL_BORDER;
+  reScoreBox.thickness = 1;
+  reScoreBox.cornerRadius = 6;
+  roundEndContent.addControl(reScoreBox);
+  const reScoreRow = new StackPanel('reScoreRow');
+  reScoreRow.isVertical = false;
+  reScoreRow.spacing = M ? 14 : 24;
+  reScoreRow.height = '100%';
+  reScoreBox.addControl(reScoreRow);
+  // Blue
+  const reBlueWrap = new Rectangle('reBlueWrap');
+  reBlueWrap.width = M ? '90px' : '120px';
+  reBlueWrap.height = '100%';
+  reBlueWrap.thickness = 0;
+  reBlueWrap.background = '';
+  reScoreRow.addControl(reBlueWrap);
+  const reBlueLabel = new TextBlock('reBlueLabel', 'BLUE');
+  reBlueLabel.fontSize = M ? 8 : 9;
+  reBlueLabel.color = CYAN;
+  reBlueLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  reBlueLabel.fontWeight = '700';
+  reBlueLabel.height = '12px';
+  reBlueLabel.top = M ? '10px' : '12px';
+  reBlueLabel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  reBlueWrap.addControl(reBlueLabel);
+  const roundEndBlueScore = new TextBlock('roundEndBlueScore', '0');
+  roundEndBlueScore.fontSize = M ? 26 : 36;
+  roundEndBlueScore.color = CYAN;
+  roundEndBlueScore.fontFamily = "'Anton', Impact, sans-serif";
+  roundEndBlueScore.height = M ? '36px' : '46px';
+  roundEndBlueScore.top = M ? '-6px' : '-8px';
+  roundEndBlueScore.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
+  reBlueWrap.addControl(roundEndBlueScore);
+  // Dash
+  const reDash = new TextBlock('reDash', '—');
+  reDash.fontSize = M ? 14 : 20;
+  reDash.color = 'rgba(255,255,255,0.3)';
+  reDash.width = '20px';
+  reDash.height = '100%';
+  reScoreRow.addControl(reDash);
+  // Red
+  const reRedWrap = new Rectangle('reRedWrap');
+  reRedWrap.width = M ? '90px' : '120px';
+  reRedWrap.height = '100%';
+  reRedWrap.thickness = 0;
+  reRedWrap.background = '';
+  reScoreRow.addControl(reRedWrap);
+  const roundEndRedScore = new TextBlock('roundEndRedScore', '0');
+  roundEndRedScore.fontSize = M ? 26 : 36;
+  roundEndRedScore.color = O;
+  roundEndRedScore.fontFamily = "'Anton', Impact, sans-serif";
+  roundEndRedScore.height = M ? '36px' : '46px';
+  roundEndRedScore.top = M ? '-6px' : '-8px';
+  roundEndRedScore.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
+  reRedWrap.addControl(roundEndRedScore);
+  const reRedLabel = new TextBlock('reRedLabel', 'RED');
+  reRedLabel.fontSize = M ? 8 : 9;
+  reRedLabel.color = O;
+  reRedLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  reRedLabel.fontWeight = '700';
+  reRedLabel.height = '12px';
+  reRedLabel.top = M ? '10px' : '12px';
+  reRedLabel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  reRedWrap.addControl(reRedLabel);
+
+  // Top players panel
+  const roundEndRows = new StackPanel('roundEndRows');
+  roundEndRows.isVertical = true;
+  roundEndRows.spacing = 4;
+  roundEndRows.width = M ? '94%' : '600px';
+  roundEndRows.height = M ? '180px' : '210px';
+  roundEndContent.addControl(roundEndRows);
+
+  // Footer
+  const roundEndFooter = new TextBlock('roundEndFooter', 'NEW ROUND IN 5');
+  roundEndFooter.fontSize = M ? 10 : 11;
+  roundEndFooter.color = G;
+  roundEndFooter.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  roundEndFooter.fontWeight = '700';
+  roundEndFooter.height = '16px';
+  roundEndContent.addControl(roundEndFooter);
+
+  // ===== Streak overlay =====
+  const streakRoot = new Rectangle('streakRoot');
+  streakRoot.width = M ? '320px' : '500px';
+  streakRoot.height = M ? '90px' : '130px';
+  streakRoot.thickness = 0;
+  streakRoot.background = '';
+  streakRoot.alpha = 0;
+  streakRoot.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+  streakRoot.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  streakRoot.top = M ? '160px' : '200px';
+  streakRoot.isPointerBlocker = false;
+  tex.addControl(streakRoot);
+
+  const streakStack = new StackPanel('streakStack');
+  streakStack.isVertical = true;
+  streakStack.spacing = 4;
+  streakRoot.addControl(streakStack);
+
+  const streakLabel = new TextBlock('streakLabel', '— YOU GOT —');
+  streakLabel.fontSize = M ? 9 : 10;
+  streakLabel.color = G;
+  streakLabel.alpha = 0.85;
+  streakLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  streakLabel.fontWeight = '700';
+  streakLabel.height = '14px';
+  streakStack.addControl(streakLabel);
+
+  const streakTitle = new TextBlock('streakTitle', 'DOUBLE KILL');
+  streakTitle.fontSize = M ? 32 : 56;
+  streakTitle.color = G;
+  streakTitle.fontFamily = "'Anton', Impact, sans-serif";
+  streakTitle.shadowColor = G;
+  streakTitle.shadowBlur = 30;
+  streakTitle.height = M ? '40px' : '64px';
+  streakStack.addControl(streakTitle);
+
+  const streakSub = new TextBlock('streakSub', '');
+  streakSub.fontSize = M ? 9 : 11;
+  streakSub.color = '#fff';
+  streakSub.alpha = 0.85;
+  streakSub.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  streakSub.fontWeight = '700';
+  streakSub.height = '14px';
+  streakStack.addControl(streakSub);
+
   // ===== Pause menu (ESC) =====
   // Backdrop covers the whole screen with dim
   const pauseBackdrop = new Rectangle('pauseBackdrop');
@@ -815,7 +1102,34 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
     scoreboardBlueRows, scoreboardRedRows,
     pauseRoot: pauseBackdrop,  // pauseBackdrop wraps everything; show/hide on it
     pauseContinueBtn, pauseSettingsBtn, pauseLeaveBtn,
+    deathRoot, deathTitle, deathSubtitle, deathKilledBy,
+    deathRespawnBox, deathRespawnText,
+    roundEndRoot, roundEndLabel, roundEndTitle, roundEndSubtitle,
+    roundEndBlueScore, roundEndRedScore, roundEndRows, roundEndFooter,
+    streakRoot, streakLabel, streakTitle, streakSub,
+    vignetteTop, vignetteBottom, vignetteLeft, vignetteRight,
   };
+}
+
+// Helper: build a vignette edge bar
+function makeVignetteEdge(side: 'top'|'bottom'|'left'|'right'): Rectangle {
+  const r = new Rectangle();
+  if (side === 'top' || side === 'bottom') {
+    r.width = '100%';
+    r.height = '120px';
+  } else {
+    r.width = '120px';
+    r.height = '100%';
+  }
+  r.background = O;
+  r.thickness = 0;
+  r.alpha = 0;
+  r.isPointerBlocker = false;
+  if (side === 'top') r.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  else if (side === 'bottom') r.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
+  else if (side === 'left') r.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  else r.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
+  return r;
 }
 
 // Helper: build a pause-menu button
