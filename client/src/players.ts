@@ -686,7 +686,8 @@ export class PlayerRenderer {
       }
 
       // Auto-adjust root Y so the lowest foot bone touches the ground line.
-      // This is robust across different animations and skeleton variations.
+      // Per-frame correction handles all animation poses and removes need for
+      // a fixed feetLift value.
       if (remote.deathTime === 0 && (remote.bones.leftFoot || remote.bones.rightFoot)) {
         remote.root.computeWorldMatrix(true);
         let minFootY = Infinity;
@@ -699,13 +700,13 @@ export class PlayerRenderer {
           if (p.y < minFootY) minFootY = p.y;
         }
         if (isFinite(minFootY)) {
-          // ground line for this player = root.y - feetLift (where root sits per network)
-          const groundLine = remote.targetPos.y - remote.feetLift;
-          const drop = minFootY - groundLine;
-          // Only correct if foot is below ground (don't lift mid-stride)
-          if (drop < -0.02) {
-            remote.root.position.y -= drop;
-          }
+          // Ground line for this player. Use server-known feet Y (state.position.y - PLAYER_HEIGHT).
+          // Server stores position.y as head top, so feet are at position.y - PLAYER_HEIGHT.
+          const sp = this.network.players.get(id)?.position;
+          const groundY = sp ? Math.max(0, sp.y - PLAYER_HEIGHT) : 0;
+          // Shift root by exactly the diff so lowest foot lands on groundY.
+          const drop = minFootY - groundY;
+          remote.root.position.y -= drop;
         }
       }
 
