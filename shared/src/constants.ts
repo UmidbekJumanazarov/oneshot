@@ -27,19 +27,17 @@ export const PLAYER_RADIUS = 0.22;
 //   Legs:  vertical capsule 1.80m -> 1.05m below pos.y, radius 0.20m
 
 // Head: vertical capsule (narrower than torso, taller than a sphere)
-export const HITBOX_HEAD_RADIUS = 0.20;
-export const HITBOX_HEAD_TOP_Y = 0.08;   // crown / hair
-export const HITBOX_HEAD_BOT_Y = -0.52;  // chin
+export const HITBOX_HEAD_RADIUS = 0.25;
+export const HITBOX_HEAD_TOP_Y = 0.10;   // crown / hair
+export const HITBOX_HEAD_BOT_Y = -0.55;  // chin
 export const HITBOX_HEAD_OFFSET_Y = -0.22; // legacy (sphere center) - unused
 
-// Per-axis fine-tune offset of all hitboxes in player-local space.
-// X = right (positive), Z = forward (positive).
-// Used to nudge the hit volumes so they line up with the visual model
-// (which has slightly off-center pivot).
-export const HITBOX_OFFSET_X_LOCAL = 0.04; // tuned via F5/F6 runtime adjust
-export const HITBOX_OFFSET_Z_LOCAL = 0.02; // tuned via F7/F8 runtime adjust
+// Hitbox offset zeroed - any non-zero value causes inconsistency between
+// client (interpolated pos) and server (rewound pos) hit detection.
+export const HITBOX_OFFSET_X_LOCAL = 0.0;
+export const HITBOX_OFFSET_Z_LOCAL = 0.0;
 
-export const HITBOX_TORSO_RADIUS = 0.26;
+export const HITBOX_TORSO_RADIUS = 0.30;
 export const HITBOX_TORSO_TOP_Y = -0.40; // top of torso below pos.y
 export const HITBOX_TORSO_BOT_Y = -1.05; // bottom of torso
 

@@ -326,12 +326,15 @@ export class Room {
 
     const o = packet.origin;
     if (!o || !isFinite(o.x) || !isFinite(o.y) || !isFinite(o.z)) return;
-    const dx = o.x - shooter.position.x;
-    const dy = o.y - shooter.position.y;
-    const dz = o.z - shooter.position.z;
-    const distSq = dx * dx + dy * dy + dz * dz;
-    const validOrigin = distSq < 4 ? o : shooter.position;
     const validDir = { x: d.x / dLen, y: d.y / dLen, z: d.z / dLen };
+    // Always use server-authoritative eye position (head top - 0.1m = eye level).
+    // Client origin is unreliable due to interpolation lag and can differ from
+    // server position by up to 0.5m, causing rays to miss or hit wrong targets.
+    const validOrigin = {
+      x: shooter.position.x,
+      y: shooter.position.y - 0.1, // eye level
+      z: shooter.position.z,
+    };
 
     // Server-authoritative hit detection — ignore client's claimed target/bodyPart.
     // Find first player hit by ray, then determine body part by Y intersection.
