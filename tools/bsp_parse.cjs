@@ -186,12 +186,21 @@ function parseOrigin(s) {
 }
 
 // Convert HL coords -> Babylon (HL: X=east,Y=north,Z=up; we treat Y=up so swap)
-// HL units: 1 unit ≈ 1 inch ≈ 2.54 cm. Game distances usually scale by /32 ≈ 1 unit ≈ 1m? Actually Half-Life convention is 1 unit = 1 inch, common scale = unit/16 to meters.
-// We'll downscale by SCALE so map fits the rest of our map system (boxes around 1-10 m).
-const SCALE = 1 / 32;
+// HL units: 1 inch ≈ 0.025m. Player height (72 HL units) ~= 1.8m at SCALE 1/40.
+const SCALE = 1 / 40;
+// Compute world center BEFORE setup so we can shift everything to be centered on origin.
+const worldCenterHL = [
+  (buf.readFloatLE(lumps.MODELS.off + 0)  + buf.readFloatLE(lumps.MODELS.off + 12)) / 2,
+  (buf.readFloatLE(lumps.MODELS.off + 4)  + buf.readFloatLE(lumps.MODELS.off + 16)) / 2,
+  (buf.readFloatLE(lumps.MODELS.off + 8)  + buf.readFloatLE(lumps.MODELS.off + 20)) / 2,
+];
 function toGameCoords(hl) {
-  // HL: x, y, z(up). Our: x, y(up), z. Map x->x, z->y, y->z, scale.
-  return [hl[0] * SCALE, hl[2] * SCALE, hl[1] * SCALE];
+  // HL (x, y, z=up) -> game (x, y=up, z), shifted so map is centered.
+  return [
+    (hl[0] - worldCenterHL[0]) * SCALE,
+    (hl[2] - worldCenterHL[2]) * SCALE,
+    (hl[1] - worldCenterHL[1]) * SCALE,
+  ];
 }
 
 // Spawn points
