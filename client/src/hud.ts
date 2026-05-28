@@ -16,16 +16,11 @@ const MONO = "'JetBrains Mono', 'Consolas', monospace";
 
 export class HUD {
   private gui: HudGuiHandles | null = null;
-  private fpsValueEl!: HTMLElement;
-  private pingValueEl!: HTMLElement;
   private hitMarker!: HTMLElement;
   private killFeed!: HTMLElement;
   private dmgIndicator!: HTMLElement;
   private damageVignette!: HTMLElement;
   private scoreboard!: HTMLElement;
-  private redScoreEl!: HTMLElement;
-  private blueScoreEl!: HTMLElement;
-  private totalScoreEl!: HTMLElement;
   private roundEndOverlay!: HTMLElement;
   private deathOverlay!: HTMLElement;
   private streakOverlay!: HTMLElement;
@@ -50,6 +45,28 @@ export class HUD {
     this.scene = scene;
     if (!this.gui && scene) {
       this.gui = buildHudGui(scene);
+      // Mobile: tap top score bar to toggle scoreboard
+      if (isMobile) {
+        let autoHideTimer: number | null = null;
+        this.gui.scoreBar.isPointerBlocker = true;
+        this.gui.scoreBar.onPointerUpObservable.add(() => {
+          if (this.scoreboardVisible) {
+            this.scoreboardVisible = false;
+            this.scoreboard.style.display = 'none';
+            if (autoHideTimer) { clearTimeout(autoHideTimer); autoHideTimer = null; }
+          } else {
+            this.scoreboardVisible = true;
+            this.scoreboard.style.display = 'block';
+            this.lastScoreboardDataHash = '';
+            if (autoHideTimer) clearTimeout(autoHideTimer);
+            autoHideTimer = window.setTimeout(() => {
+              this.scoreboardVisible = false;
+              this.scoreboard.style.display = 'none';
+              autoHideTimer = null;
+            }, 5000);
+          }
+        });
+      }
     }
   }
   private worldGui: any = null; // Lazily-created shared AdvancedDynamicTexture
@@ -142,8 +159,6 @@ export class HUD {
     }
 
     this.buildCrosshair();
-    this.buildTopLeft();
-    this.buildTopCenter();
     this.buildTopRight();
     this.buildHitMarker();
     this.buildDamageIndicator();
@@ -234,77 +249,6 @@ export class HUD {
 
   private glassTagStyle(): string {
     return `background:${GLASS};backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid ${BORDER};padding:4px 10px;display:flex;align-items:center;gap:6px;font-family:${MONO};`;
-  }
-
-  private buildTopLeft(): void {
-    const wrap = document.createElement('div');
-    wrap.style.cssText = 'position:fixed;top:16px;left:16px;z-index:10;display:flex;flex-direction:column;gap:4px;pointer-events:none;';
-    wrap.innerHTML = `
-      <div style="${this.glassTagStyle()}">
-        <span style="font-size:10px;letter-spacing:0.1em;color:${G};">PING:</span>
-        <span id="hud-ping" style="font-size:10px;letter-spacing:0.05em;color:#e4e1e9;">0MS</span>
-      </div>
-      <div style="${this.glassTagStyle()}">
-        <span style="font-size:10px;letter-spacing:0.1em;color:${G};">FPS:</span>
-        <span id="hud-fps" style="font-size:10px;letter-spacing:0.05em;color:#e4e1e9;">0</span>
-      </div>
-    `;
-    document.body.appendChild(wrap);
-    this.pingValueEl = wrap.querySelector('#hud-ping') as HTMLElement;
-    this.fpsValueEl = wrap.querySelector('#hud-fps') as HTMLElement;
-  }
-
-  private buildTopCenter(): void {
-    const wrap = document.createElement('div');
-    // Mobile: enable pointer-events so user can tap the score bar to open scoreboard
-    wrap.style.cssText = `position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10;pointer-events:${isMobile ? 'auto' : 'none'};${isMobile ? 'cursor:pointer;-webkit-tap-highlight-color:transparent;' : ''}`;
-    wrap.innerHTML = `
-      <div style="display:flex;align-items:stretch;overflow:hidden;border-radius:2px;box-shadow:0 4px 20px rgba(0,0,0,0.5);font-family:${MONO};">
-        <div style="background:${B};padding:6px 20px;display:flex;flex-direction:column;align-items:center;">
-          <span style="font-size:9px;color:rgba(255,255,255,0.7);letter-spacing:0.1em;">${t('blue')}</span>
-          <span id="hud-blue-score" style="font-family:'Anton','Impact',sans-serif;font-size:22px;color:#fff;line-height:1;">0</span>
-        </div>
-        <div style="background:rgba(19,19,24,0.9);padding:4px 20px;display:flex;flex-direction:column;align-items:center;border-left:1px solid ${BORDER};border-right:1px solid ${BORDER};">
-          <span style="font-size:9px;color:${G};letter-spacing:0.1em;">${t('timeLeft')}</span>
-          <span id="hud-total-score" style="font-size:20px;font-weight:700;color:${G};line-height:1.2;font-family:${MONO};">--:--</span>
-        </div>
-        <div style="background:${O};padding:6px 20px;display:flex;flex-direction:column;align-items:center;">
-          <span style="font-size:9px;color:rgba(255,255,255,0.7);letter-spacing:0.1em;">${t('red')}</span>
-          <span id="hud-red-score" style="font-family:'Anton','Impact',sans-serif;font-size:22px;color:#fff;line-height:1;">0</span>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(wrap);
-    this.blueScoreEl = wrap.querySelector('#hud-blue-score') as HTMLElement;
-    this.redScoreEl = wrap.querySelector('#hud-red-score') as HTMLElement;
-    this.totalScoreEl = wrap.querySelector('#hud-total-score') as HTMLElement;
-
-    // Mobile: tap top score bar to toggle scoreboard (Tab-key replacement)
-    if (isMobile) {
-      let autoHideTimer: number | null = null;
-      const toggleScoreboard = (e: Event) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (this.scoreboardVisible) {
-          this.scoreboardVisible = false;
-          this.scoreboard.style.display = 'none';
-          if (autoHideTimer) { clearTimeout(autoHideTimer); autoHideTimer = null; }
-        } else {
-          this.scoreboardVisible = true;
-          this.scoreboard.style.display = 'block';
-          this.lastScoreboardDataHash = '';
-          // Auto-hide after 5s on mobile so it doesn't block gameplay
-          if (autoHideTimer) clearTimeout(autoHideTimer);
-          autoHideTimer = window.setTimeout(() => {
-            this.scoreboardVisible = false;
-            this.scoreboard.style.display = 'none';
-            autoHideTimer = null;
-          }, 5000);
-        }
-      };
-      wrap.addEventListener('click', toggleScoreboard);
-      wrap.addEventListener('touchend', toggleScoreboard, { passive: false });
-    }
   }
 
   private buildTopRight(): void {
@@ -697,18 +641,19 @@ export class HUD {
       if (p.team === 0) blueScore += p.kills || 0;
       else redScore += p.kills || 0;
     }
-    this.blueScoreEl.textContent = String(blueScore);
-    this.redScoreEl.textContent = String(redScore);
-    // Timer instead of total score
-    if (this.network.roundEndsAt > 0) {
-      const remaining = Math.max(0, this.network.roundEndsAt - Date.now());
-      const m = Math.floor(remaining / 60000);
-      const s = Math.floor((remaining % 60000) / 1000);
-      this.totalScoreEl.textContent = `${m}:${s.toString().padStart(2, '0')}`;
-      // Color red in last 30s
-      this.totalScoreEl.style.color = remaining < 30000 ? O : G;
-    } else {
-      this.totalScoreEl.textContent = '--:--';
+    if (this.gui) {
+      this.gui.blueScoreText.text = String(blueScore);
+      this.gui.redScoreText.text = String(redScore);
+      // Timer instead of total score
+      if (this.network.roundEndsAt > 0) {
+        const remaining = Math.max(0, this.network.roundEndsAt - Date.now());
+        const m = Math.floor(remaining / 60000);
+        const s = Math.floor((remaining % 60000) / 1000);
+        this.gui.totalScoreText.text = `${m}:${s.toString().padStart(2, '0')}`;
+        this.gui.totalScoreText.color = remaining < 30000 ? O : G;
+      } else {
+        this.gui.totalScoreText.text = '--:--';
+      }
     }
 
     if (!this.scoreboardVisible) return;
@@ -870,7 +815,7 @@ export class HUD {
       }
     }
 
-    this.fpsValueEl.textContent = String(fps);
+    if (this.gui) this.gui.fpsText.text = String(fps);
 
     // Armor
     const armor = this.network.myArmor;
@@ -882,8 +827,10 @@ export class HUD {
     // Strong smoothing - low-pass filter to hide jitter from packet queue
     this.smoothedPing = this.smoothedPing * 0.95 + ping * 0.05;
     const displayPing = Math.round(this.smoothedPing);
-    this.pingValueEl.textContent = `${displayPing}MS`;
-    this.pingValueEl.style.color = displayPing < 80 ? G : displayPing < 150 ? '#ffd166' : O;
+    if (this.gui) {
+      this.gui.pingText.text = `${displayPing}MS`;
+      this.gui.pingText.color = displayPing < 80 ? G : displayPing < 150 ? '#ffd166' : O;
+    }
 
     // Ammo with smooth count
     if (this.shooting && this.gui) {

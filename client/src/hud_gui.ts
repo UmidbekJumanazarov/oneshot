@@ -26,6 +26,14 @@ export interface HudGuiHandles {
   weaponNameText: TextBlock;
   ammoTicks: Rectangle[];
   ammoWrap: Rectangle;
+  // Top-left tags
+  pingText: TextBlock;
+  fpsText: TextBlock;
+  // Top-center score bar
+  blueScoreText: TextBlock;
+  redScoreText: TextBlock;
+  totalScoreText: TextBlock;
+  scoreBar: Rectangle;
 }
 
 export function buildHudGui(scene: Scene): HudGuiHandles {
@@ -212,9 +220,153 @@ export function buildHudGui(scene: Scene): HudGuiHandles {
     ammoTicks.push(tick);
   }
 
+  // ===== Top-left tags (PING / FPS) =====
+  const pingTag = makeGlassTag(36, 16);
+  const pingLabel = new TextBlock('pingLabel', 'PING:');
+  pingLabel.fontSize = 10;
+  pingLabel.color = G;
+  pingLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  pingLabel.width = '38px';
+  pingLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  pingLabel.left = '10px';
+  pingTag.addControl(pingLabel);
+  const pingText = new TextBlock('pingText', '0MS');
+  pingText.fontSize = 10;
+  pingText.color = '#e4e1e9';
+  pingText.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  pingText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  pingText.left = '54px';
+  pingTag.addControl(pingText);
+  tex.addControl(pingTag);
+
+  const fpsTag = makeGlassTag(60, 16);
+  const fpsLabel = new TextBlock('fpsLabel', 'FPS:');
+  fpsLabel.fontSize = 10;
+  fpsLabel.color = G;
+  fpsLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  fpsLabel.width = '38px';
+  fpsLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  fpsLabel.left = '10px';
+  fpsTag.addControl(fpsLabel);
+  const fpsText = new TextBlock('fpsText', '0');
+  fpsText.fontSize = 10;
+  fpsText.color = '#e4e1e9';
+  fpsText.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  fpsText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  fpsText.left = '54px';
+  fpsTag.addControl(fpsText);
+  tex.addControl(fpsTag);
+
+  // ===== Top-center score bar =====
+  const scoreBar = new Rectangle('scoreBar');
+  scoreBar.width = '420px';
+  scoreBar.height = '52px';
+  scoreBar.thickness = 0;
+  scoreBar.background = '';
+  scoreBar.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+  scoreBar.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  scoreBar.top = '12px';
+  scoreBar.isPointerBlocker = false;
+  tex.addControl(scoreBar);
+
+  const scoreRow = new StackPanel('scoreRow');
+  scoreRow.isVertical = false;
+  scoreRow.height = '52px';
+  scoreRow.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+  scoreBar.addControl(scoreRow);
+
+  const blueBox = new Rectangle('blueBox');
+  blueBox.width = '120px';
+  blueBox.height = '52px';
+  blueBox.background = CYAN;
+  blueBox.thickness = 0;
+  scoreRow.addControl(blueBox);
+  const blueLabel = new TextBlock('blueLabel', 'BLUE');
+  blueLabel.fontSize = 9;
+  blueLabel.color = 'rgba(255,255,255,0.7)';
+  blueLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  blueLabel.height = '14px';
+  blueLabel.top = '6px';
+  blueLabel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  blueBox.addControl(blueLabel);
+  const blueScoreText = new TextBlock('blueScoreText', '0');
+  blueScoreText.fontSize = 22;
+  blueScoreText.color = '#fff';
+  blueScoreText.fontFamily = "'Anton', Impact, sans-serif";
+  blueScoreText.height = '28px';
+  blueScoreText.top = '-6px';
+  blueScoreText.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
+  blueBox.addControl(blueScoreText);
+
+  const centerBox = new Rectangle('centerBox');
+  centerBox.width = '160px';
+  centerBox.height = '52px';
+  centerBox.background = 'rgba(19,19,24,0.9)';
+  centerBox.thickness = 1;
+  centerBox.color = BORDER;
+  scoreRow.addControl(centerBox);
+  const centerLabel = new TextBlock('centerLabel', 'TIME LEFT');
+  centerLabel.fontSize = 9;
+  centerLabel.color = G;
+  centerLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  centerLabel.height = '12px';
+  centerLabel.top = '4px';
+  centerLabel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  centerBox.addControl(centerLabel);
+  const totalScoreText = new TextBlock('totalScoreText', '--:--');
+  totalScoreText.fontSize = 20;
+  totalScoreText.color = G;
+  totalScoreText.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  totalScoreText.height = '28px';
+  totalScoreText.top = '-4px';
+  totalScoreText.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
+  centerBox.addControl(totalScoreText);
+
+  const redBox = new Rectangle('redBox');
+  redBox.width = '120px';
+  redBox.height = '52px';
+  redBox.background = O;
+  redBox.thickness = 0;
+  scoreRow.addControl(redBox);
+  const redLabel = new TextBlock('redLabel', 'RED');
+  redLabel.fontSize = 9;
+  redLabel.color = 'rgba(255,255,255,0.7)';
+  redLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  redLabel.height = '14px';
+  redLabel.top = '6px';
+  redLabel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  redBox.addControl(redLabel);
+  const redScoreText = new TextBlock('redScoreText', '0');
+  redScoreText.fontSize = 22;
+  redScoreText.color = '#fff';
+  redScoreText.fontFamily = "'Anton', Impact, sans-serif";
+  redScoreText.height = '28px';
+  redScoreText.top = '-6px';
+  redScoreText.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
+  redBox.addControl(redScoreText);
+
   return {
     texture: tex,
     hpText, armorText, hpBarFill, armorBarFill, hpWrap,
     ammoText, ammoMaxText, weaponNameText, ammoTicks, ammoWrap,
+    pingText, fpsText,
+    blueScoreText, redScoreText, totalScoreText, scoreBar,
   };
+}
+
+// Helper to build a glass tag for the top-left
+function makeGlassTag(top: number, height: number): Rectangle {
+  const r = new Rectangle();
+  r.width = '110px';
+  r.height = `${height}px`;
+  r.thickness = 1;
+  r.color = BORDER;
+  r.background = GLASS;
+  r.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  r.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  r.left = '16px';
+  r.top = `${top}px`;
+  r.isPointerBlocker = false;
+  r.cornerRadius = 2;
+  return r;
 }
