@@ -392,7 +392,9 @@ export class Room {
       const rewoundPos = this.getRewoundPosition(target.id, rewindTime);
       const targetPos = rewoundPos || target.position;
 
-      const headTopY = targetPos.y + 0.15;
+      // Capsule extends 35cm above pos.y to cover head/hair (model is taller
+      // than the strict 1.8m capsule because of upscaling for visuals).
+      const headTopY = targetPos.y + 0.35;
       const feetY = targetPos.y - PLAYER_HEIGHT;
 
       const hit = rayVsVerticalCapsule(
@@ -409,12 +411,11 @@ export class Room {
         bestHitX = origin.x + direction.x * hit.dist;
         bestHitY = hitY;
         bestHitZ = origin.z + direction.z * hit.dist;
-        // Player capsule: pos.y is the TOP (head) of capsule.
-        // Hit zones (PLAYER_HEIGHT = 1.8m):
-        //   head:  top 25cm  (pos.y - 0.25 .. pos.y)        - x4 damage
-        //   torso: 80cm      (pos.y - 1.05 .. pos.y - 0.25) - x1 damage
-        //   legs:  75cm      (pos.y - 1.80 .. pos.y - 1.05) - x0.5 damage
-        const headY = targetPos.y - 0.25;
+        // Player capsule (PLAYER_HEIGHT = 1.8m, +0.35m head extension):
+        //   head:  pos.y - 0.20 .. pos.y + 0.35  (~55cm covers face + hair)
+        //   torso: pos.y - 1.05 .. pos.y - 0.20  (~85cm chest/belly)
+        //   legs:  pos.y - 1.80 .. pos.y - 1.05  (~75cm)
+        const headY = targetPos.y - 0.20;
         const torsoY = targetPos.y - 1.05;
         if (hitY >= headY) bestBodyPart = 'head';
         else if (hitY >= torsoY) bestBodyPart = 'torso';

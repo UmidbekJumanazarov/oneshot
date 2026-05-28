@@ -218,7 +218,7 @@ export class PlayerRenderer {
         }
       }
     }
-    root.scaling.setAll(0.48);
+    root.scaling.setAll(0.55); // slightly taller (was 0.48 - looked stunted)
 
     // feetLift is calculated below from actual foot bone world Y once skeleton
     // is in T-pose (before any animations have moved hips).
