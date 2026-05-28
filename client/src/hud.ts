@@ -18,7 +18,6 @@ const MONO = "'JetBrains Mono', 'Consolas', monospace";
 export class HUD {
   private gui: HudGuiHandles | null = null;
   private damageVignette!: HTMLElement;
-  private scoreboard!: HTMLElement;
   private roundEndOverlay!: HTMLElement;
   private deathOverlay!: HTMLElement;
   private streakOverlay!: HTMLElement;
@@ -51,16 +50,16 @@ export class HUD {
         this.gui.scoreBar.onPointerUpObservable.add(() => {
           if (this.scoreboardVisible) {
             this.scoreboardVisible = false;
-            this.scoreboard.style.display = 'none';
+            this.hideScoreboard();
             if (autoHideTimer) { clearTimeout(autoHideTimer); autoHideTimer = null; }
           } else {
             this.scoreboardVisible = true;
-            this.scoreboard.style.display = 'block';
+            this.showScoreboard();
             this.lastScoreboardDataHash = '';
             if (autoHideTimer) clearTimeout(autoHideTimer);
             autoHideTimer = window.setTimeout(() => {
               this.scoreboardVisible = false;
-              this.scoreboard.style.display = 'none';
+              this.hideScoreboard();
               autoHideTimer = null;
             }, 5000);
           }
@@ -158,7 +157,6 @@ export class HUD {
     }
 
     this.buildDamageVignette();
-    this.buildScoreboard();
     this.buildRoundEndOverlay();
     this.buildDeathOverlay();
     this.buildStreakOverlay();
@@ -168,7 +166,7 @@ export class HUD {
         e.preventDefault();
         if (!this.scoreboardVisible) {
           this.scoreboardVisible = true;
-          this.scoreboard.style.display = 'block';
+          this.showScoreboard();
           this.lastScoreboardDataHash = ''; // force re-render on show
         }
       }
@@ -177,7 +175,7 @@ export class HUD {
       if (e.key === 'Tab') {
         e.preventDefault();
         this.scoreboardVisible = false;
-        this.scoreboard.style.display = 'none';
+        this.hideScoreboard();
       }
     });
   }
@@ -256,16 +254,6 @@ export class HUD {
     document.body.appendChild(this.damageVignette);
   }
 
-  private buildScoreboard(): void {
-    this.scoreboard = document.createElement('div');
-    if (isMobile) {
-      // Mobile: smaller, fits screen, above touch buttons (z-index > 50)
-      this.scoreboard.style.cssText = `position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:${GLASS};backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:white;font-family:${MONO};padding:14px 16px 16px;border:1px solid ${BORDER};border-radius:4px;display:none;z-index:200;width:94vw;max-width:380px;max-height:80vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.7);pointer-events:auto;`;
-    } else {
-      this.scoreboard.style.cssText = `position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:${GLASS};backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:white;font-family:${MONO};padding:28px 32px;border:1px solid ${BORDER};border-radius:4px;display:none;z-index:30;min-width:720px;max-width:90vw;box-shadow:0 20px 60px rgba(0,0,0,0.7);`;
-    }
-    document.body.appendChild(this.scoreboard);
-  }
 
   private buildRoundEndOverlay(): void {
     this.roundEndOverlay = document.createElement('div');
@@ -625,6 +613,18 @@ export class HUD {
     }, 5000);
   }
 
+  showScoreboard(): void {
+    if (!this.gui) return;
+    this.gui.scoreboardRoot.alpha = 1;
+    this.gui.scoreboardRoot.isVisible = true;
+  }
+
+  hideScoreboard(): void {
+    if (!this.gui) return;
+    this.gui.scoreboardRoot.alpha = 0;
+    this.gui.scoreboardRoot.isVisible = false;
+  }
+
   private renderScoreboard(): void {
     const players = Array.from(this.network.players.values());
     const myId = this.network.myId;
@@ -657,115 +657,118 @@ export class HUD {
       }
     }
 
-    if (!this.scoreboardVisible) return;
+    if (!this.scoreboardVisible || !this.gui) return;
 
-    // Build hash of relevant data to detect changes
+    // Build hash to skip rebuilds when nothing changed
     const hash = `${blueScore}|${redScore}|` + players.map(p => `${p.id}:${p.kills || 0}:${p.deaths || 0}:${p.team}:${p.username || ''}`).join(',');
     if (hash === this.lastScoreboardDataHash) return;
     this.lastScoreboardDataHash = hash;
 
+    this.gui.scoreboardBlueScore.text = String(blueScore);
+    this.gui.scoreboardRedScore.text = String(redScore);
+
     const bluePlayers = players.filter(p => p.team === 0).sort((a, b) => (b.kills || 0) - (a.kills || 0));
     const redPlayers = players.filter(p => p.team === 1).sort((a, b) => (b.kills || 0) - (a.kills || 0));
 
-    const renderTeam = (teamPlayers: any[], teamColor: string, teamName: string, score: number) => {
-      const M = isMobile;
-      const headerPad = M ? '6px 8px' : '14px 18px';
-      const teamLabelSize = M ? 7 : 9;
-      const teamNameSize = M ? 12 : 24;
-      const scoreLabelSize = M ? 7 : 9;
-      const scoreNumSize = M ? 16 : 32;
-      const tableSize = M ? 9 : 12;
-      const cellPad = M ? '4px 4px' : '8px 10px';
-      const cellPadStat = M ? '4px 2px' : '8px 6px';
-      const nameSize = M ? 10 : 14;
-      const colHeadSize = M ? 7 : 9;
-      const minWidth = M ? 0 : 280;
-      const maxNameW = M ? 70 : undefined;
-      const rows = teamPlayers.length === 0
-        ? `<tr><td colspan="4" style="text-align:center;padding:${M ? 8 : 20}px;color:#555;font-size:${M ? 8 : 11}px;">— EMPTY —</td></tr>`
-        : teamPlayers.map((p) => {
-            const isMe = p.id === myId;
-            const name = p.username || `Player ${p.id}`;
-            const kd = (p.deaths || 0) > 0 ? ((p.kills || 0) / p.deaths).toFixed(2) : (p.kills || 0).toFixed(2);
-            return `<tr style="${isMe ? `background:rgba(195,244,0,0.06);` : ''}border-bottom:1px solid rgba(255,255,255,0.04);">
-              <td style="padding:${cellPad};color:${teamColor};font-family:'Anton','Impact',sans-serif;font-size:${nameSize}px;letter-spacing:0.05em;${maxNameW ? `max-width:${maxNameW}px;` : ''}white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                ${isMe ? '★ ' : ''}${name}
-              </td>
-              <td style="text-align:center;padding:${cellPadStat};color:#fff;font-weight:700;">${p.kills || 0}</td>
-              <td style="text-align:center;padding:${cellPadStat};color:#aaa;">${p.deaths || 0}</td>
-              <td style="text-align:center;padding:${cellPadStat};color:${G};font-size:${M ? 9 : 11}px;">${kd}</td>
-            </tr>`;
-          }).join('');
-      return `
-        <div style="flex:1;min-width:${minWidth}px;background:rgba(31,31,37,0.6);border:1px solid ${BORDER};border-top:3px solid ${teamColor};">
-          <div style="padding:${headerPad};display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,0.3);">
-            <div>
-              <div style="font-size:${teamLabelSize}px;color:${teamColor};letter-spacing:0.3em;opacity:0.7;">TEAM</div>
-              <div style="font-family:'Anton','Impact',sans-serif;font-size:${teamNameSize}px;letter-spacing:0.1em;color:${teamColor};line-height:1;">${teamName}</div>
-            </div>
-            <div style="text-align:right;">
-              <div style="font-size:${scoreLabelSize}px;color:${teamColor};letter-spacing:0.3em;opacity:0.7;">SCORE</div>
-              <div style="font-family:'Anton','Impact',sans-serif;font-size:${scoreNumSize}px;color:${teamColor};line-height:1;">${score}</div>
-            </div>
-          </div>
-          <table style="width:100%;border-collapse:collapse;font-family:${MONO};font-size:${tableSize}px;">
-            <thead>
-              <tr style="border-bottom:1px solid ${teamColor};">
-                <th style="text-align:left;padding:${cellPad};font-size:${colHeadSize}px;color:${G};letter-spacing:0.15em;font-weight:700;">${t('operative')}</th>
-                <th style="text-align:center;padding:${cellPadStat};font-size:${colHeadSize}px;color:${G};letter-spacing:0.15em;font-weight:700;">K</th>
-                <th style="text-align:center;padding:${cellPadStat};font-size:${colHeadSize}px;color:${G};letter-spacing:0.15em;font-weight:700;">D</th>
-                <th style="text-align:center;padding:${cellPadStat};font-size:${colHeadSize}px;color:${G};letter-spacing:0.15em;font-weight:700;">K/D</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </div>`;
-    };
+    this.populateTeamRows(this.gui.scoreboardBlueRows, bluePlayers, '#00bcd4', myId);
+    this.populateTeamRows(this.gui.scoreboardRedRows, redPlayers, O, myId);
+  }
 
-    const M = isMobile;
-    const closeBtn = M
-      ? `<div id="sb-close" style="position:absolute;top:6px;right:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;cursor:pointer;background:rgba(255,87,26,0.15);border:1px solid rgba(255,87,26,0.5);border-radius:4px;-webkit-tap-highlight-color:transparent;">✕</div>`
-      : '';
+  private populateTeamRows(panel: any, teamPlayers: any[], teamColor: string, myId: string | null): void {
+    // Clear existing rows
+    while (panel.children.length > 0) {
+      panel.removeControl(panel.children[0]);
+    }
+    // Header row
+    const header = new GuiRectangle();
+    header.height = '24px';
+    header.width = '348px';
+    header.background = 'rgba(0,0,0,0.4)';
+    header.thickness = 0;
+    panel.addControl(header);
+    const headerText = new GuiTextBlock();
+    headerText.text = 'OPERATIVE          K     D     K/D';
+    headerText.fontSize = 10;
+    headerText.color = G;
+    headerText.fontFamily = "'JetBrains Mono', Consolas, monospace";
+    headerText.fontWeight = '700';
+    headerText.textHorizontalAlignment = 0; // left
+    headerText.paddingLeft = '12px';
+    header.addControl(headerText);
 
-    this.scoreboard.innerHTML = `
-      <div style="position:relative;">
-      ${closeBtn}
-      <div style="text-align:center;margin-bottom:${M ? 10 : 20}px;">
-        ${M ? '' : `<div style="font-size:10px;color:${G};letter-spacing:0.4em;opacity:0.8;display:inline-flex;align-items:center;gap:8px;justify-content:center;width:100%;">${icon('swords', 14, G)} ${t('tacticalOverview')} ${icon('swords', 14, G)}</div>`}
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:${M ? 18 : 32}px;letter-spacing:0.15em;color:#fff;margin-top:4px;">${t('scoreboard')}</div>
-        <div style="display:flex;align-items:center;justify-content:center;gap:${M ? 14 : 24}px;margin-top:${M ? 8 : 14}px;padding:${M ? '6px 14px' : '10px 24px'};background:rgba(0,0,0,0.3);border:1px solid ${BORDER};border-radius:2px;">
-          <div style="text-align:right;">
-            <span style="color:${B};font-size:${M ? 8 : 10}px;letter-spacing:0.2em;">${t('blue')}</span>
-            <span style="font-family:'Anton','Impact',sans-serif;font-size:${M ? 22 : 32}px;color:${B};margin-left:6px;">${blueScore}</span>
-          </div>
-          <div style="font-size:${M ? 11 : 14}px;color:rgba(255,255,255,0.3);">VS</div>
-          <div style="text-align:left;">
-            <span style="font-family:'Anton','Impact',sans-serif;font-size:${M ? 22 : 32}px;color:${O};">${redScore}</span>
-            <span style="color:${O};font-size:${M ? 8 : 10}px;letter-spacing:0.2em;margin-left:6px;">${t('red')}</span>
-          </div>
-        </div>
-      </div>
-      <div style="display:flex;gap:${M ? 6 : 16}px;">
-        ${renderTeam(bluePlayers, B, 'BLUE', blueScore)}
-        ${renderTeam(redPlayers, O, 'RED', redScore)}
-      </div>
-      <div style="text-align:center;margin-top:${M ? 8 : 14}px;font-size:9px;color:#555;letter-spacing:0.25em;">[ ${M ? 'TAP TO CLOSE' : 'HOLD TAB'} ]</div>
-      </div>
-    `;
+    if (teamPlayers.length === 0) {
+      const empty = new GuiRectangle();
+      empty.height = '40px';
+      empty.width = '348px';
+      empty.background = '';
+      empty.thickness = 0;
+      panel.addControl(empty);
+      const emptyText = new GuiTextBlock();
+      emptyText.text = '— EMPTY —';
+      emptyText.fontSize = 11;
+      emptyText.color = '#555';
+      emptyText.fontFamily = "'JetBrains Mono', Consolas, monospace";
+      empty.addControl(emptyText);
+      return;
+    }
 
-    // Close button handler (mobile)
-    if (M) {
-      const closeEl = this.scoreboard.querySelector('#sb-close') as HTMLElement | null;
-      if (closeEl) {
-        const close = (e: Event) => {
-          e.preventDefault();
-          e.stopPropagation();
-          this.scoreboardVisible = false;
-          this.scoreboard.style.display = 'none';
-        };
-        closeEl.addEventListener('click', close);
-        closeEl.addEventListener('touchend', close, { passive: false });
-      }
+    for (const p of teamPlayers) {
+      const isMe = p.id === myId;
+      const name = p.username || `Player ${p.id}`;
+      const kd = (p.deaths || 0) > 0 ? ((p.kills || 0) / p.deaths).toFixed(2) : (p.kills || 0).toFixed(2);
+
+      const row = new GuiRectangle();
+      row.height = '28px';
+      row.width = '348px';
+      row.background = isMe ? 'rgba(195,244,0,0.08)' : '';
+      row.thickness = 0;
+      panel.addControl(row);
+
+      // Name (left)
+      const nameTxt = new GuiTextBlock();
+      const displayName = (isMe ? '★ ' : '') + name;
+      nameTxt.text = displayName.length > 16 ? displayName.slice(0, 16) + '…' : displayName;
+      nameTxt.fontSize = 14;
+      nameTxt.color = teamColor;
+      nameTxt.fontFamily = "'Anton', Impact, sans-serif";
+      nameTxt.width = '180px';
+      nameTxt.textHorizontalAlignment = 0; // left
+      nameTxt.paddingLeft = '12px';
+      nameTxt.left = '0px';
+      nameTxt.horizontalAlignment = 0; // left
+      row.addControl(nameTxt);
+
+      // Stats (right side, fixed columns)
+      const kTxt = new GuiTextBlock();
+      kTxt.text = String(p.kills || 0);
+      kTxt.fontSize = 12;
+      kTxt.color = '#fff';
+      kTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
+      kTxt.fontWeight = '700';
+      kTxt.width = '50px';
+      kTxt.left = '-110px';
+      kTxt.horizontalAlignment = 1; // right
+      row.addControl(kTxt);
+
+      const dTxt = new GuiTextBlock();
+      dTxt.text = String(p.deaths || 0);
+      dTxt.fontSize = 12;
+      dTxt.color = '#aaa';
+      dTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
+      dTxt.width = '50px';
+      dTxt.left = '-60px';
+      dTxt.horizontalAlignment = 1;
+      row.addControl(dTxt);
+
+      const kdTxt = new GuiTextBlock();
+      kdTxt.text = kd;
+      kdTxt.fontSize = 11;
+      kdTxt.color = G;
+      kdTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
+      kdTxt.width = '50px';
+      kdTxt.left = '-10px';
+      kdTxt.horizontalAlignment = 1;
+      row.addControl(kdTxt);
     }
   }
 
