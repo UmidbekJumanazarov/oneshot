@@ -36,7 +36,7 @@ export const HITBOX_HEAD_OFFSET_Y = -0.22; // legacy (sphere center) - unused
 // X = right (positive), Z = forward (positive).
 // Used to nudge the hit volumes so they line up with the visual model
 // (which has slightly off-center pivot).
-export const HITBOX_OFFSET_X_LOCAL = 0.24;  // tuned via F5/F6 runtime adjust
+export const HITBOX_OFFSET_X_LOCAL = 0.04;  // tuned via F5/F6 runtime adjust
 export const HITBOX_OFFSET_Z_LOCAL = -0.08; // tuned via F7/F8 runtime adjust
 
 export const HITBOX_TORSO_RADIUS = 0.26;
