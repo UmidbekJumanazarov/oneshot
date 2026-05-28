@@ -230,61 +230,69 @@ export function updateBot(
     moveForward = true;
   }
 
+  // ─── Wall avoidance feeler rays ────────────────────────────────────────
+  // Cast 5 rays: forward, ±30°, ±60°. If forward is blocked, override
+  // targetYaw to the clearest direction. This runs BEFORE stepAngle so
+  // the avoidance actually wins against the patrol/chase target direction.
+  const FEEL_DIST = 3.0;
+  const eye = { x: bot.position.x, y: bot.position.y - 0.4, z: bot.position.z };
+  function feeler(angleOffset: number): number {
+    const a = state.aimYaw + angleOffset;
+    const dir: Vec3 = { x: Math.sin(a), y: 0, z: Math.cos(a) };
+    return raycastWalls(eye, dir, FEEL_DIST, boxes);
+  }
+  const fwdHit   = feeler(0);
+  const l30Hit   = feeler(-0.52);
+  const r30Hit   = feeler(0.52);
+  const l60Hit   = feeler(-1.05);
+  const r60Hit   = feeler(1.05);
+
+  if (fwdHit < FEEL_DIST * 0.85) {
+    // Forward blocked - steer toward clearest direction
+    const scores = [
+      { angle: -1.05, d: l60Hit },
+      { angle: -0.52, d: l30Hit },
+      { angle:  0.52, d: r30Hit },
+      { angle:  1.05, d: r60Hit },
+    ];
+    const best = scores.reduce((a, b) => a.d > b.d ? a : b);
+    // Override targetYaw to steer away from wall
+    targetYaw = state.aimYaw + best.angle;
+    // Also mark avoidance so stuck detection doesn't fight us
+    state.avoidanceUntil = now + 600;
+    state.avoidanceBias = best.angle < 0 ? -1 : 1;
+  } else if (state.avoidanceUntil > now) {
+    // Continuing avoidance from previous frame
+    targetYaw = state.aimYaw + state.avoidanceBias * 0.4;
+  }
+
   // Smoothly turn current aim toward target
   const turnStep = profile.aimSpeed * dt;
   state.aimYaw = stepAngle(state.aimYaw, targetYaw, turnStep);
 
   // ─── Stuck detection ───────────────────────────────────────────────────
-  // If bot didn't move much over the last second, mark stuck and try to
-  // unstick by jumping + biasing turn direction.
   const moved = dist3D(bot.position, state.lastPosition);
-  if (moved < 0.05 * dt * 60) {
+  if (moved < 0.04 * dt * 60) {
     state.stuckTime += dt;
   } else {
     state.stuckTime = 0;
   }
   state.lastPosition = { x: bot.position.x, y: bot.position.y, z: bot.position.z };
   let forceJump = false;
-  if (state.stuckTime > 0.8) {
+  if (state.stuckTime > 0.5) {
     forceJump = true;
-    if (state.avoidanceUntil < now) {
+    // Immediately pick a new patrol target in a different direction
+    if (state.stuckTime > 0.5 && state.avoidanceUntil < now) {
       state.avoidanceBias = Math.random() < 0.5 ? -1 : 1;
-      state.avoidanceUntil = now + 800;
+      state.avoidanceUntil = now + 1000;
     }
-    if (state.stuckTime > 2.5) {
-      // Really stuck - replan patrol or pick a different yaw
+    if (state.stuckTime > 1.5) {
+      // Hard unstick: teleport aim 90-180° away and replan
+      state.aimYaw += (Math.random() < 0.5 ? 1 : -1) * (Math.PI * 0.5 + Math.random() * Math.PI * 0.5);
       state.patrolTarget = null;
-      state.aimYaw += (Math.random() - 0.5) * Math.PI;
       state.stuckTime = 0;
     }
   }
-
-  // ─── Wall avoidance feeler rays ────────────────────────────────────────
-  // Cast 3 short rays from bot eye-level: forward, fwd-left30°, fwd-right30°.
-  // If forward hits something within FEEL_DIST, bias the move-yaw so the bot
-  // turns toward whichever side is clearer.
-  const FEEL_DIST = 2.5;
-  const eye = { x: bot.position.x, y: bot.position.y - 0.4, z: bot.position.z };
-  function feeler(angleOffset: number): number {
-    const a = state.aimYaw + angleOffset;
-    const dir: Vec3 = { x: Math.sin(a), y: 0, z: Math.cos(a) };
-    const d = raycastWalls(eye, dir, FEEL_DIST, boxes);
-    return d; // distance to wall, FEEL_DIST if no hit
-  }
-  const fwdHit = feeler(0);
-  const leftHit = feeler(-0.5);   // ~28°
-  const rightHit = feeler(0.5);
-  let yawTurn = 0;
-  if (fwdHit < FEEL_DIST * 0.95) {
-    if (leftHit > rightHit) yawTurn = -1; else yawTurn = 1;
-  } else if (leftHit < FEEL_DIST * 0.6) {
-    yawTurn = 0.5;
-  } else if (rightHit < FEEL_DIST * 0.6) {
-    yawTurn = -0.5;
-  }
-  if (state.avoidanceUntil > now) yawTurn += state.avoidanceBias * 0.5;
-  // Apply avoidance turn to aim (small step so it doesn't override aim too much)
-  state.aimYaw += yawTurn * Math.min(2.5, profile.aimSpeed) * dt;
 
   const newRotY = state.aimYaw;
 
