@@ -55,8 +55,7 @@ export interface HudGuiHandles {
 
 export function buildHudGui(scene: Scene): HudGuiHandles {
   const tex = AdvancedDynamicTexture.CreateFullscreenUI('hudScreen', true, scene);
-  tex.idealWidth = 1920;
-  tex.useSmallestIdeal = true;
+  // Don't use idealWidth - fontSize should map directly to pixels.
 
   // ===== HP / Armor block (bottom-left) =====
   const hpWrap = new Rectangle('hpWrap');
