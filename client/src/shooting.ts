@@ -2,7 +2,7 @@ import { Scene, UniversalCamera, Vector3, PointLight, Color3, Color4, Ray, Scene
 import '@babylonjs/loaders/glTF';
 import { NetworkClient } from './network.js';
 import { PacketType, ShootPacket, WEAPONS } from 'shared';
-import { playShoot } from './audio.js';
+import { playShoot, playReload } from './audio.js';
 import { PlayerRenderer } from './players.js';
 
 const W = WEAPONS.rifle;
@@ -215,6 +215,7 @@ export class ShootingManager {
     if (this.reloading || this.ammo === W.magazineSize) return;
     this.reloading = true;
     this.reloadStartTime = performance.now();
+    playReload();
 
     // Visual: arms drop down during reload
     if (this.armsRoot) {

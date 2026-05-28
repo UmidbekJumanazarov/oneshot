@@ -51,90 +51,229 @@ function makePanner(x: number, y: number, z: number): PannerNode {
   return p;
 }
 
-// Local shot - no spatial (you're holding the gun)
+// Local shot - punchy gunshot synth: click + body crack + decay tail
 export function playShoot(): void {
   if (ctx.state === 'suspended') ctx.resume();
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = 'sawtooth';
-  osc.frequency.setValueAtTime(150, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(40, ctx.currentTime + 0.1);
-  g.gain.setValueAtTime(0.3, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
-  osc.connect(g).connect(ctx.destination);
-  osc.start(); osc.stop(ctx.currentTime + 0.15);
+  const now = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.value = 0.85;
+  master.connect(ctx.destination);
 
-  const n = noise(0.05, 0.4);
-  const ng = ctx.createGain();
-  ng.gain.setValueAtTime(0.4, ctx.currentTime);
-  ng.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
-  n.connect(ng).connect(ctx.destination);
-  n.start(); n.stop(ctx.currentTime + 0.05);
+  // 1) Click attack (very brief broadband burst, high-pass)
+  const click = noise(0.012, 1.0);
+  const clickHP = ctx.createBiquadFilter();
+  clickHP.type = 'highpass';
+  clickHP.frequency.value = 2500;
+  const clickG = ctx.createGain();
+  clickG.gain.setValueAtTime(0.7, now);
+  clickG.gain.exponentialRampToValueAtTime(0.001, now + 0.012);
+  click.connect(clickHP).connect(clickG).connect(master);
+  click.start(now); click.stop(now + 0.015);
+
+  // 2) Body: filtered white noise burst with descending lowpass for "crack -> thud" feel
+  const body = noise(0.18, 0.9);
+  const bodyLP = ctx.createBiquadFilter();
+  bodyLP.type = 'lowpass';
+  bodyLP.frequency.setValueAtTime(4000, now);
+  bodyLP.frequency.exponentialRampToValueAtTime(280, now + 0.16);
+  bodyLP.Q.value = 2;
+  const bodyG = ctx.createGain();
+  bodyG.gain.setValueAtTime(0.0, now);
+  bodyG.gain.linearRampToValueAtTime(0.7, now + 0.005);
+  bodyG.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+  body.connect(bodyLP).connect(bodyG).connect(master);
+  body.start(now); body.stop(now + 0.2);
+
+  // 3) Sub-bass thump (sine drop)
+  const sub = ctx.createOscillator();
+  sub.type = 'sine';
+  sub.frequency.setValueAtTime(120, now);
+  sub.frequency.exponentialRampToValueAtTime(40, now + 0.12);
+  const subG = ctx.createGain();
+  subG.gain.setValueAtTime(0.0, now);
+  subG.gain.linearRampToValueAtTime(0.45, now + 0.005);
+  subG.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+  sub.connect(subG).connect(master);
+  sub.start(now); sub.stop(now + 0.2);
 }
 
-// Spatial shot from another player at world position
+// Spatial shot from another player
 export function playShootAt(x: number, y: number, z: number): void {
   if (ctx.state === 'suspended') ctx.resume();
+  const now = ctx.currentTime;
   const panner = makePanner(x, y, z);
+  const out = ctx.createGain();
+  out.gain.value = 1.0;
+  out.connect(panner).connect(ctx.destination);
 
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = 'sawtooth';
-  osc.frequency.setValueAtTime(140, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(35, ctx.currentTime + 0.12);
-  g.gain.setValueAtTime(0.5, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
-  osc.connect(g).connect(panner).connect(ctx.destination);
-  osc.start(); osc.stop(ctx.currentTime + 0.18);
+  // Same DSP chain as local but routed through panner for HRTF positioning
+  const click = noise(0.012, 1.0);
+  const clickHP = ctx.createBiquadFilter();
+  clickHP.type = 'highpass';
+  clickHP.frequency.value = 2200;
+  const clickG = ctx.createGain();
+  clickG.gain.setValueAtTime(0.6, now);
+  clickG.gain.exponentialRampToValueAtTime(0.001, now + 0.014);
+  click.connect(clickHP).connect(clickG).connect(out);
+  click.start(now); click.stop(now + 0.018);
 
-  const n = noise(0.06, 0.5);
-  const ng = ctx.createGain();
-  ng.gain.setValueAtTime(0.5, ctx.currentTime);
-  ng.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
-  n.connect(ng).connect(panner).connect(ctx.destination);
-  n.start(); n.stop(ctx.currentTime + 0.06);
+  const body = noise(0.2, 0.9);
+  const bodyLP = ctx.createBiquadFilter();
+  bodyLP.type = 'lowpass';
+  bodyLP.frequency.setValueAtTime(3200, now);
+  bodyLP.frequency.exponentialRampToValueAtTime(220, now + 0.18);
+  bodyLP.Q.value = 1.8;
+  const bodyG = ctx.createGain();
+  bodyG.gain.setValueAtTime(0.0, now);
+  bodyG.gain.linearRampToValueAtTime(0.75, now + 0.006);
+  bodyG.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+  body.connect(bodyLP).connect(bodyG).connect(out);
+  body.start(now); body.stop(now + 0.22);
+
+  const sub = ctx.createOscillator();
+  sub.type = 'sine';
+  sub.frequency.setValueAtTime(110, now);
+  sub.frequency.exponentialRampToValueAtTime(38, now + 0.13);
+  const subG = ctx.createGain();
+  subG.gain.setValueAtTime(0.0, now);
+  subG.gain.linearRampToValueAtTime(0.5, now + 0.006);
+  subG.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+  sub.connect(subG).connect(out);
+  sub.start(now); sub.stop(now + 0.22);
 }
 
 export function playHit(): void {
   if (ctx.state === 'suspended') ctx.resume();
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(800, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(400, ctx.currentTime + 0.08);
-  g.gain.setValueAtTime(0.2, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
-  osc.connect(g).connect(ctx.destination);
-  osc.start(); osc.stop(ctx.currentTime + 0.08);
+  const now = ctx.currentTime;
+  // Sharp metallic ping - confirms successful hit
+  const o1 = ctx.createOscillator();
+  o1.type = 'triangle';
+  o1.frequency.setValueAtTime(1400, now);
+  o1.frequency.exponentialRampToValueAtTime(900, now + 0.06);
+  const g1 = ctx.createGain();
+  g1.gain.setValueAtTime(0.0, now);
+  g1.gain.linearRampToValueAtTime(0.18, now + 0.003);
+  g1.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+  o1.connect(g1).connect(ctx.destination);
+  o1.start(now); o1.stop(now + 0.12);
+
+  // Brief noise transient
+  const n = noise(0.025, 0.5);
+  const nf = ctx.createBiquadFilter();
+  nf.type = 'highpass';
+  nf.frequency.value = 1800;
+  const ng = ctx.createGain();
+  ng.gain.setValueAtTime(0.2, now);
+  ng.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+  n.connect(nf).connect(ng).connect(ctx.destination);
+  n.start(now); n.stop(now + 0.03);
 }
 
 let stepPhase = false;
-export function playStep(): void {
+// Realistic footstep: filtered brown noise burst with slight pitch variation
+function buildFootstep(panner: PannerNode | null, vol: number): void {
   if (ctx.state === 'suspended') ctx.resume();
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(stepPhase ? 90 : 110, ctx.currentTime);
-  g.gain.setValueAtTime(0.1, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
-  osc.connect(g).connect(ctx.destination);
-  osc.start(); osc.stop(ctx.currentTime + 0.06);
+  const now = ctx.currentTime;
+  // Slight randomness on each step
+  const variation = 0.85 + Math.random() * 0.3;
+  const cutoff = 600 * variation;
+
+  // 1) Mid-band thump (filtered noise burst)
+  const n = noise(0.08, 0.7);
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = cutoff;
+  lp.Q.value = 1.4;
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 60;
+  const ng = ctx.createGain();
+  ng.gain.setValueAtTime(0.0, now);
+  ng.gain.linearRampToValueAtTime(vol * 0.55, now + 0.005);
+  ng.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+  // 2) Sub-thump
+  const sub = ctx.createOscillator();
+  sub.type = 'sine';
+  sub.frequency.setValueAtTime(stepPhase ? 80 : 95, now);
+  sub.frequency.exponentialRampToValueAtTime(stepPhase ? 50 : 60, now + 0.06);
+  const subG = ctx.createGain();
+  subG.gain.setValueAtTime(0.0, now);
+  subG.gain.linearRampToValueAtTime(vol * 0.35, now + 0.005);
+  subG.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+  if (panner) {
+    n.connect(hp).connect(lp).connect(ng).connect(panner).connect(ctx.destination);
+    sub.connect(subG).connect(panner);
+  } else {
+    n.connect(hp).connect(lp).connect(ng).connect(ctx.destination);
+    sub.connect(subG).connect(ctx.destination);
+  }
+  n.start(now); n.stop(now + 0.1);
+  sub.start(now); sub.stop(now + 0.1);
   stepPhase = !stepPhase;
 }
 
-// Spatial step (for other players' walking)
+export function playStep(): void {
+  buildFootstep(null, 0.35);
+}
+
 export function playStepAt(x: number, y: number, z: number): void {
+  buildFootstep(makePanner(x, y, z), 0.55);
+}
+
+// ─── Reload sound: mag eject + insert click sequence ────────────
+export function playReload(): void {
   if (ctx.state === 'suspended') ctx.resume();
-  const panner = makePanner(x, y, z);
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(stepPhase ? 95 : 115, ctx.currentTime);
-  g.gain.setValueAtTime(0.18, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
-  osc.connect(g).connect(panner).connect(ctx.destination);
-  osc.start(); osc.stop(ctx.currentTime + 0.06);
-  stepPhase = !stepPhase;
+  const now = ctx.currentTime;
+
+  // 1) Mag eject (low click + short rumble)
+  const eject = ctx.createOscillator();
+  eject.type = 'square';
+  eject.frequency.value = 380;
+  const ejectG = ctx.createGain();
+  ejectG.gain.setValueAtTime(0.15, now);
+  ejectG.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+  eject.connect(ejectG).connect(ctx.destination);
+  eject.start(now); eject.stop(now + 0.05);
+
+  // Mag eject noise sweep
+  const ej2 = noise(0.06, 0.4);
+  const ej2lp = ctx.createBiquadFilter();
+  ej2lp.type = 'lowpass';
+  ej2lp.frequency.setValueAtTime(1500, now);
+  ej2lp.frequency.exponentialRampToValueAtTime(400, now + 0.06);
+  const ej2g = ctx.createGain();
+  ej2g.gain.setValueAtTime(0.18, now);
+  ej2g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+  ej2.connect(ej2lp).connect(ej2g).connect(ctx.destination);
+  ej2.start(now); ej2.stop(now + 0.07);
+
+  // 2) Mag insert click (300ms later)
+  const t2 = now + 0.45;
+  const insert = ctx.createOscillator();
+  insert.type = 'triangle';
+  insert.frequency.setValueAtTime(180, t2);
+  insert.frequency.exponentialRampToValueAtTime(60, t2 + 0.05);
+  const insertG = ctx.createGain();
+  insertG.gain.setValueAtTime(0.0, t2);
+  insertG.gain.linearRampToValueAtTime(0.25, t2 + 0.005);
+  insertG.gain.exponentialRampToValueAtTime(0.001, t2 + 0.08);
+  insert.connect(insertG).connect(ctx.destination);
+  insert.start(t2); insert.stop(t2 + 0.1);
+
+  // 3) Slide racking click (700ms later)
+  const t3 = now + 0.95;
+  const rack = noise(0.05, 0.6);
+  const rackHP = ctx.createBiquadFilter();
+  rackHP.type = 'highpass';
+  rackHP.frequency.value = 800;
+  const rackG = ctx.createGain();
+  rackG.gain.setValueAtTime(0.0, t3);
+  rackG.gain.linearRampToValueAtTime(0.3, t3 + 0.005);
+  rackG.gain.exponentialRampToValueAtTime(0.001, t3 + 0.05);
+  rack.connect(rackHP).connect(rackG).connect(ctx.destination);
+  rack.start(t3); rack.stop(t3 + 0.06);
 }
 
 // ─── Take-damage sound (you got hit) ────────────────────────
