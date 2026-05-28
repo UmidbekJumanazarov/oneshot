@@ -32,10 +32,12 @@ export const HITBOX_HEAD_TOP_Y = 0.10;   // crown / hair
 export const HITBOX_HEAD_BOT_Y = -0.55;  // chin
 export const HITBOX_HEAD_OFFSET_Y = -0.22; // legacy (sphere center) - unused
 
-// Hitbox offset zeroed - any non-zero value causes inconsistency between
-// client (interpolated pos) and server (rewound pos) hit detection.
-export const HITBOX_OFFSET_X_LOCAL = 0.0;
-export const HITBOX_OFFSET_Z_LOCAL = 0.0;
+// Hitbox offset: the player.glb Sketchfab_model root node has a translation
+// of (-0.374, 2.07, 0.458) in model space. At client scale 0.52 this becomes
+// approximately (-0.19, ?, 0.24) in world space. Apply this offset (rotated
+// by player yaw) so the server hitbox aligns with the visible model.
+export const HITBOX_OFFSET_X_LOCAL = -0.19; // model pivot X offset * scale
+export const HITBOX_OFFSET_Z_LOCAL = 0.24;  // model pivot Z offset * scale
 
 export const HITBOX_TORSO_RADIUS = 0.30;
 export const HITBOX_TORSO_TOP_Y = -0.40; // top of torso below pos.y

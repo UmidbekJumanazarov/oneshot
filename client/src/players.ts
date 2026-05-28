@@ -826,24 +826,13 @@ export class PlayerRenderer {
         const node = remote.serverCapsule as unknown as TransformNode;
         const sp = this.network.players.get(id)?.position;
         if (sp) {
-          // The visual model has a slight XZ offset from the server capsule center
-          // due to the GLB pivot. This offset rotates with the player.
-          // Measure it as: root.position (feet) vs sp.x/z (server center).
+          // Apply same offset as server: model pivot offset rotated by player yaw
           const ry = remote.root.rotation.y;
-          // Local offset of model pivot relative to server capsule center
-          const localOffX = remote.root.position.x - sp.x;
-          const localOffZ = remote.root.position.z - sp.z;
-          // Rotate offset back to local space, then re-apply with current yaw
-          // so debug capsule tracks the model regardless of facing direction.
-          const cosY = Math.cos(-ry);
-          const sinY = Math.sin(-ry);
-          const localX = localOffX * cosY - localOffZ * sinY;
-          const localZ = localOffX * sinY + localOffZ * cosY;
-          const cosR = Math.cos(ry);
-          const sinR = Math.sin(ry);
-          const worldOffX = localX * cosR - localZ * sinR;
-          const worldOffZ = localX * sinR + localZ * cosR;
-          node.position.set(sp.x + worldOffX, sp.y + remote.feetLift, sp.z + worldOffZ);
+          const cosY = Math.cos(ry);
+          const sinY = Math.sin(ry);
+          const offX = HITBOX_OFFSET_X_LOCAL * cosY + HITBOX_OFFSET_Z_LOCAL * sinY;
+          const offZ = -HITBOX_OFFSET_X_LOCAL * sinY + HITBOX_OFFSET_Z_LOCAL * cosY;
+          node.position.set(sp.x + offX, sp.y + remote.feetLift, sp.z + offZ);
         }
       }
 
