@@ -841,7 +841,8 @@ export class PlayerRenderer {
             let blocked = false;
             for (const mapMesh of meshes) {
               if (!mapMesh.isEnabled() || !mapMesh.isVisible) continue;
-              const info = ray.intersectsMesh(mapMesh as any, false);
+              if (mapMesh.name === 'ground') continue; // floor isn't a wall
+              const info = ray.intersectsMesh(mapMesh as any, true);
               if (info.hit) { blocked = true; break; }
             }
             if (!blocked) { anyVisible = true; break; }
