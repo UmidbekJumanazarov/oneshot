@@ -89,17 +89,17 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
 
   const M = isMobile;
 
-  // ===== HP / Armor block (CS2: flat, no border, bottom-left) =====
+  // ===== HP / Armor block (CS2: no bg on desktop, text shadow for readability) =====
   const hpWrap = new Rectangle('hpWrap');
   hpWrap.thickness = 0;
-  hpWrap.background = M ? PANEL_BG : 'rgba(0,0,0,0.5)';
+  hpWrap.background = M ? 'rgba(0,0,0,0.5)' : '';
   hpWrap.cornerRadius = M ? 4 : 0;
   hpWrap.width = M ? '170px' : '220px';
   hpWrap.height = M ? '50px' : '56px';
   hpWrap.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   hpWrap.verticalAlignment = M ? Control.VERTICAL_ALIGNMENT_TOP : Control.VERTICAL_ALIGNMENT_BOTTOM;
-  hpWrap.left = M ? '8px' : '0px';
-  hpWrap.top = M ? '8px' : '0px';
+  hpWrap.left = M ? '8px' : '16px';
+  hpWrap.top = M ? '8px' : '-16px';
   hpWrap.isPointerBlocker = false;
   tex.addControl(hpWrap);
 
@@ -108,6 +108,8 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   hpText.fontFamily = "'Anton', Impact, sans-serif";
   hpText.fontSize = M ? 30 : 38;
   hpText.color = '#fff';
+  hpText.shadowColor = 'rgba(0,0,0,0.8)';
+  hpText.shadowBlur = 4;
   hpText.width = M ? '60px' : '76px';
   hpText.height = '100%';
   hpText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
@@ -220,14 +222,14 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   // ===== Ammo block =====
   const ammoWrap = new Rectangle('ammoWrap');
   ammoWrap.thickness = 0;
-  ammoWrap.background = M ? PANEL_BG : 'rgba(0,0,0,0.5)';
+  ammoWrap.background = M ? 'rgba(0,0,0,0.5)' : '';
   ammoWrap.cornerRadius = M ? 4 : 0;
   ammoWrap.width = M ? '160px' : '200px';
   ammoWrap.height = M ? '50px' : '56px';
   ammoWrap.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
   ammoWrap.verticalAlignment = M ? Control.VERTICAL_ALIGNMENT_TOP : Control.VERTICAL_ALIGNMENT_BOTTOM;
-  ammoWrap.left = M ? '-8px' : '0px';
-  ammoWrap.top = M ? '60px' : '0px';
+  ammoWrap.left = M ? '-8px' : '-16px';
+  ammoWrap.top = M ? '60px' : '-16px';
   ammoWrap.isPointerBlocker = false;
   tex.addControl(ammoWrap);
 
@@ -356,16 +358,16 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   fpsText.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
   fpsTag.addControl(fpsText);
 
-  // ===== Top-center score bar (CS2: thin, flat, no shadow) =====
+  // ===== Top-center score bar (CS2: minimal, semi-transparent) =====
   const scoreBar = new Rectangle('scoreBar');
-  scoreBar.width = M ? '220px' : '280px';
-  scoreBar.height = M ? '34px' : '38px';
+  scoreBar.width = M ? '220px' : '260px';
+  scoreBar.height = M ? '34px' : '36px';
   scoreBar.thickness = 0;
-  scoreBar.background = 'rgba(0,0,0,0.6)';
-  scoreBar.cornerRadius = M ? 4 : 0;
+  scoreBar.background = M ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.45)';
+  scoreBar.cornerRadius = M ? 4 : 3;
   scoreBar.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
   scoreBar.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-  scoreBar.top = '0px';
+  scoreBar.top = M ? '6px' : '10px';
   scoreBar.isPointerBlocker = false;
   tex.addControl(scoreBar);
 
