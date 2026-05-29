@@ -19,7 +19,6 @@ export interface RemotePlayer {
   hpBarMat: StandardMaterial;
   // Debug visualization of the server-side hit capsule (cylinder/wireframe)
   serverCapsule?: Mesh;
-  hitboxes: { mesh: Mesh; bone: TransformNode | null; bodyPart: 'head' | 'torso' | 'legs'; offsetY?: number; childBone?: TransformNode | null }[];
   bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null };
   bodyMeshes: Mesh[];
   skeleton: any | null;
@@ -40,7 +39,6 @@ export interface RemotePlayer {
   feetLift: number; // y offset to make feet touch ground
 }
 
-let DEBUG_HITBOXES = false;
 let DEBUG_SERVER_CAPSULE = false;
 // Runtime-tunable hitbox offsets - F5/F6/F7/F8 adjusts at runtime so the user
 // can dial them in by visual feedback (F3 debug). Initialized from constants.
@@ -88,25 +86,6 @@ export class PlayerRenderer {
 
   constructor(private scene: Scene, private network: NetworkClient, private models: AssetContainer[]) {
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'F2') {
-        e.preventDefault();
-        DEBUG_HITBOXES = !DEBUG_HITBOXES;
-        let count = 0;
-        for (const r of this.remotePlayers.values()) {
-          for (const hb of r.hitboxes) {
-            hb.mesh.setEnabled(DEBUG_HITBOXES);
-            hb.mesh.visibility = DEBUG_HITBOXES ? 1 : 0;
-            hb.mesh.isVisible = DEBUG_HITBOXES;
-            if (DEBUG_HITBOXES && count < 3) {
-              const p = hb.mesh.getAbsolutePosition();
-              const s = hb.mesh.scaling;
-              console.log(`hitbox ${hb.mesh.name}: pos(${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}) scale(${s.x.toFixed(2)})`);
-            }
-            count++;
-          }
-        }
-        console.log('Debug hitboxes:', DEBUG_HITBOXES, 'total:', count, 'players:', this.remotePlayers.size);
-      }
       if (e.key === 'F3') {
         e.preventDefault();
         DEBUG_SERVER_CAPSULE = !DEBUG_SERVER_CAPSULE;
@@ -516,13 +495,9 @@ export class PlayerRenderer {
         // it as Mesh for interface compat and only use position/dispose.
         const serverCapsule = dbg as unknown as Mesh;
 
-        // Hitbox debug: empty for now, populated after model loads with bones
-        const hitboxes: { mesh: Mesh; bone: TransformNode | null; bodyPart: 'head' | 'torso' | 'legs'; offsetY?: number }[] = [];
-
         remote = {
           root, namePlane, hpBarBg: bg, hpBarFill: fill, hpBarMat: mat,
           serverCapsule,
-          hitboxes,
           bones: { head: null, spine: null, hips: null, leftFoot: null, rightFoot: null },
           bodyMeshes: [],
           instNodes: [],
@@ -539,7 +514,7 @@ export class PlayerRenderer {
         };
         this.remotePlayers.set(id, remote);
 
-        // Load model async, then attach hitboxes to bones
+        // Load model async
         this.instantiateModel(state.team, root).then(({ anims, bones, bodyMeshes, skeleton, mainMesh, feetLift, instNodes, baseInstX, baseInstZ }) => {
           if (!remote) return;
           remote.anims = anims;
@@ -579,82 +554,8 @@ export class PlayerRenderer {
 
           if (!skeleton || !mainMesh) return;
 
-          // Use TransformNodes (not Bones) - they have correct world positions
-          const allNodes = root.getDescendants(false);
-          const findNode = (kw: string) => {
-            return (allNodes.find(n => n.name.includes(kw)) as TransformNode | undefined) || null;
-          };
-
-          const makeMat = (color: Color3) => {
-            const m = new StandardMaterial(`hbMat_${id}_${Math.random()}`, this.scene);
-            m.diffuseColor = color;
-            m.emissiveColor = color;
-            m.disableLighting = true;
-            m.wireframe = true;
-            m.backFaceCulling = false;
-            return m;
-          };
-
-          const addCapsule = (boneKw: string, childKw: string, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3) => {
-            const bone = findNode(boneKw);
-            const childBone = findNode(childKw);
-            if (!bone) return;
-            let height = 0.15;
-            if (childBone) {
-              const a = bone.getAbsolutePosition();
-              const b = childBone.getAbsolutePosition();
-              height = Math.max(0.05, Vector3.Distance(a, b));
-            }
-            const mesh = MeshBuilder.CreateCapsule(`hb_${id}_${boneKw}`, { height, radius }, this.scene);
-            mesh.material = makeMat(color);
-            mesh.visibility = DEBUG_HITBOXES ? 1 : 0;
-            mesh.isVisible = DEBUG_HITBOXES;
-            mesh.setEnabled(DEBUG_HITBOXES);
-            // Skip auto-bound recompute (we manually update positions per frame from bones)
-            mesh.doNotSyncBoundingInfo = true;
-            (mesh as any).isHitbox = true;
-            (mesh as any).bodyPart = bodyPart;
-            (mesh as any).targetId = id;
-            remote!.hitboxes.push({ mesh, bone, bodyPart, childBone });
-          };
-
-          const addSphere = (boneKw: string, radius: number, bodyPart: 'head' | 'torso' | 'legs', color: Color3, offsetY: number = 0) => {
-            const bone = findNode(boneKw);
-            if (!bone) return;
-            const mesh = MeshBuilder.CreateSphere(`hb_${id}_${boneKw}`, { diameter: radius * 2 }, this.scene);
-            mesh.material = makeMat(color);
-            mesh.visibility = DEBUG_HITBOXES ? 1 : 0;
-            mesh.isVisible = DEBUG_HITBOXES;
-            mesh.setEnabled(DEBUG_HITBOXES);
-            mesh.doNotSyncBoundingInfo = true;
-            (mesh as any).isHitbox = true;
-            (mesh as any).bodyPart = bodyPart;
-            (mesh as any).targetId = id;
-            remote!.hitboxes.push({ mesh, bone, bodyPart, offsetY });
-          };
-
-          // Head (red, 4x) - capsule from Head bone to HeadTop_End for proper centering
-          addCapsule('Head', 'HeadTop_End', 0.14, 'head', new Color3(1, 0, 0));
-          // Fallback if HeadTop_End not found
-          if (!remote!.hitboxes.find(h => h.bodyPart === 'head')) {
-            addSphere('Head', 0.16, 'head', new Color3(1, 0, 0), 0.12);
-          }
-
-          // Torso (yellow, 1x)
-          addCapsule('Spine2', 'Neck', 0.22, 'torso', new Color3(1, 1, 0));
-          addCapsule('Spine', 'Spine1', 0.20, 'torso', new Color3(1, 1, 0));
-
-          // Arms (orange, 1x)
-          addCapsule('LeftArm', 'LeftForeArm', 0.08, 'torso', new Color3(1, 0.5, 0));
-          addCapsule('LeftForeArm', 'LeftHand', 0.07, 'torso', new Color3(1, 0.5, 0));
-          addCapsule('RightArm', 'RightForeArm', 0.08, 'torso', new Color3(1, 0.5, 0));
-          addCapsule('RightForeArm', 'RightHand', 0.07, 'torso', new Color3(1, 0.5, 0));
-
-          // Legs (green, 0.5x)
-          addCapsule('LeftUpLeg', 'LeftLeg', 0.12, 'legs', new Color3(0, 1, 0));
-          addCapsule('LeftLeg', 'LeftFoot', 0.10, 'legs', new Color3(0, 1, 0));
-          addCapsule('RightUpLeg', 'RightLeg', 0.12, 'legs', new Color3(0, 1, 0));
-          addCapsule('RightLeg', 'RightFoot', 0.10, 'legs', new Color3(0, 1, 0));
+          // (Client-side bone hitboxes removed — server uses a single wide
+          // capsule for hit detection, no per-bone tracking needed on client.)
         });
       } else {
         const groundY = Math.max(0, state.position.y - PLAYER_HEIGHT);
@@ -744,7 +645,6 @@ export class PlayerRenderer {
           for (const child of node.getChildMeshes()) { if (child.material) child.material.dispose(); child.dispose(); }
           node.dispose();
         }
-        for (const hb of remote.hitboxes) { if (hb.mesh.material) hb.mesh.material.dispose(); hb.mesh.dispose(); }
         this.nameOccludeNext.delete(id);
         this.cullState.delete(id);
         this.remotePlayers.delete(id);
@@ -871,40 +771,7 @@ export class PlayerRenderer {
       // runs for both visible and culled players to keep Y consistent.)
 
       // Update hitbox positions from bone world positions
-      const tmpDir = PlayerRenderer.tmpDir;
-      const tmpAxis = PlayerRenderer.tmpAxis;
-      const UP = PlayerRenderer.UP_AXIS;
-      // Skip hitbox bone tracking entirely when debug viz is off — these
-      // 12 meshes per player are only visualization (server does its own
-      // hit detection). Saves ~12 getAbsolutePosition + cross/quat per player.
-      if (DEBUG_HITBOXES) {
-        for (const hb of remote.hitboxes) {
-          if (!hb.bone) continue;
-          const a = hb.bone.getAbsolutePosition();
-          if (hb.childBone) {
-            const b = hb.childBone.getAbsolutePosition();
-            // Center between bone and child
-            hb.mesh.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-            // Direction = (b - a) normalized, no allocation
-            b.subtractToRef(a, tmpDir);
-            tmpDir.normalize();
-            const dot = Math.max(-1, Math.min(1, UP.x * tmpDir.x + UP.y * tmpDir.y + UP.z * tmpDir.z));
-            const angle = Math.acos(dot);
-            if (angle > 0.01) {
-              Vector3.CrossToRef(UP, tmpDir, tmpAxis);
-              tmpAxis.normalize();
-              if (!hb.mesh.rotationQuaternion) hb.mesh.rotationQuaternion = new Quaternion();
-              Quaternion.RotationAxisToRef(tmpAxis, angle, hb.mesh.rotationQuaternion);
-            } else {
-              if (!hb.mesh.rotationQuaternion) hb.mesh.rotationQuaternion = new Quaternion();
-              else hb.mesh.rotationQuaternion.set(0, 0, 0, 1);
-            }
-          } else {
-            hb.mesh.position.copyFrom(a);
-            if (hb.offsetY) hb.mesh.position.y += hb.offsetY;
-          }
-        }
-      }
+      // (Client-side bone hitboxes removed entirely.)
 
       // Name + HP bar anchor — stable root-based Y, slightly above head crown.
       // (Head bone bobs with animation; using root + fixed offset is smoother.)
