@@ -301,7 +301,7 @@ export class TouchManager {
     // Joystick (initially hidden, appears at touch position)
     const joystick = document.createElement('div');
     joystick.id = 'touch-joystick';
-    joystick.style.cssText = `position:fixed;width:140px;height:140px;border:2px solid rgba(195,244,0,0.4);border-radius:50%;display:none;pointer-events:none;z-index:50;background:radial-gradient(circle, rgba(15,17,21,0.4), rgba(0,0,0,0.65));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 0 20px rgba(195,244,0,0.2), inset 0 0 16px rgba(195,244,0,0.1);`;
+    joystick.style.cssText = `position:fixed;width:140px;height:140px;border:2px solid rgba(195,244,0,0.4);border-radius:50%;display:none;pointer-events:none;z-index:50;background:radial-gradient(circle, rgba(15,17,21,0.55), rgba(0,0,0,0.75));box-shadow:0 0 20px rgba(195,244,0,0.2), inset 0 0 16px rgba(195,244,0,0.1);`;
     const thumb = document.createElement('div');
     thumb.style.cssText = `position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:60px;height:60px;border-radius:50%;background:radial-gradient(circle at 50% 35%, #d3ff20, #c3f400);box-shadow:0 0 24px rgba(195,244,0,0.6), inset 0 -4px 8px rgba(0,0,0,0.2);border:1px solid rgba(255,255,255,0.15);`;
     joystick.appendChild(thumb);
@@ -352,7 +352,7 @@ export class TouchManager {
   private makeButton(label: string, color: string, size: number): HTMLElement {
     const btn = document.createElement('div');
     // Subtle gradient background, 2px ring matching button color, glow on idle
-    btn.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle at 50% 35%, rgba(15,17,21,0.85), rgba(0,0,0,0.65));border:2px solid ${color};color:${color};display:flex;align-items:center;justify-content:center;font-family:'Anton','Impact',sans-serif;font-size:${Math.max(11, size / 5)}px;letter-spacing:0.08em;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;pointer-events:auto;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 0 16px ${color}40, inset 0 0 12px ${color}20;text-shadow:0 0 6px ${color}80;transition:transform 0.08s ease, box-shadow 0.15s, background 0.1s;`;
+    btn.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle at 50% 35%, rgba(15,17,21,0.92), rgba(0,0,0,0.78));border:2px solid ${color};color:${color};display:flex;align-items:center;justify-content:center;font-family:'Anton','Impact',sans-serif;font-size:${Math.max(11, size / 5)}px;letter-spacing:0.08em;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;pointer-events:auto;box-shadow:0 0 16px ${color}40, inset 0 0 12px ${color}20;text-shadow:0 0 6px ${color}80;transition:transform 0.08s ease, box-shadow 0.15s, background 0.1s;`;
     btn.textContent = label;
     return btn;
   }

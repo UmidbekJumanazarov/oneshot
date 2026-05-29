@@ -84,8 +84,9 @@ export class PlayerRenderer {
         let count = 0;
         for (const r of this.remotePlayers.values()) {
           for (const hb of r.hitboxes) {
+            hb.mesh.setEnabled(DEBUG_HITBOXES);
             hb.mesh.visibility = DEBUG_HITBOXES ? 1 : 0;
-            hb.mesh.isVisible = true;
+            hb.mesh.isVisible = DEBUG_HITBOXES;
             if (DEBUG_HITBOXES && count < 3) {
               const p = hb.mesh.getAbsolutePosition();
               const s = hb.mesh.scaling;
@@ -594,6 +595,8 @@ export class PlayerRenderer {
             const mesh = MeshBuilder.CreateCapsule(`hb_${id}_${boneKw}`, { height, radius }, this.scene);
             mesh.material = makeMat(color);
             mesh.visibility = DEBUG_HITBOXES ? 1 : 0;
+            mesh.isVisible = DEBUG_HITBOXES;
+            mesh.setEnabled(DEBUG_HITBOXES);
             // Skip auto-bound recompute (we manually update positions per frame from bones)
             mesh.doNotSyncBoundingInfo = true;
             (mesh as any).isHitbox = true;
@@ -608,6 +611,8 @@ export class PlayerRenderer {
             const mesh = MeshBuilder.CreateSphere(`hb_${id}_${boneKw}`, { diameter: radius * 2 }, this.scene);
             mesh.material = makeMat(color);
             mesh.visibility = DEBUG_HITBOXES ? 1 : 0;
+            mesh.isVisible = DEBUG_HITBOXES;
+            mesh.setEnabled(DEBUG_HITBOXES);
             mesh.doNotSyncBoundingInfo = true;
             (mesh as any).isHitbox = true;
             (mesh as any).bodyPart = bodyPart;
@@ -857,30 +862,35 @@ export class PlayerRenderer {
       const tmpDir = PlayerRenderer.tmpDir;
       const tmpAxis = PlayerRenderer.tmpAxis;
       const UP = PlayerRenderer.UP_AXIS;
-      for (const hb of remote.hitboxes) {
-        if (!hb.bone) continue;
-        const a = hb.bone.getAbsolutePosition();
-        if (hb.childBone) {
-          const b = hb.childBone.getAbsolutePosition();
-          // Center between bone and child
-          hb.mesh.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-          // Direction = (b - a) normalized, no allocation
-          b.subtractToRef(a, tmpDir);
-          tmpDir.normalize();
-          const dot = Math.max(-1, Math.min(1, UP.x * tmpDir.x + UP.y * tmpDir.y + UP.z * tmpDir.z));
-          const angle = Math.acos(dot);
-          if (angle > 0.01) {
-            Vector3.CrossToRef(UP, tmpDir, tmpAxis);
-            tmpAxis.normalize();
-            if (!hb.mesh.rotationQuaternion) hb.mesh.rotationQuaternion = new Quaternion();
-            Quaternion.RotationAxisToRef(tmpAxis, angle, hb.mesh.rotationQuaternion);
+      // Skip hitbox bone tracking entirely when debug viz is off — these
+      // 12 meshes per player are only visualization (server does its own
+      // hit detection). Saves ~12 getAbsolutePosition + cross/quat per player.
+      if (DEBUG_HITBOXES) {
+        for (const hb of remote.hitboxes) {
+          if (!hb.bone) continue;
+          const a = hb.bone.getAbsolutePosition();
+          if (hb.childBone) {
+            const b = hb.childBone.getAbsolutePosition();
+            // Center between bone and child
+            hb.mesh.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+            // Direction = (b - a) normalized, no allocation
+            b.subtractToRef(a, tmpDir);
+            tmpDir.normalize();
+            const dot = Math.max(-1, Math.min(1, UP.x * tmpDir.x + UP.y * tmpDir.y + UP.z * tmpDir.z));
+            const angle = Math.acos(dot);
+            if (angle > 0.01) {
+              Vector3.CrossToRef(UP, tmpDir, tmpAxis);
+              tmpAxis.normalize();
+              if (!hb.mesh.rotationQuaternion) hb.mesh.rotationQuaternion = new Quaternion();
+              Quaternion.RotationAxisToRef(tmpAxis, angle, hb.mesh.rotationQuaternion);
+            } else {
+              if (!hb.mesh.rotationQuaternion) hb.mesh.rotationQuaternion = new Quaternion();
+              else hb.mesh.rotationQuaternion.set(0, 0, 0, 1);
+            }
           } else {
-            if (!hb.mesh.rotationQuaternion) hb.mesh.rotationQuaternion = new Quaternion();
-            else hb.mesh.rotationQuaternion.set(0, 0, 0, 1);
+            hb.mesh.position.copyFrom(a);
+            if (hb.offsetY) hb.mesh.position.y += hb.offsetY;
           }
-        } else {
-          hb.mesh.position.copyFrom(a);
-          if (hb.offsetY) hb.mesh.position.y += hb.offsetY;
         }
       }
 
