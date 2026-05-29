@@ -830,22 +830,12 @@ export class PlayerRenderer {
         } else {
           this.nameOccludeNext.set(id, nowMs + 160);
           const boxes = currentMapBoxes;
-          if (!(this as any)._loggedBoxes) { console.log('[occlusion] boxes:', boxes.length); (this as any)._loggedBoxes = true; }
-          let _dbgFirst = !(this as any)._loggedRay;
           for (const p of testPoints) {
             const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
             const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
             if (len < 0.001) { anyVisible = true; break; }
             const dir = { x: ddx / len, y: ddy / len, z: ddz / len };
             const wallDist = raycastWalls({ x: cam.x, y: cam.y, z: cam.z }, dir, len, boxes);
-            if (_dbgFirst) {
-              console.log('[occlusion] cam:', cam.x.toFixed(1), cam.y.toFixed(1), cam.z.toFixed(1),
-                'target:', p.x.toFixed(1), p.y.toFixed(1), p.z.toFixed(1),
-                'len:', len.toFixed(1), 'wallDist:', wallDist.toFixed(1),
-                wallDist >= len - 0.3 ? 'VISIBLE' : 'BLOCKED');
-              (this as any)._loggedRay = true;
-              _dbgFirst = false;
-            }
             if (wallDist >= len - 0.3) { anyVisible = true; break; }
           }
           ctrl.isVisible = anyVisible;
