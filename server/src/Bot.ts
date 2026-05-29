@@ -13,13 +13,13 @@ const BOT_NAMES = [
 // Bot personality profiles — different play styles.
 const BOT_PROFILES = [
   // slow & inaccurate (rookie)
-  { aimSpeed: 1.6, aimNoise: 0.04, reaction: 600, fireRange: 18, senseRange: 25, fireRate: 0.30 },
+  { aimSpeed: 1.2, aimNoise: 0.10, reaction: 800, fireRange: 16, senseRange: 22, fireRate: 0.50 },
   // fast & accurate (pro)
-  { aimSpeed: 2.8, aimNoise: 0.02, reaction: 350, fireRange: 24, senseRange: 32, fireRate: 0.20 },
+  { aimSpeed: 2.0, aimNoise: 0.05, reaction: 500, fireRange: 22, senseRange: 28, fireRate: 0.30 },
   // medium
-  { aimSpeed: 2.0, aimNoise: 0.03, reaction: 450, fireRange: 20, senseRange: 28, fireRate: 0.25 },
+  { aimSpeed: 1.5, aimNoise: 0.07, reaction: 650, fireRange: 18, senseRange: 25, fireRate: 0.40 },
   // sniper-ish (longer range, more careful)
-  { aimSpeed: 1.4, aimNoise: 0.015, reaction: 500, fireRange: 30, senseRange: 35, fireRate: 0.40 },
+  { aimSpeed: 1.0, aimNoise: 0.04, reaction: 700, fireRange: 28, senseRange: 32, fireRate: 0.55 },
 ];
 
 const STATE_PATROL = 'patrol';
@@ -358,7 +358,24 @@ export function updateBot(
     const dz = target.position.z - bot.position.z;
     const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (len > 0.1) {
-      onShoot(bot, { x: dx / len, y: dy / len, z: dz / len });
+      // Apply real bullet spread so bots actually MISS sometimes.
+      // Previously the shot went perfectly to the chest (aimbot) — aimNoise
+      // only affected the visual turn, not the bullet. Now spread scales with
+      // profile inaccuracy AND distance (harder to hit far targets).
+      let dirX = dx / len, dirY = dy / len, dirZ = dz / len;
+      const spread = profile.aimNoise * (1 + len / 25); // wider at range
+      // Perturb the direction by random angles within +/- spread on yaw & pitch
+      const yawJit = noise(spread);
+      const pitchJit = noise(spread);
+      // Rotate around Y (yaw) then tilt (pitch) — cheap small-angle approx
+      const cosY = Math.cos(yawJit), sinY = Math.sin(yawJit);
+      const nx = dirX * cosY - dirZ * sinY;
+      const nz = dirX * sinY + dirZ * cosY;
+      dirX = nx; dirZ = nz;
+      dirY += pitchJit;
+      // Renormalize
+      const nl = Math.sqrt(dirX * dirX + dirY * dirY + dirZ * dirZ) || 1;
+      onShoot(bot, { x: dirX / nl, y: dirY / nl, z: dirZ / nl });
       state.shootCooldown = profile.fireRate + Math.random() * 0.05;
     }
   }
