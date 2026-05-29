@@ -698,24 +698,37 @@ export class HUD {
     this.scoreboardEl = el;
   }
 
+  private pauseEl: HTMLElement | null = null;
+
   showPause(onContinue: () => void, onSettings: () => void, onLeave: () => void): void {
-    if (!this.gui) return;
-    this.gui.pauseRoot.alpha = 1;
-    this.gui.pauseRoot.isVisible = true;
-    // Wire button handlers (clear previous)
-    const wrap = (cb: () => void) => () => { try { uiClick(); } catch {} cb(); };
-    this.gui.pauseContinueBtn.onPointerUpObservable.clear();
-    this.gui.pauseContinueBtn.onPointerUpObservable.add(wrap(onContinue));
-    this.gui.pauseSettingsBtn.onPointerUpObservable.clear();
-    this.gui.pauseSettingsBtn.onPointerUpObservable.add(wrap(onSettings));
-    this.gui.pauseLeaveBtn.onPointerUpObservable.clear();
-    this.gui.pauseLeaveBtn.onPointerUpObservable.add(wrap(onLeave));
+    if (!this.pauseEl) {
+      const el = document.createElement('div');
+      el.id = 'pause-overlay';
+      el.style.cssText = `
+        position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;
+        background:rgba(0,0,0,0.75);font-family:'JetBrains Mono',monospace;
+      `;
+      el.innerHTML = `
+        <div style="text-align:center;width:320px;">
+          <div style="font-size:10px;color:#c3f400;letter-spacing:0.4em;margin-bottom:6px;">— GAME PAUSED —</div>
+          <div style="font-family:'Anton',sans-serif;font-size:48px;color:#fff;letter-spacing:0.1em;margin-bottom:24px;">PAUSED</div>
+          <button id="pause-continue" style="width:100%;padding:14px;margin-bottom:10px;background:#c3f400;border:none;border-radius:4px;font-family:'Anton',sans-serif;font-size:16px;letter-spacing:0.1em;color:#161e00;cursor:pointer;">▶  CONTINUE</button>
+          <button id="pause-settings" style="width:100%;padding:12px;margin-bottom:10px;background:transparent;border:1px solid rgba(255,255,255,0.15);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;letter-spacing:0.15em;color:#fff;cursor:pointer;">SETTINGS</button>
+          <button id="pause-leave" style="width:100%;padding:12px;background:transparent;border:1px solid rgba(255,87,26,0.5);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;letter-spacing:0.15em;color:#ff571a;cursor:pointer;">LEAVE ROOM</button>
+          <div style="margin-top:14px;font-size:9px;color:#555;letter-spacing:0.2em;">[ ESC TO CLOSE ]</div>
+        </div>
+      `;
+      document.body.appendChild(el);
+      this.pauseEl = el;
+    }
+    this.pauseEl.style.display = 'flex';
+    this.pauseEl.querySelector('#pause-continue')!.onclick = () => { uiClick(); onContinue(); };
+    this.pauseEl.querySelector('#pause-settings')!.onclick = () => { uiClick(); onSettings(); };
+    this.pauseEl.querySelector('#pause-leave')!.onclick = () => { uiClick(); onLeave(); };
   }
 
   hidePause(): void {
-    if (!this.gui) return;
-    this.gui.pauseRoot.alpha = 0;
-    this.gui.pauseRoot.isVisible = false;
+    if (this.pauseEl) this.pauseEl.style.display = 'none';
   }
 
   private renderScoreboard(): void {
