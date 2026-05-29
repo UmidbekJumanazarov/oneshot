@@ -85,6 +85,16 @@
     </div>
 
     <div class="group">
+      <h2>Textures</h2>
+      <label>Ground</label>
+      <select id="tex-ground" style="width:100%;background:#0c0c10;border:1px solid rgba(255,255,255,0.08);color:#e4e1e9;padding:6px;margin-bottom:6px;"></select>
+      <label>Wall</label>
+      <select id="tex-wall" style="width:100%;background:#0c0c10;border:1px solid rgba(255,255,255,0.08);color:#e4e1e9;padding:6px;margin-bottom:6px;"></select>
+      <label>Crate</label>
+      <select id="tex-crate" style="width:100%;background:#0c0c10;border:1px solid rgba(255,255,255,0.08);color:#e4e1e9;padding:6px;"></select>
+    </div>
+
+    <div class="group">
       <h2>Export / Import</h2>
       <button id="btn-export">EXPORT JSON</button>
       <button id="btn-clear" class="danger">CLEAR ALL</button>
@@ -135,6 +145,10 @@ const state = {
   snap: true,
   defaultY: 1,
   defaultH: 2,
+  // textures (defaults match map.ts fallbacks)
+  texGround: 'kenney/floor_stone_pattern.png',
+  texWall: 'kenney/wall_brick_stone_center.png',
+  texCrate: 'kenney/timber_square_planks.png',
 };
 
 // ─── Canvas + drawing ────────────────────────────────────────────────────
@@ -504,7 +518,12 @@ document.getElementById('grid-snap').addEventListener('change', (e) => state.sna
 function exportJson() {
   const out = {
     name: state.name,
-    theme: { ground:[0.95,0.97,0.99], wall:[0.86,0.91,0.96], sky:[0.55,0.68,0.82], ambient:[0.88,0.92,0.96] },
+    theme: {
+      ground:[0.95,0.97,0.99], wall:[0.86,0.91,0.96], sky:[0.55,0.68,0.82], ambient:[0.88,0.92,0.96],
+      groundTexture: state.texGround,
+      wallTextures: [state.texWall],
+      crateTextures: [state.texCrate],
+    },
     spawnPoints: { blue: state.spawns.blue.map(s => [s[0], s[1], s[2]]), red: state.spawns.red.map(s => [s[0], s[1], s[2]]) },
     pickups: state.pickups.map(p => ({ id: p.id, type: p.type, pos: [p.x, p.y, p.z] })),
     objects: [
@@ -519,6 +538,12 @@ function importJson() {
   try {
     const j = JSON.parse(document.getElementById('json-io').value);
     state.name = j.name || 'imported';
+    // Load textures from theme if present
+    if (j.theme) {
+      if (j.theme.groundTexture) { state.texGround = j.theme.groundTexture; document.getElementById('tex-ground').value = j.theme.groundTexture; }
+      if (j.theme.wallTextures && j.theme.wallTextures[0]) { state.texWall = j.theme.wallTextures[0]; document.getElementById('tex-wall').value = j.theme.wallTextures[0]; }
+      if (j.theme.crateTextures && j.theme.crateTextures[0]) { state.texCrate = j.theme.crateTextures[0]; document.getElementById('tex-crate').value = j.theme.crateTextures[0]; }
+    }
     state.spawns.blue = (j.spawnPoints?.blue || []).map(p => [...p]);
     state.spawns.red  = (j.spawnPoints?.red || []).map(p => [...p]);
     state.pickups = (j.pickups || []).map(p => ({ id: p.id, type: p.type, x: p.pos[0], y: p.pos[1], z: p.pos[2] }));
@@ -544,6 +569,35 @@ document.getElementById('btn-clear').addEventListener('click', () => {
   state.objects = []; state.spawns = { blue: [], red: [] }; state.pickups = []; state.selected = null;
   updateSelInfo(); draw();
 });
+
+// ─── Texture dropdowns ───────────────────────────────────────────────────
+const KENNEY_FLOORS = [
+  'floor_stone_pattern','floor_stone','floor_ground_grass','floor_ground_dirt',
+  'floor_ground_sand','floor_wood_planks','floor_tiles_blue_large','floor_tiles_sand_large',
+  'floor_tiles_tan_large','floor_stone_grate','floor_ground_water',
+];
+const KENNEY_WALLS = [
+  'wall_brick_stone_center','wall_brick_sand_center','wall_stone','wall_stone_depth',
+  'wall_rock','wall_rock_structure','wall_timber','wall_timber_structure',
+  'wall_brick_small_stone','wall_brick_small_sand','wall_wood_trimsheet',
+];
+const KENNEY_CRATES = [
+  'timber_square_planks','timber_square_planks_boarded','timber_square_planks_cross',
+  'floor_wood_planks','floor_wood_planks_damaged','timber_square_frame',
+];
+function fillSelect(id, list, current) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = list.map(n => {
+    const path = 'kenney/' + n + '.png';
+    return `<option value="${path}"${path === current ? ' selected' : ''}>${n}</option>`;
+  }).join('');
+}
+fillSelect('tex-ground', KENNEY_FLOORS, state.texGround);
+fillSelect('tex-wall', KENNEY_WALLS, state.texWall);
+fillSelect('tex-crate', KENNEY_CRATES, state.texCrate);
+document.getElementById('tex-ground').addEventListener('change', e => state.texGround = e.target.value);
+document.getElementById('tex-wall').addEventListener('change', e => state.texWall = e.target.value);
+document.getElementById('tex-crate').addEventListener('change', e => state.texCrate = e.target.value);
 
 resize();
 </script>
