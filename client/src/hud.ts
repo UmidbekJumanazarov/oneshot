@@ -639,27 +639,63 @@ export class HUD {
   }
 
   showScoreboard(): void {
-    if (!this.gui) return;
-    this.gui.scoreboardRoot.alpha = 1;
-    this.gui.scoreboardRoot.isVisible = true;
-    // Hide touch controls so they don't overlap scoreboard
+    if (!this.scoreboardEl) this.buildScoreboardDOM();
+    this.scoreboardEl!.style.display = 'flex';
+    this.scoreboardVisible = true;
+    // Hide touch controls
     document.querySelectorAll<HTMLElement>('#touch-fire,#touch-jump,#touch-reload,#touch-crouch,#touch-joystick,#mobile-menu-btn').forEach(el => el.style.display = 'none');
-    // Wire close button
-    this.gui.scoreboardCloseBtn.onPointerUpObservable.clear();
-    this.gui.scoreboardCloseBtn.onPointerUpObservable.add(() => {
-      this.scoreboardVisible = false;
-      this.hideScoreboard();
-    });
+    this.renderScoreboard();
   }
 
   hideScoreboard(): void {
-    if (!this.gui) return;
-    this.gui.scoreboardRoot.alpha = 0;
-    this.gui.scoreboardRoot.isVisible = false;
-    // Restore touch controls (they use display:flex for text centering)
+    if (this.scoreboardEl) this.scoreboardEl.style.display = 'none';
+    this.scoreboardVisible = false;
+    // Restore touch controls
     document.querySelectorAll<HTMLElement>('#touch-fire,#touch-jump,#touch-reload,#touch-crouch').forEach(el => el.style.display = 'flex');
     const gear = document.getElementById('mobile-menu-btn');
     if (gear) gear.style.display = 'flex';
+  }
+
+  private scoreboardEl: HTMLElement | null = null;
+
+  private buildScoreboardDOM(): void {
+    const el = document.createElement('div');
+    el.id = 'scoreboard-overlay';
+    el.style.cssText = `
+      position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
+      background:rgba(8,10,14,0.95);font-family:'JetBrains Mono',monospace;color:#e4e1e9;
+    `;
+    el.innerHTML = `
+      <div style="width:100%;max-width:700px;padding:16px 20px;">
+        <div id="sb-top" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <span id="sb-blue-score" style="font-family:'Anton',sans-serif;font-size:36px;color:#00bcd4;">0</span>
+          <span id="sb-timer" style="font-size:13px;color:#888;letter-spacing:0.2em;">SCOREBOARD</span>
+          <span id="sb-red-score" style="font-family:'Anton',sans-serif;font-size:36px;color:#ff571a;">0</span>
+        </div>
+        <div id="sb-blue-section">
+          <div style="background:rgba(0,188,212,0.1);padding:6px 14px;font-size:10px;color:#00bcd4;font-weight:700;letter-spacing:0.2em;">BLUE TEAM</div>
+          <div style="display:flex;padding:4px 14px;font-size:9px;color:#555;font-weight:700;letter-spacing:0.15em;">
+            <span style="flex:1;">PLAYER</span><span style="width:40px;text-align:center;">K</span><span style="width:40px;text-align:center;">D</span><span style="width:50px;text-align:center;">PING</span>
+          </div>
+          <div id="sb-blue-rows"></div>
+        </div>
+        <div style="height:8px;"></div>
+        <div id="sb-red-section">
+          <div style="background:rgba(255,87,26,0.1);padding:6px 14px;font-size:10px;color:#ff571a;font-weight:700;letter-spacing:0.2em;">RED TEAM</div>
+          <div style="display:flex;padding:4px 14px;font-size:9px;color:#555;font-weight:700;letter-spacing:0.15em;">
+            <span style="flex:1;">PLAYER</span><span style="width:40px;text-align:center;">K</span><span style="width:40px;text-align:center;">D</span><span style="width:50px;text-align:center;">PING</span>
+          </div>
+          <div id="sb-red-rows"></div>
+        </div>
+        <div style="text-align:center;margin-top:14px;">
+          <button id="sb-close-btn" style="background:rgba(255,87,26,0.15);border:1px solid rgba(255,87,26,0.5);color:#ff571a;padding:8px 24px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.15em;cursor:pointer;border-radius:4px;">CLOSE</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(el);
+    el.querySelector('#sb-close-btn')!.addEventListener('click', () => this.hideScoreboard());
+    el.addEventListener('click', (e) => { if (e.target === el) this.hideScoreboard(); });
+    this.scoreboardEl = el;
   }
 
   showPause(onContinue: () => void, onSettings: () => void, onLeave: () => void): void {
@@ -699,10 +735,11 @@ export class HUD {
       if (p.team === 0) blueScore += p.kills || 0;
       else redScore += p.kills || 0;
     }
+
+    // Update top HUD score bar (GUI)
     if (this.gui) {
       if (this._lastBlueScore !== blueScore) { this.gui.blueScoreText.text = String(blueScore); this._lastBlueScore = blueScore; }
       if (this._lastRedScore !== redScore) { this.gui.redScoreText.text = String(redScore); this._lastRedScore = redScore; }
-      // Timer (1s resolution - so most frames within a second are skips)
       let timerStr = '--:--';
       let timerCol = G;
       if (this.network.roundEndsAt > 0) {
@@ -719,136 +756,50 @@ export class HUD {
       }
     }
 
-    if (!this.scoreboardVisible || !this.gui) return;
+    if (!this.scoreboardVisible || !this.scoreboardEl) return;
 
-    // Build hash to skip rebuilds when nothing changed
+    // Hash to skip DOM rebuild when nothing changed
     const hash = `${blueScore}|${redScore}|` + players.map(p => `${p.id}:${p.kills || 0}:${p.deaths || 0}:${p.team}:${p.username || ''}`).join(',');
     if (hash === this.lastScoreboardDataHash) return;
     this.lastScoreboardDataHash = hash;
 
-    this.gui.scoreboardBlueScore.text = String(blueScore);
-    this.gui.scoreboardRedScore.text = String(redScore);
-    // Timer in center of scoreboard top bar
-    if (this.network.roundEndsAt > 0) {
-      const rem = Math.max(0, this.network.roundEndsAt - Date.now());
-      const m = Math.floor(rem / 60000);
-      const s = Math.floor((rem % 60000) / 1000);
-      this.gui.scoreboardTitle.text = `${m}:${s.toString().padStart(2, '0')}`;
-    } else {
-      this.gui.scoreboardTitle.text = 'SCOREBOARD';
+    // Update DOM scoreboard
+    const blueScoreEl = this.scoreboardEl.querySelector('#sb-blue-score') as HTMLElement;
+    const redScoreEl = this.scoreboardEl.querySelector('#sb-red-score') as HTMLElement;
+    const timerEl = this.scoreboardEl.querySelector('#sb-timer') as HTMLElement;
+    if (blueScoreEl) blueScoreEl.textContent = String(blueScore);
+    if (redScoreEl) redScoreEl.textContent = String(redScore);
+    if (timerEl) {
+      if (this.network.roundEndsAt > 0) {
+        const rem = Math.max(0, this.network.roundEndsAt - Date.now());
+        const m = Math.floor(rem / 60000);
+        const s = Math.floor((rem % 60000) / 1000);
+        timerEl.textContent = `${m}:${s.toString().padStart(2, '0')}`;
+      } else {
+        timerEl.textContent = 'SCOREBOARD';
+      }
     }
 
     const bluePlayers = players.filter(p => p.team === 0).sort((a, b) => (b.kills || 0) - (a.kills || 0));
     const redPlayers = players.filter(p => p.team === 1).sort((a, b) => (b.kills || 0) - (a.kills || 0));
 
-    this.populateTeamRows(this.gui.scoreboardBlueRows, bluePlayers, '#00bcd4', myId);
-    this.populateTeamRows(this.gui.scoreboardRedRows, redPlayers, O, myId);
-  }
-
-  private populateTeamRows(panel: any, teamPlayers: any[], teamColor: string, myId: string | null): void {
-    while (panel.children.length > 0) panel.removeControl(panel.children[0]);
-
-    // Column headers (CS2 style)
-    const hdr = new GuiRectangle();
-    hdr.height = isMobile ? '18px' : '22px';
-    hdr.width = '100%';
-    hdr.background = 'rgba(255,255,255,0.03)';
-    hdr.thickness = 0;
-    panel.addControl(hdr);
-    const addHdrCol = (text: string, left: string, align: number, w: string) => {
-      const t = new GuiTextBlock();
-      t.text = text; t.fontSize = isMobile ? 8 : 9; t.color = '#555';
-      t.fontFamily = "'JetBrains Mono', Consolas, monospace"; t.fontWeight = '700';
-      t.width = w; t.height = '100%'; t.left = left;
-      t.horizontalAlignment = align; t.textHorizontalAlignment = align === 1 ? 2 : 0;
-      hdr.addControl(t);
+    const renderRows = (container: HTMLElement, team: any[], color: string) => {
+      container.innerHTML = team.map((p, i) => {
+        const isMe = p.id === myId;
+        const name = p.username || `Player ${p.id}`;
+        return `<div style="display:flex;align-items:center;padding:6px 14px;background:${isMe ? 'rgba(195,244,0,0.08)' : (i % 2 === 0 ? 'rgba(255,255,255,0.02)' : 'transparent')};border-left:${isMe ? '3px solid #c3f400' : '3px solid transparent'};">
+          <span style="flex:1;font-size:13px;color:${isMe ? '#c3f400' : color};font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isMe ? '► ' : ''}${name}</span>
+          <span style="width:40px;text-align:center;font-size:13px;color:#fff;font-weight:700;">${p.kills || 0}</span>
+          <span style="width:40px;text-align:center;font-size:13px;color:#888;">${p.deaths || 0}</span>
+          <span style="width:50px;text-align:center;font-size:11px;color:#555;">${p.ping || 0}</span>
+        </div>`;
+      }).join('') || '<div style="padding:12px 14px;color:#444;font-size:11px;">— NO PLAYERS —</div>';
     };
-    addHdrCol('PLAYER', isMobile ? '12px' : '20px', 0, '50%');
-    addHdrCol('K', isMobile ? '-90px' : '-120px', 1, '40px');
-    addHdrCol('D', isMobile ? '-50px' : '-70px', 1, '40px');
-    addHdrCol('PING', isMobile ? '-10px' : '-20px', 1, '40px');
 
-    if (teamPlayers.length === 0) {
-      const empty = new GuiTextBlock();
-      empty.text = '— NO PLAYERS —';
-      empty.fontSize = 10; empty.color = '#444'; empty.height = '30px';
-      empty.fontFamily = "'JetBrains Mono', Consolas, monospace";
-      panel.addControl(empty);
-      return;
-    }
-
-    for (let i = 0; i < teamPlayers.length; i++) {
-      const p = teamPlayers[i];
-      const isMe = p.id === myId;
-
-      const row = new GuiRectangle();
-      row.height = isMobile ? '28px' : '32px';
-      row.width = '100%';
-      row.background = isMe ? 'rgba(195,244,0,0.08)' : (i % 2 === 0 ? 'rgba(255,255,255,0.02)' : '');
-      row.thickness = 0;
-      panel.addControl(row);
-
-      // Left accent for local player
-      if (isMe) {
-        const acc = new GuiRectangle();
-        acc.width = '3px'; acc.height = '70%';
-        acc.background = G; acc.thickness = 0;
-        acc.horizontalAlignment = 0;
-        row.addControl(acc);
-      }
-
-      // Name
-      const name = p.username || `Player ${p.id}`;
-      const nameTxt = new GuiTextBlock();
-      nameTxt.text = (isMe ? '► ' : '') + (name.length > 14 ? name.slice(0, 14) + '…' : name);
-      nameTxt.fontSize = isMobile ? 11 : 13;
-      nameTxt.color = isMe ? G : teamColor;
-      nameTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
-      nameTxt.fontWeight = '700';
-      nameTxt.width = isMobile ? '55%' : '50%';
-      nameTxt.height = '100%';
-      nameTxt.left = isMobile ? '12px' : '20px';
-      nameTxt.horizontalAlignment = 0;
-      nameTxt.textHorizontalAlignment = 0;
-      row.addControl(nameTxt);
-
-      // K
-      const kTxt = new GuiTextBlock();
-      kTxt.text = String(p.kills || 0);
-      kTxt.fontSize = isMobile ? 11 : 13;
-      kTxt.color = '#fff';
-      kTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
-      kTxt.fontWeight = '700';
-      kTxt.width = '40px'; kTxt.height = '100%';
-      kTxt.left = isMobile ? '-90px' : '-120px';
-      kTxt.horizontalAlignment = 1;
-      kTxt.textHorizontalAlignment = 2;
-      row.addControl(kTxt);
-
-      // D
-      const dTxt = new GuiTextBlock();
-      dTxt.text = String(p.deaths || 0);
-      dTxt.fontSize = isMobile ? 11 : 13;
-      dTxt.color = '#888';
-      dTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
-      dTxt.width = '40px'; dTxt.height = '100%';
-      dTxt.left = isMobile ? '-50px' : '-70px';
-      dTxt.horizontalAlignment = 1;
-      dTxt.textHorizontalAlignment = 2;
-      row.addControl(dTxt);
-
-      // Ping
-      const pingTxt = new GuiTextBlock();
-      pingTxt.text = `${p.ping || 0}`;
-      pingTxt.fontSize = isMobile ? 9 : 11;
-      pingTxt.color = '#555';
-      pingTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
-      pingTxt.width = '40px'; pingTxt.height = '100%';
-      pingTxt.left = isMobile ? '-10px' : '-20px';
-      pingTxt.horizontalAlignment = 1;
-      pingTxt.textHorizontalAlignment = 2;
-      row.addControl(pingTxt);
-    }
+    const blueRows = this.scoreboardEl.querySelector('#sb-blue-rows') as HTMLElement;
+    const redRows = this.scoreboardEl.querySelector('#sb-red-rows') as HTMLElement;
+    if (blueRows) renderRows(blueRows, bluePlayers, '#00bcd4');
+    if (redRows) renderRows(redRows, redPlayers, '#ff571a');
   }
 
   update(engine: Engine): void {
