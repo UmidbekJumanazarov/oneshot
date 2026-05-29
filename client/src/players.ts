@@ -888,11 +888,9 @@ export class PlayerRenderer {
         }
       }
 
-      // Name + HP bar anchor — use stable root-based Y (not head bone).
-      // Head bone bounces with the animation (idle bob, run cycle), which
-      // made the labels jitter visibly. root.y comes from targetPos which
-      // is set once per server tick and is much smoother.
-      const anchorY = remote.root.position.y + PLAYER_HEIGHT + 0.25;
+      // Name + HP bar anchor — stable root-based Y, slightly above head crown.
+      // (Head bone bobs with animation; using root + fixed offset is smoother.)
+      const anchorY = remote.root.position.y + PLAYER_HEIGHT + 0.05;
       remote.namePlane.position.set(remote.root.position.x, anchorY, remote.root.position.z);
       const headY = anchorY;
 
