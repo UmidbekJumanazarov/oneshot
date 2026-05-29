@@ -702,15 +702,15 @@ async function startGameAfterJoin() {
     // Mobile: cap DPR at 1.25 (was 1.5) - mobile GPUs really struggle past this
     engine.setHardwareScalingLevel(1 / Math.min(1.25, dpr));
   } else if (isAppleSilicon) {
-    // Apple Silicon retina: cap at 1.4x to balance crispness vs M2 GPU load
-    engine.setHardwareScalingLevel(1 / Math.min(1.4, dpr));
+    // Apple Silicon (fanless): cap at 1.0x to prevent thermal throttle.
+    // Retina sharpness sacrificed for sustained performance.
+    engine.setHardwareScalingLevel(1 / Math.min(1.0, dpr));
   } else {
     // Desktop discrete GPU: render at full DPR (cap at 2 for 4K)
     engine.setHardwareScalingLevel(1 / Math.min(2, dpr));
   }
   const scene = new Scene(engine);
-  // Scene-level optimizations
-  scene.skipPointerMovePicking = true; // we don't use hover picking
+  scene.skipPointerMovePicking = true;
 
   // dust2 atmosphere — sky-blue background
   scene.clearColor.set(0.65, 0.72, 0.78, 1.0);
@@ -755,13 +755,13 @@ async function startGameAfterJoin() {
   // (redundant), reduced bloom kernel, kept image-processing tone.
   if (!isMobile) {
     const pipeline = new DefaultRenderingPipeline('pipeline', true, scene, [camera]);
-    pipeline.samples = 2;          // MSAA 2x
+    pipeline.samples = isAppleSilicon ? 1 : 2; // No MSAA on fanless Apple Silicon
     pipeline.fxaaEnabled = false;
-    pipeline.bloomEnabled = false;  // Disabled: reduces GPU heat buildup over time
+    pipeline.bloomEnabled = false;
     pipeline.imageProcessing.contrast = 1.12;
     pipeline.imageProcessing.exposure = 1.05;
     pipeline.imageProcessing.toneMappingEnabled = true;
-    pipeline.sharpenEnabled = false; // Disabled: saves a full-screen pass
+    pipeline.sharpenEnabled = false;
   }
   console.log('Loading map:', network.currentMap);
   await loadMap(scene, network.currentMap || 'test_map');
