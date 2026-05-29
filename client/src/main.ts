@@ -116,21 +116,21 @@ function openLobbySettings(): void {
   const btnScalePercent = Math.round(touchSettings.buttonScale * 100);
   const masterVol = Math.round(parseFloat(localStorage.getItem('vol_master') || '1') * 100);
 
-  const sectionStyle = `padding:18px 20px;margin-bottom:14px;background:rgba(15,17,21,0.5);border:1px solid rgba(255,255,255,0.06);border-radius:8px;`;
-  const labelStyle = `font-family:'JetBrains Mono',monospace;font-size:10px;color:#8e9379;letter-spacing:0.25em;margin-bottom:14px;text-transform:uppercase;font-weight:700;`;
-  const valStyle = `color:#c3f400;font-weight:700;font-size:14px;font-family:'JetBrains Mono',monospace;letter-spacing:0.05em;`;
+  const sectionStyle = `padding:16px 18px;margin-bottom:10px;background:rgba(255,255,255,0.03);border-radius:6px;`;
+  const labelStyle = `font-family:'JetBrains Mono',monospace;font-size:11px;color:#888;letter-spacing:0.15em;margin-bottom:12px;text-transform:uppercase;font-weight:700;`;
+  const valStyle = `color:#c3f400;font-weight:700;font-size:14px;font-family:'JetBrains Mono',monospace;`;
   const tabBtn = (id: string, label: string, ic: string) => `
     <button data-tab="${id}" style="
-      display:flex;align-items:center;gap:12px;
-      width:100%;padding:14px 18px;
-      background:${activeTab === id ? 'rgba(195,244,0,0.10)' : 'transparent'};
+      display:flex;align-items:center;gap:10px;
+      width:100%;padding:12px 16px;
+      background:${activeTab === id ? 'rgba(195,244,0,0.08)' : 'transparent'};
       border:none;border-left:3px solid ${activeTab === id ? '#c3f400' : 'transparent'};
-      color:${activeTab === id ? '#c3f400' : '#8e9379'};
-      font-family:'Anton','Impact',sans-serif;font-size:14px;letter-spacing:0.18em;
-      cursor:pointer;text-align:left;text-transform:uppercase;min-height:54px;
-      transition:all 0.15s;
+      color:${activeTab === id ? '#c3f400' : '#666'};
+      font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.15em;
+      cursor:pointer;text-align:left;text-transform:uppercase;min-height:48px;
+      transition:all 0.1s;
     ">
-      <span data-icon="${ic}" data-icon-size="18" data-icon-color="${activeTab === id ? '#c3f400' : '#8e9379'}"></span>
+      <span data-icon="${ic}" data-icon-size="16" data-icon-color="${activeTab === id ? '#c3f400' : '#666'}"></span>
       ${label}
     </button>
   `;
@@ -140,7 +140,7 @@ function openLobbySettings(): void {
       <div style="${labelStyle}">${t('crosshair')}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${(['plus','dot','cross','circle','none'] as const).map(s => `
-          <button data-ls-cs="${s}" style="flex:1;min-width:80px;padding:14px 8px;background:${cameraSettings.crosshairStyle === s ? 'rgba(195,244,0,0.15)' : 'rgba(0,0,0,0.3)'};border:1px solid ${cameraSettings.crosshairStyle === s ? '#c3f400' : 'rgba(255,255,255,0.06)'};border-radius:6px;color:${cameraSettings.crosshairStyle === s ? '#c3f400' : '#8e9379'};font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.15em;cursor:pointer;text-transform:uppercase;min-height:50px;transition:all 0.15s;">${s}</button>
+          <button data-ls-cs="${s}" style="flex:1;min-width:70px;padding:10px 6px;background:${cameraSettings.crosshairStyle === s ? 'rgba(195,244,0,0.12)' : 'rgba(255,255,255,0.03)'};border:1px solid ${cameraSettings.crosshairStyle === s ? '#c3f400' : 'rgba(255,255,255,0.05)'};border-radius:4px;color:${cameraSettings.crosshairStyle === s ? '#c3f400' : '#666'};font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;letter-spacing:0.1em;cursor:pointer;text-transform:uppercase;min-height:40px;transition:all 0.1s;">${s}</button>
         `).join('')}
       </div>
     </div>
@@ -222,17 +222,16 @@ function openLobbySettings(): void {
     : lang;
 
   container.innerHTML = `
-    <div style="display:flex;width:100%;max-width:1100px;min-height:480px;background:rgba(15,17,21,0.78);border:1px solid rgba(255,255,255,0.07);border-radius:10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.5);position:relative;">
-      <div style="position:absolute;top:0;left:14px;right:14px;height:2px;background:#c3f400;border-radius:2px;"></div>
+    <div style="display:flex;width:100%;max-width:1000px;min-height:440px;background:rgba(8,10,14,0.97);border-radius:8px;overflow:hidden;">
       <!-- Left tabs -->
-      <div id="ls-tabs" style="width:220px;flex-shrink:0;border-right:1px solid rgba(255,255,255,0.06);padding:14px 0;display:flex;flex-direction:column;background:rgba(0,0,0,0.25);">
+      <div id="ls-tabs" style="width:200px;flex-shrink:0;border-right:1px solid rgba(255,255,255,0.04);padding:12px 0;display:flex;flex-direction:column;background:rgba(0,0,0,0.3);">
         ${tabBtn('controls', 'CONTROLS', 'gamepad')}
         ${tabBtn('game', 'GAMEPLAY', 'crosshair')}
         ${tabBtn('audio', 'AUDIO', 'volume')}
         ${tabBtn('lang', 'LANGUAGE', 'globe')}
       </div>
       <!-- Right content -->
-      <div style="flex:1;padding:24px 28px;overflow-y:auto;">
+      <div style="flex:1;padding:20px 24px;overflow-y:auto;">
         ${content}
       </div>
     </div>
