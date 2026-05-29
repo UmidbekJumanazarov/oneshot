@@ -1,4 +1,4 @@
-import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion, Ray } from '@babylonjs/core';
+import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion } from '@babylonjs/core';
 import { AdvancedDynamicTexture, TextBlock, Rectangle } from '@babylonjs/gui';
 import {
   PlayerState, PLAYER_HEIGHT, PLAYER_RADIUS, MAX_HP,
@@ -9,7 +9,7 @@ import {
 } from 'shared';
 import { NetworkClient } from './network.js';
 import { playShootAt } from './audio.js';
-import { getGlowLayer, getMapMeshes, currentMapBoxes } from './map.js';
+import { getGlowLayer, currentMapBoxes } from './map.js';
 import { raycastWalls } from 'shared';
 
 export interface RemotePlayer {
@@ -55,7 +55,6 @@ export class PlayerRenderer {
   private static readonly tmpDir = new Vector3();
   private static readonly tmpAxis = new Vector3();
   private static readonly UP_AXIS = Vector3.Up();
-  private static readonly tmpRay = new Ray(new Vector3(), new Vector3(), 1);
   // Name-tag occlusion is throttled (not every frame) - last check timestamps per id
   private nameOccludeNext = new Map<string, number>();
   // Per-player cull state for hysteresis (prevents flicker at threshold boundaries)
@@ -831,10 +830,6 @@ export class PlayerRenderer {
         } else {
           this.nameOccludeNext.set(id, nowMs + 160);
           const boxes = currentMapBoxes;
-          if (!(this as any)._occDbg) {
-            (this as any)._occDbg = true;
-            console.log('[occ] boxes:', boxes.length, 'sample box:', boxes[0]);
-          }
           for (const p of testPoints) {
             const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
             const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
