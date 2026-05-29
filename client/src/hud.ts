@@ -295,35 +295,6 @@ export class HUD {
 
   showStreak(kind: string, username: string, isMe: boolean): void {
     // Disabled — was blocking view during gameplay
-    return;
-  }
-    const titles: Record<string, { label: string; color: string }> = {
-      first_blood:    { label: t('firstBlood'),    color: '#ff571a' },
-      headshot:       { label: t('headshot'),      color: '#ffd700' },
-      double_kill:    { label: t('doubleKill'),    color: '#c3f400' },
-      triple_kill:    { label: t('tripleKill'),    color: '#c3f400' },
-      multi_kill:     { label: t('multiKill'),     color: '#c3f400' },
-      killing_spree:  { label: t('killingSpree'),  color: '#00bcd4' },
-      unstoppable:    { label: t('unstoppable'),   color: '#ff00aa' },
-      godlike:        { label: t('godlike'),       color: '#ffd700' },
-    };
-    const info = titles[kind];
-    if (!info) return;
-
-    this.gui.streakLabel.text = `— ${isMe ? t('youGot') : t('killEvent')} —`;
-    this.gui.streakLabel.color = info.color;
-    this.gui.streakTitle.text = info.label;
-    this.gui.streakTitle.color = info.color;
-    this.gui.streakTitle.shadowColor = info.color;
-    this.gui.streakTitle.fontSize = isMobile ? (isMe ? 36 : 28) : (isMe ? 56 : 40);
-    this.gui.streakSub.text = username;
-    this.gui.streakRoot.alpha = 1;
-
-    clearTimeout(this.streakTimeout);
-    const maxDur = isMe ? 2200 : 1400;
-    this.streakTimeout = window.setTimeout(() => {
-      if (this.gui) this.gui.streakRoot.alpha = 0;
-    }, maxDur) as unknown as number;
   }
 
   setCamera(camera: UniversalCamera): void {
