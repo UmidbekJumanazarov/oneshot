@@ -98,11 +98,6 @@ function buildMap(scene: Scene, mapData: MapData): void {
       return m;
     };
 
-    // Group boxes by material so we can merge per-group at the end.
-    // Merging collapses N draw calls into 1 per material (huge GPU win for
-    // bunker/dustfield maps with 30+ boxes).
-    const boxesByMat = new Map<StandardMaterial, Mesh[]>();
-
     for (let bi = 0; bi < boxObjects.length; bi++) {
       const obj = boxObjects[bi];
       // Boxes with the invisible flag are server-collision only - don't render them.
@@ -136,37 +131,11 @@ function buildMap(scene: Scene, mapData: MapData): void {
       box.isPickable = false;
 
       // Walls kept individually for name-tag occlusion raycast.
-      // Only crates get merged (they don't block line-of-sight meaningfully).
-      if (isWall) {
-        box.freezeWorldMatrix();
-        mapMeshes.push(box);
-      } else {
-        let arr = boxesByMat.get(mat);
-        if (!arr) { arr = []; boxesByMat.set(mat, arr); }
-        arr.push(box);
-      }
+      // Crates also kept individual (not merged) so occlusion works on them too.
+      // The draw-call cost of ~20 individual boxes is acceptable vs broken occlusion.
+      box.freezeWorldMatrix();
+      mapMeshes.push(box);
     }
-
-    // Merge only CRATE groups (walls stay individual for occlusion raycast).
-    let mergedCount = 0;
-    for (const [mat, group] of boxesByMat) {
-      if (group.length === 0) continue;
-      if (group.length === 1) {
-        // Single mesh - no benefit from merging
-        group[0].freezeWorldMatrix();
-        mapMeshes.push(group[0]);
-        continue;
-      }
-      const merged = Mesh.MergeMeshes(group, true, true, undefined, false, true);
-      if (merged) {
-        merged.material = mat;
-        merged.isPickable = false;
-        merged.freezeWorldMatrix();
-        mapMeshes.push(merged);
-        mergedCount++;
-      }
-    }
-    if (mergedCount > 0) console.log(`[map] merged ${boxesByMat.size} draw calls from ${boxObjects.length} boxes`);
     for (const m of [...wallMats, ...crateMats]) m.freeze();
   }
 
