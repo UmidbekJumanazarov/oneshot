@@ -742,13 +742,10 @@ export class PlayerRenderer {
         if (ctrl && ctrl.isVisible) ctrl.isVisible = false;
         const hpUI = this.hpBarControls.get(id);
         if (hpUI && hpUI.bg.isVisible) hpUI.bg.isVisible = false;
-        continue; // skip hitbox tracking, name/HP layout, occlusion
-      } else {
-        const ctrl = this.nameControls.get(id);
-        if (ctrl && !ctrl.isVisible) ctrl.isVisible = true;
-        const hpUI = this.hpBarControls.get(id);
-        if (hpUI && !hpUI.bg.isVisible) hpUI.bg.isVisible = true;
+        continue; // skip name/HP layout, occlusion
       }
+      // (Don't force ctrl.isVisible=true here — occlusion test below manages it.
+      // Only re-show when transitioning FROM culled state, handled by cull state change.)
 
       // (Per-frame XZ mesh-centering removed: it called computeWorldMatrix +
       // getBoundingInfo on every body mesh every frame = major GC/CPU cost and
