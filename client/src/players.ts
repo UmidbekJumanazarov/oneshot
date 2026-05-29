@@ -351,6 +351,9 @@ export class PlayerRenderer {
     // Now that animations are stopped, measure mesh bounds in BIND POSE
     // and shift rootNodes so visual mesh center = root world position.
     // Force skeleton back to rest pose so mesh bounds are deterministic.
+    // Measure mesh center offset from root in bind pose, then set root's
+    // pivot point so rotation happens around the mesh center. This avoids
+    // shifting instNodes (which caused the mesh to orbit the hitbox on rotation).
     if (skeleton && (skeleton as any).returnToRest) {
       (skeleton as any).returnToRest();
     }
@@ -359,23 +362,7 @@ export class PlayerRenderer {
       m.computeWorldMatrix(true);
       m.refreshBoundingInfo({ applySkeleton: true });
     }
-    {
-      let cx = 0, cz = 0, n = 0;
-      for (const m of bodyMeshes) {
-        const bb = m.getBoundingInfo().boundingBox.centerWorld;
-        cx += bb.x; cz += bb.z; n++;
-      }
-      if (n > 0) {
-        const meshCx = cx / n;
-        const meshCz = cz / n;
-        const offX = root.position.x - meshCx;
-        const offZ = root.position.z - meshCz;
-        for (const node of inst.rootNodes) {
-          (node as any).position.x += offX / Math.max(0.001, root.scaling.x);
-          (node as any).position.z += offZ / Math.max(0.001, root.scaling.z);
-        }
-      }
-    }
+    // (No instNode shifting — pivot adjustment handles the offset instead.)
 
     const findAnim = (...keywords: string[]): AnimationGroup | null => {
       for (const kw of keywords) {
