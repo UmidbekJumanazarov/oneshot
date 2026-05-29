@@ -830,6 +830,22 @@ export class PlayerRenderer {
       // bind-pose feetLift measured once at spawn keeps feet roughly on the
       // ground without per-frame jitter.)
 
+      // Cheap per-frame XZ correction: animation moves Hip bone away from
+      // root pivot, drifting the visible body. One bone read (cheap) +
+      // shift root XZ by the delta so the model stays centered on
+      // targetPos.x/z (where the name label and server hitbox are).
+      // Doesn't affect Y, so labels don't bounce vertically.
+      if (remote.bones.hips && remote.deathTime === 0) {
+        const hp = remote.bones.hips.getAbsolutePosition();
+        const dx = remote.targetPos.x - hp.x;
+        const dz = remote.targetPos.z - hp.z;
+        // Clamp so we never snap > 0.5m at once (catches respawn teleport)
+        const cx = Math.max(-0.5, Math.min(0.5, dx));
+        const cz = Math.max(-0.5, Math.min(0.5, dz));
+        remote.root.position.x += cx;
+        remote.root.position.z += cz;
+      }
+
       if (isFar || isBehind) {
         // Hide GUI for off-screen / very far players
         const ctrl = this.nameControls.get(id);
