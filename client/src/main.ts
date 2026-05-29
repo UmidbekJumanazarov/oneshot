@@ -869,6 +869,13 @@ async function startGameAfterJoin() {
     input.update();
     playerRenderer.update();
     hud.update(engine);
+
+    // Periodic scene stats to catch leaks (every 30s)
+    if (!(window as any).__nextStats || performance.now() > (window as any).__nextStats) {
+      (window as any).__nextStats = performance.now() + 30000;
+      console.log(`[stats] meshes=${scene.meshes.length} materials=${scene.materials.length} textures=${scene.textures.length} animGroups=${scene.animationGroups.length} particles=${scene.particleSystems.length}`);
+    }
+
     applyCameraSettings(camera);
     if (touchManager) {
       const d = touchManager.consumeAimDelta();
