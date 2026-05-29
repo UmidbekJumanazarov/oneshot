@@ -732,12 +732,64 @@ export class PlayerRenderer {
     }
 
     // Update positions
+    const cam = this.scene.activeCamera?.position;
+    // Camera forward in horizontal plane (XZ). Babylon FreeCamera uses Euler:
+    // forward = (sin(yaw), 0, cos(yaw)). No allocations.
+    let camFwdX = 0, camFwdZ = 1;
+    if (this.scene.activeCamera) {
+      const yaw = (this.scene.activeCamera as any).rotation?.y ?? 0;
+      camFwdX = Math.sin(yaw);
+      camFwdZ = Math.cos(yaw);
+    }
+
+    const FAR_DIST_SQ = 30 * 30;       // beyond this: full pause (animation off, no hitbox/GUI)
+    // (MED kept for future use; currently unused since far-cull already skips correction)
+    // const MED_DIST_SQ = 18 * 18;
+
     for (const [id, remote] of this.remotePlayers) {
       // Snap to server position - no interpolation. Mesh visual may not match
       // exactly (animation moves bones), but server hit detection uses a wide
       // capsule that covers the body silhouette regardless.
       remote.root.position.copyFrom(remote.targetPos);
       remote.root.rotation.y = remote.targetRotY;
+
+      // Distance + behind-camera early-out: skip expensive per-frame work for
+      // far or off-screen players. Biggest perf win for matches with many bots.
+      let isFar = false;
+      let isBehind = false;
+      if (cam) {
+        const dx = remote.root.position.x - cam.x;
+        const dz = remote.root.position.z - cam.z;
+        const distSq = dx * dx + dz * dz;
+        isFar = distSq > FAR_DIST_SQ;
+        const dot = camFwdX * dx + camFwdZ * dz;
+        isBehind = dot < -1.5; // small grace so names don't flicker at edges
+      }
+
+      // Pause/resume skeleton animation: speedRatio=0 freezes pose without
+      // losing state, so resuming is instant. Eliminates skeleton evaluation
+      // cost for invisible/far players.
+      const currentAg = remote.anims.get(remote.currentAnim);
+      if (currentAg) {
+        const wantPaused = (isFar || isBehind);
+        const isPaused = currentAg.speedRatio === 0;
+        if (wantPaused && !isPaused) currentAg.speedRatio = 0;
+        else if (!wantPaused && isPaused) currentAg.speedRatio = 1;
+      }
+
+      if (isFar || isBehind) {
+        // Hide GUI for off-screen / very far players
+        const ctrl = this.nameControls.get(id);
+        if (ctrl && ctrl.isVisible) ctrl.isVisible = false;
+        const hpUI = this.hpBarControls.get(id);
+        if (hpUI && hpUI.bg.isVisible) hpUI.bg.isVisible = false;
+        continue; // skip foot correction, hitbox tracking, name/HP layout, occlusion
+      } else {
+        const ctrl = this.nameControls.get(id);
+        if (ctrl && !ctrl.isVisible) ctrl.isVisible = true;
+        const hpUI = this.hpBarControls.get(id);
+        if (hpUI && !hpUI.bg.isVisible) hpUI.bg.isVisible = true;
+      }
 
       // (Per-frame XZ mesh-centering removed: it called computeWorldMatrix +
       // getBoundingInfo on every body mesh every frame = major GC/CPU cost and
