@@ -1,5 +1,26 @@
 const ctx = new AudioContext();
 
+// Browsers suspend AudioContext until a user gesture. Resume on the first
+// pointer/key/touch interaction so all later sounds play without warnings.
+function unlockAudio() {
+  if (ctx.state === 'suspended') ctx.resume();
+  // Play a near-silent blip to fully unlock on iOS Safari
+  try {
+    const b = ctx.createBufferSource();
+    b.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+    b.connect(ctx.destination);
+    b.start(0);
+  } catch {}
+  window.removeEventListener('pointerdown', unlockAudio);
+  window.removeEventListener('keydown', unlockAudio);
+  window.removeEventListener('touchstart', unlockAudio);
+  window.removeEventListener('click', unlockAudio);
+}
+window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('keydown', unlockAudio);
+window.addEventListener('touchstart', unlockAudio);
+window.addEventListener('click', unlockAudio);
+
 // ─── Sample loader: caches decoded AudioBuffers from /sounds/*.ogg ────────
 const sampleCache = new Map<string, AudioBuffer>();
 const samplePromises = new Map<string, Promise<AudioBuffer | null>>();
