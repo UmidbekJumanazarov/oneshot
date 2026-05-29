@@ -55,6 +55,10 @@ export class PlayerRenderer {
   private static readonly tmpDir = new Vector3();
   private static readonly tmpAxis = new Vector3();
   private static readonly UP_AXIS = Vector3.Up();
+  // Reusable objects for occlusion raycast (avoid per-ray allocations)
+  private static readonly _occOrigin = { x: 0, y: 0, z: 0 };
+  private static readonly _occDir = { x: 0, y: 0, z: 0 };
+  private static readonly _testPts = Array.from({ length: 7 }, () => ({ x: 0, y: 0, z: 0 }));
   // Name-tag occlusion is throttled (not every frame) - last check timestamps per id
   private nameOccludeNext = new Map<string, number>();
   // Per-player cull state for hysteresis (prevents flicker at threshold boundaries)
@@ -808,15 +812,14 @@ export class PlayerRenderer {
         const rightX = -dz2 / horizLen;
         const rightZ = dx2 / horizLen;
         const SHOULDER = 0.35;
-        const testPoints = [
-          { x: bodyX, y: bodyY, z: bodyZ },                                   // head center
-          { x: bodyX + rightX * SHOULDER, y: bodyY - 0.2, z: bodyZ + rightZ * SHOULDER }, // right shoulder
-          { x: bodyX - rightX * SHOULDER, y: bodyY - 0.2, z: bodyZ - rightZ * SHOULDER }, // left shoulder
-          { x: bodyX, y: bodyY - 0.6, z: bodyZ },                             // chest
-          { x: bodyX + rightX * SHOULDER, y: bodyY - 0.9, z: bodyZ + rightZ * SHOULDER }, // right hip
-          { x: bodyX - rightX * SHOULDER, y: bodyY - 0.9, z: bodyZ - rightZ * SHOULDER }, // left hip
-          { x: bodyX, y: bodyY - 1.4, z: bodyZ },                             // legs
-        ];
+        const tp = PlayerRenderer._testPts;
+        tp[0].x = bodyX;           tp[0].y = bodyY;       tp[0].z = bodyZ;
+        tp[1].x = bodyX + rightX * SHOULDER; tp[1].y = bodyY - 0.2; tp[1].z = bodyZ + rightZ * SHOULDER;
+        tp[2].x = bodyX - rightX * SHOULDER; tp[2].y = bodyY - 0.2; tp[2].z = bodyZ - rightZ * SHOULDER;
+        tp[3].x = bodyX;           tp[3].y = bodyY - 0.6; tp[3].z = bodyZ;
+        tp[4].x = bodyX + rightX * SHOULDER; tp[4].y = bodyY - 0.9; tp[4].z = bodyZ + rightZ * SHOULDER;
+        tp[5].x = bodyX - rightX * SHOULDER; tp[5].y = bodyY - 0.9; tp[5].z = bodyZ - rightZ * SHOULDER;
+        tp[6].x = bodyX;           tp[6].y = bodyY - 1.4; tp[6].z = bodyZ;
         let anyVisible = false;
         // Throttle the expensive ray occlusion test to ~6x/sec per player.
         // Between checks the previous ctrl.isVisible is kept.
@@ -827,16 +830,16 @@ export class PlayerRenderer {
         } else {
           this.nameOccludeNext.set(id, nowMs + 160);
           const boxes = getMapBoxes();
-          for (const p of testPoints) {
+          for (const p of tp) {
             const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
             const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
             if (len < 0.5) { anyVisible = true; break; }
             const invLen = 1 / len;
-            const wallDist = raycastWalls(
-              { x: cam.x, y: cam.y, z: cam.z },
-              { x: ddx * invLen, y: ddy * invLen, z: ddz * invLen },
-              len, boxes
-            );
+            const o = PlayerRenderer._occOrigin;
+            const d = PlayerRenderer._occDir;
+            o.x = cam.x; o.y = cam.y; o.z = cam.z;
+            d.x = ddx * invLen; d.y = ddy * invLen; d.z = ddz * invLen;
+            const wallDist = raycastWalls(o, d, len, boxes);
             if (wallDist >= len - 0.3) { anyVisible = true; break; }
           }
           ctrl.isVisible = anyVisible;
