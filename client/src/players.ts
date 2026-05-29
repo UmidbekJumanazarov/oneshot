@@ -1,4 +1,4 @@
-import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion } from '@babylonjs/core';
+import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion, Ray } from '@babylonjs/core';
 import { AdvancedDynamicTexture, TextBlock, Rectangle } from '@babylonjs/gui';
 import {
   PlayerState, PLAYER_HEIGHT, PLAYER_RADIUS, MAX_HP,
@@ -9,8 +9,7 @@ import {
 } from 'shared';
 import { NetworkClient } from './network.js';
 import { playShootAt } from './audio.js';
-import { getGlowLayer, currentMapBoxes } from './map.js';
-import { raycastWalls } from 'shared';
+import { getGlowLayer, getMapMeshes } from './map.js';
 
 export interface RemotePlayer {
   root: TransformNode;
@@ -55,6 +54,7 @@ export class PlayerRenderer {
   private static readonly tmpDir = new Vector3();
   private static readonly tmpAxis = new Vector3();
   private static readonly UP_AXIS = Vector3.Up();
+  private static readonly tmpRay = new Ray(new Vector3(), new Vector3(), 1);
   // Name-tag occlusion is throttled (not every frame) - last check timestamps per id
   private nameOccludeNext = new Map<string, number>();
   // Per-player cull state for hysteresis (prevents flicker at threshold boundaries)
@@ -829,24 +829,23 @@ export class PlayerRenderer {
           // skip heavy test this frame
         } else {
           this.nameOccludeNext.set(id, nowMs + 160);
-          const boxes = currentMapBoxes;
-          let _dbg = false;
-          if (!(this as any)._nextOccLog || nowMs > (this as any)._nextOccLog) {
-            _dbg = true; (this as any)._nextOccLog = nowMs + 3000;
-          }
+          const meshes = getMapMeshes();
+          const ray = PlayerRenderer.tmpRay;
           for (const p of testPoints) {
             const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
             const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
             if (len < 0.001) { anyVisible = true; break; }
-            const dir = { x: ddx / len, y: ddy / len, z: ddz / len };
-            const wallDist = raycastWalls({ x: cam.x, y: cam.y, z: cam.z }, dir, len, boxes);
-            if (_dbg) {
-              console.log(`[occ] cam(${cam.x.toFixed(1)},${cam.y.toFixed(1)},${cam.z.toFixed(1)}) -> (${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}) len=${len.toFixed(1)} wall=${wallDist.toFixed(1)} ${wallDist >= len-0.3 ? 'VIS' : 'BLOCK'}`);
-              _dbg = false;
+            ray.origin.set(cam.x, cam.y, cam.z);
+            ray.direction.set(ddx / len, ddy / len, ddz / len);
+            ray.length = len - 0.2;
+            let blocked = false;
+            for (const mapMesh of meshes) {
+              if (!mapMesh.isEnabled() || !mapMesh.isVisible) continue;
+              const info = ray.intersectsMesh(mapMesh as any, false);
+              if (info.hit) { blocked = true; break; }
             }
-            if (wallDist >= len - 0.3) { anyVisible = true; break; }
+            if (!blocked) { anyVisible = true; break; }
           }
-          if (_dbg) console.log('[occ] ALL 7 BLOCKED -> hidden');
           ctrl.isVisible = anyVisible;
           // HP bar follows same occlusion as name
           const hpOcc = this.hpBarControls.get(id);

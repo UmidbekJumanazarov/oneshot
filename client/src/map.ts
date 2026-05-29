@@ -135,14 +135,19 @@ function buildMap(scene: Scene, mapData: MapData): void {
       box.material = mat;
       box.isPickable = false;
 
-      let arr = boxesByMat.get(mat);
-      if (!arr) { arr = []; boxesByMat.set(mat, arr); }
-      arr.push(box);
+      // Walls kept individually for name-tag occlusion raycast.
+      // Only crates get merged (they don't block line-of-sight meaningfully).
+      if (isWall) {
+        box.freezeWorldMatrix();
+        mapMeshes.push(box);
+      } else {
+        let arr = boxesByMat.get(mat);
+        if (!arr) { arr = []; boxesByMat.set(mat, arr); }
+        arr.push(box);
+      }
     }
 
-    // Merge each material group into a single mesh. Mesh.MergeMeshes bakes
-    // each source mesh's world transform + UVs into the merged geometry,
-    // disposes the sources, and returns a single static mesh.
+    // Merge only CRATE groups (walls stay individual for occlusion raycast).
     let mergedCount = 0;
     for (const [mat, group] of boxesByMat) {
       if (group.length === 0) continue;
