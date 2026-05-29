@@ -656,8 +656,8 @@ export class HUD {
     if (!this.gui) return;
     this.gui.scoreboardRoot.alpha = 0;
     this.gui.scoreboardRoot.isVisible = false;
-    // Restore touch controls
-    document.querySelectorAll<HTMLElement>('#touch-fire,#touch-jump,#touch-reload,#touch-crouch').forEach(el => el.style.display = '');
+    // Restore touch controls (they use display:flex for text centering)
+    document.querySelectorAll<HTMLElement>('#touch-fire,#touch-jump,#touch-reload,#touch-crouch').forEach(el => el.style.display = 'flex');
   }
 
   showPause(onContinue: () => void, onSettings: () => void, onLeave: () => void): void {
