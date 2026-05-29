@@ -830,6 +830,7 @@ export class PlayerRenderer {
         } else {
           this.nameOccludeNext.set(id, nowMs + 160);
           const boxes = currentMapBoxes;
+          if (!(this as any)._loggedBoxes) { console.log('[occlusion] boxes:', boxes.length); (this as any)._loggedBoxes = true; }
           for (const p of testPoints) {
             const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
             const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
