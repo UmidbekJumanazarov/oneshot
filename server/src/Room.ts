@@ -149,13 +149,26 @@ export class Room {
   }
 
   private removeBot(): void {
-    // Find a bot to remove
+    // Remove a bot from the LARGER team to maintain balance
+    let blue = 0, red = 0;
+    for (const p of this.players.values()) {
+      if (p.team === 0) blue++; else red++;
+    }
+    const removeFromTeam = blue >= red ? 0 : 1;
+    for (const p of this.players.values()) {
+      if (p.isBot && p.team === removeFromTeam) {
+        this.players.delete(p.id);
+        this.botStates.delete(p.id);
+        this.broadcast({ type: PacketType.PlayerLeft, id: p.id });
+        return;
+      }
+    }
+    // Fallback: remove any bot
     for (const p of this.players.values()) {
       if (p.isBot) {
         this.players.delete(p.id);
         this.botStates.delete(p.id);
         this.broadcast({ type: PacketType.PlayerLeft, id: p.id });
-        console.log(`[Room ${this.id}] Bot ${p.id} (${p.username}) left to make room`);
         return;
       }
     }
