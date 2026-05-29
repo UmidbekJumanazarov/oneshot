@@ -827,23 +827,18 @@ export class PlayerRenderer {
         } else {
           this.nameOccludeNext.set(id, nowMs + 160);
           const boxes = getMapBoxes();
-          if (!(this as any)._occV) { console.log('[occ] boxes via getter:', boxes.length); (this as any)._occV = true; }
-          const _logOnce = !(this as any)._occFull; if (_logOnce) (this as any)._occFull = true;
           for (const p of testPoints) {
             const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
             const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
-            if (len < 0.5) { anyVisible = true; if (_logOnce) console.log('[occ] too close -> VIS'); break; }
+            if (len < 0.5) { anyVisible = true; break; }
             const invLen = 1 / len;
             const wallDist = raycastWalls(
               { x: cam.x, y: cam.y, z: cam.z },
               { x: ddx * invLen, y: ddy * invLen, z: ddz * invLen },
               len, boxes
             );
-            const blocked = wallDist < len - 0.3;
-            if (_logOnce) console.log(`[occ] (${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}) len=${len.toFixed(1)} wall=${wallDist.toFixed(1)} ${blocked?'BLOCK':'VIS'}`);
-            if (!blocked) { anyVisible = true; break; }
+            if (wallDist >= len - 0.3) { anyVisible = true; break; }
           }
-          if (_logOnce && !anyVisible) console.log('[occ] ALL BLOCKED -> HIDDEN');
           ctrl.isVisible = anyVisible;
           // HP bar follows same occlusion as name
           const hpOcc = this.hpBarControls.get(id);
