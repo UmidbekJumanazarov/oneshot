@@ -1,4 +1,4 @@
-import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion, Ray } from '@babylonjs/core';
+import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion } from '@babylonjs/core';
 import { AdvancedDynamicTexture, TextBlock, Rectangle } from '@babylonjs/gui';
 import {
   PlayerState, PLAYER_HEIGHT, PLAYER_RADIUS, MAX_HP,
@@ -9,7 +9,8 @@ import {
 } from 'shared';
 import { NetworkClient } from './network.js';
 import { playShootAt } from './audio.js';
-import { getGlowLayer, getMapMeshes } from './map.js';
+import { getGlowLayer, currentMapBoxes } from './map.js';
+import { raycastWalls } from 'shared';
 
 export interface RemotePlayer {
   root: TransformNode;
@@ -54,8 +55,6 @@ export class PlayerRenderer {
   private static readonly tmpDir = new Vector3();
   private static readonly tmpAxis = new Vector3();
   private static readonly UP_AXIS = Vector3.Up();
-  private static readonly tmpRayOrigin = new Vector3();
-  private static readonly tmpRay = new Ray(new Vector3(), new Vector3(), 1);
   // Name-tag occlusion is throttled (not every frame) - last check timestamps per id
   private nameOccludeNext = new Map<string, number>();
   // Per-player cull state for hysteresis (prevents flicker at threshold boundaries)
@@ -830,25 +829,21 @@ export class PlayerRenderer {
           // skip heavy test this frame
         } else {
           this.nameOccludeNext.set(id, nowMs + 160);
-          const meshes = getMapMeshes();
-          const ray = PlayerRenderer.tmpRay;
-          PlayerRenderer.tmpRayOrigin.set(cam.x, cam.y, cam.z);
+          const boxes = currentMapBoxes;
           for (const p of testPoints) {
             const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
             const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
             if (len < 0.001) { anyVisible = true; break; }
-            ray.origin.copyFrom(PlayerRenderer.tmpRayOrigin);
-            ray.direction.set(ddx / len, ddy / len, ddz / len);
-            ray.length = len - 0.2;
-            let blocked = false;
-            for (const mapMesh of meshes) {
-              if (!mapMesh.isEnabled() || mapMesh.isVisible === false) continue;
-              const info = ray.intersectsMesh(mapMesh as any, true);
-              if (info.hit) { blocked = true; break; }
-            }
-            if (!blocked) { anyVisible = true; break; }
+            // Use shared AABB raycast (same as server) — works correctly
+            // with merged meshes and is much faster than Babylon ray.intersectsMesh.
+            const dir = { x: ddx / len, y: ddy / len, z: ddz / len };
+            const wallDist = raycastWalls({ x: cam.x, y: cam.y, z: cam.z }, dir, len, boxes);
+            if (wallDist >= len - 0.3) { anyVisible = true; break; }
           }
           ctrl.isVisible = anyVisible;
+          // HP bar follows same occlusion as name
+          const hpOcc = this.hpBarControls.get(id);
+          if (hpOcc) hpOcc.bg.isVisible = anyVisible;
         }
       }
 
