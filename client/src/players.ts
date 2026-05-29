@@ -666,14 +666,15 @@ export class PlayerRenderer {
           remote.root.position.y = groundY + remote.feetLift;
           for (const m of remote.bodyMeshes) {
             if ((m as any).getClassName?.() === 'InstancedMesh') continue;
+            m.setEnabled(true);
             m.visibility = 1;
           }
           remote.namePlane.visibility = 1;
-          // Reset GUI label alpha
+          // Reset GUI label alpha + visibility (death-fade may have hidden it)
           const ctrl = this.nameControls.get(id);
-          if (ctrl) ctrl.alpha = 0.85;
+          if (ctrl) { ctrl.alpha = 0.85; ctrl.isVisible = true; }
           const hpReset = this.hpBarControls.get(id);
-          if (hpReset) hpReset.bg.alpha = 0.9;
+          if (hpReset) { hpReset.bg.alpha = 0.9; hpReset.bg.isVisible = true; }
           remote.hpBarBg.visibility = 1;
           remote.hpBarFill.visibility = 1;
           // Re-attach skeleton for animation
@@ -752,6 +753,42 @@ export class PlayerRenderer {
       // capsule that covers the body silhouette regardless.
       remote.root.position.copyFrom(remote.targetPos);
       remote.root.rotation.y = remote.targetRotY;
+
+      // Death fade computed FIRST so it runs even for far/behind dead players.
+      // Without this, killed bots out of view would never fade -> name/body
+      // pop back into existence when you turn around.
+      let deathFadeAlpha = 1;
+      let deathFadeDone = false;
+      if (remote.deathTime > 0) {
+        const elapsed = (performance.now() - remote.deathTime) / 1000;
+        const lingerSec = 0.5;
+        const fadeSec = 1.5;
+        if (elapsed > lingerSec) {
+          deathFadeAlpha = Math.max(0, 1 - (elapsed - lingerSec) / fadeSec);
+        }
+        deathFadeDone = deathFadeAlpha <= 0.001;
+      }
+      if (remote.deathTime > 0) {
+        // Apply fade to body + name + HP every frame regardless of culling
+        for (const m of remote.bodyMeshes) {
+          if ((m as any).getClassName?.() === 'InstancedMesh') continue;
+          m.visibility = deathFadeAlpha;
+          if (deathFadeDone) m.setEnabled(false);
+        }
+        remote.namePlane.visibility = deathFadeAlpha;
+        const ctrlD = this.nameControls.get(id);
+        if (ctrlD) {
+          ctrlD.alpha = 0.85 * deathFadeAlpha;
+          if (deathFadeDone && ctrlD.isVisible) ctrlD.isVisible = false;
+        }
+        const hpFade = this.hpBarControls.get(id);
+        if (hpFade) {
+          hpFade.bg.alpha = 0.9 * deathFadeAlpha;
+          if (deathFadeDone && hpFade.bg.isVisible) hpFade.bg.isVisible = false;
+        }
+        remote.hpBarBg.visibility = deathFadeAlpha;
+        remote.hpBarFill.visibility = deathFadeAlpha;
+      }
 
       // Distance + behind-camera early-out: skip expensive per-frame work for
       // far or off-screen players. Biggest perf win for matches with many bots.
@@ -981,29 +1018,8 @@ export class PlayerRenderer {
         }
       }
 
-      // Death fade: 0.5s linger, then 1.5s fade to invisibility
-      if (remote.deathTime > 0) {
-        const elapsed = (performance.now() - remote.deathTime) / 1000;
-        const lingerSec = 0.5;
-        const fadeSec = 1.5;
-        let visibility = 1;
-        if (elapsed > lingerSec) {
-          visibility = Math.max(0, 1 - (elapsed - lingerSec) / fadeSec);
-        }
-        for (const m of remote.bodyMeshes) {
-          if ((m as any).getClassName?.() === 'InstancedMesh') continue;
-          m.visibility = visibility;
-        }
-        remote.namePlane.visibility = visibility;
-        // Fade GUI label alongside body
-        const ctrl = this.nameControls.get(id);
-        if (ctrl) ctrl.alpha = 0.85 * visibility;
-        // Fade GUI HP bar
-        const hpFade = this.hpBarControls.get(id);
-        if (hpFade) hpFade.bg.alpha = 0.9 * visibility;
-        remote.hpBarBg.visibility = visibility;
-        remote.hpBarFill.visibility = visibility;
-      }
+      // (Death fade now applied above, before the early-out, so it works
+      // for far/behind dead players too.)
     }
   }
 }
