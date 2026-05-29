@@ -45,11 +45,10 @@ function buildMap(scene: Scene, mapData: MapData): void {
   scene.fogColor = new Color3(0.85, 0.88, 0.92); // light hazy blue
   scene.fogDensity = 0.003;
 
-  // Ensure GlowLayer exists (created once per scene)
-  if (!glowLayer) {
-    glowLayer = new GlowLayer('glow', scene);
-    glowLayer.intensity = 0.15;
-  }
+  // GlowLayer disabled: nothing actually used inclusion-only mode, and the
+  // exclusion-only setup made the layer process ALL scene meshes every frame
+  // for no benefit. DefaultRenderingPipeline.bloom already covers emissive glow.
+  // (Kept getGlowLayer() returning null - all addExcludedMesh callers null-check.)
 
   // Ground
   const groundObj = mapData.objects.find(o => o.type === 'ground');
@@ -177,7 +176,7 @@ function buildMap(scene: Scene, mapData: MapData): void {
     const baseY = pickup.pos[1];
     const startTime = performance.now() + Math.random() * 1000;
     const obs = scene.onBeforeRenderObservable.add(() => {
-      if (root.isDisposed()) return;
+      if (root.isDisposed() || !root.isEnabled()) return;
       root.rotation.y += 0.02;
       const t = (performance.now() - startTime) / 1000;
       root.position.y = baseY + Math.sin(t * 2) * 0.15;

@@ -28,6 +28,21 @@ export class HUD {
   private smoothedPing = 50;
   private displayedHp = 100;
   private displayedAmmo = 30;
+  // Last rendered values - skip GUI writes when unchanged (avoids GUI dirty thrash)
+  private _lastHpText = -1;
+  private _lastHpW = -1;
+  private _lastHpBg = '';
+  private _lastArmor = -1;
+  private _lastArmorW = -1;
+  private _lastFps = '';
+  private _lastPing = -1;
+  private _lastAmmo = -1;
+  private _lastAmmoMax = -1;
+  private _lastAmmoReloading = false;
+  private _lastTickFilled = -1;
+  private _lastBlueScore = -1;
+  private _lastRedScore = -1;
+  private _lastTimer = '';
   private lastDamageVignetteAt = 0;
   private lastScoreboardDataHash = '';
   public shooting: { getAmmo(): number; getMagazineSize(): number; isReloading(): boolean; getReloadProgress(): number } | null = null;
@@ -669,17 +684,22 @@ export class HUD {
       else redScore += p.kills || 0;
     }
     if (this.gui) {
-      this.gui.blueScoreText.text = String(blueScore);
-      this.gui.redScoreText.text = String(redScore);
-      // Timer instead of total score
+      if (this._lastBlueScore !== blueScore) { this.gui.blueScoreText.text = String(blueScore); this._lastBlueScore = blueScore; }
+      if (this._lastRedScore !== redScore) { this.gui.redScoreText.text = String(redScore); this._lastRedScore = redScore; }
+      // Timer (1s resolution - so most frames within a second are skips)
+      let timerStr = '--:--';
+      let timerCol = G;
       if (this.network.roundEndsAt > 0) {
         const remaining = Math.max(0, this.network.roundEndsAt - Date.now());
         const m = Math.floor(remaining / 60000);
         const s = Math.floor((remaining % 60000) / 1000);
-        this.gui.totalScoreText.text = `${m}:${s.toString().padStart(2, '0')}`;
-        this.gui.totalScoreText.color = remaining < 30000 ? O : G;
-      } else {
-        this.gui.totalScoreText.text = '--:--';
+        timerStr = `${m}:${s.toString().padStart(2, '0')}`;
+        timerCol = remaining < 30000 ? O : G;
+      }
+      if (this._lastTimer !== timerStr) {
+        this.gui.totalScoreText.text = timerStr;
+        this.gui.totalScoreText.color = timerCol;
+        this._lastTimer = timerStr;
       }
     }
 
@@ -862,20 +882,23 @@ export class HUD {
     const displayHp = Math.round(this.displayedHp);
 
     if (this.gui) {
-      this.gui.hpText.text = String(displayHp);
+      if (this._lastHpText !== displayHp) {
+        this.gui.hpText.text = String(displayHp);
+        this._lastHpText = displayHp;
+      }
       const pct = Math.max(0, Math.min(100, this.displayedHp));
-      // Bar inner is 296px wide at 100%
-      this.gui.hpBarFill.width = `${Math.round((isMobile ? 100 : 130) * pct / 100)}px`;
+      const wpx = Math.round((isMobile ? 100 : 130) * pct / 100);
+      if (this._lastHpW !== wpx) {
+        this.gui.hpBarFill.width = `${wpx}px`;
+        this._lastHpW = wpx;
+      }
       // Color code HP
-      if (displayHp > 60) {
-        this.gui.hpBarFill.background = G;
-        this.gui.hpText.color = '#fff';
-      } else if (displayHp > 30) {
-        this.gui.hpBarFill.background = '#ffd166';
-        this.gui.hpText.color = '#ffd166';
-      } else {
-        this.gui.hpBarFill.background = O;
-        this.gui.hpText.color = O;
+      const targetBg = displayHp > 60 ? G : displayHp > 30 ? '#ffd166' : O;
+      const targetTxt = displayHp > 60 ? '#fff' : displayHp > 30 ? '#ffd166' : O;
+      if (this._lastHpBg !== targetBg) {
+        this.gui.hpBarFill.background = targetBg;
+        this.gui.hpText.color = targetTxt;
+        this._lastHpBg = targetBg;
       }
     }
 
@@ -892,21 +915,31 @@ export class HUD {
       }
     }
 
-    if (this.gui) this.gui.fpsText.text = String(fps);
+    if (this.gui) {
+      if (this._lastFps !== fps) { this.gui.fpsText.text = String(fps); this._lastFps = fps; }
+    }
 
     // Armor
     const armor = this.network.myArmor;
     if (this.gui) {
-      this.gui.armorText.text = String(armor);
-      this.gui.armorBarFill.width = `${Math.round((isMobile ? 100 : 130) * Math.max(0, Math.min(100, armor)) / 100)}px`;
-      this.gui.armorText.alpha = armor > 0 ? 1 : 0.3;
+      if (this._lastArmor !== armor) {
+        this.gui.armorText.text = String(armor);
+        this.gui.armorText.alpha = armor > 0 ? 1 : 0.3;
+        this._lastArmor = armor;
+      }
+      const aWpx = Math.round((isMobile ? 100 : 130) * Math.max(0, Math.min(100, armor)) / 100);
+      if (this._lastArmorW !== aWpx) {
+        this.gui.armorBarFill.width = `${aWpx}px`;
+        this._lastArmorW = aWpx;
+      }
     }
     // Strong smoothing - low-pass filter to hide jitter from packet queue
     this.smoothedPing = this.smoothedPing * 0.95 + ping * 0.05;
     const displayPing = Math.round(this.smoothedPing);
-    if (this.gui) {
+    if (this.gui && this._lastPing !== displayPing) {
       this.gui.pingText.text = `${displayPing} ms`;
       this.gui.pingText.color = displayPing < 80 ? G : displayPing < 150 ? '#ffd166' : O;
+      this._lastPing = displayPing;
     }
 
     // Ammo with smooth count
@@ -914,7 +947,10 @@ export class HUD {
       const ammo = this.shooting.getAmmo();
       const max = this.shooting.getMagazineSize();
       const reloading = this.shooting.isReloading();
-      this.gui.ammoMaxText.text = `/ ${max}`;
+      if (this._lastAmmoMax !== max) {
+        this.gui.ammoMaxText.text = `/ ${max}`;
+        this._lastAmmoMax = max;
+      }
 
       // Smooth lerp on ammo (only meaningful for reload jump from 0 to max)
       const ammoDelta = ammo - this.displayedAmmo;
@@ -922,14 +958,22 @@ export class HUD {
       if (Math.abs(ammoDelta) < 0.5) this.displayedAmmo = ammo;
       const dispAmmo = Math.round(this.displayedAmmo);
 
-      if (reloading) {
-        this.gui.ammoText.text = '...';
-        this.gui.ammoText.color = O;
-        this.gui.weaponNameText.text = 'RELOADING';
-      } else {
-        this.gui.ammoText.text = String(dispAmmo);
-        this.gui.ammoText.color = ammo === 0 ? O : ammo < max * 0.3 ? '#ffd166' : '#fff';
-        this.gui.weaponNameText.text = 'AK-47';
+      const reloadingChanged = this._lastAmmoReloading !== reloading;
+      const ammoChanged = this._lastAmmo !== dispAmmo;
+      if (reloadingChanged || ammoChanged) {
+        if (reloading) {
+          if (reloadingChanged) {
+            this.gui.ammoText.text = '...';
+            this.gui.ammoText.color = O;
+            this.gui.weaponNameText.text = 'RELOADING';
+          }
+        } else {
+          this.gui.ammoText.text = String(dispAmmo);
+          this.gui.ammoText.color = ammo === 0 ? O : ammo < max * 0.3 ? '#ffd166' : '#fff';
+          if (reloadingChanged) this.gui.weaponNameText.text = 'AK-47';
+        }
+        this._lastAmmo = dispAmmo;
+        this._lastAmmoReloading = reloading;
       }
 
       // Reload ring around crosshair (24 ticks lit by progress)
@@ -947,8 +991,11 @@ export class HUD {
         }
       }
       const filled = Math.ceil((dispAmmo / max) * 10);
-      for (let i = 0; i < this.gui.ammoTicks.length; i++) {
-        this.gui.ammoTicks[i].alpha = i < filled ? 1 : 0.2;
+      if (this._lastTickFilled !== filled) {
+        for (let i = 0; i < this.gui.ammoTicks.length; i++) {
+          this.gui.ammoTicks[i].alpha = i < filled ? 1 : 0.2;
+        }
+        this._lastTickFilled = filled;
       }
     }
 

@@ -32,5 +32,5 @@ export function applyTouchAim(camera: UniversalCamera, dx: number, dy: number): 
 }
 
 export function applyCameraSettings(camera: UniversalCamera): void {
-  camera.fov = cameraSettings.fov;
+  if (camera.fov !== cameraSettings.fov) camera.fov = cameraSettings.fov;
 }

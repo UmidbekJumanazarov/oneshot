@@ -751,24 +751,20 @@ async function startGameAfterJoin() {
 
   const camera = createFPSCamera(scene, canvas);
 
-  // DefaultRenderingPipeline: FXAA + subtle bloom on emissives (tracers, pickups)
-  // Skip on mobile - GPU expensive
+  // DefaultRenderingPipeline: lighter setup. FXAA disabled when MSAA is on
+  // (redundant), reduced bloom kernel, kept image-processing tone.
   if (!isMobile) {
     const pipeline = new DefaultRenderingPipeline('pipeline', true, scene, [camera]);
-    pipeline.fxaaEnabled = true;
-    pipeline.samples = 4; // MSAA 4x for sharp edges (only on desktop)
+    pipeline.samples = 2;          // MSAA 2x (was 4x). Halves fragment work.
+    pipeline.fxaaEnabled = false;  // MSAA already covers edges; FXAA is redundant.
     pipeline.bloomEnabled = true;
     pipeline.bloomThreshold = 0.85;
-    pipeline.bloomWeight = 0.25;
-    pipeline.bloomKernel = 24;
+    pipeline.bloomWeight = 0.22;
+    pipeline.bloomKernel = 16;     // was 24 (kernel cost ~ kernel^2 in blur passes)
     pipeline.bloomScale = 0.5;
-    // Image processing - dust2 warm tone + slight contrast boost
     pipeline.imageProcessing.contrast = 1.15;
     pipeline.imageProcessing.exposure = 1.05;
     pipeline.imageProcessing.toneMappingEnabled = true;
-    // Removed colorCurves warm bias - was tinting the sky yellow
-    // Keep just slight saturation/contrast above
-    // Subtle sharpen (helps low-res CS textures)
     pipeline.sharpenEnabled = true;
     pipeline.sharpen.edgeAmount = 0.3;
     pipeline.sharpen.colorAmount = 1.0;

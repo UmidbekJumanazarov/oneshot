@@ -8,6 +8,8 @@ const MAX_PENDING = 32;
 export class NetworkClient {
   private ws: WebSocket | null = null;
   public players: Map<string, PlayerState> = new Map();
+  // Reusable Set for GameState diff (avoids 40Hz alloc churn)
+  private _activeIds: Set<string> = new Set();
   public myId: string = '';
   public myTeam: number | null = null;
   public username: string = 'Player';
@@ -114,9 +116,12 @@ export class NetworkClient {
             this.players.set(p.id, p);
           }
         }
-        const activeIds = new Set(packet.players.map(p => p.id));
+        // Reuse a single Set across ticks (cleared each time) instead of
+        // allocating a new Set + a new Array via .map() every 25ms.
+        this._activeIds.clear();
+        for (const p of packet.players) this._activeIds.add(p.id);
         for (const id of this.players.keys()) {
-          if (!activeIds.has(id)) this.players.delete(id);
+          if (!this._activeIds.has(id)) this.players.delete(id);
         }
         if (packet.pickups) this.onPickupState?.(packet.pickups);
         if (packet.roundEndsAt) this.roundEndsAt = packet.roundEndsAt;
