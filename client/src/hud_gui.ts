@@ -619,8 +619,8 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   const sbBlueStack = new StackPanel('sbBlueStack');
   sbBlueStack.isVertical = true;
   sbBlueStack.spacing = 2;
-  sbBlueStack.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
-  sbBlueStack.left = '-12px';
+  sbBlueStack.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  sbBlueStack.left = '16px';
   sbBlueStack.width = '80%';
   sbBlueStack.height = '100%';
   sbBlueStack.paddingTop = M ? '6px' : '10px';
@@ -632,14 +632,14 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   sbBlueLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
   sbBlueLabel.fontWeight = '700';
   sbBlueLabel.height = M ? '12px' : '14px';
-  sbBlueLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
+  sbBlueLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   sbBlueStack.addControl(sbBlueLabel);
   const scoreboardBlueScore = new TextBlock('scoreboardBlueScore', '0');
   scoreboardBlueScore.fontSize = M ? 22 : 34;
   scoreboardBlueScore.color = CYAN;
   scoreboardBlueScore.fontFamily = "'Anton', Impact, sans-serif";
   scoreboardBlueScore.height = M ? '26px' : '38px';
-  scoreboardBlueScore.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
+  scoreboardBlueScore.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   sbBlueStack.addControl(scoreboardBlueScore);
   scoreboardBlueScore.left = '-12px';
   sbBlueWrap.addControl(scoreboardBlueScore);
@@ -672,8 +672,8 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   const sbRedStack = new StackPanel('sbRedStack');
   sbRedStack.isVertical = true;
   sbRedStack.spacing = 2;
-  sbRedStack.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  sbRedStack.left = '12px';
+  sbRedStack.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
+  sbRedStack.left = '-16px';
   sbRedStack.width = '80%';
   sbRedStack.height = '100%';
   sbRedStack.paddingTop = M ? '6px' : '10px';
@@ -685,14 +685,14 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   sbRedLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
   sbRedLabel.fontWeight = '700';
   sbRedLabel.height = M ? '12px' : '14px';
-  sbRedLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  sbRedLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
   sbRedStack.addControl(sbRedLabel);
   const scoreboardRedScore = new TextBlock('scoreboardRedScore', '0');
   scoreboardRedScore.fontSize = M ? 22 : 34;
   scoreboardRedScore.color = O;
   scoreboardRedScore.fontFamily = "'Anton', Impact, sans-serif";
   scoreboardRedScore.height = M ? '26px' : '38px';
-  scoreboardRedScore.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  scoreboardRedScore.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
   sbRedStack.addControl(scoreboardRedScore);
   sbRedWrap.addControl(scoreboardRedScore);
 
