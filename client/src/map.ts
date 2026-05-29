@@ -55,8 +55,9 @@ function buildMap(scene: Scene, mapData: MapData): void {
   const groundSize = groundObj?.size || [40, 40];
   const ground = MeshBuilder.CreateGround('ground', { width: groundSize[0], height: groundSize[1] }, scene);
   const groundMat = new StandardMaterial('groundMat', scene);
-  // Kenney Retro Fantasy - stone floor tiles
-  const groundTex = new Texture('/textures/kenney/floor_stone_pattern.png', scene);
+  // Texture from theme, default = Kenney stone pattern
+  const groundTexName = theme.groundTexture || 'kenney/floor_stone_pattern.png';
+  const groundTex = new Texture(`/textures/${groundTexName}`, scene);
   groundTex.uScale = groundSize[0] / 2;
   groundTex.vScale = groundSize[1] / 2;
   groundTex.anisotropicFilteringLevel = 16;
@@ -68,53 +69,26 @@ function buildMap(scene: Scene, mapData: MapData): void {
   // Boxes — low-poly style: flat shading + per-box color variation
   const boxObjects = mapData.objects.filter(o => o.type === 'box' && o.position && o.size);
   if (boxObjects.length > 0) {
-    // ─── Kenney Retro Fantasy textures ───
+    // ─── Textures from theme (with Kenney defaults) ───
+    const wallNames = (theme.wallTextures && theme.wallTextures.length > 0)
+      ? theme.wallTextures
+      : ['kenney/wall_brick_stone_center.png', 'kenney/wall_stone.png', 'kenney/wall_rock.png'];
+    const crateNames = (theme.crateTextures && theme.crateTextures.length > 0)
+      ? theme.crateTextures
+      : ['kenney/timber_square_planks.png', 'kenney/timber_square_planks_boarded.png', 'kenney/floor_wood_planks.png'];
 
-    // CRATE materials - wood + timber variants
-    const crateWoodTex = new Texture('/textures/kenney/timber_square_planks.png', scene);
-    crateWoodTex.anisotropicFilteringLevel = 16;
-    const crateMilMat = new StandardMaterial('crateMilMat', scene);
-    crateMilMat.diffuseTexture = crateWoodTex;
-    crateMilMat.specularColor = new Color3(0.05, 0.05, 0.05);
+    const makeMat = (name: string, i: number, wrap: boolean): StandardMaterial => {
+      const tex = new Texture(`/textures/${name}`, scene);
+      if (wrap) { tex.wrapU = Texture.WRAP_ADDRESSMODE; tex.wrapV = Texture.WRAP_ADDRESSMODE; }
+      tex.anisotropicFilteringLevel = 16;
+      const mat = new StandardMaterial(`${wrap ? 'wall' : 'crate'}Mat${i}`, scene);
+      mat.diffuseTexture = tex;
+      mat.specularColor = new Color3(0.02, 0.02, 0.02);
+      return mat;
+    };
 
-    const crateWoodTex2 = new Texture('/textures/kenney/timber_square_planks_boarded.png', scene);
-    crateWoodTex2.anisotropicFilteringLevel = 16;
-    const crateMilMat2 = new StandardMaterial('crateMilMat2', scene);
-    crateMilMat2.diffuseTexture = crateWoodTex2;
-    crateMilMat2.specularColor = new Color3(0.05, 0.05, 0.05);
-
-    const crateWoodTex3 = new Texture('/textures/kenney/floor_wood_planks.png', scene);
-    crateWoodTex3.anisotropicFilteringLevel = 16;
-    const crateWoodMat = new StandardMaterial('crateWoodMat', scene);
-    crateWoodMat.diffuseTexture = crateWoodTex3;
-    crateWoodMat.specularColor = new Color3(0.05, 0.05, 0.05);
-
-    // WALL materials - 3 variants of Kenney stone/brick.
-    // Tiling is done per-box via faceUV, so material uScale stays 1 + WRAP mode.
-    const wallTexA = new Texture('/textures/kenney/wall_brick_stone_center.png', scene);
-    wallTexA.wrapU = Texture.WRAP_ADDRESSMODE; wallTexA.wrapV = Texture.WRAP_ADDRESSMODE;
-    wallTexA.anisotropicFilteringLevel = 16;
-    const wallMatA = new StandardMaterial('wallMatA', scene);
-    wallMatA.diffuseTexture = wallTexA;
-    wallMatA.specularColor = new Color3(0.02, 0.02, 0.02);
-
-    const wallTexB = new Texture('/textures/kenney/wall_stone.png', scene);
-    wallTexB.wrapU = Texture.WRAP_ADDRESSMODE; wallTexB.wrapV = Texture.WRAP_ADDRESSMODE;
-    wallTexB.anisotropicFilteringLevel = 16;
-    const wallMatB = new StandardMaterial('wallMatB', scene);
-    wallMatB.diffuseTexture = wallTexB;
-    wallMatB.specularColor = new Color3(0.02, 0.02, 0.02);
-
-    const wallTexC = new Texture('/textures/kenney/wall_rock.png', scene);
-    wallTexC.wrapU = Texture.WRAP_ADDRESSMODE; wallTexC.wrapV = Texture.WRAP_ADDRESSMODE;
-    wallTexC.anisotropicFilteringLevel = 16;
-    const wallMatC = new StandardMaterial('wallMatC', scene);
-    wallMatC.diffuseTexture = wallTexC;
-    wallMatC.specularColor = new Color3(0.02, 0.02, 0.02);
-
-    const wallMats = [wallMatA, wallMatB, wallMatC];
-    // Crate variants: timber planks dominant, some boarded + wood
-    const crateMats = [crateMilMat, crateMilMat2, crateMilMat, crateMilMat2, crateWoodMat, crateWoodMat];
+    const wallMats = wallNames.map((n, i) => makeMat(n, i, true));
+    const crateMats = crateNames.map((n, i) => makeMat(n, i, false));
 
     for (let bi = 0; bi < boxObjects.length; bi++) {
       const obj = boxObjects[bi];
@@ -143,12 +117,12 @@ function buildMap(scene: Scene, mapData: MapData): void {
       box.position = new Vector3(obj.position![0], obj.position![1], obj.position![2]);
       box.scaling = new Vector3(sx, sy, sz);
 
-      box.material = isWall ? wallMats[hash % 3] : crateMats[hash % 6];
+      box.material = isWall ? wallMats[hash % wallMats.length] : crateMats[hash % crateMats.length];
       box.freezeWorldMatrix();
       box.isPickable = false;
       mapMeshes.push(box);
     }
-    for (const m of [wallMatA, wallMatB, wallMatC, crateMilMat, crateMilMat2, crateWoodMat]) m.freeze();
+    for (const m of [...wallMats, ...crateMats]) m.freeze();
   }
 
   // BSP-imported maps: render the raw triangle mesh

@@ -1,38 +1,323 @@
 {
   "name": "test_map",
   "theme": {
-    "ground": [0.3, 0.3, 0.35],
-    "wall": [0.6, 0.6, 0.65],
-    "sky": [0.5, 0.6, 0.7],
-    "ambient": [0.4, 0.4, 0.5]
+    "ground": [
+      0.3,
+      0.3,
+      0.35
+    ],
+    "wall": [
+      0.6,
+      0.6,
+      0.65
+    ],
+    "sky": [
+      0.5,
+      0.6,
+      0.7
+    ],
+    "ambient": [
+      0.4,
+      0.4,
+      0.5
+    ],
+    "groundTexture": "kenney/floor_stone_pattern.png",
+    "wallTextures": [
+      "kenney/wall_brick_stone_center.png",
+      "kenney/wall_stone.png",
+      "kenney/wall_rock.png"
+    ],
+    "crateTextures": [
+      "kenney/timber_square_planks.png",
+      "kenney/timber_square_planks_boarded.png",
+      "kenney/floor_wood_planks.png"
+    ]
   },
   "spawnPoints": {
-    "blue": [[-15, 1.8, -15], [-13, 1.8, -15], [-15, 1.8, -13]],
-    "red": [[15, 1.8, 15], [13, 1.8, 15], [15, 1.8, 13]]
+    "blue": [
+      [
+        -15,
+        1.8,
+        -15
+      ],
+      [
+        -13,
+        1.8,
+        -15
+      ],
+      [
+        -15,
+        1.8,
+        -13
+      ]
+    ],
+    "red": [
+      [
+        15,
+        1.8,
+        15
+      ],
+      [
+        13,
+        1.8,
+        15
+      ],
+      [
+        15,
+        1.8,
+        13
+      ]
+    ]
   },
   "pickups": [
-    { "id": "h1", "type": "health", "pos": [10, 0.6, 0] },
-    { "id": "h2", "type": "health", "pos": [-10, 0.6, 0] },
-    { "id": "h3", "type": "mega", "pos": [0, 0.6, 0] },
-    { "id": "h4", "type": "health", "pos": [0, 0.6, 10] },
-    { "id": "h5", "type": "health", "pos": [0, 0.6, -10] }
+    {
+      "id": "h1",
+      "type": "health",
+      "pos": [
+        10,
+        0.6,
+        0
+      ]
+    },
+    {
+      "id": "h2",
+      "type": "health",
+      "pos": [
+        -10,
+        0.6,
+        0
+      ]
+    },
+    {
+      "id": "h3",
+      "type": "mega",
+      "pos": [
+        0,
+        0.6,
+        0
+      ]
+    },
+    {
+      "id": "h4",
+      "type": "health",
+      "pos": [
+        0,
+        0.6,
+        10
+      ]
+    },
+    {
+      "id": "h5",
+      "type": "health",
+      "pos": [
+        0,
+        0.6,
+        -10
+      ]
+    }
   ],
   "objects": [
-    { "type": "ground", "size": [40, 40] },
-    { "type": "box", "position": [0, 2.5, 20], "size": [40, 5, 1] },
-    { "type": "box", "position": [0, 2.5, -20], "size": [40, 5, 1] },
-    { "type": "box", "position": [20, 2.5, 0], "size": [1, 5, 40] },
-    { "type": "box", "position": [-20, 2.5, 0], "size": [1, 5, 40] },
-    { "type": "box", "position": [5, 1, 5], "size": [2, 2, 2] },
-    { "type": "box", "position": [-5, 1, -5], "size": [2, 2, 2] },
-    { "type": "box", "position": [8, 1.5, -3], "size": [4, 3, 1] },
-    { "type": "box", "position": [-8, 1.5, 3], "size": [4, 3, 1] },
-    { "type": "box", "position": [0, 1, -8], "size": [1, 2, 6] },
-    { "type": "box", "position": [0, 1, 8], "size": [6, 2, 1] },
-    { "type": "box", "position": [12, 2, 0], "size": [1, 4, 8] },
-    { "type": "box", "position": [-12, 2, 0], "size": [1, 4, 8] },
-    { "type": "box", "position": [0, 3, 0], "size": [3, 0.5, 3] },
-    { "type": "box", "position": [-3, 1, 12], "size": [2, 2, 1] },
-    { "type": "box", "position": [3, 1, -12], "size": [2, 2, 1] }
+    {
+      "type": "ground",
+      "size": [
+        40,
+        40
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        2.5,
+        20
+      ],
+      "size": [
+        40,
+        5,
+        1
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        2.5,
+        -20
+      ],
+      "size": [
+        40,
+        5,
+        1
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        20,
+        2.5,
+        0
+      ],
+      "size": [
+        1,
+        5,
+        40
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        -20,
+        2.5,
+        0
+      ],
+      "size": [
+        1,
+        5,
+        40
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        5,
+        1,
+        5
+      ],
+      "size": [
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        -5,
+        1,
+        -5
+      ],
+      "size": [
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        8,
+        1.5,
+        -3
+      ],
+      "size": [
+        4,
+        3,
+        1
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        -8,
+        1.5,
+        3
+      ],
+      "size": [
+        4,
+        3,
+        1
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        1,
+        -8
+      ],
+      "size": [
+        1,
+        2,
+        6
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        1,
+        8
+      ],
+      "size": [
+        6,
+        2,
+        1
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        12,
+        2,
+        0
+      ],
+      "size": [
+        1,
+        4,
+        8
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        -12,
+        2,
+        0
+      ],
+      "size": [
+        1,
+        4,
+        8
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        3,
+        0
+      ],
+      "size": [
+        3,
+        0.5,
+        3
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        -3,
+        1,
+        12
+      ],
+      "size": [
+        2,
+        2,
+        1
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        3,
+        1,
+        -12
+      ],
+      "size": [
+        2,
+        2,
+        1
+      ]
+    }
   ]
 }

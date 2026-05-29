@@ -20,6 +20,14 @@
       0.88,
       0.92,
       0.96
+    ],
+    "groundTexture": "kenney/floor_tiles_blue_large.png",
+    "wallTextures": [
+      "kenney/floor_tiles_blue_small.png",
+      "kenney/wall_stone.png"
+    ],
+    "crateTextures": [
+      "kenney/timber_square_planks.png"
     ]
   },
   "spawnPoints": {

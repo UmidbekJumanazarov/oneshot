@@ -199,6 +199,10 @@ export interface MapTheme {
   wall?: [number, number, number];
   sky?: [number, number, number];
   ambient?: [number, number, number];
+  // Texture file names (under /textures/). If omitted, defaults are used.
+  groundTexture?: string;        // single ground texture
+  wallTextures?: string[];       // 1-3 wall variants (picked by position hash)
+  crateTextures?: string[];      // 1-6 crate variants
 }
 
 export interface MapObject {
