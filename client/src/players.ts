@@ -775,7 +775,7 @@ export class PlayerRenderer {
         // not the floating anchor above the head. Otherwise label can poke
         // visibly above a crate while the body is hidden.
         let bodyX = remote.root.position.x;
-        let bodyY = remote.root.position.y + 1.2; // chest area
+        let bodyY = remote.root.position.y + 0.9; // mid-torso (not head - head rays fly over low cover)
         let bodyZ = remote.root.position.z;
         if (remote.bones.head) {
           const headW = remote.bones.head.absolutePosition;
