@@ -819,38 +819,14 @@ export class PlayerRenderer {
         isBehind = cs.behind;
       }
 
-      // Pause/resume skeleton animation: speedRatio=0 freezes pose without
-      // losing state, so resuming is instant. Eliminates skeleton evaluation
-      // cost for invisible/far players.
-      const currentAg = remote.anims.get(remote.currentAnim);
-      if (currentAg) {
-        const wantPaused = (isFar || isBehind);
-        const isPaused = currentAg.speedRatio === 0;
-        if (wantPaused && !isPaused) currentAg.speedRatio = 0;
-        else if (!wantPaused && isPaused) currentAg.speedRatio = 1;
-      }
+      // (Animation pause via speedRatio=0 was causing visible jumps when
+      // un-paused: animation continued mid-step, foot correction snapped
+      // root.y to compensate. Letting the skeleton continue running for far
+      // players is cheaper than the visual artifact, so we skip pausing now.)
 
-      if (isFar || isBehind) {
-        // Hide GUI for off-screen / very far players
-        const ctrl = this.nameControls.get(id);
-        if (ctrl && ctrl.isVisible) ctrl.isVisible = false;
-        const hpUI = this.hpBarControls.get(id);
-        if (hpUI && hpUI.bg.isVisible) hpUI.bg.isVisible = false;
-        continue; // skip foot correction, hitbox tracking, name/HP layout, occlusion
-      } else {
-        const ctrl = this.nameControls.get(id);
-        if (ctrl && !ctrl.isVisible) ctrl.isVisible = true;
-        const hpUI = this.hpBarControls.get(id);
-        if (hpUI && !hpUI.bg.isVisible) hpUI.bg.isVisible = true;
-      }
-
-      // (Per-frame XZ mesh-centering removed: it called computeWorldMatrix +
-      // getBoundingInfo on every body mesh every frame = major GC/CPU cost and
-      // FPS decay. The one-time bind-pose centering at spawn handles the static
-      // offset; the wide 0.45m server capsule tolerates animation drift.)
-
-      // Per-frame Y correction: animations move feet up/down. Lift root so
-      // lowest foot bone touches ground. (Cheap: 2 bone reads.)
+      // Per-frame Y correction: keep foot on ground regardless of cull state.
+      // Run BEFORE the early-out so culled players' Y stays consistent — else
+      // crossing the boundary causes a Y snap (visible jumping/teleporting).
       if (remote.deathTime === 0 && (remote.bones.leftFoot || remote.bones.rightFoot)) {
         let minFootY = Infinity;
         if (remote.bones.leftFoot) {
@@ -864,10 +840,34 @@ export class PlayerRenderer {
         if (isFinite(minFootY)) {
           const sp = this.network.players.get(id)?.position;
           const groundY = sp ? Math.max(0, sp.y - PLAYER_HEIGHT) : 0;
-          const drop = minFootY - groundY;
+          // Clamp drop to small range so a frozen mid-step pose can't snap
+          // the body 30+ cm in/out of the floor.
+          const drop = Math.max(-0.2, Math.min(0.2, minFootY - groundY));
           remote.root.position.y -= drop;
         }
       }
+
+      if (isFar || isBehind) {
+        // Hide GUI for off-screen / very far players
+        const ctrl = this.nameControls.get(id);
+        if (ctrl && ctrl.isVisible) ctrl.isVisible = false;
+        const hpUI = this.hpBarControls.get(id);
+        if (hpUI && hpUI.bg.isVisible) hpUI.bg.isVisible = false;
+        continue; // skip hitbox tracking, name/HP layout, occlusion
+      } else {
+        const ctrl = this.nameControls.get(id);
+        if (ctrl && !ctrl.isVisible) ctrl.isVisible = true;
+        const hpUI = this.hpBarControls.get(id);
+        if (hpUI && !hpUI.bg.isVisible) hpUI.bg.isVisible = true;
+      }
+
+      // (Per-frame XZ mesh-centering removed: it called computeWorldMatrix +
+      // getBoundingInfo on every body mesh every frame = major GC/CPU cost and
+      // FPS decay. The one-time bind-pose centering at spawn handles the static
+      // offset; the wide 0.45m server capsule tolerates animation drift.)
+
+      // (Foot Y correction is done above, before the cull early-out, so it
+      // runs for both visible and culled players to keep Y consistent.)
 
       // Update hitbox positions from bone world positions
       const tmpDir = PlayerRenderer.tmpDir;
