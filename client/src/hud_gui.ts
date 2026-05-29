@@ -51,6 +51,7 @@ export interface HudGuiHandles {
   scoreboardRedScore: TextBlock;
   scoreboardBlueRows: StackPanel;
   scoreboardRedRows: StackPanel;
+  scoreboardCloseBtn: Rectangle;
   // Pause menu (ESC)
   pauseRoot: Rectangle;
   pauseContinueBtn: Rectangle;
@@ -546,6 +547,27 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   scoreboardContent.paddingBottom = M ? '8px' : '14px';
   scoreboardRoot.addControl(scoreboardContent);
 
+  // Close button (top-right, for mobile tap-to-close)
+  const sbCloseBtn = new Rectangle('sbCloseBtn');
+  sbCloseBtn.width = '36px';
+  sbCloseBtn.height = '36px';
+  sbCloseBtn.background = 'rgba(255,87,26,0.15)';
+  sbCloseBtn.color = 'rgba(255,87,26,0.6)';
+  sbCloseBtn.thickness = 1;
+  sbCloseBtn.cornerRadius = 4;
+  sbCloseBtn.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
+  sbCloseBtn.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  sbCloseBtn.left = '-10px';
+  sbCloseBtn.top = '10px';
+  sbCloseBtn.isPointerBlocker = true;
+  sbCloseBtn.hoverCursor = 'pointer';
+  scoreboardRoot.addControl(sbCloseBtn);
+  const sbCloseTxt = new TextBlock('sbCloseTxt', '✕');
+  sbCloseTxt.fontSize = 18;
+  sbCloseTxt.color = O;
+  sbCloseTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  sbCloseBtn.addControl(sbCloseTxt);
+
   // --- Top bar: BLUE score | SCOREBOARD | RED score ---
   const sbTopBar = new Rectangle('sbTopBar');
   sbTopBar.width = '100%';
@@ -975,6 +997,7 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
     scoreboardRoot, scoreboardContent, scoreboardTitle,
     scoreboardBlueScore, scoreboardRedScore,
     scoreboardBlueRows, scoreboardRedRows,
+    scoreboardCloseBtn: sbCloseBtn,
     pauseRoot: pauseBackdrop,  // pauseBackdrop wraps everything; show/hide on it
     pauseContinueBtn, pauseSettingsBtn, pauseLeaveBtn,
     deathRoot, deathTitle, deathSubtitle, deathKilledBy,

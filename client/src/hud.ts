@@ -642,6 +642,12 @@ export class HUD {
     if (!this.gui) return;
     this.gui.scoreboardRoot.alpha = 1;
     this.gui.scoreboardRoot.isVisible = true;
+    // Wire close button (clears previous to avoid stacking)
+    this.gui.scoreboardCloseBtn.onPointerUpObservable.clear();
+    this.gui.scoreboardCloseBtn.onPointerUpObservable.add(() => {
+      this.scoreboardVisible = false;
+      this.hideScoreboard();
+    });
   }
 
   hideScoreboard(): void {
