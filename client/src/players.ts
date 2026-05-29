@@ -9,7 +9,7 @@ import {
 } from 'shared';
 import { NetworkClient } from './network.js';
 import { playShootAt } from './audio.js';
-import { getGlowLayer, currentMapBoxes } from './map.js';
+import { getGlowLayer, getMapBoxes } from './map.js';
 import { raycastWalls } from 'shared';
 
 export interface RemotePlayer {
@@ -829,7 +829,8 @@ export class PlayerRenderer {
           // skip heavy test this frame
         } else {
           this.nameOccludeNext.set(id, nowMs + 160);
-          const boxes = currentMapBoxes;
+          const boxes = getMapBoxes();
+          if (!(this as any)._occV) { console.log('[occ] boxes via getter:', boxes.length); (this as any)._occV = true; }
           for (const p of testPoints) {
             const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
             const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);

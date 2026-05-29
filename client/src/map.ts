@@ -11,6 +11,7 @@ const mapObservers: Observer<Scene>[] = [];
 let glowLayer: GlowLayer | null = null;
 export function getGlowLayer(): GlowLayer | null { return glowLayer; }
 export let currentMapBoxes: AABB[] = [];
+export function getMapBoxes(): AABB[] { return currentMapBoxes; }
 export const pickupMeshes = new Map<string, Mesh>();
 
 export async function loadMap(scene: Scene, mapName: string): Promise<void> {
