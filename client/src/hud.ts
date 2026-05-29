@@ -722,6 +722,8 @@ export class HUD {
       this.pauseEl = el;
     }
     this.pauseEl.style.display = 'flex';
+    // Hide touch controls under pause
+    document.querySelectorAll<HTMLElement>('#touch-fire,#touch-jump,#touch-reload,#touch-crouch,#touch-joystick,#mobile-menu-btn').forEach(el => el.style.display = 'none');
     (this.pauseEl.querySelector('#pause-continue') as HTMLElement).onclick = () => { uiClick(); onContinue(); };
     (this.pauseEl.querySelector('#pause-settings') as HTMLElement).onclick = () => { uiClick(); onSettings(); };
     (this.pauseEl.querySelector('#pause-leave') as HTMLElement).onclick = () => { uiClick(); onLeave(); };
@@ -729,6 +731,10 @@ export class HUD {
 
   hidePause(): void {
     if (this.pauseEl) this.pauseEl.style.display = 'none';
+    // Restore touch controls
+    document.querySelectorAll<HTMLElement>('#touch-fire,#touch-jump,#touch-reload,#touch-crouch').forEach(el => el.style.display = 'flex');
+    const gear = document.getElementById('mobile-menu-btn');
+    if (gear) gear.style.display = 'flex';
   }
 
   private renderScoreboard(): void {
