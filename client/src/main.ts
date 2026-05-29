@@ -14,6 +14,10 @@ import { TouchManager, isMobile, touchSettings, setButtonScale, setupMobileOrien
 import { applyTouchAim } from './camera.js';
 import { PacketType, RoomInfo } from 'shared';
 
+// Preallocated vectors for the per-frame audio listener update (avoid GC).
+const _audioFwd = new Vector3();
+const _FWD = Vector3.Forward();
+
 const network = new NetworkClient();
 let gameStarted = false;
 
@@ -872,9 +876,10 @@ async function startGameAfterJoin() {
       const d = touchManager.consumeAimDelta();
       applyTouchAim(camera, d.dx, d.dy);
     }
-    // Update audio listener to camera (so spatial sounds are positioned correctly)
-    const fwd = camera.getForwardRay().direction;
-    updateListener(camera.position.x, camera.position.y, camera.position.z, fwd.x, fwd.y, fwd.z);
+    // Update audio listener to camera (so spatial sounds are positioned correctly).
+    // Reuse preallocated vectors instead of getForwardRay() which allocates a Ray each frame.
+    camera.getDirectionToRef(_FWD, _audioFwd);
+    updateListener(camera.position.x, camera.position.y, camera.position.z, _audioFwd.x, _audioFwd.y, _audioFwd.z);
     scene.render();
   });
 

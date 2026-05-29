@@ -48,6 +48,10 @@ export class PlayerRenderer {
   private static readonly tmpDir = new Vector3();
   private static readonly tmpAxis = new Vector3();
   private static readonly UP_AXIS = Vector3.Up();
+  private static readonly tmpRayOrigin = new Vector3();
+  private static readonly tmpRay = new Ray(new Vector3(), new Vector3(), 1);
+  // Name-tag occlusion is throttled (not every frame) - last check timestamps per id
+  private nameOccludeNext = new Map<string, number>();
   // Lazily-loaded team textures (one per team)
   private teamTextures: (Texture | null)[] = [null, null];
   // Lazily-created Babylon GUI fullscreen overlay - shared by all name labels
@@ -697,9 +701,19 @@ export class PlayerRenderer {
     // Remove disconnected
     for (const [id, remote] of this.remotePlayers) {
       if (!this.network.players.has(id)) {
+        // Dispose cloned per-mesh materials (root.dispose disposeMaterials only
+        // covers the meshes' CURRENT material refs reliably; do it explicitly).
+        for (const m of remote.bodyMeshes) {
+          const mat = m.material;
+          if (mat) mat.dispose(true, true); // forceDisposeTextures
+        }
+        // Dispose animation groups (not auto-disposed with the TransformNode)
+        if (remote.anims) {
+          for (const ag of remote.anims.values()) { try { ag.dispose(); } catch {} }
+          remote.anims.clear();
+        }
         remote.root.dispose(false, true);
         remote.namePlane.dispose();
-        // Dispose Babylon GUI control associated with this player
         const ctrl = this.nameControls.get(id);
         if (ctrl) { ctrl.dispose(); this.nameControls.delete(id); }
         const hpCtrl = this.hpBarControls.get(id);
@@ -708,10 +722,11 @@ export class PlayerRenderer {
         remote.hpBarFill.dispose();
         if (remote.serverCapsule) {
           const node = remote.serverCapsule as unknown as TransformNode;
-          for (const child of node.getChildMeshes()) child.dispose();
+          for (const child of node.getChildMeshes()) { if (child.material) child.material.dispose(); child.dispose(); }
           node.dispose();
         }
-        for (const hb of remote.hitboxes) hb.mesh.dispose();
+        for (const hb of remote.hitboxes) { if (hb.mesh.material) hb.mesh.material.dispose(); hb.mesh.dispose(); }
+        this.nameOccludeNext.delete(id);
         this.remotePlayers.delete(id);
       }
     }
@@ -724,30 +739,14 @@ export class PlayerRenderer {
       remote.root.position.copyFrom(remote.targetPos);
       remote.root.rotation.y = remote.targetRotY;
 
-      // Per-frame XZ correction: animation moves bones, shifting visible
-      // mesh center. Measure mesh bounds, shift root by inverse so center
-      // stays on server position.
-      if (remote.bodyMeshes.length > 0) {
-        remote.root.computeWorldMatrix(true);
-        let cx = 0, cz = 0, n = 0;
-        for (const m of remote.bodyMeshes) {
-          if ((m as any).getClassName?.() === 'InstancedMesh') continue;
-          m.computeWorldMatrix(true);
-          const bb = m.getBoundingInfo().boundingBox.centerWorld;
-          cx += bb.x; cz += bb.z; n++;
-        }
-        if (n > 0) {
-          const dx = remote.targetPos.x - (cx / n);
-          const dz = remote.targetPos.z - (cz / n);
-          remote.root.position.x += dx;
-          remote.root.position.z += dz;
-        }
-      }
+      // (Per-frame XZ mesh-centering removed: it called computeWorldMatrix +
+      // getBoundingInfo on every body mesh every frame = major GC/CPU cost and
+      // FPS decay. The one-time bind-pose centering at spawn handles the static
+      // offset; the wide 0.45m server capsule tolerates animation drift.)
 
       // Per-frame Y correction: animations move feet up/down. Lift root so
-      // lowest foot bone touches ground.
+      // lowest foot bone touches ground. (Cheap: 2 bone reads.)
       if (remote.deathTime === 0 && (remote.bones.leftFoot || remote.bones.rightFoot)) {
-        remote.root.computeWorldMatrix(true);
         let minFootY = Infinity;
         if (remote.bones.leftFoot) {
           const p = remote.bones.leftFoot.getAbsolutePosition();
@@ -865,22 +864,34 @@ export class PlayerRenderer {
           { x: bodyX, y: bodyY - 1.4, z: bodyZ },                             // legs
         ];
         let anyVisible = false;
-        const meshes = getMapMeshes();
-        for (const p of testPoints) {
-          const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
-          const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
-          if (len < 0.001) { anyVisible = true; break; }
-          PlayerRenderer.tmpDir.set(ddx / len, ddy / len, ddz / len);
-          const r = new Ray(cam, PlayerRenderer.tmpDir, len - 0.2);
-          let blocked = false;
-          for (const mapMesh of meshes) {
-            if (!mapMesh.isEnabled() || mapMesh.isVisible === false) continue;
-            const info = r.intersectsMesh(mapMesh as any, true);
-            if (info.hit) { blocked = true; break; }
+        // Throttle the expensive ray occlusion test to ~6x/sec per player.
+        // Between checks the previous ctrl.isVisible is kept.
+        const nowMs = performance.now();
+        const nextAt = this.nameOccludeNext.get(id) || 0;
+        if (nowMs < nextAt) {
+          // skip heavy test this frame
+        } else {
+          this.nameOccludeNext.set(id, nowMs + 160);
+          const meshes = getMapMeshes();
+          const ray = PlayerRenderer.tmpRay;
+          PlayerRenderer.tmpRayOrigin.set(cam.x, cam.y, cam.z);
+          for (const p of testPoints) {
+            const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
+            const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
+            if (len < 0.001) { anyVisible = true; break; }
+            ray.origin.copyFrom(PlayerRenderer.tmpRayOrigin);
+            ray.direction.set(ddx / len, ddy / len, ddz / len);
+            ray.length = len - 0.2;
+            let blocked = false;
+            for (const mapMesh of meshes) {
+              if (!mapMesh.isEnabled() || mapMesh.isVisible === false) continue;
+              const info = ray.intersectsMesh(mapMesh as any, true);
+              if (info.hit) { blocked = true; break; }
+            }
+            if (!blocked) { anyVisible = true; break; }
           }
-          if (!blocked) { anyVisible = true; break; }
+          ctrl.isVisible = anyVisible;
         }
-        ctrl.isVisible = anyVisible;
       }
 
       // HP bar - update GUI controls (mesh hp bars hidden but kept for interface compat)
