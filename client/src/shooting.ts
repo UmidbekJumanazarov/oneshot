@@ -1,4 +1,4 @@
-import { Scene, UniversalCamera, Vector3, PointLight, Color3, Color4, Ray, SceneLoader, TransformNode, MeshBuilder, Mesh, ParticleSystem, Texture } from '@babylonjs/core';
+import { Scene, UniversalCamera, Vector3, PointLight, Color3, Color4, SceneLoader, TransformNode, MeshBuilder, Mesh, ParticleSystem, Texture } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { NetworkClient } from './network.js';
 import { PacketType, ShootPacket, WEAPONS } from 'shared';
@@ -140,14 +140,6 @@ export class ShootingManager {
     }
 
     const origin = this.camera.position;
-    const ray = new Ray(origin, dir, W.range);
-    const pickInfo = this.scene.pickWithRay(ray, (mesh) => (mesh as any).isHitbox === true);
-
-    let claimedHit: { targetId: string; bodyPart: 'head' | 'torso' | 'legs' } | null = null;
-    if (pickInfo?.hit && pickInfo.pickedMesh) {
-      const m = pickInfo.pickedMesh as any;
-      if (m.targetId && m.bodyPart) claimedHit = { targetId: m.targetId, bodyPart: m.bodyPart };
-    }
 
     // Spawn bullet tracer
     this.spawnTracer(dir);
@@ -156,8 +148,6 @@ export class ShootingManager {
       type: PacketType.Shoot,
       origin: { x: origin.x, y: origin.y, z: origin.z },
       direction: { x: dir.x, y: dir.y, z: dir.z },
-      targetId: claimedHit?.targetId,
-      bodyPart: claimedHit?.bodyPart,
     };
     this.network.send(packet);
   }
