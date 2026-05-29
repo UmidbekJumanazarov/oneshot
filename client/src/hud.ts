@@ -269,12 +269,15 @@ export class HUD {
       el.id = 'death-banner';
       el.style.cssText = `position:fixed;top:30%;left:50%;transform:translateX(-50%);z-index:80;pointer-events:none;text-align:center;font-family:'JetBrains Mono',monospace;`;
       el.innerHTML = `
-        <div id="death-timer" style="font-family:'Anton',sans-serif;font-size:24px;color:#fff;"></div>
+        <div style="font-family:'Anton',sans-serif;font-size:42px;color:#ff571a;text-shadow:0 0 20px rgba(255,87,26,0.5);letter-spacing:0.1em;">YOU DIED</div>
+        <div id="death-killer" style="font-size:12px;color:#c4c9ac;margin-top:6px;"></div>
+        <div id="death-timer" style="font-family:'Anton',sans-serif;font-size:24px;color:#fff;margin-top:10px;"></div>
       `;
       document.body.appendChild(el);
       this.deathEl = el;
     }
     this.deathEl.style.display = 'block';
+    (this.deathEl.querySelector('#death-killer') as HTMLElement).textContent = `killed by ${killerName.toUpperCase()}`;
     this.updateDeathOverlay();
   }
 
