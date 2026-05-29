@@ -15,7 +15,8 @@ export const pickupMeshes = new Map<string, Mesh>();
 
 export async function loadMap(scene: Scene, mapName: string): Promise<void> {
   // Clear previous map
-  for (const m of mapMeshes) m.dispose();
+  // Dispose old map meshes + their materials (recurse to children).
+  for (const m of mapMeshes) m.dispose(false, true);
   mapMeshes.length = 0;
 
   // Remove old observers
@@ -164,8 +165,8 @@ function buildMap(scene: Scene, mapData: MapData): void {
   ground.isPickable = false;
   groundMat.freeze();
 
-  // Pickups
-  for (const m of pickupMeshes.values()) m.dispose();
+  // Pickups (dispose children + materials)
+  for (const m of pickupMeshes.values()) m.dispose(false, true);
   pickupMeshes.clear();
 
   for (const pickup of mapData.pickups || []) {
