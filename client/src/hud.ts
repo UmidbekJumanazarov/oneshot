@@ -722,9 +722,9 @@ export class HUD {
       this.pauseEl = el;
     }
     this.pauseEl.style.display = 'flex';
-    this.pauseEl.querySelector('#pause-continue')!.onclick = () => { uiClick(); onContinue(); };
-    this.pauseEl.querySelector('#pause-settings')!.onclick = () => { uiClick(); onSettings(); };
-    this.pauseEl.querySelector('#pause-leave')!.onclick = () => { uiClick(); onLeave(); };
+    (this.pauseEl.querySelector('#pause-continue') as HTMLElement).onclick = () => { uiClick(); onContinue(); };
+    (this.pauseEl.querySelector('#pause-settings') as HTMLElement).onclick = () => { uiClick(); onSettings(); };
+    (this.pauseEl.querySelector('#pause-leave') as HTMLElement).onclick = () => { uiClick(); onLeave(); };
   }
 
   hidePause(): void {
