@@ -67,6 +67,11 @@
         <div><label>h</label><input id="sel-eh" type="number" step="0.5"></div>
         <div><label>d</label><input id="sel-d" type="number" step="0.5"></div>
       </div>
+      <div id="sel-tex-wrap" style="display:none;margin-top:6px;">
+        <label>Texture (this object)</label>
+        <select id="sel-tex" style="width:100%;background:#0c0c10;border:1px solid rgba(255,255,255,0.08);color:#e4e1e9;padding:6px;"></select>
+        <div id="prev-sel" style="width:100%;height:40px;margin-top:4px;border-radius:4px;image-rendering:pixelated;background-repeat:repeat;background-size:28px;border:1px solid rgba(255,255,255,0.08);"></div>
+      </div>
       <button class="danger" id="sel-delete" style="display:none;">DELETE (Del)</button>
     </div>
 
@@ -437,13 +442,16 @@ function updateSelInfo() {
   const e1 = document.getElementById('sel-edit');
   const e2 = document.getElementById('sel-edit2');
   const del = document.getElementById('sel-delete');
+  const texWrap = document.getElementById('sel-tex-wrap');
   if (!state.selected) {
     info.textContent = 'No selection.';
     e1.style.display = 'none'; e2.style.display = 'none'; del.style.display = 'none';
+    texWrap.style.display = 'none';
     return;
   }
   del.style.display = 'inline-block';
   e1.style.display = 'flex';
+  texWrap.style.display = 'none';
   if (state.selected.kind === 'object') {
     const o = state.selected.ref;
     info.innerHTML = `<span class="tag" style="color:#8cb4dc;">${o.kind.toUpperCase()}</span><br>pos: ${o.x.toFixed(1)}, ${o.y.toFixed(1)}, ${o.z.toFixed(1)} | size: ${o.w.toFixed(1)} × ${o.h.toFixed(1)} × ${o.d.toFixed(1)}`;
@@ -454,6 +462,19 @@ function updateSelInfo() {
     document.getElementById('sel-w').value = o.w;
     document.getElementById('sel-eh').value = o.h;
     document.getElementById('sel-d').value = o.d;
+    // Per-object texture picker
+    texWrap.style.display = 'block';
+    const selTex = document.getElementById('sel-tex');
+    const cur = o.texture || '';
+    // (re)build options: theme-default option + all wall/floor/crate
+    if (!selTex.dataset.filled) {
+      const all = [...KENNEY_WALLS, ...KENNEY_FLOORS, ...KENNEY_CRATES];
+      selTex.innerHTML = '<option value="">(theme default)</option>' +
+        all.map(n => `<option value="kenney/${n}.png">${n}</option>`).join('');
+      selTex.dataset.filled = '1';
+    }
+    selTex.value = cur;
+    document.getElementById('prev-sel').style.backgroundImage = cur ? `url('/textures/${cur}')` : 'none';
   } else if (state.selected.kind === 'spawn') {
     const team = state.selected.team;
     const p = state.selected.ref;
@@ -500,6 +521,15 @@ function updateSelInfo() {
 
 document.getElementById('sel-delete').addEventListener('click', deleteSelected);
 
+// Per-object texture override
+document.getElementById('sel-tex').addEventListener('change', (e) => {
+  if (!state.selected || state.selected.kind !== 'object') return;
+  const v = e.target.value;
+  if (v) state.selected.ref.texture = v;
+  else delete state.selected.ref.texture;
+  document.getElementById('prev-sel').style.backgroundImage = v ? `url('/textures/${v}')` : 'none';
+});
+
 // ─── Mode toggles ────────────────────────────────────────────────────────
 const modes = ['box', 'wall', 'spawn-blue', 'spawn-red', 'pickup', 'select'];
 for (const m of modes) {
@@ -531,7 +561,11 @@ function exportJson() {
     pickups: state.pickups.map(p => ({ id: p.id, type: p.type, pos: [p.x, p.y, p.z] })),
     objects: [
       { type: 'ground', size: [state.width, state.depth] },
-      ...state.objects.map(o => ({ type: 'box', position: [o.x, o.y, o.z], size: [o.w, o.h, o.d] })),
+      ...state.objects.map(o => {
+        const box = { type: 'box', position: [o.x, o.y, o.z], size: [o.w, o.h, o.d] };
+        if (o.texture) box.texture = o.texture;
+        return box;
+      }),
     ],
   };
   document.getElementById('json-io').value = JSON.stringify(out, null, 2);
@@ -553,7 +587,7 @@ function importJson() {
     state.objects = [];
     for (const o of (j.objects || [])) {
       if (o.type === 'box' && o.position && o.size) {
-        state.objects.push({ kind: 'box', x: o.position[0], y: o.position[1], z: o.position[2], w: o.size[0], h: o.size[1], d: o.size[2] });
+        state.objects.push({ kind: 'box', x: o.position[0], y: o.position[1], z: o.position[2], w: o.size[0], h: o.size[1], d: o.size[2], texture: o.texture });
       } else if (o.type === 'ground' && o.size) {
         state.width = o.size[0]; state.depth = o.size[1];
         document.getElementById('map-w').value = state.width;

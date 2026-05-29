@@ -90,10 +90,18 @@ function buildMap(scene: Scene, mapData: MapData): void {
     const wallMats = wallNames.map((n, i) => makeMat(n, i, true));
     const crateMats = crateNames.map((n, i) => makeMat(n, i, false));
 
+    // Cache for per-object texture overrides (shared by name so no dup materials)
+    const overrideMats = new Map<string, StandardMaterial>();
+    const getOverrideMat = (name: string): StandardMaterial => {
+      let m = overrideMats.get(name);
+      if (!m) { m = makeMat(name, overrideMats.size, true); m.freeze(); overrideMats.set(name, m); }
+      return m;
+    };
+
     for (let bi = 0; bi < boxObjects.length; bi++) {
       const obj = boxObjects[bi];
       // Boxes with the invisible flag are server-collision only - don't render them.
-      if ((obj as any).invisible) continue;
+      if (obj.invisible) continue;
       const sx = obj.size![0], sy = obj.size![1], sz = obj.size![2];
 
       const isWall = Math.max(sx, sy, sz) >= 4;
@@ -117,7 +125,10 @@ function buildMap(scene: Scene, mapData: MapData): void {
       box.position = new Vector3(obj.position![0], obj.position![1], obj.position![2]);
       box.scaling = new Vector3(sx, sy, sz);
 
-      box.material = isWall ? wallMats[hash % wallMats.length] : crateMats[hash % crateMats.length];
+      // Per-object texture override takes priority over the theme defaults
+      box.material = obj.texture
+        ? getOverrideMat(obj.texture)
+        : (isWall ? wallMats[hash % wallMats.length] : crateMats[hash % crateMats.length]);
       box.freezeWorldMatrix();
       box.isPickable = false;
       mapMeshes.push(box);
