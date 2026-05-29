@@ -760,7 +760,7 @@ export class PlayerRenderer {
 
       // Name + HP bar anchor — stable root-based Y, slightly above head crown.
       // (Head bone bobs with animation; using root + fixed offset is smoother.)
-      const anchorY = remote.root.position.y + PLAYER_HEIGHT + 0.05;
+      const anchorY = remote.root.position.y + PLAYER_HEIGHT - 0.15;
       remote.namePlane.position.set(remote.root.position.x, anchorY, remote.root.position.z);
       const headY = anchorY;
 
