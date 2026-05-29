@@ -697,7 +697,7 @@ async function startGameAfterJoin() {
   const dpr = window.devicePixelRatio || 1;
   // Detect macOS / Apple Silicon (M-series) - Safari/WebKit on these reports
   // platform 'MacIntel' even on M-series. Lower upscaling factor for M2 perf.
-  const isAppleSilicon = /Mac/.test(navigator.platform) && (navigator.maxTouchPoints > 0 || (window as any).chrome === undefined);
+  const isAppleSilicon = /Mac/.test(navigator.platform);
   if (isMobile) {
     // Mobile: cap DPR at 1.25 (was 1.5) - mobile GPUs really struggle past this
     engine.setHardwareScalingLevel(1 / Math.min(1.25, dpr));
