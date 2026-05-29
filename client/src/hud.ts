@@ -725,149 +725,88 @@ export class HUD {
   }
 
   private populateTeamRows(panel: any, teamPlayers: any[], teamColor: string, myId: string | null): void {
-    // Clear existing rows
-    while (panel.children.length > 0) {
-      panel.removeControl(panel.children[0]);
-    }
-    // Header row with team color tint
-    const header = new GuiRectangle();
-    header.height = '28px';
-    header.width = '380px';
-    header.background = 'rgba(0,0,0,0.35)';
-    header.thickness = 0;
-    panel.addControl(header);
-
-    const headerCols = (label: string, leftPx: number, w: number, align: number) => {
-      const t = new GuiTextBlock();
-      t.text = label;
-      t.fontSize = 9;
-      t.color = G;
-      t.alpha = 0.85;
-      t.fontFamily = "'JetBrains Mono', Consolas, monospace";
-      t.fontWeight = '700';
-      t.width = `${w}px`;
-      t.height = '28px';
-      t.left = `${leftPx}px`;
-      t.horizontalAlignment = 0;
-      t.textHorizontalAlignment = align;
-      header.addControl(t);
-    };
-    headerCols('OPERATIVE', 14, 180, 0);
-    headerCols('K', 200, 50, 2);
-    headerCols('D', 250, 50, 2);
-    headerCols('K/D', 305, 60, 2);
+    while (panel.children.length > 0) panel.removeControl(panel.children[0]);
 
     if (teamPlayers.length === 0) {
-      const empty = new GuiRectangle();
-      empty.height = '60px';
-      empty.width = '380px';
-      empty.background = '';
-      empty.thickness = 0;
+      const empty = new GuiTextBlock();
+      empty.text = '— NO PLAYERS —';
+      empty.fontSize = 10; empty.color = '#444'; empty.height = '30px';
+      empty.fontFamily = "'JetBrains Mono', Consolas, monospace";
       panel.addControl(empty);
-      const emptyText = new GuiTextBlock();
-      emptyText.text = '— TEAM EMPTY —';
-      emptyText.fontSize = 11;
-      emptyText.color = '#444';
-      emptyText.fontFamily = "'JetBrains Mono', Consolas, monospace";
-      empty.addControl(emptyText);
       return;
     }
 
-    let rank = 1;
-    for (const p of teamPlayers) {
+    for (let i = 0; i < teamPlayers.length; i++) {
+      const p = teamPlayers[i];
       const isMe = p.id === myId;
-      const name = p.username || `Player ${p.id}`;
-      const kd = (p.deaths || 0) > 0 ? ((p.kills || 0) / p.deaths).toFixed(2) : (p.kills || 0).toFixed(2);
 
       const row = new GuiRectangle();
-      row.height = '32px';
-      row.width = '380px';
-      row.background = isMe ? 'rgba(195,244,0,0.10)' : (rank % 2 === 0 ? 'rgba(255,255,255,0.025)' : '');
+      row.height = isMobile ? '28px' : '32px';
+      row.width = '100%';
+      row.background = isMe ? 'rgba(195,244,0,0.08)' : (i % 2 === 0 ? 'rgba(255,255,255,0.02)' : '');
       row.thickness = 0;
       panel.addControl(row);
 
-      // "Me" left accent stripe
+      // Left accent for local player
       if (isMe) {
-        const accent = new GuiRectangle();
-        accent.width = '3px';
-        accent.height = '24px';
-        accent.background = G;
-        accent.thickness = 0;
-        accent.horizontalAlignment = 0;
-        accent.left = '4px';
-        row.addControl(accent);
+        const acc = new GuiRectangle();
+        acc.width = '3px'; acc.height = '70%';
+        acc.background = G; acc.thickness = 0;
+        acc.horizontalAlignment = 0;
+        row.addControl(acc);
       }
 
-      // Rank number
-      const rankTxt = new GuiTextBlock();
-      rankTxt.text = String(rank);
-      rankTxt.fontSize = 10;
-      rankTxt.color = '#666';
-      rankTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
-      rankTxt.fontWeight = '700';
-      rankTxt.width = '20px';
-      rankTxt.height = '32px';
-      rankTxt.left = '14px';
-      rankTxt.horizontalAlignment = 0;
-      rankTxt.textHorizontalAlignment = 2;
-      row.addControl(rankTxt);
-
       // Name
+      const name = p.username || `Player ${p.id}`;
       const nameTxt = new GuiTextBlock();
-      const displayName = (isMe ? '★ ' : '') + name;
-      nameTxt.text = displayName.length > 18 ? displayName.slice(0, 18) + '…' : displayName;
-      nameTxt.fontSize = 13;
-      nameTxt.color = teamColor;
-      nameTxt.fontFamily = "'Anton', Impact, sans-serif";
-      nameTxt.width = '160px';
-      nameTxt.height = '32px';
-      nameTxt.left = '40px';
+      nameTxt.text = (isMe ? '► ' : '') + (name.length > 14 ? name.slice(0, 14) + '…' : name);
+      nameTxt.fontSize = isMobile ? 11 : 13;
+      nameTxt.color = isMe ? G : teamColor;
+      nameTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
+      nameTxt.fontWeight = '700';
+      nameTxt.width = isMobile ? '55%' : '50%';
+      nameTxt.height = '100%';
+      nameTxt.left = isMobile ? '12px' : '20px';
       nameTxt.horizontalAlignment = 0;
       nameTxt.textHorizontalAlignment = 0;
       row.addControl(nameTxt);
 
-      // K column
+      // K
       const kTxt = new GuiTextBlock();
       kTxt.text = String(p.kills || 0);
-      kTxt.fontSize = 13;
+      kTxt.fontSize = isMobile ? 11 : 13;
       kTxt.color = '#fff';
       kTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
       kTxt.fontWeight = '700';
-      kTxt.width = '50px';
-      kTxt.height = '32px';
-      kTxt.left = '200px';
-      kTxt.horizontalAlignment = 0;
+      kTxt.width = '40px'; kTxt.height = '100%';
+      kTxt.left = isMobile ? '-90px' : '-120px';
+      kTxt.horizontalAlignment = 1;
       kTxt.textHorizontalAlignment = 2;
       row.addControl(kTxt);
 
-      // D column
+      // D
       const dTxt = new GuiTextBlock();
       dTxt.text = String(p.deaths || 0);
-      dTxt.fontSize = 13;
+      dTxt.fontSize = isMobile ? 11 : 13;
       dTxt.color = '#888';
       dTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
-      dTxt.width = '50px';
-      dTxt.height = '32px';
-      dTxt.left = '250px';
-      dTxt.horizontalAlignment = 0;
+      dTxt.width = '40px'; dTxt.height = '100%';
+      dTxt.left = isMobile ? '-50px' : '-70px';
+      dTxt.horizontalAlignment = 1;
       dTxt.textHorizontalAlignment = 2;
       row.addControl(dTxt);
 
-      // K/D column
-      const kdTxt = new GuiTextBlock();
-      kdTxt.text = kd;
-      kdTxt.fontSize = 12;
-      kdTxt.color = G;
-      kdTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
-      kdTxt.fontWeight = '700';
-      kdTxt.width = '60px';
-      kdTxt.height = '32px';
-      kdTxt.left = '305px';
-      kdTxt.horizontalAlignment = 0;
-      kdTxt.textHorizontalAlignment = 2;
-      row.addControl(kdTxt);
-
-      rank++;
+      // Ping
+      const pingTxt = new GuiTextBlock();
+      pingTxt.text = `${p.ping || 0}`;
+      pingTxt.fontSize = isMobile ? 9 : 11;
+      pingTxt.color = '#555';
+      pingTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
+      pingTxt.width = '40px'; pingTxt.height = '100%';
+      pingTxt.left = isMobile ? '-10px' : '-20px';
+      pingTxt.horizontalAlignment = 1;
+      pingTxt.textHorizontalAlignment = 2;
+      row.addControl(pingTxt);
     }
   }
 

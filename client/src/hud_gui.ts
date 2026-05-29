@@ -528,225 +528,102 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   killFeedPanel.isPointerBlocker = false;
   tex.addControl(killFeedPanel);
 
-  // ===== Scoreboard (Tab) — added LAST so it renders on top of everything =====
+  // ===== Scoreboard (Tab) — CS2 style =====
   const scoreboardRoot = new Rectangle('scoreboardRoot');
-  scoreboardRoot.width = M ? '100%' : '820px';
-  scoreboardRoot.height = M ? '100%' : '580px';
+  scoreboardRoot.width = M ? '100%' : '700px';
+  scoreboardRoot.height = M ? '100%' : '480px';
   scoreboardRoot.background = 'rgba(8,10,14,0.97)';
   scoreboardRoot.color = PANEL_BORDER;
   scoreboardRoot.thickness = M ? 0 : 1;
-  scoreboardRoot.cornerRadius = M ? 0 : 10;
-  scoreboardRoot.shadowBlur = M ? 0 : 80;
-  scoreboardRoot.shadowColor = 'rgba(0,0,0,0.85)';
+  scoreboardRoot.cornerRadius = M ? 0 : 8;
+  scoreboardRoot.shadowBlur = M ? 0 : 60;
+  scoreboardRoot.shadowColor = 'rgba(0,0,0,0.8)';
   scoreboardRoot.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
   scoreboardRoot.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
   scoreboardRoot.alpha = 0;
   scoreboardRoot.isVisible = false;
-  scoreboardRoot.isPointerBlocker = true; // blocks input to game below
-  scoreboardRoot.zIndex = 100; // on top of everything
-  // (addControl deferred to end of function so it renders on top of everything)
-
-  // Top accent stripe
-  const sbTopStripe = new Rectangle('sbTopStripe');
-  sbTopStripe.width = '100%';
-  sbTopStripe.height = '3px';
-  sbTopStripe.background = G;
-  sbTopStripe.thickness = 0;
-  sbTopStripe.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-  scoreboardRoot.addControl(sbTopStripe);
+  scoreboardRoot.isPointerBlocker = true;
+  scoreboardRoot.zIndex = 100;
+  // (addControl deferred to end)
 
   const scoreboardContent = new StackPanel('scoreboardContent');
   scoreboardContent.isVertical = true;
-  scoreboardContent.spacing = 12;
-  scoreboardContent.width = M ? '94%' : '780px';
-  scoreboardContent.paddingTop = '24px';
-  scoreboardContent.paddingBottom = '24px';
+  scoreboardContent.spacing = 0;
+  scoreboardContent.width = '100%';
+  scoreboardContent.paddingTop = M ? '8px' : '14px';
+  scoreboardContent.paddingBottom = M ? '8px' : '14px';
   scoreboardRoot.addControl(scoreboardContent);
 
-  // Header line: SCOREBOARD title with subtitle
-  const sbHeaderWrap = new StackPanel('sbHeaderWrap');
-  sbHeaderWrap.isVertical = true;
-  sbHeaderWrap.spacing = 2;
-  sbHeaderWrap.height = '44px';
-  scoreboardContent.addControl(sbHeaderWrap);
-  const sbSubtitle = new TextBlock('sbSubtitle', '— TACTICAL OVERVIEW —');
-  sbSubtitle.fontSize = 9;
-  sbSubtitle.color = G;
-  sbSubtitle.alpha = 0.7;
-  sbSubtitle.fontFamily = "'JetBrains Mono', Consolas, monospace";
-  sbSubtitle.fontWeight = '700';
-  sbSubtitle.height = '12px';
-  sbHeaderWrap.addControl(sbSubtitle);
-  const scoreboardTitle = new TextBlock('scoreboardTitle', 'SCOREBOARD');
-  scoreboardTitle.fontSize = M ? 22 : 28;
-  scoreboardTitle.color = '#fff';
-  scoreboardTitle.fontFamily = "'Anton', Impact, sans-serif";
-  scoreboardTitle.height = '30px';
-  sbHeaderWrap.addControl(scoreboardTitle);
+  // --- Top bar: BLUE score | SCOREBOARD | RED score ---
+  const sbTopBar = new Rectangle('sbTopBar');
+  sbTopBar.width = '100%';
+  sbTopBar.height = M ? '44px' : '52px';
+  sbTopBar.thickness = 0;
+  sbTopBar.background = '';
+  scoreboardContent.addControl(sbTopBar);
 
-  // Score showcase row: BLUE big | VS | RED big
-  const scoreShowcase = new Rectangle('scoreShowcase');
-  scoreShowcase.width = M ? '96%' : '500px';
-  scoreShowcase.height = M ? '50px' : '70px';
-  scoreShowcase.thickness = 0;
-  scoreShowcase.background = '';
-  scoreboardContent.addControl(scoreShowcase);
-
-  const scoreRowSb = new StackPanel('scoreRowSb');
-  scoreRowSb.isVertical = false;
-  scoreRowSb.spacing = M ? 8 : 16;
-  scoreRowSb.height = M ? '50px' : '70px';
-  scoreShowcase.addControl(scoreRowSb);
-
-  // Blue showcase
-  const sbBlueWrap = new Rectangle('sbBlueWrap');
-  sbBlueWrap.width = M ? '38%' : '200px';
-  sbBlueWrap.height = M ? '50px' : '70px';
-  sbBlueWrap.thickness = 1;
-  sbBlueWrap.color = 'rgba(0,188,212,0.3)';
-  sbBlueWrap.background = 'rgba(0,188,212,0.08)';
-  sbBlueWrap.cornerRadius = 4;
-  scoreRowSb.addControl(sbBlueWrap);
-  const sbBlueAccent = new Rectangle('sbBlueAccent');
-  sbBlueAccent.width = '4px';
-  sbBlueAccent.height = '50px';
-  sbBlueAccent.background = CYAN;
-  sbBlueAccent.thickness = 0;
-  sbBlueAccent.left = '8px';
-  sbBlueAccent.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  sbBlueWrap.addControl(sbBlueAccent);
-  // StackPanel so label and score don't overlap
-  const sbBlueStack = new StackPanel('sbBlueStack');
-  sbBlueStack.isVertical = true;
-  sbBlueStack.spacing = 2;
-  sbBlueStack.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  sbBlueStack.left = '16px';
-  sbBlueStack.width = '80%';
-  sbBlueStack.height = '100%';
-  sbBlueStack.paddingTop = M ? '6px' : '10px';
-  sbBlueWrap.addControl(sbBlueStack);
-  const sbBlueLabel = new TextBlock('sbBlueLabel', 'BLUE');
-  sbBlueLabel.fontSize = M ? 9 : 10;
-  sbBlueLabel.color = CYAN;
-  sbBlueLabel.alpha = 0.85;
-  sbBlueLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
-  sbBlueLabel.fontWeight = '700';
-  sbBlueLabel.height = M ? '12px' : '14px';
-  sbBlueLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  sbBlueStack.addControl(sbBlueLabel);
   const scoreboardBlueScore = new TextBlock('scoreboardBlueScore', '0');
-  scoreboardBlueScore.fontSize = M ? 22 : 34;
+  scoreboardBlueScore.fontSize = M ? 28 : 36;
   scoreboardBlueScore.color = CYAN;
   scoreboardBlueScore.fontFamily = "'Anton', Impact, sans-serif";
-  scoreboardBlueScore.height = M ? '26px' : '38px';
-  scoreboardBlueScore.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  sbBlueStack.addControl(scoreboardBlueScore);
-  scoreboardBlueScore.left = '-12px';
-  sbBlueWrap.addControl(scoreboardBlueScore);
+  scoreboardBlueScore.width = '80px';
+  scoreboardBlueScore.height = '100%';
+  scoreboardBlueScore.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  scoreboardBlueScore.left = M ? '16px' : '24px';
+  sbTopBar.addControl(scoreboardBlueScore);
 
-  const sbVs = new TextBlock('sbVs', 'VS');
-  sbVs.fontSize = 18;
-  sbVs.color = 'rgba(255,255,255,0.3)';
-  sbVs.fontFamily = "'Anton', Impact, sans-serif";
-  sbVs.width = '40px';
-  sbVs.height = '70px';
-  scoreRowSb.addControl(sbVs);
+  const scoreboardTitle = new TextBlock('scoreboardTitle', 'SCOREBOARD');
+  scoreboardTitle.fontSize = M ? 11 : 13;
+  scoreboardTitle.color = '#666';
+  scoreboardTitle.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  scoreboardTitle.fontWeight = '700';
+  scoreboardTitle.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+  sbTopBar.addControl(scoreboardTitle);
 
-  // Red showcase
-  const sbRedWrap = new Rectangle('sbRedWrap');
-  sbRedWrap.width = M ? '38%' : '200px';
-  sbRedWrap.height = M ? '50px' : '70px';
-  sbRedWrap.thickness = 1;
-  sbRedWrap.color = 'rgba(255,87,26,0.3)';
-  sbRedWrap.background = 'rgba(255,87,26,0.08)';
-  sbRedWrap.cornerRadius = 4;
-  scoreRowSb.addControl(sbRedWrap);
-  const sbRedAccent = new Rectangle('sbRedAccent');
-  sbRedAccent.width = '4px';
-  sbRedAccent.height = '50px';
-  sbRedAccent.background = O;
-  sbRedAccent.thickness = 0;
-  sbRedAccent.left = '-8px';
-  sbRedAccent.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
-  sbRedWrap.addControl(sbRedAccent);
-  const sbRedStack = new StackPanel('sbRedStack');
-  sbRedStack.isVertical = true;
-  sbRedStack.spacing = 2;
-  sbRedStack.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
-  sbRedStack.left = '-16px';
-  sbRedStack.width = '80%';
-  sbRedStack.height = '100%';
-  sbRedStack.paddingTop = M ? '6px' : '10px';
-  sbRedWrap.addControl(sbRedStack);
-  const sbRedLabel = new TextBlock('sbRedLabel', 'RED');
-  sbRedLabel.fontSize = M ? 9 : 10;
-  sbRedLabel.color = O;
-  sbRedLabel.alpha = 0.85;
-  sbRedLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
-  sbRedLabel.fontWeight = '700';
-  sbRedLabel.height = M ? '12px' : '14px';
-  sbRedLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
-  sbRedStack.addControl(sbRedLabel);
   const scoreboardRedScore = new TextBlock('scoreboardRedScore', '0');
-  scoreboardRedScore.fontSize = M ? 22 : 34;
+  scoreboardRedScore.fontSize = M ? 28 : 36;
   scoreboardRedScore.color = O;
   scoreboardRedScore.fontFamily = "'Anton', Impact, sans-serif";
-  scoreboardRedScore.height = M ? '26px' : '38px';
+  scoreboardRedScore.width = '80px';
+  scoreboardRedScore.height = '100%';
+  scoreboardRedScore.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
+  scoreboardRedScore.left = M ? '-16px' : '-24px';
   scoreboardRedScore.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
-  sbRedStack.addControl(scoreboardRedScore);
-  sbRedWrap.addControl(scoreboardRedScore);
+  sbTopBar.addControl(scoreboardRedScore);
 
-  // Player columns wrap
-  const teamColsRow = new StackPanel('teamColsRow');
-  teamColsRow.isVertical = M; // vertical on mobile, horizontal on desktop
-  teamColsRow.spacing = M ? 8 : 12;
-  teamColsRow.height = M ? '60%' : '380px';
-  teamColsRow.width = M ? '96%' : '780px';
-  scoreboardContent.addControl(teamColsRow);
+  // --- Blue team ---
+  const blueHdr = new Rectangle('blueHdr');
+  blueHdr.width = '100%'; blueHdr.height = M ? '22px' : '26px';
+  blueHdr.background = 'rgba(0,188,212,0.10)'; blueHdr.thickness = 0;
+  scoreboardContent.addControl(blueHdr);
+  const blueHdrTxt = new TextBlock('blueHdrTxt', 'BLUE TEAM');
+  blueHdrTxt.fontSize = M ? 9 : 10; blueHdrTxt.color = CYAN;
+  blueHdrTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  blueHdrTxt.fontWeight = '700'; blueHdrTxt.left = M ? '12px' : '20px';
+  blueHdrTxt.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  blueHdr.addControl(blueHdrTxt);
 
-  const colW = M ? '96%' : '384px';
-  const colH = M ? '48%' : '380px';
-  const rowW = M ? '94%' : '380px';
-  const rowH = M ? '46%' : '376px';
-
-  const blueCol = new Rectangle('blueCol');
-  blueCol.width = colW;
-  blueCol.height = colH;
-  blueCol.background = 'rgba(0,188,212,0.04)';
-  blueCol.color = 'rgba(0,188,212,0.25)';
-  blueCol.thickness = 1;
-  blueCol.cornerRadius = 6;
-  teamColsRow.addControl(blueCol);
   const scoreboardBlueRows = new StackPanel('blueRows');
-  scoreboardBlueRows.isVertical = true;
-  scoreboardBlueRows.spacing = 1;
-  scoreboardBlueRows.width = rowW;
-  scoreboardBlueRows.height = rowH;
-  blueCol.addControl(scoreboardBlueRows);
+  scoreboardBlueRows.isVertical = true; scoreboardBlueRows.spacing = 0;
+  scoreboardBlueRows.width = '100%'; scoreboardBlueRows.height = M ? '35%' : '170px';
+  scoreboardContent.addControl(scoreboardBlueRows);
 
-  const redCol = new Rectangle('redCol');
-  redCol.width = colW;
-  redCol.height = colH;
-  redCol.background = 'rgba(255,87,26,0.04)';
-  redCol.color = 'rgba(255,87,26,0.25)';
-  redCol.thickness = 1;
-  redCol.cornerRadius = 6;
-  teamColsRow.addControl(redCol);
+  // --- Red team ---
+  const redHdr = new Rectangle('redHdr');
+  redHdr.width = '100%'; redHdr.height = M ? '22px' : '26px';
+  redHdr.background = 'rgba(255,87,26,0.10)'; redHdr.thickness = 0;
+  scoreboardContent.addControl(redHdr);
+  const redHdrTxt = new TextBlock('redHdrTxt', 'RED TEAM');
+  redHdrTxt.fontSize = M ? 9 : 10; redHdrTxt.color = O;
+  redHdrTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  redHdrTxt.fontWeight = '700'; redHdrTxt.left = M ? '12px' : '20px';
+  redHdrTxt.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  redHdr.addControl(redHdrTxt);
+
   const scoreboardRedRows = new StackPanel('redRows');
-  scoreboardRedRows.isVertical = true;
-  scoreboardRedRows.spacing = 1;
-  scoreboardRedRows.width = '380px';
-  scoreboardRedRows.height = '376px';
-  redCol.addControl(scoreboardRedRows);
-
-  // Footer hint
-  const sbFooter = new TextBlock('sbFooter', M ? '[ TAP SCORE BAR TO CLOSE ]' : '[ HOLD TAB TO VIEW ]');
-  sbFooter.fontSize = 9;
-  sbFooter.color = '#555';
-  sbFooter.fontFamily = "'JetBrains Mono', Consolas, monospace";
-  sbFooter.fontWeight = '700';
-  sbFooter.height = '14px';
-  scoreboardContent.addControl(sbFooter);
+  scoreboardRedRows.isVertical = true; scoreboardRedRows.spacing = 0;
+  scoreboardRedRows.width = '100%'; scoreboardRedRows.height = M ? '35%' : '170px';
+  scoreboardContent.addControl(scoreboardRedRows);
 
   // Damage vignette removed from GUI - kept as DOM in hud.ts because
   // Babylon GUI Rectangle is solid color and can't render gradient/inset shadow.
