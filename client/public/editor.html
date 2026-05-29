@@ -87,11 +87,14 @@
     <div class="group">
       <h2>Textures</h2>
       <label>Ground</label>
-      <select id="tex-ground" style="width:100%;background:#0c0c10;border:1px solid rgba(255,255,255,0.08);color:#e4e1e9;padding:6px;margin-bottom:6px;"></select>
+      <select id="tex-ground" style="width:100%;background:#0c0c10;border:1px solid rgba(255,255,255,0.08);color:#e4e1e9;padding:6px;"></select>
+      <div id="prev-ground" style="width:100%;height:48px;margin:4px 0 8px;border-radius:4px;image-rendering:pixelated;background-repeat:repeat;background-size:32px;border:1px solid rgba(255,255,255,0.08);"></div>
       <label>Wall</label>
-      <select id="tex-wall" style="width:100%;background:#0c0c10;border:1px solid rgba(255,255,255,0.08);color:#e4e1e9;padding:6px;margin-bottom:6px;"></select>
+      <select id="tex-wall" style="width:100%;background:#0c0c10;border:1px solid rgba(255,255,255,0.08);color:#e4e1e9;padding:6px;"></select>
+      <div id="prev-wall" style="width:100%;height:48px;margin:4px 0 8px;border-radius:4px;image-rendering:pixelated;background-repeat:repeat;background-size:32px;border:1px solid rgba(255,255,255,0.08);"></div>
       <label>Crate</label>
       <select id="tex-crate" style="width:100%;background:#0c0c10;border:1px solid rgba(255,255,255,0.08);color:#e4e1e9;padding:6px;"></select>
+      <div id="prev-crate" style="width:100%;height:48px;margin:4px 0 0;border-radius:4px;image-rendering:pixelated;background-repeat:repeat;background-size:32px;border:1px solid rgba(255,255,255,0.08);"></div>
     </div>
 
     <div class="group">
@@ -540,9 +543,9 @@ function importJson() {
     state.name = j.name || 'imported';
     // Load textures from theme if present
     if (j.theme) {
-      if (j.theme.groundTexture) { state.texGround = j.theme.groundTexture; document.getElementById('tex-ground').value = j.theme.groundTexture; }
-      if (j.theme.wallTextures && j.theme.wallTextures[0]) { state.texWall = j.theme.wallTextures[0]; document.getElementById('tex-wall').value = j.theme.wallTextures[0]; }
-      if (j.theme.crateTextures && j.theme.crateTextures[0]) { state.texCrate = j.theme.crateTextures[0]; document.getElementById('tex-crate').value = j.theme.crateTextures[0]; }
+      if (j.theme.groundTexture) { state.texGround = j.theme.groundTexture; document.getElementById('tex-ground').value = j.theme.groundTexture; updatePreview('prev-ground', j.theme.groundTexture); }
+      if (j.theme.wallTextures && j.theme.wallTextures[0]) { state.texWall = j.theme.wallTextures[0]; document.getElementById('tex-wall').value = j.theme.wallTextures[0]; updatePreview('prev-wall', j.theme.wallTextures[0]); }
+      if (j.theme.crateTextures && j.theme.crateTextures[0]) { state.texCrate = j.theme.crateTextures[0]; document.getElementById('tex-crate').value = j.theme.crateTextures[0]; updatePreview('prev-crate', j.theme.crateTextures[0]); }
     }
     state.spawns.blue = (j.spawnPoints?.blue || []).map(p => [...p]);
     state.spawns.red  = (j.spawnPoints?.red || []).map(p => [...p]);
@@ -595,9 +598,15 @@ function fillSelect(id, list, current) {
 fillSelect('tex-ground', KENNEY_FLOORS, state.texGround);
 fillSelect('tex-wall', KENNEY_WALLS, state.texWall);
 fillSelect('tex-crate', KENNEY_CRATES, state.texCrate);
-document.getElementById('tex-ground').addEventListener('change', e => state.texGround = e.target.value);
-document.getElementById('tex-wall').addEventListener('change', e => state.texWall = e.target.value);
-document.getElementById('tex-crate').addEventListener('change', e => state.texCrate = e.target.value);
+function updatePreview(prevId, path) {
+  document.getElementById(prevId).style.backgroundImage = `url('/textures/${path}')`;
+}
+updatePreview('prev-ground', state.texGround);
+updatePreview('prev-wall', state.texWall);
+updatePreview('prev-crate', state.texCrate);
+document.getElementById('tex-ground').addEventListener('change', e => { state.texGround = e.target.value; updatePreview('prev-ground', e.target.value); });
+document.getElementById('tex-wall').addEventListener('change', e => { state.texWall = e.target.value; updatePreview('prev-wall', e.target.value); });
+document.getElementById('tex-crate').addEventListener('change', e => { state.texCrate = e.target.value; updatePreview('prev-crate', e.target.value); });
 
 resize();
 </script>
