@@ -133,7 +133,7 @@ export class NetworkClient {
           this.myTeam = packet.player.team;
           this.mySpawn = packet.player.position;
         }
-        if (packet.mapName) {
+        if (packet.mapName && packet.mapName !== this.currentMap) {
           this.currentMap = packet.mapName;
           this.onMapChange?.(packet.mapName);
         }
@@ -168,7 +168,7 @@ export class NetworkClient {
         break;
       case PacketType.RoundStart:
         this.onRoundStart?.();
-        if (packet.mapName) {
+        if (packet.mapName && packet.mapName !== this.currentMap) {
           this.currentMap = packet.mapName;
           this.onMapChange?.(packet.mapName);
         }
