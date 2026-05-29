@@ -285,6 +285,9 @@ export class HUD {
 
   showStreak(kind: string, username: string, isMe: boolean): void {
     if (!this.gui) return;
+    // Only show streak overlay for the local player's own kills.
+    // Bot-vs-bot streaks were spamming and never disappearing.
+    if (!isMe) return;
     const titles: Record<string, { label: string; color: string }> = {
       first_blood:    { label: t('firstBlood'),    color: '#ff571a' },
       headshot:       { label: t('headshot'),      color: '#ffd700' },
@@ -308,9 +311,10 @@ export class HUD {
     this.gui.streakRoot.alpha = 1;
 
     clearTimeout(this.streakTimeout);
+    const maxDur = isMe ? 2200 : 1400;
     this.streakTimeout = window.setTimeout(() => {
       if (this.gui) this.gui.streakRoot.alpha = 0;
-    }, isMe ? 2200 : 1400);
+    }, maxDur) as unknown as number;
   }
 
   setCamera(camera: UniversalCamera): void {
