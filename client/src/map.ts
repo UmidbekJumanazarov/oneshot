@@ -55,11 +55,11 @@ function buildMap(scene: Scene, mapData: MapData): void {
   const groundSize = groundObj?.size || [40, 40];
   const ground = MeshBuilder.CreateGround('ground', { width: groundSize[0], height: groundSize[1] }, scene);
   const groundMat = new StandardMaterial('groundMat', scene);
-  // Real dust2 sandy floor (extracted from cs_dust.wad)
-  const groundTex = new Texture('/textures/dust_0Sand.png', scene);
-  groundTex.uScale = groundSize[0] / 4;
-  groundTex.vScale = groundSize[1] / 4;
-  groundTex.anisotropicFilteringLevel = 16; // sharp at oblique angles
+  // Kenney Retro Fantasy - stone floor tiles
+  const groundTex = new Texture('/textures/kenney/floor_stone_pattern.png', scene);
+  groundTex.uScale = groundSize[0] / 2;
+  groundTex.vScale = groundSize[1] / 2;
+  groundTex.anisotropicFilteringLevel = 16;
   groundMat.diffuseTexture = groundTex;
   groundMat.specularColor = new Color3(0, 0, 0);
   ground.material = groundMat;
@@ -68,50 +68,51 @@ function buildMap(scene: Scene, mapData: MapData): void {
   // Boxes — low-poly style: flat shading + per-box color variation
   const boxObjects = mapData.objects.filter(o => o.type === 'box' && o.position && o.size);
   if (boxObjects.length > 0) {
-    // ─── REAL CS 1.6 DUST2 TEXTURES (extracted from cs_dust.wad) ───
+    // ─── Kenney Retro Fantasy textures ───
 
-    // CRATE materials - 3 variants (military + 2 wood sizes)
-    const crateMilTex = new Texture('/textures/dust_MltryCrteSd.png', scene);
-    crateMilTex.anisotropicFilteringLevel = 16;
+    // CRATE materials - wood + timber variants
+    const crateWoodTex = new Texture('/textures/kenney/timber_square_planks.png', scene);
+    crateWoodTex.anisotropicFilteringLevel = 16;
     const crateMilMat = new StandardMaterial('crateMilMat', scene);
-    crateMilMat.diffuseTexture = crateMilTex;
+    crateMilMat.diffuseTexture = crateWoodTex;
     crateMilMat.specularColor = new Color3(0.05, 0.05, 0.05);
 
-    const crateMilTex2 = new Texture('/textures/dust_MltryCrteSd2.png', scene);
-    crateMilTex2.anisotropicFilteringLevel = 16;
+    const crateWoodTex2 = new Texture('/textures/kenney/timber_square_planks_boarded.png', scene);
+    crateWoodTex2.anisotropicFilteringLevel = 16;
     const crateMilMat2 = new StandardMaterial('crateMilMat2', scene);
-    crateMilMat2.diffuseTexture = crateMilTex2;
+    crateMilMat2.diffuseTexture = crateWoodTex2;
     crateMilMat2.specularColor = new Color3(0.05, 0.05, 0.05);
 
-    const crateWoodTex = new Texture('/textures/dust_SandCrtLrgSd.png', scene);
-    crateWoodTex.anisotropicFilteringLevel = 16;
+    const crateWoodTex3 = new Texture('/textures/kenney/floor_wood_planks.png', scene);
+    crateWoodTex3.anisotropicFilteringLevel = 16;
     const crateWoodMat = new StandardMaterial('crateWoodMat', scene);
-    crateWoodMat.diffuseTexture = crateWoodTex;
+    crateWoodMat.diffuseTexture = crateWoodTex3;
     crateWoodMat.specularColor = new Color3(0.05, 0.05, 0.05);
 
-    // WALL materials - 3 variants of dust2 sandstone (clean, no windows)
-    const wallTexA = new Texture('/textures/dust_0csSandWall.png', scene);
-    wallTexA.uScale = 1.5; wallTexA.vScale = 1.5;
+    // WALL materials - 3 variants of Kenney stone/brick
+    const wallTexA = new Texture('/textures/kenney/wall_brick_stone_center.png', scene);
+    wallTexA.uScale = 2; wallTexA.vScale = 2;
     wallTexA.anisotropicFilteringLevel = 16;
     const wallMatA = new StandardMaterial('wallMatA', scene);
     wallMatA.diffuseTexture = wallTexA;
     wallMatA.specularColor = new Color3(0.02, 0.02, 0.02);
 
-    const wallTexB = new Texture('/textures/dust_1csSandWall.png', scene);
-    wallTexB.uScale = 1.5; wallTexB.vScale = 1.5;
+    const wallTexB = new Texture('/textures/kenney/wall_stone.png', scene);
+    wallTexB.uScale = 2; wallTexB.vScale = 2;
     wallTexB.anisotropicFilteringLevel = 16;
     const wallMatB = new StandardMaterial('wallMatB', scene);
     wallMatB.diffuseTexture = wallTexB;
     wallMatB.specularColor = new Color3(0.02, 0.02, 0.02);
 
-    // 3rd variant - reuse 0csSandWall with slight darker tint for variety
+    const wallTexC = new Texture('/textures/kenney/wall_rock.png', scene);
+    wallTexC.uScale = 2; wallTexC.vScale = 2;
+    wallTexC.anisotropicFilteringLevel = 16;
     const wallMatC = new StandardMaterial('wallMatC', scene);
-    wallMatC.diffuseTexture = wallTexA;
-    wallMatC.diffuseColor = new Color3(0.85, 0.82, 0.78); // slightly darker
+    wallMatC.diffuseTexture = wallTexC;
     wallMatC.specularColor = new Color3(0.02, 0.02, 0.02);
 
     const wallMats = [wallMatA, wallMatB, wallMatC];
-    // Crate variants: 4 of 6 are military (dominant), 2 are wood
+    // Crate variants: timber planks dominant, some boarded + wood
     const crateMats = [crateMilMat, crateMilMat2, crateMilMat, crateMilMat2, crateWoodMat, crateWoodMat];
 
     for (let bi = 0; bi < boxObjects.length; bi++) {
