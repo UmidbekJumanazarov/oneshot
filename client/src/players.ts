@@ -413,22 +413,11 @@ export class PlayerRenderer {
     // HITBOX_OFFSET_X_LOCAL / HITBOX_OFFSET_Z_LOCAL constants in shared/constants.
     // Adjust those if the hit volumes don't align with the visual mesh.
 
-    // Auto-compute feetLift: lowest foot Y relative to root must be 0 so that
-    // when root.y = server's bottom-of-capsule Y, the feet sit on the ground.
-    // We need the world matrices fresh - force compute on root chain.
-    root.computeWorldMatrix(true);
-    bones.leftFoot?.computeWorldMatrix(true);
-    // Auto-compute feetLift in bind pose (animations not yet started).
-    root.computeWorldMatrix(true);
-    bones.leftFoot?.computeWorldMatrix(true);
-    bones.rightFoot?.computeWorldMatrix(true);
-    if (bones.leftFoot || bones.rightFoot) {
-      const lY = bones.leftFoot?.getAbsolutePosition().y ?? Infinity;
-      const rY = bones.rightFoot?.getAbsolutePosition().y ?? Infinity;
-      const lowestFootWorldY = Math.min(lY, rY);
-      feetLift = -lowestFootWorldY;
-      if (!isFinite(feetLift) || feetLift < -0.5 || feetLift > 1.5) feetLift = 0.1;
-    }
+    // Fixed feetLift: same model for all players, so the offset from root
+    // origin to feet is constant. Auto-compute was unreliable (different
+    // skeleton states at measure time gave different values per player,
+    // causing some to sink into the ground). Value measured from bind pose.
+    feetLift = 0.85;
 
     // Snapshot instNodes' local XZ AFTER the bind-pose centering above.
     const instNodes: TransformNode[] = [];
