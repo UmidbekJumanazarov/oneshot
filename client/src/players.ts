@@ -52,6 +52,8 @@ export class PlayerRenderer {
   private static readonly tmpRay = new Ray(new Vector3(), new Vector3(), 1);
   // Name-tag occlusion is throttled (not every frame) - last check timestamps per id
   private nameOccludeNext = new Map<string, number>();
+  // Per-player cull state for hysteresis (prevents flicker at threshold boundaries)
+  private cullState = new Map<string, { far: boolean; behind: boolean }>();
   // Lazily-loaded team textures (one per team)
   private teamTextures: (Texture | null)[] = [null, null];
   // Lazily-created Babylon GUI fullscreen overlay - shared by all name labels
@@ -733,6 +735,7 @@ export class PlayerRenderer {
         }
         for (const hb of remote.hitboxes) { if (hb.mesh.material) hb.mesh.material.dispose(); hb.mesh.dispose(); }
         this.nameOccludeNext.delete(id);
+        this.cullState.delete(id);
         this.remotePlayers.delete(id);
       }
     }
@@ -748,9 +751,8 @@ export class PlayerRenderer {
       camFwdZ = Math.cos(yaw);
     }
 
-    const FAR_DIST_SQ = 30 * 30;       // beyond this: full pause (animation off, no hitbox/GUI)
-    // (MED kept for future use; currently unused since far-cull already skips correction)
-    // const MED_DIST_SQ = 18 * 18;
+    // (Cull thresholds with hysteresis applied per-player below: far enter
+    // at 32m, exit at 28m; behind-camera enter at dot<-3, exit at dot>0.)
 
     for (const [id, remote] of this.remotePlayers) {
       // Snap to server position - no interpolation. Mesh visual may not match
@@ -797,15 +799,24 @@ export class PlayerRenderer {
 
       // Distance + behind-camera early-out: skip expensive per-frame work for
       // far or off-screen players. Biggest perf win for matches with many bots.
-      let isFar = false;
-      let isBehind = false;
+      // Hysteresis prevents flicker/jumping at the threshold boundaries.
+      let cs = this.cullState.get(id);
+      if (!cs) { cs = { far: false, behind: false }; this.cullState.set(id, cs); }
+      let isFar = cs.far;
+      let isBehind = cs.behind;
       if (cam) {
         const dx = remote.root.position.x - cam.x;
         const dz = remote.root.position.z - cam.z;
         const distSq = dx * dx + dz * dz;
-        isFar = distSq > FAR_DIST_SQ;
+        // Hysteresis: enter cull at >32m, exit at <28m
+        if (!cs.far && distSq > 32 * 32) cs.far = true;
+        else if (cs.far && distSq < 28 * 28) cs.far = false;
+        isFar = cs.far;
         const dot = camFwdX * dx + camFwdZ * dz;
-        isBehind = dot < -1.5; // small grace so names don't flicker at edges
+        // Hysteresis: hide at dot<-3, show at dot>0 (wide grace zone)
+        if (!cs.behind && dot < -3) cs.behind = true;
+        else if (cs.behind && dot > 0) cs.behind = false;
+        isBehind = cs.behind;
       }
 
       // Pause/resume skeleton animation: speedRatio=0 freezes pose without
