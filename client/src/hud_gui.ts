@@ -547,25 +547,25 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   scoreboardContent.paddingBottom = M ? '8px' : '14px';
   scoreboardRoot.addControl(scoreboardContent);
 
-  // Close button (top-right, for mobile tap-to-close)
+  // Close button (bottom-center)
   const sbCloseBtn = new Rectangle('sbCloseBtn');
-  sbCloseBtn.width = '36px';
-  sbCloseBtn.height = '36px';
+  sbCloseBtn.width = '80px';
+  sbCloseBtn.height = '32px';
   sbCloseBtn.background = 'rgba(255,87,26,0.15)';
   sbCloseBtn.color = 'rgba(255,87,26,0.6)';
   sbCloseBtn.thickness = 1;
   sbCloseBtn.cornerRadius = 4;
-  sbCloseBtn.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
-  sbCloseBtn.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-  sbCloseBtn.left = '-10px';
-  sbCloseBtn.top = '10px';
+  sbCloseBtn.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+  sbCloseBtn.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
+  sbCloseBtn.top = '-12px';
   sbCloseBtn.isPointerBlocker = true;
   sbCloseBtn.hoverCursor = 'pointer';
   scoreboardRoot.addControl(sbCloseBtn);
-  const sbCloseTxt = new TextBlock('sbCloseTxt', '✕');
-  sbCloseTxt.fontSize = 18;
+  const sbCloseTxt = new TextBlock('sbCloseTxt', 'CLOSE');
+  sbCloseTxt.fontSize = 11;
   sbCloseTxt.color = O;
   sbCloseTxt.fontFamily = "'JetBrains Mono', Consolas, monospace";
+  sbCloseTxt.fontWeight = '700';
   sbCloseBtn.addControl(sbCloseTxt);
 
   // --- Top bar: BLUE score | SCOREBOARD | RED score ---
