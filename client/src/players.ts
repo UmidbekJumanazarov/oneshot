@@ -23,6 +23,14 @@ export interface RemotePlayer {
   bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null };
   bodyMeshes: Mesh[];
   skeleton: any | null;
+  // Inst rootNodes (children of root) — we shift these per-frame to keep the
+  // visible mesh centered on root, compensating for Hip animation offset
+  // without moving root itself (preserves rotation pivot).
+  instNodes: TransformNode[];
+  // Their local positions AFTER the bind-pose centering at spawn (the base
+  // we add the per-frame compensation to).
+  baseInstX: number[];
+  baseInstZ: number[];
   targetPos: Vector3;
   targetRotY: number;
   hp: number;
@@ -273,7 +281,7 @@ export class PlayerRenderer {
     return { bg, fill, mat: fillMat };
   }
 
-  private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null; feetLift: number }> {
+  private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null; feetLift: number; instNodes: TransformNode[]; baseInstX: number[]; baseInstZ: number[] }> {
     // Use shared AssetContainer (loaded once in main.ts) - clones meshes/skeletons/animations
     const container = this.models[0]; // single model for both teams for now
     const inst = container.instantiateModelsToScene(name => name, false, { doNotInstantiate: false });
@@ -456,7 +464,17 @@ export class PlayerRenderer {
       if (!isFinite(feetLift) || feetLift < -0.5 || feetLift > 1.5) feetLift = 0.1;
     }
 
-    return { anims, bones, bodyMeshes, skeleton, mainMesh, feetLift };
+    // Snapshot instNodes' local XZ AFTER the bind-pose centering above.
+    const instNodes: TransformNode[] = [];
+    const baseInstX: number[] = [];
+    const baseInstZ: number[] = [];
+    for (const node of inst.rootNodes) {
+      instNodes.push(node as TransformNode);
+      baseInstX.push((node as any).position.x);
+      baseInstZ.push((node as any).position.z);
+    }
+
+    return { anims, bones, bodyMeshes, skeleton, mainMesh, feetLift, instNodes, baseInstX, baseInstZ };
   }
 
   update(): void {
@@ -520,6 +538,9 @@ export class PlayerRenderer {
           hitboxes,
           bones: { head: null, spine: null, hips: null, leftFoot: null, rightFoot: null },
           bodyMeshes: [],
+          instNodes: [],
+          baseInstX: [],
+          baseInstZ: [],
           skeleton: null,
           targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z),
           targetRotY: state.rotationY,
@@ -532,12 +553,15 @@ export class PlayerRenderer {
         this.remotePlayers.set(id, remote);
 
         // Load model async, then attach hitboxes to bones
-        this.instantiateModel(state.team, root).then(({ anims, bones, bodyMeshes, skeleton, mainMesh, feetLift }) => {
+        this.instantiateModel(state.team, root).then(({ anims, bones, bodyMeshes, skeleton, mainMesh, feetLift, instNodes, baseInstX, baseInstZ }) => {
           if (!remote) return;
           remote.anims = anims;
           remote.bones = bones;
           remote.bodyMeshes = bodyMeshes;
           remote.skeleton = skeleton;
+          remote.instNodes = instNodes;
+          remote.baseInstX = baseInstX;
+          remote.baseInstZ = baseInstZ;
           // Exclude player body from glow layer (no halo on characters)
           const gl = getGlowLayer();
           if (gl) {
@@ -830,13 +854,37 @@ export class PlayerRenderer {
       // bind-pose feetLift measured once at spawn keeps feet roughly on the
       // ground without per-frame jitter.)
 
-      // (Hip XZ correction removed: it shifted root so Hip-world matched
-      // targetPos, but the visible mesh has its own offset from Hip, so
-      // shifting root caused the body to rotate around an axis offset from
-      // its visual center. The one-time bind-pose centering at spawn +
-      // animation translation strip on Hips/Armature should keep the body
-      // close enough to root pivot; small drift is hidden by the wide 0.45m
-      // server hit capsule.)
+      // Per-frame visual centering: keep mesh visually on root (= where the
+      // server hitbox + name label sit) WITHOUT moving root. Shift the
+      // inst.rootNodes (children of root) by the inverse of the Hip animation
+      // offset so the body appears centered, while root itself stays as the
+      // rotation pivot. This avoids the bug where rotating the player swung
+      // the body around an off-center axis.
+      if (remote.bones.hips && remote.deathTime === 0 && remote.instNodes.length > 0) {
+        const hp = remote.bones.hips.getAbsolutePosition();
+        // Hip world should equal root.position (we centered it at spawn).
+        // The delta is how far the animation has dragged it.
+        const offX = hp.x - remote.root.position.x;
+        const offZ = hp.z - remote.root.position.z;
+        // Convert world delta -> local delta on inst nodes (account for scale).
+        // root rotation also rotates inst children, so transform delta into
+        // root-local space using the inverse rotation.
+        const sx = Math.max(0.001, remote.root.scaling.x);
+        const sz = Math.max(0.001, remote.root.scaling.z);
+        const cosY = Math.cos(remote.root.rotation.y);
+        const sinY = Math.sin(remote.root.rotation.y);
+        // World vector (offX, offZ) into local (rotated by -rotY then divided by scale)
+        const localX = (offX * cosY - offZ * sinY) / sx;
+        const localZ = (offX * sinY + offZ * cosY) / sz;
+        // Apply to each inst node: base - delta (so visible mesh moves back to center).
+        // Damped lightly to absorb getAbsolutePosition's 1-frame stale data.
+        const D = 0.5;
+        for (let i = 0; i < remote.instNodes.length; i++) {
+          const n = remote.instNodes[i] as any;
+          n.position.x = remote.baseInstX[i] - localX * D;
+          n.position.z = remote.baseInstZ[i] - localZ * D;
+        }
+      }
 
 
       if (isFar || isBehind) {
