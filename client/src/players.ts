@@ -854,37 +854,11 @@ export class PlayerRenderer {
       // bind-pose feetLift measured once at spawn keeps feet roughly on the
       // ground without per-frame jitter.)
 
-      // Per-frame visual centering: keep mesh visually on root (= where the
-      // server hitbox + name label sit) WITHOUT moving root. Shift the
-      // inst.rootNodes (children of root) by the inverse of the Hip animation
-      // offset so the body appears centered, while root itself stays as the
-      // rotation pivot. This avoids the bug where rotating the player swung
-      // the body around an off-center axis.
-      if (remote.bones.hips && remote.deathTime === 0 && remote.instNodes.length > 0) {
-        const hp = remote.bones.hips.getAbsolutePosition();
-        // Hip world should equal root.position (we centered it at spawn).
-        // The delta is how far the animation has dragged it.
-        const offX = hp.x - remote.root.position.x;
-        const offZ = hp.z - remote.root.position.z;
-        // Convert world delta -> local delta on inst nodes (account for scale).
-        // root rotation also rotates inst children, so transform delta into
-        // root-local space using the inverse rotation.
-        const sx = Math.max(0.001, remote.root.scaling.x);
-        const sz = Math.max(0.001, remote.root.scaling.z);
-        const cosY = Math.cos(remote.root.rotation.y);
-        const sinY = Math.sin(remote.root.rotation.y);
-        // World vector (offX, offZ) into local (rotated by -rotY then divided by scale)
-        const localX = (offX * cosY - offZ * sinY) / sx;
-        const localZ = (offX * sinY + offZ * cosY) / sz;
-        // Apply to each inst node: base - delta (so visible mesh moves back to center).
-        // Damped lightly to absorb getAbsolutePosition's 1-frame stale data.
-        const D = 0.5;
-        for (let i = 0; i < remote.instNodes.length; i++) {
-          const n = remote.instNodes[i] as any;
-          n.position.x = remote.baseInstX[i] - localX * D;
-          n.position.z = remote.baseInstZ[i] - localZ * D;
-        }
-      }
+      // Model-to-collider alignment: the GLB has internal rotations (Armature
+      // 90° X, Hips 90° X) that create a small XZ offset when root rotates.
+      // All runtime corrections (Hip tracking, instNode shifting) caused worse
+      // artifacts (oscillation, wrong pivot, flicker). The wide 0.45m server
+      // capsule covers the ~10cm visual offset. Shots register correctly.
 
 
       if (isFar || isBehind) {
