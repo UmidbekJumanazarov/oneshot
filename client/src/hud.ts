@@ -260,26 +260,36 @@ export class HUD {
     return `background:${GLASS};backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid ${BORDER};padding:4px 10px;display:flex;align-items:center;gap:6px;font-family:${MONO};`;
   }
 
+  private deathEl: HTMLElement | null = null;
+
   showDeath(killerName: string): void {
-    if (!this.gui) return;
     this.deathRespawnAt = Date.now() + 3000;
-    this.gui.deathRoot.alpha = 1;
-    this.gui.deathRoot.isVisible = true;
-    this.gui.deathKilledBy.text = `killed by ${killerName.toUpperCase()}`;
+    if (!this.deathEl) {
+      const el = document.createElement('div');
+      el.id = 'death-banner';
+      el.style.cssText = `position:fixed;top:30%;left:50%;transform:translateX(-50%);z-index:80;pointer-events:none;text-align:center;font-family:'JetBrains Mono',monospace;`;
+      el.innerHTML = `
+        <div style="font-family:'Anton',sans-serif;font-size:42px;color:#ff571a;text-shadow:0 0 20px rgba(255,87,26,0.5);letter-spacing:0.1em;">YOU DIED</div>
+        <div id="death-killer" style="font-size:12px;color:#c4c9ac;margin-top:6px;"></div>
+        <div id="death-timer" style="font-family:'Anton',sans-serif;font-size:24px;color:#fff;margin-top:10px;"></div>
+      `;
+      document.body.appendChild(el);
+      this.deathEl = el;
+    }
+    this.deathEl.style.display = 'block';
+    (this.deathEl.querySelector('#death-killer') as HTMLElement).textContent = `killed by ${killerName.toUpperCase()}`;
     this.updateDeathOverlay();
   }
 
   private updateDeathOverlay(): void {
-    if (!this.gui) return;
+    if (!this.deathEl) return;
     const remaining = Math.max(0, this.deathRespawnAt - Date.now());
     const seconds = (remaining / 1000).toFixed(1);
-    this.gui.deathRespawnText.text = `${seconds}s`;
+    (this.deathEl.querySelector('#death-timer') as HTMLElement).textContent = `${seconds}s`;
   }
 
   hideDeath(): void {
-    if (!this.gui) return;
-    this.gui.deathRoot.alpha = 0;
-    this.gui.deathRoot.isVisible = false;
+    if (this.deathEl) this.deathEl.style.display = 'none';
     this.deathRespawnAt = 0;
   }
 
