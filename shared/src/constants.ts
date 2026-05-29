@@ -29,8 +29,8 @@ export const PLAYER_RADIUS = 0.22;
 // Single hit capsule: simple vertical cylinder around server position.
 // Body parts determined by Y zone of the hit point.
 export const HITBOX_RADIUS = 0.45;
-export const HITBOX_TOP_Y = 0.05;          // capsule top relative to server pos.y
-export const HITBOX_BOT_Y = -1.85;         // bottom (slightly below feet)
+export const HITBOX_TOP_Y = 0.15;          // capsule top relative to server pos.y
+export const HITBOX_BOT_Y = -1.70;         // bottom (feet level)
 export const HITBOX_HEAD_ZONE_BOT = -0.30; // above this = head (top 35cm)
 export const HITBOX_LEGS_ZONE_TOP = -1.10; // below this = legs (bottom 75cm)
 // Between -0.30 and -1.10 = torso
