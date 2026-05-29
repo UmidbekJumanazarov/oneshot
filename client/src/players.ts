@@ -824,28 +824,11 @@ export class PlayerRenderer {
       // root.y to compensate. Letting the skeleton continue running for far
       // players is cheaper than the visual artifact, so we skip pausing now.)
 
-      // Per-frame Y correction: keep foot on ground regardless of cull state.
-      // Run BEFORE the early-out so culled players' Y stays consistent — else
-      // crossing the boundary causes a Y snap (visible jumping/teleporting).
-      if (remote.deathTime === 0 && (remote.bones.leftFoot || remote.bones.rightFoot)) {
-        let minFootY = Infinity;
-        if (remote.bones.leftFoot) {
-          const p = remote.bones.leftFoot.getAbsolutePosition();
-          if (p.y < minFootY) minFootY = p.y;
-        }
-        if (remote.bones.rightFoot) {
-          const p = remote.bones.rightFoot.getAbsolutePosition();
-          if (p.y < minFootY) minFootY = p.y;
-        }
-        if (isFinite(minFootY)) {
-          const sp = this.network.players.get(id)?.position;
-          const groundY = sp ? Math.max(0, sp.y - PLAYER_HEIGHT) : 0;
-          // Clamp drop to small range so a frozen mid-step pose can't snap
-          // the body 30+ cm in/out of the floor.
-          const drop = Math.max(-0.2, Math.min(0.2, minFootY - groundY));
-          remote.root.position.y -= drop;
-        }
-      }
+      // (Per-frame foot Y correction removed: it caused the body and the
+      // attached name/HP labels to bounce up/down in sync with foot bones.
+      // root.y is set to targetPos.y = groundY + feetLift each frame; the
+      // bind-pose feetLift measured once at spawn keeps feet roughly on the
+      // ground without per-frame jitter.)
 
       if (isFar || isBehind) {
         // Hide GUI for off-screen / very far players
@@ -905,19 +888,12 @@ export class PlayerRenderer {
         }
       }
 
-      // Name + HP bar anchor - use the actual head bone position for accuracy
-      // (root + PLAYER_HEIGHT had per-player feetLift drift that varied between teams)
-      let anchorY: number;
-      if (remote.bones.head) {
-        remote.bones.head.computeWorldMatrix(true);
-        const headWorld = remote.bones.head.absolutePosition;
-        anchorY = headWorld.y + 0.85; // clearly above head/hair (model is taller now)
-        remote.namePlane.position.set(headWorld.x, anchorY, headWorld.z);
-      } else {
-        // Fallback to old logic
-        anchorY = remote.root.position.y + PLAYER_HEIGHT + 0.25;
-        remote.namePlane.position.set(remote.root.position.x, anchorY, remote.root.position.z);
-      }
+      // Name + HP bar anchor — use stable root-based Y (not head bone).
+      // Head bone bounces with the animation (idle bob, run cycle), which
+      // made the labels jitter visibly. root.y comes from targetPos which
+      // is set once per server tick and is much smoother.
+      const anchorY = remote.root.position.y + PLAYER_HEIGHT + 0.25;
+      remote.namePlane.position.set(remote.root.position.x, anchorY, remote.root.position.z);
       const headY = anchorY;
 
       // Distance-based scale + occlusion (hide if behind wall) for name label
