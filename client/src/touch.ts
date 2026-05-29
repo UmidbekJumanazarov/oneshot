@@ -15,6 +15,8 @@ export const isMobile: boolean =
   (navigator as any).maxTouchPoints > 0 ||
   /Android|webOS|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
+import { icon } from './icons.js';
+
 // Mutable touch UI settings (persisted via localStorage)
 export const touchSettings = {
   buttonScale: parseFloat(localStorage.getItem('touch_btn_scale') || '1.0'),
@@ -352,13 +354,13 @@ export class TouchManager {
   private makeButton(label: string, color: string, size: number): HTMLElement {
     const btn = document.createElement('div');
     btn.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle at 50% 35%, rgba(15,17,21,0.92), rgba(0,0,0,0.78));border:2px solid ${color};color:${color};display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;pointer-events:auto;box-shadow:0 0 16px ${color}40, inset 0 0 12px ${color}20;transition:transform 0.08s ease, box-shadow 0.15s, background 0.1s;`;
-    // SVG icons instead of text
+    // Icons from lucide pack
     const iconSize = Math.round(size * 0.4);
     const icons: Record<string, string> = {
-      'FIRE': `<svg width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>`,
-      'JUMP': `<svg width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round"><polyline points="18 15 12 9 6 15"/></svg>`,
-      'R': `<svg width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`,
-      'C': `<svg width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>`,
+      'FIRE': icon('crosshair', iconSize, color),
+      'JUMP': icon('chevron-up', iconSize, color),
+      'R': icon('refresh', iconSize, color),
+      'C': icon('chevron-down', iconSize, color),
     };
     btn.innerHTML = icons[label] || `<span style="font-family:'Anton',sans-serif;font-size:${Math.max(11, size/5)}px;">${label}</span>`;
     return btn;
