@@ -55,5 +55,8 @@ generate hit.mp3 "metallic hit marker bullet impact ping high pitch short" 0.5
 generate take_dmg.mp3 "male soldier hit grunt pain short" 0.5
 
 echo ""
-echo "All sounds generated:"
+echo "All sounds generated. Normalizing volume..."
+for f in "$OUT"/*.mp3; do
+  ffmpeg -y -i "$f" -af "loudnorm=I=-14:LRA=11:TP=-1" -ar 44100 -b:a 128k "${f}.tmp" 2>/dev/null && mv "${f}.tmp" "$f"
+done
 ls -la "$OUT"/*.mp3
