@@ -716,6 +716,15 @@ export class HUD {
 
     this.gui.scoreboardBlueScore.text = String(blueScore);
     this.gui.scoreboardRedScore.text = String(redScore);
+    // Timer in center of scoreboard top bar
+    if (this.network.roundEndsAt > 0) {
+      const rem = Math.max(0, this.network.roundEndsAt - Date.now());
+      const m = Math.floor(rem / 60000);
+      const s = Math.floor((rem % 60000) / 1000);
+      this.gui.scoreboardTitle.text = `${m}:${s.toString().padStart(2, '0')}`;
+    } else {
+      this.gui.scoreboardTitle.text = 'SCOREBOARD';
+    }
 
     const bluePlayers = players.filter(p => p.team === 0).sort((a, b) => (b.kills || 0) - (a.kills || 0));
     const redPlayers = players.filter(p => p.team === 1).sort((a, b) => (b.kills || 0) - (a.kills || 0));
@@ -726,6 +735,26 @@ export class HUD {
 
   private populateTeamRows(panel: any, teamPlayers: any[], teamColor: string, myId: string | null): void {
     while (panel.children.length > 0) panel.removeControl(panel.children[0]);
+
+    // Column headers (CS2 style)
+    const hdr = new GuiRectangle();
+    hdr.height = isMobile ? '18px' : '22px';
+    hdr.width = '100%';
+    hdr.background = 'rgba(255,255,255,0.03)';
+    hdr.thickness = 0;
+    panel.addControl(hdr);
+    const addHdrCol = (text: string, left: string, align: number, w: string) => {
+      const t = new GuiTextBlock();
+      t.text = text; t.fontSize = isMobile ? 8 : 9; t.color = '#555';
+      t.fontFamily = "'JetBrains Mono', Consolas, monospace"; t.fontWeight = '700';
+      t.width = w; t.height = '100%'; t.left = left;
+      t.horizontalAlignment = align; t.textHorizontalAlignment = align === 1 ? 2 : 0;
+      hdr.addControl(t);
+    };
+    addHdrCol('PLAYER', isMobile ? '12px' : '20px', 0, '50%');
+    addHdrCol('K', isMobile ? '-90px' : '-120px', 1, '40px');
+    addHdrCol('D', isMobile ? '-50px' : '-70px', 1, '40px');
+    addHdrCol('PING', isMobile ? '-10px' : '-20px', 1, '40px');
 
     if (teamPlayers.length === 0) {
       const empty = new GuiTextBlock();
