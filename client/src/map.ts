@@ -119,9 +119,8 @@ function buildMap(scene: Scene, mapData: MapData): void {
         new Vector4(0, 0, tu(sx), tu(sz)), // top (Y): w=sx d=sz
         new Vector4(0, 0, tu(sx), tu(sz)), // bottom
       ];
-      const box = MeshBuilder.CreateBox(`box_${obj.position!.join('_')}`, { size: 1, faceUV, wrap: true, updatable: false }, scene);
+      const box = MeshBuilder.CreateBox(`box_${obj.position!.join('_')}`, { width: sx, height: sy, depth: sz, faceUV, wrap: true, updatable: false }, scene);
       box.position = new Vector3(obj.position![0], obj.position![1], obj.position![2]);
-      box.scaling = new Vector3(sx, sy, sz);
 
       // Per-object texture override takes priority over the theme defaults
       const mat = obj.texture

@@ -708,8 +708,8 @@ export class PlayerRenderer {
         const dz = remote.root.position.z - cam.z;
         const distSq = dx * dx + dz * dz;
         // Hysteresis: enter cull at >32m, exit at <28m
-        if (!cs.far && distSq > 32 * 32) cs.far = true;
-        else if (cs.far && distSq < 28 * 28) cs.far = false;
+        if (!cs.far && distSq > 60 * 60) cs.far = true;
+        else if (cs.far && distSq < 55 * 55) cs.far = false;
         isFar = cs.far;
         const dot = camFwdX * dx + camFwdZ * dz;
         // Hysteresis: hide at dot<-3, show at dot>0 (wide grace zone)
