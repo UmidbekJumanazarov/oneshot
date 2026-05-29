@@ -9,7 +9,8 @@ import {
 } from 'shared';
 import { NetworkClient } from './network.js';
 import { playShootAt } from './audio.js';
-import { getGlowLayer, getMapMeshes } from './map.js';
+import { getGlowLayer, getMapMeshes, currentMapBoxes } from './map.js';
+import { raycastWalls } from 'shared';
 
 export interface RemotePlayer {
   root: TransformNode;
@@ -829,26 +830,25 @@ export class PlayerRenderer {
           // skip heavy test this frame
         } else {
           this.nameOccludeNext.set(id, nowMs + 160);
-          const meshes = getMapMeshes();
-          const ray = PlayerRenderer.tmpRay;
+          const boxes = currentMapBoxes;
+          if (!(this as any)._occDbg) {
+            (this as any)._occDbg = true;
+            console.log('[occ] boxes:', boxes.length, 'sample box:', boxes[0]);
+          }
           for (const p of testPoints) {
             const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
             const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
             if (len < 0.5) { anyVisible = true; break; }
-            ray.origin.set(cam.x, cam.y, cam.z);
-            ray.direction.set(ddx / len, ddy / len, ddz / len);
-            ray.length = len - 0.3;
-            let blocked = false;
-            for (const mapMesh of meshes) {
-              if (!mapMesh.isEnabled() || !mapMesh.isVisible) continue;
-              if (mapMesh.name === 'ground') continue;
-              // Bounding-box test is accurate now (boxes created with real
-              // width/height/depth, no scaling, identity world matrix).
-              if (ray.intersectsBox(mapMesh.getBoundingInfo().boundingBox)) {
-                blocked = true; break;
-              }
-            }
-            if (!blocked) { anyVisible = true; break; }
+            const invLen = 1 / len;
+            // raycastWalls returns distance to nearest wall hit (or maxDist if none)
+            const wallDist = raycastWalls(
+              { x: cam.x, y: cam.y, z: cam.z },
+              { x: ddx * invLen, y: ddy * invLen, z: ddz * invLen },
+              len, boxes
+            );
+            // If wall hit is BETWEEN camera and target -> blocked
+            // wallDist < len means a wall is in the way
+            if (wallDist >= len - 0.3) { anyVisible = true; break; }
           }
           ctrl.isVisible = anyVisible;
           // HP bar follows same occlusion as name
