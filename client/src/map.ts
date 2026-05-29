@@ -98,6 +98,11 @@ function buildMap(scene: Scene, mapData: MapData): void {
       return m;
     };
 
+    // Group boxes by material so we can merge per-group at the end.
+    // Merging collapses N draw calls into 1 per material (huge GPU win for
+    // bunker/dustfield maps with 30+ boxes).
+    const boxesByMat = new Map<StandardMaterial, Mesh[]>();
+
     for (let bi = 0; bi < boxObjects.length; bi++) {
       const obj = boxObjects[bi];
       // Boxes with the invisible flag are server-collision only - don't render them.
@@ -108,11 +113,9 @@ function buildMap(scene: Scene, mapData: MapData): void {
       const hash = Math.abs(Math.floor(obj.position![0] * 7 + obj.position![2] * 13));
 
       // Tile texture by baking per-face UV ranges into the box geometry
-      // (~1 tile per TILE world units). Single shared material - no clones,
-      // so no extra GPU textures = no lag.
+      // (~1 tile per TILE world units).
       const TILE = 2.5;
       const tu = (d: number) => Math.max(1, Math.round(d / TILE));
-      // Babylon box face order: 0:+Z 1:-Z 2:+X 3:-X 4:+Y 5:-Y
       const faceUV = [
         new Vector4(0, 0, tu(sx), tu(sy)), // front (Z): w=sx h=sy
         new Vector4(0, 0, tu(sx), tu(sy)), // back
@@ -126,13 +129,39 @@ function buildMap(scene: Scene, mapData: MapData): void {
       box.scaling = new Vector3(sx, sy, sz);
 
       // Per-object texture override takes priority over the theme defaults
-      box.material = obj.texture
+      const mat = obj.texture
         ? getOverrideMat(obj.texture)
         : (isWall ? wallMats[hash % wallMats.length] : crateMats[hash % crateMats.length]);
-      box.freezeWorldMatrix();
+      box.material = mat;
       box.isPickable = false;
-      mapMeshes.push(box);
+
+      let arr = boxesByMat.get(mat);
+      if (!arr) { arr = []; boxesByMat.set(mat, arr); }
+      arr.push(box);
     }
+
+    // Merge each material group into a single mesh. Mesh.MergeMeshes bakes
+    // each source mesh's world transform + UVs into the merged geometry,
+    // disposes the sources, and returns a single static mesh.
+    let mergedCount = 0;
+    for (const [mat, group] of boxesByMat) {
+      if (group.length === 0) continue;
+      if (group.length === 1) {
+        // Single mesh - no benefit from merging
+        group[0].freezeWorldMatrix();
+        mapMeshes.push(group[0]);
+        continue;
+      }
+      const merged = Mesh.MergeMeshes(group, true, true, undefined, false, true);
+      if (merged) {
+        merged.material = mat;
+        merged.isPickable = false;
+        merged.freezeWorldMatrix();
+        mapMeshes.push(merged);
+        mergedCount++;
+      }
+    }
+    if (mergedCount > 0) console.log(`[map] merged ${boxesByMat.size} draw calls from ${boxObjects.length} boxes`);
     for (const m of [...wallMats, ...crateMats]) m.freeze();
   }
 
