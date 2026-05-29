@@ -830,14 +830,23 @@ export class PlayerRenderer {
         } else {
           this.nameOccludeNext.set(id, nowMs + 160);
           const boxes = currentMapBoxes;
+          let _dbg = false;
+          if (!(this as any)._nextOccLog || nowMs > (this as any)._nextOccLog) {
+            _dbg = true; (this as any)._nextOccLog = nowMs + 3000;
+          }
           for (const p of testPoints) {
             const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
             const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
             if (len < 0.001) { anyVisible = true; break; }
             const dir = { x: ddx / len, y: ddy / len, z: ddz / len };
             const wallDist = raycastWalls({ x: cam.x, y: cam.y, z: cam.z }, dir, len, boxes);
+            if (_dbg) {
+              console.log(`[occ] cam(${cam.x.toFixed(1)},${cam.y.toFixed(1)},${cam.z.toFixed(1)}) -> (${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}) len=${len.toFixed(1)} wall=${wallDist.toFixed(1)} ${wallDist >= len-0.3 ? 'VIS' : 'BLOCK'}`);
+              _dbg = false;
+            }
             if (wallDist >= len - 0.3) { anyVisible = true; break; }
           }
+          if (_dbg) console.log('[occ] ALL 7 BLOCKED -> hidden');
           ctrl.isVisible = anyVisible;
           // HP bar follows same occlusion as name
           const hpOcc = this.hpBarControls.get(id);
