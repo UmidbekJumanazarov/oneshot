@@ -454,17 +454,44 @@ export class HUD {
     this.gui.roundEndRoot.isVisible = false;
   }
 
-  showDamageNumber(screenX: number, screenY: number, damage: number, isHeadshot: boolean = false): void {
-    const el = document.createElement('div');
-    const color = isHeadshot ? '#ff3030' : damage > 50 ? '#ffd700' : '#fff';
-    el.style.cssText = `position:fixed;left:${screenX}px;top:${screenY}px;color:${color};font-family:'Anton','Impact',sans-serif;font-size:${isHeadshot ? 28 : 22}px;font-weight:700;text-shadow:0 0 8px ${color},0 2px 4px rgba(0,0,0,0.8);pointer-events:none;z-index:18;transform:translate(-50%,-50%);transition:transform 0.7s ease-out,opacity 0.7s ease-out;letter-spacing:0.05em;`;
-    el.textContent = isHeadshot ? `${damage}!` : String(damage);
-    document.body.appendChild(el);
-    requestAnimationFrame(() => {
-      el.style.transform = `translate(-50%,calc(-50% - 60px))`;
-      el.style.opacity = '0';
-    });
-    setTimeout(() => el.remove(), 800);
+  // Pool of damage number DOM elements (no create/remove per hit = no leak)
+  private dmgPool: HTMLElement[] = [];
+  private dmgPoolIdx = 0;
+
+  showDamageNumber(damage: number, isHeadshot: boolean = false): void {
+    // Init pool once
+    if (this.dmgPool.length === 0) {
+      for (let i = 0; i < 8; i++) {
+        const el = document.createElement('div');
+        el.style.cssText = `position:fixed;pointer-events:none;z-index:18;font-family:'Anton','Impact',sans-serif;font-weight:700;text-shadow:0 0 8px currentColor,0 2px 4px rgba(0,0,0,0.8);letter-spacing:0.05em;opacity:0;transition:transform 0.6s ease-out,opacity 0.5s ease-out;`;
+        document.body.appendChild(el);
+        this.dmgPool.push(el);
+      }
+    }
+
+    const el = this.dmgPool[this.dmgPoolIdx % 8];
+    this.dmgPoolIdx++;
+
+    const color = isHeadshot ? '#ff3030' : damage > 40 ? '#ffd700' : '#fff';
+    const size = isHeadshot ? 26 : 20;
+    // Random offset from center so multiple hits don't stack
+    const ox = (Math.random() - 0.5) * 60;
+    const oy = (Math.random() - 0.5) * 30 - 20;
+
+    el.style.left = `calc(50% + ${ox.toFixed(0)}px)`;
+    el.style.top = `calc(50% + ${oy.toFixed(0)}px)`;
+    el.style.fontSize = `${size}px`;
+    el.style.color = color;
+    el.style.transform = 'translate(-50%,-50%)';
+    el.style.opacity = '1';
+    el.style.transition = 'none';
+    el.textContent = isHeadshot ? `${damage}!` : `-${damage}`;
+
+    // Force reflow then animate
+    void el.offsetWidth;
+    el.style.transition = 'transform 0.6s ease-out, opacity 0.5s ease-out';
+    el.style.transform = 'translate(-50%, calc(-50% - 40px))';
+    el.style.opacity = '0';
   }
 
   /**
