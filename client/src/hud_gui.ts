@@ -847,25 +847,19 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   roundEndFooter.height = '16px';
   roundEndContent.addControl(roundEndFooter);
 
-  // ===== Streak overlay =====
+  // ===== Streak overlay (disabled - kept for interface compat) =====
   const streakRoot = new Rectangle('streakRoot');
-  streakRoot.width = M ? '320px' : '500px';
-  streakRoot.height = M ? '90px' : '130px';
+  streakRoot.width = '1px';
+  streakRoot.height = '1px';
   streakRoot.thickness = 0;
-  streakRoot.background = '';
   streakRoot.alpha = 0;
-  streakRoot.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
-  streakRoot.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-  streakRoot.top = M ? '160px' : '200px';
-  streakRoot.isPointerBlocker = false;
+  streakRoot.isVisible = false;
   tex.addControl(streakRoot);
 
   const streakStack = new StackPanel('streakStack');
-  streakStack.isVertical = true;
-  streakStack.spacing = 4;
   streakRoot.addControl(streakStack);
 
-  const streakLabel = new TextBlock('streakLabel', '— YOU GOT —');
+  const streakLabel = new TextBlock('streakLabel', '');
   streakLabel.fontSize = M ? 9 : 10;
   streakLabel.color = G;
   streakLabel.alpha = 0.85;
@@ -874,7 +868,7 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   streakLabel.height = '14px';
   streakStack.addControl(streakLabel);
 
-  const streakTitle = new TextBlock('streakTitle', 'DOUBLE KILL');
+  const streakTitle = new TextBlock('streakTitle', '');
   streakTitle.fontSize = M ? 32 : 56;
   streakTitle.color = G;
   streakTitle.fontFamily = "'Anton', Impact, sans-serif";
