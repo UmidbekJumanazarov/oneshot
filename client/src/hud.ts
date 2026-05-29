@@ -303,6 +303,8 @@ export class HUD {
 
   showRoundEnd(winnerTeam: number, blue: number, red: number, topPlayers?: Array<{id:string;username:string;team:number;kills:number;deaths:number}>, mvpId?: string): void {
     if (!this.gui) return;
+    // Hide touch controls during round end
+    document.querySelectorAll<HTMLElement>('#touch-fire,#touch-jump,#touch-reload,#touch-crouch,#touch-joystick,#mobile-menu-btn').forEach(el => el.style.display = 'none');
     const winnerColor = winnerTeam === 0 ? B : O;
     const winnerName = winnerTeam === 0 ? t('blue').toUpperCase() : t('red').toUpperCase();
 
@@ -432,6 +434,10 @@ export class HUD {
     if (!this.gui) return;
     this.gui.roundEndRoot.alpha = 0;
     this.gui.roundEndRoot.isVisible = false;
+    // Restore touch controls
+    document.querySelectorAll<HTMLElement>('#touch-fire,#touch-jump,#touch-reload,#touch-crouch').forEach(el => el.style.display = 'flex');
+    const gear = document.getElementById('mobile-menu-btn');
+    if (gear) gear.style.display = 'flex';
   }
 
   // Pool of damage number DOM elements (no create/remove per hit = no leak)
