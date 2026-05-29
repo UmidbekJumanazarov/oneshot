@@ -834,16 +834,19 @@ export class PlayerRenderer {
           for (const p of testPoints) {
             const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
             const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
-            if (len < 0.001) { anyVisible = true; break; }
+            if (len < 0.5) { anyVisible = true; break; }
             ray.origin.set(cam.x, cam.y, cam.z);
             ray.direction.set(ddx / len, ddy / len, ddz / len);
-            ray.length = len - 0.2;
+            ray.length = len - 0.3;
             let blocked = false;
             for (const mapMesh of meshes) {
               if (!mapMesh.isEnabled() || !mapMesh.isVisible) continue;
-              if (mapMesh.name === 'ground') continue; // floor isn't a wall
-              const info = ray.intersectsMesh(mapMesh as any, true);
-              if (info.hit) { blocked = true; break; }
+              if (mapMesh.name === 'ground') continue;
+              // Bounding-box test is accurate now (boxes created with real
+              // width/height/depth, no scaling, identity world matrix).
+              if (ray.intersectsBox(mapMesh.getBoundingInfo().boundingBox)) {
+                blocked = true; break;
+              }
             }
             if (!blocked) { anyVisible = true; break; }
           }
