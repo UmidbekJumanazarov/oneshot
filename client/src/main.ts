@@ -755,19 +755,13 @@ async function startGameAfterJoin() {
   // (redundant), reduced bloom kernel, kept image-processing tone.
   if (!isMobile) {
     const pipeline = new DefaultRenderingPipeline('pipeline', true, scene, [camera]);
-    pipeline.samples = 2;          // MSAA 2x (was 4x). Halves fragment work.
-    pipeline.fxaaEnabled = false;  // MSAA already covers edges; FXAA is redundant.
-    pipeline.bloomEnabled = true;
-    pipeline.bloomThreshold = 0.85;
-    pipeline.bloomWeight = 0.22;
-    pipeline.bloomKernel = 16;     // was 24 (kernel cost ~ kernel^2 in blur passes)
-    pipeline.bloomScale = 0.5;
-    pipeline.imageProcessing.contrast = 1.15;
+    pipeline.samples = 2;          // MSAA 2x
+    pipeline.fxaaEnabled = false;
+    pipeline.bloomEnabled = false;  // Disabled: reduces GPU heat buildup over time
+    pipeline.imageProcessing.contrast = 1.12;
     pipeline.imageProcessing.exposure = 1.05;
     pipeline.imageProcessing.toneMappingEnabled = true;
-    pipeline.sharpenEnabled = true;
-    pipeline.sharpen.edgeAmount = 0.3;
-    pipeline.sharpen.colorAmount = 1.0;
+    pipeline.sharpenEnabled = false; // Disabled: saves a full-screen pass
   }
   console.log('Loading map:', network.currentMap);
   await loadMap(scene, network.currentMap || 'test_map');
@@ -869,14 +863,6 @@ async function startGameAfterJoin() {
     input.update();
     playerRenderer.update();
     hud.update(engine);
-
-    // Periodic scene stats to catch leaks (every 30s)
-    if (!(window as any).__nextStats || performance.now() > (window as any).__nextStats) {
-      (window as any).__nextStats = performance.now() + 30000;
-      const mem = (performance as any).memory;
-      const heapMB = mem ? (mem.usedJSHeapSize / 1048576).toFixed(0) : '?';
-      console.log(`[stats] meshes=${scene.meshes.length} mats=${scene.materials.length} tex=${scene.textures.length} anim=${scene.animationGroups.length} heap=${heapMB}MB`);
-    }
 
     applyCameraSettings(camera);
     if (touchManager) {
