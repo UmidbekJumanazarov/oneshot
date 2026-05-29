@@ -18,10 +18,16 @@ function loadSample(url: string): Promise<AudioBuffer | null> {
 }
 
 // Pre-load common samples in background so first shot doesn't lag
-const SHOT_FILES = ['/sounds/shot.ogg', '/sounds/shot2.ogg', '/sounds/shot3.ogg'];
-const STEP_FILES = ['/sounds/step1.ogg', '/sounds/step2.ogg', '/sounds/step3.ogg', '/sounds/step4.ogg'];
+const SHOT_FILES = ['/sounds/ak47_1.mp3', '/sounds/ak47_2.mp3', '/sounds/ak47_3.mp3'];
+const STEP_FILES = ['/sounds/fs1.mp3', '/sounds/fs2.mp3', '/sounds/fs3.mp3', '/sounds/fs4.mp3'];
+const RELOAD_FILE = '/sounds/reload.mp3';
+const HIT_FILE = '/sounds/hit.mp3';
+const TAKE_DAMAGE_FILE = '/sounds/take_dmg.mp3';
 SHOT_FILES.forEach(loadSample);
 STEP_FILES.forEach(loadSample);
+loadSample(RELOAD_FILE);
+loadSample(HIT_FILE);
+loadSample(TAKE_DAMAGE_FILE);
 
 function playSample(url: string, volume: number, panner?: PannerNode): boolean {
   const buffer = sampleCache.get(url);
@@ -185,9 +191,10 @@ export function playShootAt(x: number, y: number, z: number): void {
 }
 
 export function playHit(): void {
+  if (playSample(HIT_FILE, 0.4)) return;
+  // Fallback synth
   if (ctx.state === 'suspended') ctx.resume();
   const now = ctx.currentTime;
-  // Sharp metallic ping - confirms successful hit
   const o1 = ctx.createOscillator();
   o1.type = 'triangle';
   o1.frequency.setValueAtTime(1400, now);
@@ -198,8 +205,6 @@ export function playHit(): void {
   g1.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
   o1.connect(g1).connect(ctx.destination);
   o1.start(now); o1.stop(now + 0.12);
-
-  // Brief noise transient
   const n = noise(0.025, 0.5);
   const nf = ctx.createBiquadFilter();
   nf.type = 'highpass';
@@ -269,8 +274,10 @@ export function playStepAt(x: number, y: number, z: number): void {
   buildFootstep(panner, 0.55);
 }
 
-// ─── Reload sound: mag eject + insert click sequence ────────────
+// ─── Reload sound: real AK-47 mag eject + insert sample ─────────
 export function playReload(): void {
+  if (playSample(RELOAD_FILE, 0.5)) return;
+  // Fallback synth
   if (ctx.state === 'suspended') ctx.resume();
   const now = ctx.currentTime;
 
@@ -325,6 +332,8 @@ export function playReload(): void {
 
 // ─── Take-damage sound (you got hit) ────────────────────────
 export function playTakeDamage(): void {
+  if (playSample(TAKE_DAMAGE_FILE, 0.5)) return;
+  // Fallback synth
   if (ctx.state === 'suspended') ctx.resume();
   // Sharp grunt + thud noise burst
   const osc = ctx.createOscillator();
