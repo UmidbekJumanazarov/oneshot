@@ -873,7 +873,9 @@ async function startGameAfterJoin() {
     // Periodic scene stats to catch leaks (every 30s)
     if (!(window as any).__nextStats || performance.now() > (window as any).__nextStats) {
       (window as any).__nextStats = performance.now() + 30000;
-      console.log(`[stats] meshes=${scene.meshes.length} materials=${scene.materials.length} textures=${scene.textures.length} animGroups=${scene.animationGroups.length} particles=${scene.particleSystems.length}`);
+      const mem = (performance as any).memory;
+      const heapMB = mem ? (mem.usedJSHeapSize / 1048576).toFixed(0) : '?';
+      console.log(`[stats] meshes=${scene.meshes.length} mats=${scene.materials.length} tex=${scene.textures.length} anim=${scene.animationGroups.length} heap=${heapMB}MB`);
     }
 
     applyCameraSettings(camera);
