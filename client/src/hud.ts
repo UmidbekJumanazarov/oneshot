@@ -642,7 +642,9 @@ export class HUD {
     if (!this.gui) return;
     this.gui.scoreboardRoot.alpha = 1;
     this.gui.scoreboardRoot.isVisible = true;
-    // Wire close button (clears previous to avoid stacking)
+    // Hide touch controls so they don't overlap scoreboard
+    document.querySelectorAll<HTMLElement>('#touch-fire,#touch-jump,#touch-reload,#touch-crouch,#touch-joystick').forEach(el => el.style.display = 'none');
+    // Wire close button
     this.gui.scoreboardCloseBtn.onPointerUpObservable.clear();
     this.gui.scoreboardCloseBtn.onPointerUpObservable.add(() => {
       this.scoreboardVisible = false;
@@ -654,6 +656,8 @@ export class HUD {
     if (!this.gui) return;
     this.gui.scoreboardRoot.alpha = 0;
     this.gui.scoreboardRoot.isVisible = false;
+    // Restore touch controls
+    document.querySelectorAll<HTMLElement>('#touch-fire,#touch-jump,#touch-reload,#touch-crouch').forEach(el => el.style.display = '');
   }
 
   showPause(onContinue: () => void, onSettings: () => void, onLeave: () => void): void {
