@@ -528,22 +528,23 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   killFeedPanel.isPointerBlocker = false;
   tex.addControl(killFeedPanel);
 
-  // ===== Scoreboard (Tab) =====
+  // ===== Scoreboard (Tab) — added LAST so it renders on top of everything =====
   const scoreboardRoot = new Rectangle('scoreboardRoot');
-  scoreboardRoot.width = M ? '94%' : '820px';
-  scoreboardRoot.height = M ? '80%' : '580px';
-  scoreboardRoot.background = 'rgba(12,14,18,0.96)';
+  scoreboardRoot.width = M ? '100%' : '820px';
+  scoreboardRoot.height = M ? '100%' : '580px';
+  scoreboardRoot.background = 'rgba(8,10,14,0.97)';
   scoreboardRoot.color = PANEL_BORDER;
-  scoreboardRoot.thickness = 1;
-  scoreboardRoot.cornerRadius = 10;
-  scoreboardRoot.shadowBlur = 80;
+  scoreboardRoot.thickness = M ? 0 : 1;
+  scoreboardRoot.cornerRadius = M ? 0 : 10;
+  scoreboardRoot.shadowBlur = M ? 0 : 80;
   scoreboardRoot.shadowColor = 'rgba(0,0,0,0.85)';
   scoreboardRoot.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
   scoreboardRoot.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
   scoreboardRoot.alpha = 0;
   scoreboardRoot.isVisible = false;
-  scoreboardRoot.isPointerBlocker = false;
-  tex.addControl(scoreboardRoot);
+  scoreboardRoot.isPointerBlocker = true; // blocks input to game below
+  scoreboardRoot.zIndex = 100; // on top of everything
+  // (addControl deferred to end of function so it renders on top of everything)
 
   // Top accent stripe
   const sbTopStripe = new Rectangle('sbTopStripe');
@@ -585,22 +586,22 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
 
   // Score showcase row: BLUE big | VS | RED big
   const scoreShowcase = new Rectangle('scoreShowcase');
-  scoreShowcase.width = M ? '94%' : '500px';
-  scoreShowcase.height = '70px';
+  scoreShowcase.width = M ? '96%' : '500px';
+  scoreShowcase.height = M ? '50px' : '70px';
   scoreShowcase.thickness = 0;
   scoreShowcase.background = '';
   scoreboardContent.addControl(scoreShowcase);
 
   const scoreRowSb = new StackPanel('scoreRowSb');
   scoreRowSb.isVertical = false;
-  scoreRowSb.spacing = 16;
-  scoreRowSb.height = '70px';
+  scoreRowSb.spacing = M ? 8 : 16;
+  scoreRowSb.height = M ? '50px' : '70px';
   scoreShowcase.addControl(scoreRowSb);
 
   // Blue showcase
   const sbBlueWrap = new Rectangle('sbBlueWrap');
-  sbBlueWrap.width = '200px';
-  sbBlueWrap.height = '70px';
+  sbBlueWrap.width = M ? '38%' : '200px';
+  sbBlueWrap.height = M ? '50px' : '70px';
   sbBlueWrap.thickness = 1;
   sbBlueWrap.color = 'rgba(0,188,212,0.3)';
   sbBlueWrap.background = 'rgba(0,188,212,0.08)';
@@ -647,8 +648,8 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
 
   // Red showcase
   const sbRedWrap = new Rectangle('sbRedWrap');
-  sbRedWrap.width = '200px';
-  sbRedWrap.height = '70px';
+  sbRedWrap.width = M ? '38%' : '200px';
+  sbRedWrap.height = M ? '50px' : '70px';
   sbRedWrap.thickness = 1;
   sbRedWrap.color = 'rgba(255,87,26,0.3)';
   sbRedWrap.background = 'rgba(255,87,26,0.08)';
@@ -687,15 +688,20 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
 
   // Player columns wrap
   const teamColsRow = new StackPanel('teamColsRow');
-  teamColsRow.isVertical = false;
-  teamColsRow.spacing = 12;
-  teamColsRow.height = '380px';
-  teamColsRow.width = M ? '94%' : '780px';
+  teamColsRow.isVertical = M; // vertical on mobile, horizontal on desktop
+  teamColsRow.spacing = M ? 8 : 12;
+  teamColsRow.height = M ? '60%' : '380px';
+  teamColsRow.width = M ? '96%' : '780px';
   scoreboardContent.addControl(teamColsRow);
 
+  const colW = M ? '96%' : '384px';
+  const colH = M ? '48%' : '380px';
+  const rowW = M ? '94%' : '380px';
+  const rowH = M ? '46%' : '376px';
+
   const blueCol = new Rectangle('blueCol');
-  blueCol.width = '384px';
-  blueCol.height = '380px';
+  blueCol.width = colW;
+  blueCol.height = colH;
   blueCol.background = 'rgba(0,188,212,0.04)';
   blueCol.color = 'rgba(0,188,212,0.25)';
   blueCol.thickness = 1;
@@ -704,13 +710,13 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   const scoreboardBlueRows = new StackPanel('blueRows');
   scoreboardBlueRows.isVertical = true;
   scoreboardBlueRows.spacing = 1;
-  scoreboardBlueRows.width = '380px';
-  scoreboardBlueRows.height = '376px';
+  scoreboardBlueRows.width = rowW;
+  scoreboardBlueRows.height = rowH;
   blueCol.addControl(scoreboardBlueRows);
 
   const redCol = new Rectangle('redCol');
-  redCol.width = '384px';
-  redCol.height = '380px';
+  redCol.width = colW;
+  redCol.height = colH;
   redCol.background = 'rgba(255,87,26,0.04)';
   redCol.color = 'rgba(255,87,26,0.25)';
   redCol.thickness = 1;
@@ -996,6 +1002,9 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   pauseBackdrop.isVisible = false;
   pauseBackdrop.isPointerBlocker = true;
   tex.addControl(pauseBackdrop);
+
+  // Scoreboard added LAST so it renders on top of pause/death/everything
+  tex.addControl(scoreboardRoot);
 
   // Pause root (the actual modal box)
   const pauseRoot = new Rectangle('pauseRoot');
