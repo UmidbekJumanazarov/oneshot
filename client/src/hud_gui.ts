@@ -97,9 +97,9 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   hpWrap.width = M ? '170px' : '220px';
   hpWrap.height = M ? '50px' : '56px';
   hpWrap.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  hpWrap.verticalAlignment = M ? Control.VERTICAL_ALIGNMENT_TOP : Control.VERTICAL_ALIGNMENT_BOTTOM;
+  hpWrap.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
   hpWrap.left = M ? '8px' : '16px';
-  hpWrap.top = M ? '8px' : '-16px';
+  hpWrap.top = M ? '-60px' : '-16px';
   hpWrap.isPointerBlocker = false;
   tex.addControl(hpWrap);
 
@@ -227,9 +227,9 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   ammoWrap.width = M ? '160px' : '200px';
   ammoWrap.height = M ? '50px' : '56px';
   ammoWrap.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
-  ammoWrap.verticalAlignment = M ? Control.VERTICAL_ALIGNMENT_TOP : Control.VERTICAL_ALIGNMENT_BOTTOM;
+  ammoWrap.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
   ammoWrap.left = M ? '-8px' : '-16px';
-  ammoWrap.top = M ? '60px' : '-16px';
+  ammoWrap.top = M ? '-60px' : '-16px';
   ammoWrap.isPointerBlocker = false;
   tex.addControl(ammoWrap);
 
