@@ -294,10 +294,9 @@ export class HUD {
   }
 
   showStreak(kind: string, username: string, isMe: boolean): void {
-    if (!this.gui) return;
-    // Only show streak overlay for the local player's own kills.
-    // Bot-vs-bot streaks were spamming and never disappearing.
-    if (!isMe) return;
+    // Disabled — was blocking view during gameplay
+    return;
+  }
     const titles: Record<string, { label: string; color: string }> = {
       first_blood:    { label: t('firstBlood'),    color: '#ff571a' },
       headshot:       { label: t('headshot'),      color: '#ffd700' },
