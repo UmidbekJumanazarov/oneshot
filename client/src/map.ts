@@ -5,6 +5,7 @@ import {
 import { loadBoxes, AABB, MapData } from 'shared';
 
 const mapMeshes: AbstractMesh[] = [];
+const mapMaterials: StandardMaterial[] = [];
 
 export function getMapMeshes(): AbstractMesh[] { return mapMeshes; }
 const mapObservers: Observer<Scene>[] = [];
@@ -17,6 +18,8 @@ export async function loadMap(scene: Scene, mapName: string): Promise<void> {
   // Clear previous map
   for (const m of mapMeshes) m.dispose();
   mapMeshes.length = 0;
+  for (const mat of mapMaterials) mat.dispose();
+  mapMaterials.length = 0;
 
   // Remove old observers
   for (const obs of mapObservers) {
@@ -121,18 +124,33 @@ function buildMap(scene: Scene, mapData: MapData): void {
       // The visual geometry comes from a separate mesh field (BSP imports).
       if ((obj as any).invisible) continue;
       const sx = obj.size![0], sy = obj.size![1], sz = obj.size![2];
-      const box = MeshBuilder.CreateBox(`box_${obj.position!.join('_')}`, { size: 1 }, scene);
+      const box = MeshBuilder.CreateBox(`box_${obj.position!.join('_')}`, { size: 1, updatable: false }, scene);
       box.position = new Vector3(obj.position![0], obj.position![1], obj.position![2]);
       box.scaling = new Vector3(sx, sy, sz);
 
       const isWall = Math.max(sx, sy, sz) >= 4;
       const hash = Math.abs(Math.floor(obj.position![0] * 7 + obj.position![2] * 13));
-      box.material = isWall ? wallMats[hash % 3] : crateMats[hash % 6];
+
+      if (isWall) {
+        // Per-wall material clone so texture tiles proportional to size
+        // (shared fixed-uScale material stretches like rubber on big walls).
+        const baseMat = wallMats[hash % 3];
+        const mat = baseMat.clone(`wallMat_${bi}`)!;
+        const tex = mat.diffuseTexture as Texture;
+        // ~1 tile per 2 world units, using the largest 2 dims of the box
+        tex.uScale = Math.max(1, Math.round(Math.max(sx, sz) / 2));
+        tex.vScale = Math.max(1, Math.round(sy / 2));
+        mat.freeze();
+        box.material = mat;
+        mapMaterials.push(mat);
+      } else {
+        box.material = crateMats[hash % 6];
+      }
       box.freezeWorldMatrix();
       box.isPickable = false;
       mapMeshes.push(box);
     }
-    for (const m of [wallMatA, wallMatB, wallMatC, crateMilMat, crateMilMat2, crateWoodMat]) m.freeze();
+    for (const m of [crateMilMat, crateMilMat2, crateWoodMat]) m.freeze();
   }
 
   // BSP-imported maps: render the raw triangle mesh
