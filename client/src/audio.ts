@@ -52,6 +52,32 @@ function playSample(url: string, volume: number, panner?: PannerNode): boolean {
   return true;
 }
 
+// Track last local shot to prevent excessive overlap on full-auto
+let lastLocalShot: AudioBufferSourceNode | null = null;
+function playSampleLocalShot(url: string, volume: number): boolean {
+  const buffer = sampleCache.get(url);
+  if (!buffer) {
+    loadSample(url);
+    return false;
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  // Stop previous shot if still playing (prevents 5-7 layer pile-up on auto-fire)
+  if (lastLocalShot) {
+    try { lastLocalShot.stop(); } catch {}
+    lastLocalShot = null;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.playbackRate.value = 0.92 + Math.random() * 0.16;
+  const g = ctx.createGain();
+  g.gain.value = volume;
+  src.connect(g).connect(ctx.destination);
+  src.start();
+  src.onended = () => { if (lastLocalShot === src) lastLocalShot = null; };
+  lastLocalShot = src;
+  return true;
+}
+
 // Spatial audio listener - updated each frame from camera position/orientation
 const listener = ctx.listener;
 
@@ -106,7 +132,7 @@ function makePanner(x: number, y: number, z: number): PannerNode {
 // Local shot - uses real CC0 gunshot sample with synth fallback
 export function playShoot(): void {
   const file = SHOT_FILES[Math.floor(Math.random() * SHOT_FILES.length)];
-  if (playSample(file, 0.55)) return;
+  if (playSampleLocalShot(file, 0.55)) return;
   // Fallback to synth if sample not loaded yet
   if (ctx.state === 'suspended') ctx.resume();
   const now = ctx.currentTime;
