@@ -617,7 +617,7 @@ export class PlayerRenderer {
         // covers the meshes' CURRENT material refs reliably; do it explicitly).
         for (const m of remote.bodyMeshes) {
           const mat = m.material;
-          if (mat) mat.dispose(true, true); // forceDisposeTextures
+          if (mat) mat.dispose(false, false); // don't dispose shared team textures
         }
         // Dispose animation groups (not auto-disposed with the TransformNode)
         if (remote.anims) {
