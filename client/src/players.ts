@@ -830,15 +830,6 @@ export class PlayerRenderer {
         } else {
           this.nameOccludeNext.set(id, nowMs + 160);
           const boxes = currentMapBoxes;
-          if (!(this as any)._occDbg2) {
-            (this as any)._occDbg2 = true;
-            const p = testPoints[0];
-            const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
-            const len = Math.sqrt(ddx*ddx+ddy*ddy+ddz*ddz);
-            const invLen = 1/len;
-            const wd = raycastWalls({x:cam.x,y:cam.y,z:cam.z},{x:ddx*invLen,y:ddy*invLen,z:ddz*invLen},len,boxes);
-            console.log(`[occ2] boxes=${boxes.length} cam=(${cam.x.toFixed(1)},${cam.y.toFixed(1)},${cam.z.toFixed(1)}) tgt=(${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}) len=${len.toFixed(1)} wallDist=${wd.toFixed(1)} ${wd<len-0.3?'BLOCKED':'VIS'}`);
-          }
           for (const p of testPoints) {
             const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
             const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);

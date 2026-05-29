@@ -98,6 +98,8 @@ function buildMap(scene: Scene, mapData: MapData): void {
       return m;
     };
 
+    const boxesByMat = new Map<StandardMaterial, Mesh[]>();
+
     for (let bi = 0; bi < boxObjects.length; bi++) {
       const obj = boxObjects[bi];
       // Boxes with the invisible flag are server-collision only - don't render them.
@@ -129,11 +131,26 @@ function buildMap(scene: Scene, mapData: MapData): void {
       box.material = mat;
       box.isPickable = false;
 
-      // Walls kept individually for name-tag occlusion raycast.
-      // Crates also kept individual (not merged) so occlusion works on them too.
-      // The draw-call cost of ~20 individual boxes is acceptable vs broken occlusion.
-      box.freezeWorldMatrix();
-      mapMeshes.push(box);
+      // Collect for merging by material
+      let arr = boxesByMat.get(mat);
+      if (!arr) { arr = []; boxesByMat.set(mat, arr); }
+      arr.push(box);
+    }
+
+    // Merge boxes by material to reduce draw calls. Occlusion uses
+    // raycastWalls (AABB from JSON) so doesn't need individual meshes.
+    for (const [mat, group] of boxesByMat) {
+      if (group.length <= 1) {
+        for (const b of group) { b.freezeWorldMatrix(); mapMeshes.push(b); }
+        continue;
+      }
+      const merged = Mesh.MergeMeshes(group, true, true, undefined, false, true);
+      if (merged) {
+        merged.material = mat;
+        merged.isPickable = false;
+        merged.freezeWorldMatrix();
+        mapMeshes.push(merged);
+      }
     }
     for (const m of [...wallMats, ...crateMats]) m.freeze();
   }
