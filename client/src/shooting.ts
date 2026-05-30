@@ -206,6 +206,8 @@ export class ShootingManager {
     this.reloading = true;
     this.reloadStartTime = performance.now();
     playReload();
+    // Tell server to start reload (server-side ammo enforcement)
+    this.network.send({ type: PacketType.Reload });
 
     // Visual: arms drop down during reload
     if (this.armsRoot) {

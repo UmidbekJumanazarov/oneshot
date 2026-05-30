@@ -56,6 +56,10 @@ export interface Player {
   lastRotationAt: number;
   aimSnapCount: number;
   lastCheatLogAt: number;
+  cheatFlagCount: number;
+  // Ammo (server-side)
+  ammo: number;
+  reloadingUntil: number;
 }
 
 interface PickupRuntime {
@@ -143,6 +147,8 @@ export class Room {
       input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false },
       shotsFired: 0, shotsHit: 0, headshotsHit: 0,
       lastRotationY: 0, lastRotationAt: 0, aimSnapCount: 0, lastCheatLogAt: 0,
+      cheatFlagCount: 0,
+      ammo: WEAPONS.rifle.magazineSize, reloadingUntil: 0,
     };
     this.players.set(id, bot);
     this.botStates.set(id, newBotState());
@@ -273,6 +279,8 @@ export class Room {
       input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false },
       shotsFired: 0, shotsHit: 0, headshotsHit: 0,
       lastRotationY: 0, lastRotationAt: 0, aimSnapCount: 0, lastCheatLogAt: 0,
+      cheatFlagCount: 0,
+      ammo: WEAPONS.rifle.magazineSize, reloadingUntil: 0,
     };
     this.players.set(id, player);
 
@@ -348,13 +356,32 @@ export class Room {
     }
   }
 
+  handleReload(player: Player): void {
+    if (player.hp <= 0) return;
+    if (player.reloadingUntil > Date.now()) return;
+    if (player.ammo >= WEAPONS.rifle.magazineSize) return;
+    player.reloadingUntil = Date.now() + WEAPONS.rifle.reloadTimeMs;
+  }
+
   handleShoot(shooter: Player, packet: ShootPacket): void {
     if (shooter.hp <= 0) return;
     const now = Date.now();
+    // Reloading? Reject.
+    if (shooter.reloadingUntil > now) return;
+    // Out of ammo? Auto-reload trigger.
+    if (shooter.ammo <= 0) {
+      shooter.reloadingUntil = now + WEAPONS.rifle.reloadTimeMs;
+      return;
+    }
     const minInterval = 1000 / WEAPONS.rifle.fireRate - 10;
     if (now - shooter.lastShootTime < minInterval) return;
     shooter.lastShootTime = now;
     shooter.shotsFired++;
+    shooter.ammo--;
+    // Auto-reload when empty
+    if (shooter.ammo <= 0) {
+      shooter.reloadingUntil = now + WEAPONS.rifle.reloadTimeMs;
+    }
 
     // Broadcast shot event so other players hear spatial audio
     this.broadcast({
@@ -367,6 +394,25 @@ export class Room {
     if (!d || !isFinite(d.x) || !isFinite(d.y) || !isFinite(d.z)) return;
     const dLen = Math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
     if (dLen < 0.9 || dLen > 1.1) return;
+
+    // YAW CONSISTENCY CHECK - prevent silent aim / aimbot.
+    // The shoot direction must match the player's facing yaw within tolerance.
+    // Pitch (vertical) is unconstrained - only horizontal alignment is checked.
+    const dHorizLen = Math.sqrt(d.x * d.x + d.z * d.z);
+    if (dHorizLen > 0.01) {
+      const dxNorm = d.x / dHorizLen;
+      const dzNorm = d.z / dHorizLen;
+      const expectedX = Math.sin(shooter.rotationY);
+      const expectedZ = Math.cos(shooter.rotationY);
+      const dot = dxNorm * expectedX + dzNorm * expectedZ;
+      // cos(15°) ≈ 0.966. Tolerance allows for slight network jitter / micro-movement.
+      // For bots: skip check (bots have valid aim by construction)
+      if (!shooter.isBot && dot < 0.866) {  // 30° tolerance (a bit lenient for human reflex)
+        shooter.aimSnapCount++;
+        this.checkCheatStats(shooter);
+        return;  // reject shot
+      }
+    }
 
     const o = packet.origin;
     if (!o || !isFinite(o.x) || !isFinite(o.y) || !isFinite(o.z)) return;
@@ -552,6 +598,8 @@ export class Room {
           p.currentStreak = 0;
           p.multiKillCount = 0;
           p.lastKillTime = 0;
+          p.ammo = WEAPONS.rifle.magazineSize;
+          p.reloadingUntil = 0;
         }
         this.firstBloodClaimed = false;
         this.roundEndsAt = Date.now() + this.roundDurationMs;
@@ -628,6 +676,8 @@ export class Room {
         t.armor = MAX_ARMOR;
         t.position = this.randomSpawn(t.team);
         t.spawnProtectedUntil = Date.now() + SPAWN_PROTECTION_MS;
+        t.ammo = WEAPONS.rifle.magazineSize;
+        t.reloadingUntil = 0;
         this.broadcast({
           type: PacketType.PlayerSpawned,
           player: { id: t.id, position: t.position, rotationY: t.rotationY, hp: t.hp, team: t.team, anim: 'idle', kills: t.kills, deaths: t.deaths, username: t.username },
@@ -687,6 +737,15 @@ export class Room {
     if (flags.length > 0) {
       console.warn(`[ANTICHEAT] Room ${this.id} - Player ${player.id} (${player.username}): ${flags.join(', ')} (${player.shotsHit}/${player.shotsFired})`);
       player.lastCheatLogAt = now;
+      player.cheatFlagCount++;
+      // Auto-kick after 3 flags
+      if (player.cheatFlagCount >= 3 && player.ws) {
+        console.warn(`[ANTICHEAT] KICKING ${player.username} (${player.id}) - ${player.cheatFlagCount} flags`);
+        try {
+          player.ws.send(JSON.stringify({ type: 'kicked', reason: 'anti-cheat: suspicious behavior' }), false);
+          player.ws.end(1000, 'kicked');
+        } catch {}
+      }
     }
   }
 
@@ -726,6 +785,14 @@ export class Room {
     const now = Date.now();
     const REGEN_DELAY_MS = 5000;
     const REGEN_PER_SEC = 8;
+
+    // Complete reload if timer expired
+    for (const player of this.players.values()) {
+      if (player.reloadingUntil > 0 && now >= player.reloadingUntil) {
+        player.ammo = WEAPONS.rifle.magazineSize;
+        player.reloadingUntil = 0;
+      }
+    }
 
     // Update bot AI before movement
     for (const player of this.players.values()) {

@@ -128,6 +128,9 @@ app.ws<PlayerData>('/*', {
       case PacketType.Shoot:
         room.handleShoot(player, packet);
         break;
+      case PacketType.Reload:
+        room.handleReload(player);
+        break;
       case PacketType.Ping:
         if (typeof packet.t === 'number' && isFinite(packet.t)) {
           player.lastPingTime = Math.max(50, now - packet.t);
