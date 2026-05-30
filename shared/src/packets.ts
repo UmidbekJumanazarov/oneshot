@@ -209,8 +209,9 @@ export interface MapObject {
   type: 'box' | 'ground';
   position?: [number, number, number];
   size?: number[];
-  texture?: string;     // per-object texture override (under /textures/)
-  invisible?: boolean;  // server-collision only, not rendered
+  texture?: string;
+  invisible?: boolean;
+  shape?: 'cylinder' | 'sphere';  // visual shape (collision still AABB)
 }
 
 export interface MapData {

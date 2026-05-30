@@ -39,6 +39,8 @@
       <h2>Mode</h2>
       <button id="mode-box" class="active">BOX</button>
       <button id="mode-wall">WALL</button>
+      <button id="mode-cylinder">CYLINDER</button>
+      <button id="mode-sphere">SPHERE</button>
       <button id="mode-spawn-blue">SPAWN BLUE</button>
       <button id="mode-spawn-red">SPAWN RED</button>
       <button id="mode-pickup">PICKUP</button>
@@ -238,12 +240,24 @@ function draw() {
     const [x1, z1] = worldToScreen(o.x - o.w/2, o.z - o.d/2);
     const [x2, z2] = worldToScreen(o.x + o.w/2, o.z + o.d/2);
     const isWall = o.kind === 'wall';
+    const isCyl = o.kind === 'cylinder';
+    const isSph = o.kind === 'sphere';
     const isSel = state.selected && state.selected.kind === 'object' && state.selected.ref === o;
-    ctx.fillStyle = isWall ? 'rgba(180,140,80,0.55)' : 'rgba(140,180,220,0.55)';
-    ctx.strokeStyle = isSel ? '#c3f400' : (isWall ? '#b48c50' : '#8cb4dc');
+    ctx.fillStyle = isCyl ? 'rgba(180,220,140,0.55)' : isSph ? 'rgba(220,140,220,0.55)' : isWall ? 'rgba(180,140,80,0.55)' : 'rgba(140,180,220,0.55)';
+    ctx.strokeStyle = isSel ? '#c3f400' : (isCyl ? '#8cdc8c' : isSph ? '#dc8cdc' : isWall ? '#b48c50' : '#8cb4dc');
     ctx.lineWidth = isSel ? 2.5 : 1;
-    ctx.fillRect(x1, z1, x2-x1, z2-z1);
-    ctx.strokeRect(x1, z1, x2-x1, z2-z1);
+    if (isCyl || isSph) {
+      // Draw as ellipse (top-down view of cylinder/sphere)
+      const cx = (x1 + x2) / 2, cy = (z1 + z2) / 2;
+      const rx = Math.abs(x2 - x1) / 2, ry = Math.abs(z2 - z1) / 2;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillRect(x1, z1, x2-x1, z2-z1);
+      ctx.strokeRect(x1, z1, x2-x1, z2-z1);
+    }
     ctx.fillStyle = '#fff';
     ctx.font = '9px JetBrains Mono';
     if (Math.abs(x2-x1) > 30 && Math.abs(z2-z1) > 14) {
@@ -309,7 +323,7 @@ cv.addEventListener('mousedown', (e) => {
     return;
   }
 
-  if (state.mode === 'box' || state.mode === 'wall') {
+  if (state.mode === 'box' || state.mode === 'wall' || state.mode === 'cylinder' || state.mode === 'sphere') {
     state.draggingNew = { startX: snap(wx), startZ: snap(wz), currentX: snap(wx), currentZ: snap(wz) };
   } else if (state.mode === 'spawn-blue') {
     state.spawns.blue.push([snap(wx), 1.8, snap(wz)]);
@@ -531,7 +545,7 @@ document.getElementById('sel-tex').addEventListener('change', (e) => {
 });
 
 // ─── Mode toggles ────────────────────────────────────────────────────────
-const modes = ['box', 'wall', 'spawn-blue', 'spawn-red', 'pickup', 'select'];
+const modes = ['box', 'wall', 'cylinder', 'sphere', 'spawn-blue', 'spawn-red', 'pickup', 'select'];
 for (const m of modes) {
   document.getElementById('mode-' + m).addEventListener('click', () => {
     state.mode = m;
@@ -564,6 +578,7 @@ function exportJson() {
       ...state.objects.map(o => {
         const box = { type: 'box', position: [o.x, o.y, o.z], size: [o.w, o.h, o.d] };
         if (o.texture) box.texture = o.texture;
+        if (o.kind === 'cylinder' || o.kind === 'sphere') box.shape = o.kind;
         return box;
       }),
     ],
@@ -587,7 +602,7 @@ function importJson() {
     state.objects = [];
     for (const o of (j.objects || [])) {
       if (o.type === 'box' && o.position && o.size) {
-        state.objects.push({ kind: 'box', x: o.position[0], y: o.position[1], z: o.position[2], w: o.size[0], h: o.size[1], d: o.size[2], texture: o.texture });
+        state.objects.push({ kind: o.shape || 'box', x: o.position[0], y: o.position[1], z: o.position[2], w: o.size[0], h: o.size[1], d: o.size[2], texture: o.texture });
       } else if (o.type === 'ground' && o.size) {
         state.width = o.size[0]; state.depth = o.size[1];
         document.getElementById('map-w').value = state.width;

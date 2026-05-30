@@ -122,7 +122,14 @@ function buildMap(scene: Scene, mapData: MapData): void {
         new Vector4(0, 0, tu(sx), tu(sz)), // top (Y): w=sx d=sz
         new Vector4(0, 0, tu(sx), tu(sz)), // bottom
       ];
-      const box = MeshBuilder.CreateBox(`box_${obj.position!.join('_')}`, { width: sx, height: sy, depth: sz, faceUV, wrap: true, updatable: false }, scene);
+      let box: Mesh;
+      if (obj.shape === 'cylinder') {
+        box = MeshBuilder.CreateCylinder(`cyl_${obj.position!.join('_')}`, { diameter: Math.max(sx, sz), height: sy, tessellation: 24 }, scene);
+      } else if (obj.shape === 'sphere') {
+        box = MeshBuilder.CreateSphere(`sph_${obj.position!.join('_')}`, { diameterX: sx, diameterY: sy, diameterZ: sz, segments: 16 }, scene);
+      } else {
+        box = MeshBuilder.CreateBox(`box_${obj.position!.join('_')}`, { width: sx, height: sy, depth: sz, faceUV, wrap: true, updatable: false }, scene);
+      }
       box.position = new Vector3(obj.position![0], obj.position![1], obj.position![2]);
 
       // Per-object texture override takes priority over the theme defaults
