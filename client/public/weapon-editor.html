@@ -409,8 +409,13 @@ function apply3pTransform() {
   if (!tpWeaponRoot) return;
   const t = teams[activeTeam];
   tpWeaponRoot.position.set(t.tp_wpx, t.tp_wpy, t.tp_wpz);
-  tpWeaponRoot.rotationQuaternion = null;
-  tpWeaponRoot.rotation.set(t.tp_wrx, t.tp_wry, t.tp_wrz);
+  // Prefer quaternion if cached (lossless), fall back to Euler
+  if (Array.isArray(t.tp_wq) && t.tp_wq.length === 4) {
+    tpWeaponRoot.rotationQuaternion = new BABYLON.Quaternion(t.tp_wq[0], t.tp_wq[1], t.tp_wq[2], t.tp_wq[3]);
+  } else {
+    tpWeaponRoot.rotationQuaternion = null;
+    tpWeaponRoot.rotation.set(t.tp_wrx, t.tp_wry, t.tp_wrz);
+  }
   tpWeaponRoot.scaling.setAll(t.tp_ws);
 }
 
@@ -434,12 +439,13 @@ function applyMuzzleTransform() {
 function applyWeaponTransform() {
   if (!weaponRoot) return;
   const t = teams[activeTeam];
-  // Slider values are absolute (no inheritance). Position/rotation/scale
-  // are in camera-local space - same frame as armsRoot.
-  // To match arms exactly: set sliders to (0.4, -2.8, 1.0) + (0,0,0) + 0.89.
   weaponRoot.position.set(t.wpx, t.wpy, t.wpz);
-  weaponRoot.rotationQuaternion = null;
-  weaponRoot.rotation.set(t.wrx, t.wry, t.wrz);
+  if (Array.isArray(t.wq) && t.wq.length === 4) {
+    weaponRoot.rotationQuaternion = new BABYLON.Quaternion(t.wq[0], t.wq[1], t.wq[2], t.wq[3]);
+  } else {
+    weaponRoot.rotationQuaternion = null;
+    weaponRoot.rotation.set(t.wrx, t.wry, t.wrz);
+  }
   weaponRoot.scaling.setAll(t.ws);
 }
 
@@ -548,63 +554,42 @@ function syncFromWeaponRoot() {
   refreshUI();
   updateOutput();
 }
-// Sync only when user is dragging (avoids euler conversion loss every frame).
-// Position/scale: sync each frame is safe (no precision loss).
-// Rotation: sync only on dragEnd to avoid gimbal lock.
-let isDraggingPos = false;
-let isDraggingScale = false;
+// Sync per frame - position/scale immediately, rotation as quaternion
+// (no Euler conversion until JSON save → no gimbal lock)
 scene.onBeforeRenderObservable.add(() => {
   if (!gizmoManager.attachedNode) return;
   if (gizmoTarget === 'muzzle') {
     syncFromWeaponRoot();
     return;
   }
-  // For weapon: only sync position/scale per frame, NOT rotation
-  if (isDraggingPos || isDraggingScale) {
-    if (viewMode === 'tp' && tpWeaponRoot) {
-      const t = teams[activeTeam];
-      t.tp_wpx = tpWeaponRoot.position.x;
-      t.tp_wpy = tpWeaponRoot.position.y;
-      t.tp_wpz = tpWeaponRoot.position.z;
-      t.tp_ws = tpWeaponRoot.scaling.x;
-      refreshUI();
-      updateOutput();
-    } else if (weaponRoot) {
-      const t = teams[activeTeam];
-      t.wpx = weaponRoot.position.x;
-      t.wpy = weaponRoot.position.y;
-      t.wpz = weaponRoot.position.z;
-      t.ws = weaponRoot.scaling.x;
-      refreshUI();
-      updateOutput();
+  if (viewMode === 'tp' && tpWeaponRoot) {
+    const t = teams[activeTeam];
+    t.tp_wpx = tpWeaponRoot.position.x;
+    t.tp_wpy = tpWeaponRoot.position.y;
+    t.tp_wpz = tpWeaponRoot.position.z;
+    // Cache quaternion (lossless rotation)
+    if (tpWeaponRoot.rotationQuaternion) {
+      t.tp_wq = tpWeaponRoot.rotationQuaternion.asArray();
     }
+    t.tp_ws = tpWeaponRoot.scaling.x;
+    refreshUI();
+    updateOutput();
+  } else if (weaponRoot) {
+    const t = teams[activeTeam];
+    t.wpx = weaponRoot.position.x;
+    t.wpy = weaponRoot.position.y;
+    t.wpz = weaponRoot.position.z;
+    if (weaponRoot.rotationQuaternion) {
+      t.wq = weaponRoot.rotationQuaternion.asArray();
+    }
+    t.ws = weaponRoot.scaling.x;
+    refreshUI();
+    updateOutput();
   }
 });
 
-// Hook drag observers to switch sync mode
-function hookGizmoDrag() {
-  const pos = gizmoManager.gizmos.positionGizmo;
-  if (pos) {
-    for (const ax of [pos.xGizmo, pos.yGizmo, pos.zGizmo]) {
-      ax.dragBehavior.onDragStartObservable.add(() => { isDraggingPos = true; });
-      ax.dragBehavior.onDragEndObservable.add(() => { isDraggingPos = false; syncFromWeaponRoot(); });
-    }
-  }
-  const rot = gizmoManager.gizmos.rotationGizmo;
-  if (rot) {
-    for (const ax of [rot.xGizmo, rot.yGizmo, rot.zGizmo]) {
-      ax.dragBehavior.onDragEndObservable.add(() => { syncFromWeaponRoot(); });
-    }
-  }
-  const scl = gizmoManager.gizmos.scaleGizmo;
-  if (scl) {
-    for (const ax of [scl.xGizmo, scl.yGizmo, scl.zGizmo, scl.uniformScaleGizmo]) {
-      if (!ax) continue;
-      ax.dragBehavior.onDragStartObservable.add(() => { isDraggingScale = true; });
-      ax.dragBehavior.onDragEndObservable.add(() => { isDraggingScale = false; syncFromWeaponRoot(); });
-    }
-  }
-}
+// no-op (kept for old code compat)
+function hookGizmoDrag() {}
 
 // Hotkeys G / R / S (Blender-style)
 window.addEventListener('keydown', (e) => {
@@ -687,18 +672,32 @@ function refreshUI() {
 function updateOutput() {
   const out = {};
   for (const k of ['blue','red']) {
+    const t = teams[k];
+    // Resolve rotation: prefer quaternion (lossless source), convert to Euler for JSON
+    let wrx = t.wrx, wry = t.wry, wrz = t.wrz;
+    if (Array.isArray(t.wq) && t.wq.length === 4) {
+      const q = new BABYLON.Quaternion(t.wq[0], t.wq[1], t.wq[2], t.wq[3]);
+      const e = q.toEulerAngles();
+      wrx = e.x; wry = e.y; wrz = e.z;
+    }
+    let tprx = t.tp_wrx, tpry = t.tp_wry, tprz = t.tp_wrz;
+    if (Array.isArray(t.tp_wq) && t.tp_wq.length === 4) {
+      const q = new BABYLON.Quaternion(t.tp_wq[0], t.tp_wq[1], t.tp_wq[2], t.tp_wq[3]);
+      const e = q.toEulerAngles();
+      tprx = e.x; tpry = e.y; tprz = e.z;
+    }
     out[k] = {
-      armsPosition: [teams[k].px, teams[k].py, teams[k].pz],
-      armsScale: teams[k].ps,
-      weaponModel: teams[k].model,
-      weaponPosition: [teams[k].wpx, teams[k].wpy, teams[k].wpz],
-      weaponRotation: [teams[k].wrx, teams[k].wry, teams[k].wrz],
-      weaponScale: teams[k].ws,
-      muzzlePosition: [teams[k].mpx, teams[k].mpy, teams[k].mpz],
-      tpWeaponPosition: [teams[k].tp_wpx, teams[k].tp_wpy, teams[k].tp_wpz],
-      tpWeaponRotation: [teams[k].tp_wrx, teams[k].tp_wry, teams[k].tp_wrz],
-      tpWeaponScale: teams[k].tp_ws,
-      hiddenMeshes: teams[k].hiddenMeshes,
+      armsPosition: [t.px, t.py, t.pz],
+      armsScale: t.ps,
+      weaponModel: t.model,
+      weaponPosition: [t.wpx, t.wpy, t.wpz],
+      weaponRotation: [wrx, wry, wrz],
+      weaponScale: t.ws,
+      muzzlePosition: [t.mpx, t.mpy, t.mpz],
+      tpWeaponPosition: [t.tp_wpx, t.tp_wpy, t.tp_wpz],
+      tpWeaponRotation: [tprx, tpry, tprz],
+      tpWeaponScale: t.tp_ws,
+      hiddenMeshes: t.hiddenMeshes,
     };
   }
   document.getElementById('output').value = JSON.stringify(out, null, 2);
@@ -714,12 +713,15 @@ function wireSlider(id, key, fixed=3) {
       const tpKey = 'tp_' + key;
       teams[activeTeam][tpKey] = parseFloat(inp.value);
       val.textContent = (+inp.value).toFixed(fixed);
+      // If user is editing rotation via slider, clear quaternion override
+      if (key === 'wrx' || key === 'wry' || key === 'wrz') teams[activeTeam].tp_wq = null;
       apply3pTransform();
       updateOutput();
       return;
     }
     teams[activeTeam][key] = parseFloat(inp.value);
     val.textContent = (+inp.value).toFixed(fixed);
+    if (key === 'wrx' || key === 'wry' || key === 'wrz') teams[activeTeam].wq = null;
     if (key.startsWith('w')) applyWeaponTransform(); else applyArmsTransform();
     updateOutput();
   });
