@@ -193,7 +193,9 @@ export class NetworkClient {
       case PacketType.ShotFired:
         if (packet.shooterId !== this.myId) {
           const shooter = this.players.get(packet.shooterId);
-          this.onRemoteShot?.(packet.pos, shooter?.team ?? 1);
+          const t = shooter?.team ?? 1;
+          console.log('[shot] shooterId=' + packet.shooterId, 'foundInPlayers=' + !!shooter, 'team=' + t);
+          this.onRemoteShot?.(packet.pos, t);
         }
         break;
     }
