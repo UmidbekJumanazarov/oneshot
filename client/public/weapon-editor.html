@@ -48,7 +48,10 @@
     <select id="weapon-select">
       <option value="">-- show only arms.glb default --</option>
     </select>
-    <button id="btn-hide-arms-gun" class="alt">TOGGLE BUILT-IN GUN VISIBLE</button>
+
+    <h2>ARMS MESHES (toggle visibility)</h2>
+    <div id="mesh-list" style="max-height:140px;overflow-y:auto;font-size:10px;border:1px solid #2a2f3d;padding:4px;background:#0a0c10;"></div>
+    <p class="help">Hide the built-in AK mesh so your selected weapon shows alone.</p>
 
     <h2>POSITION</h2>
     <div class="row"><label>X</label><input type="range" id="px" min="-1" max="1" step="0.001" value="0"><div class="val" id="px-v">0</div></div>
@@ -126,8 +129,8 @@ scene.setRenderingAutoClearDepthStencil(1, true, true, false);
 
 // State per team
 const teams = {
-  blue: { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0, wpy:0, wpz:0, wrx:0, wry:0, wrz:0, ws:1, gunVisible:true, _aps:0.89 },
-  red:  { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0, wpy:0, wpz:0, wrx:0, wry:0, wrz:0, ws:1, gunVisible:true, _aps:0.89 },
+  blue: { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0, wpy:0, wpz:0, wrx:0, wry:0, wrz:0, ws:1, hiddenMeshes:[] },
+  red:  { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0, wpy:0, wpz:0, wrx:0, wry:0, wrz:0, ws:1, hiddenMeshes:[] },
 };
 let activeTeam = 'blue';
 let armsRoot = null;
@@ -160,6 +163,7 @@ async function loadArms() {
   const idle = inst.animationGroups.find(ag => ag.name.toLowerCase().includes('idle'));
   if (idle) idle.start(true);
   applyArmsTransform();
+  buildMeshList();
   applyGunVisibility();
 }
 
@@ -195,13 +199,44 @@ function applyWeaponTransform() {
 }
 
 function applyGunVisibility() {
-  // Heuristic: hide meshes with name containing 'gun', 'rifle', 'weapon' if user toggled
   const t = teams[activeTeam];
+  const hidden = new Set(t.hiddenMeshes);
   for (const m of armsBuiltInMeshes) {
-    const n = m.name.toLowerCase();
-    if (n.includes('gun') || n.includes('rifle') || n.includes('weapon') || n.includes('ak') || n.includes('m4')) {
-      m.isVisible = t.gunVisible;
-    }
+    m.isVisible = !hidden.has(m.name);
+  }
+}
+
+function buildMeshList() {
+  const container = document.getElementById('mesh-list');
+  container.innerHTML = '';
+  const t = teams[activeTeam];
+  const hidden = new Set(t.hiddenMeshes);
+  for (const m of armsBuiltInMeshes) {
+    const id = 'mesh-cb-' + m.name.replace(/[^a-z0-9]/gi, '_');
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:2px 0;';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = id;
+    cb.checked = !hidden.has(m.name);  // checked = visible
+    cb.addEventListener('change', () => {
+      const arr = teams[activeTeam].hiddenMeshes;
+      if (cb.checked) {
+        const i = arr.indexOf(m.name);
+        if (i >= 0) arr.splice(i, 1);
+      } else {
+        if (!arr.includes(m.name)) arr.push(m.name);
+      }
+      applyGunVisibility();
+      updateOutput();
+    });
+    const lbl = document.createElement('label');
+    lbl.htmlFor = id;
+    lbl.textContent = m.name || '(unnamed)';
+    lbl.style.cssText = 'flex:1;color:#c4c9ac;cursor:pointer;font-size:10px;margin:0;';
+    row.appendChild(cb);
+    row.appendChild(lbl);
+    container.appendChild(row);
   }
 }
 
@@ -238,7 +273,7 @@ function updateOutput() {
       weaponPosition: [teams[k].wpx, teams[k].wpy, teams[k].wpz],
       weaponRotation: [teams[k].wrx, teams[k].wry, teams[k].wrz],
       weaponScale: teams[k].ws,
-      hideBuiltInGun: !teams[k].gunVisible,
+      hiddenMeshes: teams[k].hiddenMeshes,
     };
   }
   document.getElementById('output').value = JSON.stringify(out, null, 2);
@@ -267,23 +302,17 @@ document.getElementById('weapon-select').addEventListener('change', async (e) =>
   updateOutput();
 });
 
-document.getElementById('btn-hide-arms-gun').addEventListener('click', () => {
-  teams[activeTeam].gunVisible = !teams[activeTeam].gunVisible;
-  applyGunVisibility();
-  updateOutput();
-});
-
 document.getElementById('tab-blue').addEventListener('click', async () => {
   activeTeam = 'blue';
   document.getElementById('tab-blue').classList.add('active');
   document.getElementById('tab-red').classList.remove('active');
-  refreshUI(); applyArmsTransform(); await loadWeapon(teams.blue.model); applyGunVisibility();
+  refreshUI(); applyArmsTransform(); buildMeshList(); applyGunVisibility(); await loadWeapon(teams.blue.model);
 });
 document.getElementById('tab-red').addEventListener('click', async () => {
   activeTeam = 'red';
   document.getElementById('tab-red').classList.add('active');
   document.getElementById('tab-blue').classList.remove('active');
-  refreshUI(); applyArmsTransform(); await loadWeapon(teams.red.model); applyGunVisibility();
+  refreshUI(); applyArmsTransform(); buildMeshList(); applyGunVisibility(); await loadWeapon(teams.red.model);
 });
 
 document.getElementById('btn-copy').addEventListener('click', () => {
