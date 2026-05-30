@@ -78,6 +78,9 @@ export class ShootingManager {
 
     const armsPos = cfg?.armsPosition || [0.4, this.armsBaseY, this.armsBaseZ];
     const armsScale = cfg?.armsScale || 0.89;
+    // Update base values so tick()'s smooth-back-to-base uses the team's position
+    this.armsBaseY = armsPos[1];
+    this.armsBaseZ = armsPos[2];
 
     const container = await SceneLoader.LoadAssetContainerAsync('/models/', 'arms.glb', this.scene);
     const instance = container.instantiateModelsToScene();
