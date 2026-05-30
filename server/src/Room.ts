@@ -906,7 +906,7 @@ export class Room {
     // - Send 1 encoded message per team (max 2 encodes/tick instead of 10)
     const ENEMY_RADIUS = 100;  // covers AK range (120m) and most maps
     const ENEMY_RADIUS_SQ = ENEMY_RADIUS * ENEMY_RADIUS;
-    const NEAR_RADIUS_SQ = 225; // <15m always visible (skip raycast - close-range play)
+    const NEAR_RADIUS_SQ = 900; // <30m always visible (skip LoS raycast - close-mid range)
 
     // Build list of human viewers per team
     const humansByTeam: Player[][] = [[], []];
@@ -960,7 +960,7 @@ export class Room {
             if (len < 0.001) { anyVisible = true; break; }
             const dir = { x: ddx / len, y: ddy / len, z: ddz / len };
             const wallDist = raycastWalls(origin, dir, len, this.mapBoxes);
-            if (wallDist >= len - 0.5) { anyVisible = true; break; }
+            if (wallDist >= len - 1.5) { anyVisible = true; break; }
           }
           if (anyVisible) { visible = true; break; }
         }
