@@ -66,9 +66,9 @@
     </div>
 
     <h2>POSITION</h2>
-    <div class="row"><label>X</label><input type="range" id="px" min="-1" max="1" step="0.001" value="0"><div class="val" id="px-v">0</div></div>
-    <div class="row"><label>Y</label><input type="range" id="py" min="-1" max="1" step="0.001" value="0"><div class="val" id="py-v">0</div></div>
-    <div class="row"><label>Z</label><input type="range" id="pz" min="-1" max="1" step="0.001" value="0"><div class="val" id="pz-v">0</div></div>
+    <div class="row"><label>X</label><input type="range" id="px" min="-10" max="10" step="0.001" value="0"><div class="val" id="px-v">0</div></div>
+    <div class="row"><label>Y</label><input type="range" id="py" min="-10" max="10" step="0.001" value="0"><div class="val" id="py-v">0</div></div>
+    <div class="row"><label>Z</label><input type="range" id="pz" min="-10" max="10" step="0.001" value="0"><div class="val" id="pz-v">0</div></div>
 
     <h2>ROTATION (rad)</h2>
     <div class="row"><label>X</label><input type="range" id="rx" min="-3.14" max="3.14" step="0.01" value="0"><div class="val" id="rx-v">0</div></div>
@@ -76,13 +76,13 @@
     <div class="row"><label>Z</label><input type="range" id="rz" min="-3.14" max="3.14" step="0.01" value="0"><div class="val" id="rz-v">0</div></div>
 
     <h2>SCALE</h2>
-    <div class="row"><label>S</label><input type="range" id="ps" min="0.05" max="3" step="0.01" value="1"><div class="val" id="ps-v">1</div></div>
+    <div class="row"><label>S</label><input type="range" id="ps" min="0.001" max="3" step="0.001" value="1"><div class="val" id="ps-v">1</div></div>
 
     <h2>ARMS POSITION</h2>
-    <div class="row"><label>X</label><input type="range" id="apx" min="-1" max="1" step="0.001" value="0.4"><div class="val" id="apx-v">0.4</div></div>
-    <div class="row"><label>Y</label><input type="range" id="apy" min="-5" max="0" step="0.01" value="-2.8"><div class="val" id="apy-v">-2.8</div></div>
-    <div class="row"><label>Z</label><input type="range" id="apz" min="0" max="3" step="0.01" value="1.0"><div class="val" id="apz-v">1.0</div></div>
-    <div class="row"><label>S</label><input type="range" id="aps" min="0.1" max="2" step="0.01" value="0.89"><div class="val" id="aps-v">0.89</div></div>
+    <div class="row"><label>X</label><input type="range" id="apx" min="-5" max="5" step="0.001" value="0.4"><div class="val" id="apx-v">0.4</div></div>
+    <div class="row"><label>Y</label><input type="range" id="apy" min="-10" max="10" step="0.01" value="-2.8"><div class="val" id="apy-v">-2.8</div></div>
+    <div class="row"><label>Z</label><input type="range" id="apz" min="-5" max="10" step="0.01" value="1.0"><div class="val" id="apz-v">1.0</div></div>
+    <div class="row"><label>S</label><input type="range" id="aps" min="0.001" max="3" step="0.001" value="0.89"><div class="val" id="aps-v">0.89</div></div>
 
     <h2>OUTPUT JSON</h2>
     <textarea id="output" readonly></textarea>
@@ -225,6 +225,18 @@ async function loadWeapon(name) {
       }
       if (min && max) {
         const center = min.add(max).scale(0.5);
+        const size = max.subtract(min);
+        const maxDim = Math.max(size.x, size.y, size.z);
+        // Auto-scale: target ~0.4m max dimension for FP weapon view
+        // (only if user hasn't manually adjusted - i.e. ws is still default)
+        const t = teams[activeTeam];
+        if (maxDim > 0 && (t.ws === 1 || t.ws === 0.5)) {
+          const targetSize = 0.4;
+          const autoScale = targetSize / maxDim;
+          t.ws = Math.max(0.001, autoScale);
+          console.log(`[weapon-editor] auto-scale: bbox=${maxDim.toFixed(2)}m -> scale=${t.ws.toFixed(4)}`);
+          refreshUI();
+        }
         // Offset innerNode so center lands at weaponRoot origin
         innerNode.position.subtractInPlace(center);
       }
