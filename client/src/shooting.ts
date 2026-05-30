@@ -124,52 +124,126 @@ export class ShootingManager {
     }
   }
 
-  /** Generate a procedural metal+scratches texture with team-colored tint.
-   *  Returns a DynamicTexture ready to use as albedoTexture.
-   */
-  private makeWeaponTexture(team: number): DynamicTexture {
+  /** Generate procedural weapon texture by skin name. 5 skins available. */
+  private makeWeaponTexture(team: number, skin: string = 'default'): DynamicTexture {
     const size = 256;
-    const tex = new DynamicTexture('weaponTex', size, this.scene, false);
+    const tex = new DynamicTexture(`weaponTex_${skin}`, size, this.scene, false);
     const ctx = tex.getContext();
-    // Base metal tone (tinted by team)
-    const base = team === 0
-      ? { r: 60, g: 70, b: 80 }     // blue team: tactical dark gray-blue
-      : { r: 80, g: 65, b: 50 };    // red team: warm gunmetal/wood-ish
-    ctx.fillStyle = `rgb(${base.r}, ${base.g}, ${base.b})`;
-    ctx.fillRect(0, 0, size, size);
-    // Noise / wear
-    for (let i = 0; i < 6000; i++) {
-      const x = Math.random() * size;
-      const y = Math.random() * size;
-      const v = (Math.random() - 0.5) * 50;
-      const r = Math.max(0, Math.min(255, base.r + v));
-      const g = Math.max(0, Math.min(255, base.g + v));
-      const b = Math.max(0, Math.min(255, base.b + v));
-      ctx.fillStyle = `rgba(${r|0}, ${g|0}, ${b|0}, 0.6)`;
-      ctx.fillRect(x, y, 1, 1);
+    const teamWarm = team === 1;  // red team = warmer
+    switch (skin) {
+      case 'camo': {
+        // Splotchy camouflage
+        const palette = teamWarm
+          ? [[80, 65, 50], [55, 45, 35], [110, 90, 65], [40, 35, 25]]
+          : [[60, 70, 80], [40, 50, 65], [85, 95, 110], [25, 35, 45]];
+        for (const [r, g, b] of palette) {
+          ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+          for (let i = 0; i < 60; i++) {
+            const x = Math.random() * size;
+            const y = Math.random() * size;
+            const r2 = 15 + Math.random() * 35;
+            ctx.beginPath();
+            ctx.arc(x, y, r2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        // Slight overall tint
+        ctx.fillStyle = teamWarm ? 'rgba(80, 60, 30, 0.15)' : 'rgba(40, 60, 80, 0.15)';
+        ctx.fillRect(0, 0, size, size);
+        break;
+      }
+      case 'carbon': {
+        // Carbon fiber pattern (dark with thin diagonal lines)
+        ctx.fillStyle = '#1a1a1d';
+        ctx.fillRect(0, 0, size, size);
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+        ctx.lineWidth = 1;
+        for (let i = -size; i < size * 2; i += 4) {
+          ctx.beginPath();
+          ctx.moveTo(i, 0);
+          ctx.lineTo(i + size, size);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+        for (let i = -size; i < size * 2; i += 4) {
+          ctx.beginPath();
+          ctx.moveTo(i, size);
+          ctx.lineTo(i + size, 0);
+          ctx.stroke();
+        }
+        // Team accent tint
+        ctx.fillStyle = teamWarm ? 'rgba(120, 40, 10, 0.05)' : 'rgba(20, 60, 120, 0.05)';
+        ctx.fillRect(0, 0, size, size);
+        break;
+      }
+      case 'gold': {
+        // Polished gold with sparkle noise
+        const grad = ctx.createLinearGradient(0, 0, 0, size);
+        grad.addColorStop(0, '#fbe35a');
+        grad.addColorStop(0.5, '#d4a526');
+        grad.addColorStop(1, '#8a6810');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+        for (let i = 0; i < 1500; i++) {
+          ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.5})`;
+          ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
+        }
+        break;
+      }
+      case 'stealth': {
+        // Matte black with subtle hex pattern hint
+        ctx.fillStyle = '#0e0e10';
+        ctx.fillRect(0, 0, size, size);
+        ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+        ctx.lineWidth = 0.5;
+        for (let y = 0; y < size; y += 14) {
+          for (let x = 0; x < size; x += 14) {
+            const off = (y / 14) % 2 === 0 ? 0 : 7;
+            ctx.beginPath();
+            ctx.arc(x + off, y, 5, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+        break;
+      }
+      default: {
+        // 'default' = scratched metal (original)
+        const base = teamWarm ? { r: 80, g: 65, b: 50 } : { r: 60, g: 70, b: 80 };
+        ctx.fillStyle = `rgb(${base.r}, ${base.g}, ${base.b})`;
+        ctx.fillRect(0, 0, size, size);
+        for (let i = 0; i < 6000; i++) {
+          const v = (Math.random() - 0.5) * 50;
+          const r = Math.max(0, Math.min(255, base.r + v));
+          const g = Math.max(0, Math.min(255, base.g + v));
+          const b = Math.max(0, Math.min(255, base.b + v));
+          ctx.fillStyle = `rgba(${r|0}, ${g|0}, ${b|0}, 0.6)`;
+          ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
+        }
+        ctx.strokeStyle = `rgba(${base.r + 40 | 0}, ${base.g + 40 | 0}, ${base.b + 40 | 0}, 0.3)`;
+        ctx.lineWidth = 0.5;
+        for (let i = 0; i < 80; i++) {
+          ctx.beginPath();
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const len = 5 + Math.random() * 30;
+          const ang = Math.random() * Math.PI * 2;
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+          ctx.stroke();
+        }
+        const grad2 = ctx.createRadialGradient(size/2, size/2, size*0.3, size/2, size/2, size*0.7);
+        grad2.addColorStop(0, 'rgba(0,0,0,0)');
+        grad2.addColorStop(1, 'rgba(0,0,0,0.4)');
+        ctx.fillStyle = grad2;
+        ctx.fillRect(0, 0, size, size);
+      }
     }
-    // Scratches (random thin lines)
-    ctx.strokeStyle = `rgba(${base.r + 40 | 0}, ${base.g + 40 | 0}, ${base.b + 40 | 0}, 0.3)`;
-    ctx.lineWidth = 0.5;
-    for (let i = 0; i < 80; i++) {
-      ctx.beginPath();
-      const x = Math.random() * size;
-      const y = Math.random() * size;
-      const len = 5 + Math.random() * 30;
-      const ang = Math.random() * Math.PI * 2;
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
-      ctx.stroke();
-    }
-    // Slightly darker corners (vignette)
-    const grad = ctx.createRadialGradient(size/2, size/2, size*0.3, size/2, size/2, size*0.7);
-    grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(1, 'rgba(0,0,0,0.4)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
     tex.update();
     return tex;
   }
+
+  /** Available skins (per weapon - keys used in localStorage and UI). */
+  public static readonly SKINS = ['default', 'camo', 'carbon', 'gold', 'stealth'];
 
   /** Load external weapon GLB. Parents to armsRoot so weapon follows arms animations
    *  (reload, idle, recoil). Editor positions are in CAMERA-local space, so convert
@@ -189,9 +263,11 @@ export class ShootingManager {
       m.renderingGroupId = 1;
       if (m.material) m.material.needDepthPrePass = true;
     }
-    // Apply procedural team-colored gun texture
+    // Apply procedural team-colored gun texture (skin from localStorage)
     const team = this.network.myTeam ?? 1;
-    const gunTex = this.makeWeaponTexture(team);
+    const teamKey = team === 0 ? 'blue' : 'red';
+    const skin = localStorage.getItem(`skin_${teamKey}`) || 'default';
+    const gunTex = this.makeWeaponTexture(team, skin);
     for (const m of wmeshes) {
       const mat = m.material as any;
       if (!mat) continue;

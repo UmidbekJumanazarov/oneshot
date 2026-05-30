@@ -355,6 +355,78 @@ document.getElementById('settings-back-btn')?.addEventListener('click', () => {
   }
 });
 document.getElementById('lobby-settings-btn')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
+document.getElementById('lobby-skins-btn')?.addEventListener('click', () => { uiClick(); showSkinsModal(); });
+
+function showSkinsModal(): void {
+  const existing = document.getElementById('skins-overlay');
+  if (existing) existing.remove();
+
+  const SKINS: { id: string; name: string; preview: string }[] = [
+    { id: 'default', name: 'STEEL',   preview: 'linear-gradient(135deg,#3b4350,#1a1f28)' },
+    { id: 'camo',    name: 'CAMO',    preview: 'radial-gradient(circle at 30% 40%,#5d6e3f 20%,#3b4828 40%,#677a45 60%,#2d3820 80%)' },
+    { id: 'carbon',  name: 'CARBON',  preview: 'repeating-linear-gradient(45deg,#1a1a1d,#1a1a1d 4px,#222 4px,#222 8px)' },
+    { id: 'gold',    name: 'GOLD',    preview: 'linear-gradient(135deg,#fbe35a,#d4a526,#8a6810)' },
+    { id: 'stealth', name: 'STEALTH', preview: '#0e0e10' },
+  ];
+
+  const renderRow = (teamKey: 'blue' | 'red', accent: string) => {
+    const current = localStorage.getItem(`skin_${teamKey}`) || 'default';
+    return `
+      <div style="margin:18px 0;">
+        <div style="font-family:'Anton',sans-serif;font-size:18px;letter-spacing:0.15em;color:${accent};margin-bottom:10px;">
+          ${teamKey.toUpperCase()} TEAM
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;">
+          ${SKINS.map(s => `
+            <button class="skin-card" data-team="${teamKey}" data-skin="${s.id}" style="
+              background:${s.preview};
+              border:2px solid ${current === s.id ? '#c3f400' : 'rgba(255,255,255,0.1)'};
+              padding:0;
+              height:70px;
+              cursor:pointer;
+              position:relative;
+              overflow:hidden;
+              border-radius:2px;
+            ">
+              <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.7);padding:3px;font-family:'Anton',sans-serif;font-size:10px;letter-spacing:0.1em;color:${current === s.id ? '#c3f400' : '#fff'};">
+                ${s.name}${current === s.id ? ' ✓' : ''}
+              </div>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  };
+
+  const el = document.createElement('div');
+  el.id = 'skins-overlay';
+  el.style.cssText = `position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;`;
+  el.innerHTML = `
+    <div style="background:#161922;border:1px solid #2a2f3d;padding:28px;width:580px;max-width:92vw;">
+      <div style="font-family:'Anton',sans-serif;font-size:24px;color:#c3f400;letter-spacing:0.15em;margin-bottom:6px;">WEAPON SKINS</div>
+      <div style="font-size:11px;color:#8e9379;margin-bottom:8px;">Pick a skin per team. Applied next time you spawn.</div>
+      ${renderRow('blue', '#6496c8')}
+      ${renderRow('red',  '#ff571a')}
+      <div style="text-align:center;margin-top:12px;">
+        <button id="skins-close" style="background:transparent;border:1px solid #2a2f3d;color:#c4c9ac;padding:10px 24px;font-family:'Anton',sans-serif;font-size:13px;letter-spacing:0.12em;cursor:pointer;">CLOSE</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(el);
+
+  el.querySelectorAll<HTMLButtonElement>('.skin-card').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const t = btn.dataset.team!;
+      const s = btn.dataset.skin!;
+      localStorage.setItem(`skin_${t}`, s);
+      uiClick();
+      // Re-render to update selection mark
+      el.remove();
+      showSkinsModal();
+    });
+  });
+  el.querySelector('#skins-close')!.addEventListener('click', () => el.remove());
+}
 document.getElementById('mobile-lobby-settings')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
 
 // Mobile icon sidebar
