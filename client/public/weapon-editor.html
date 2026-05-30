@@ -472,7 +472,9 @@ const setGizmoSize = () => {
   }
   if (gizmoManager.gizmos.rotationGizmo) {
     gizmoManager.gizmos.rotationGizmo.scaleRatio = 1.5;
-    gizmoManager.gizmos.rotationGizmo.updateGizmoRotationToMatchAttachedMesh = true;
+    // WORLD axes for rotation - X=red(world X), Y=green(world Y), Z=blue(world Z)
+    // Easier to align weapon to horizontal (drag X ring or Z ring at world level)
+    gizmoManager.gizmos.rotationGizmo.updateGizmoRotationToMatchAttachedMesh = false;
   }
   if (gizmoManager.gizmos.scaleGizmo) {
     gizmoManager.gizmos.scaleGizmo.scaleRatio = 1.5;
