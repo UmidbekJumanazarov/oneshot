@@ -6,6 +6,7 @@ import { t } from './i18n.js';
 import { isMobile } from './touch.js';
 import { buildHudGui, type HudGuiHandles } from './hud_gui.js';
 import { Rectangle as GuiRectangle, TextBlock as GuiTextBlock } from '@babylonjs/gui';
+import { WEAPONS, getTeamWeapon } from 'shared';
 
 // Color palette (from old hitshot tactical HUD)
 const G = '#c3f400';   // primary green accent
@@ -927,6 +928,11 @@ export class HUD {
 
       const reloadingChanged = this._lastAmmoReloading !== reloading;
       const ammoChanged = this._lastAmmo !== dispAmmo;
+      // Update weapon name once per team change too (handles late team-assignment)
+      const weaponName = WEAPONS[getTeamWeapon(this.network.myTeam ?? 1)].name;
+      if (!reloading && this.gui.weaponNameText.text !== weaponName) {
+        this.gui.weaponNameText.text = weaponName;
+      }
       if (reloadingChanged || ammoChanged) {
         if (reloading) {
           if (reloadingChanged) {
@@ -937,7 +943,7 @@ export class HUD {
         } else {
           this.gui.ammoText.text = String(dispAmmo);
           this.gui.ammoText.color = ammo === 0 ? O : ammo < max * 0.3 ? '#ffd166' : '#fff';
-          if (reloadingChanged) this.gui.weaponNameText.text = 'AK-47';
+          if (reloadingChanged) this.gui.weaponNameText.text = WEAPONS[getTeamWeapon(this.network.myTeam ?? 1)].name;
         }
         this._lastAmmo = dispAmmo;
         this._lastAmmoReloading = reloading;

@@ -1,11 +1,11 @@
 import { Scene, UniversalCamera, Vector3, PointLight, Color3, Color4, SceneLoader, TransformNode, MeshBuilder, Mesh, ParticleSystem, Texture } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { NetworkClient } from './network.js';
-import { PacketType, ShootPacket, WEAPONS } from 'shared';
+import { PacketType, ShootPacket, WEAPONS, getTeamWeapon } from 'shared';
 import { playShoot, playReload } from './audio.js';
 import { PlayerRenderer } from './players.js';
 
-const W = WEAPONS.rifle;
+// W() removed - use this.W() class method below
 
 export class ShootingManager {
   private canShoot = true;
@@ -17,11 +17,16 @@ export class ShootingManager {
   // AK-47 state
   private isFiring = false;
   private currentSpread = 0;
-  private ammo = W.magazineSize;
+  private ammo = 30;  // both AK and M4 have 30
   private reloading = false;
   private lastShotTime = 0;
   private armsBaseY = -2.8;
   private armsBaseZ = 0.60;
+
+  /** Current weapon config based on team (M4 for blue, AK for red) */
+  private W() {
+    return WEAPONS[getTeamWeapon(this.network.myTeam ?? 1)];
+  }
 
   constructor(private scene: Scene, private camera: UniversalCamera, private network: NetworkClient, private playerRenderer: PlayerRenderer) {
     this.initTracerSystem();
@@ -32,7 +37,7 @@ export class ShootingManager {
       if (e.button === 0) this.isFiring = false;
     });
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyR' && !this.reloading && this.ammo < W.magazineSize) this.startReload();
+      if (e.code === 'KeyR' && !this.reloading && this.ammo < this.W().magazineSize) this.startReload();
     });
 
     this.loadArms();
@@ -68,6 +73,18 @@ export class ShootingManager {
 
     const idleAg = instance.animationGroups.find(ag => ag.name.toLowerCase().includes('idle'));
     if (idleAg) idleAg.start(true);
+
+    // Visual team tint on weapon: blue team = M4 (cooler/blueish), red team = AK (orange/warm)
+    // Until separate models exist, distinguishes weapons via color cast
+    const team = this.network.myTeam ?? 1;
+    const tint = team === 0 ? new Color3(0.7, 0.8, 1.05) : new Color3(1.05, 0.85, 0.7);
+    for (const mesh of instance.rootNodes.flatMap(n => n.getChildMeshes())) {
+      const mat = mesh.material as any;
+      if (!mat) continue;
+      // Tint via emissive to keep diffuse intact
+      if (mat.albedoColor) mat.albedoColor = mat.albedoColor.multiply(tint);
+      else if (mat.diffuseColor) mat.diffuseColor = mat.diffuseColor.multiply(tint);
+    }
   }
 
   private tick(): void {
@@ -75,7 +92,7 @@ export class ShootingManager {
     const now = performance.now();
 
     // Spread recovers when not firing
-    this.currentSpread = Math.max(0, this.currentSpread - W.spreadRecoverPerSec * dt);
+    this.currentSpread = Math.max(0, this.currentSpread - this.W().spreadRecoverPerSec * dt);
 
     // Smooth arms back to base position
     if (this.armsRoot) {
@@ -92,11 +109,11 @@ export class ShootingManager {
 
     // Full-auto fire (only when alive)
     const fireWanted = (this.isFiring || !!this.touch?.isFiring());
-    if (this.touch?.consumeReload() && !this.reloading && this.ammo < W.magazineSize) {
+    if (this.touch?.consumeReload() && !this.reloading && this.ammo < this.W().magazineSize) {
       this.startReload();
     }
     if (!isDead && fireWanted && !this.reloading && this.ammo > 0 && this.canShoot) {
-      const minInterval = 1000 / W.fireRate;
+      const minInterval = 1000 / this.W().fireRate;
       if (now - this.lastShotTime >= minInterval) {
         this.fire(now);
       }
@@ -123,7 +140,7 @@ export class ShootingManager {
     // No camera recoil - perfect aim at crosshair (slight bloom only)
 
     // Increase spread (bloom)
-    this.currentSpread = Math.min(W.spread, this.currentSpread + W.spreadIncreasePerShot);
+    this.currentSpread = Math.min(this.W().spread, this.currentSpread + this.W().spreadIncreasePerShot);
 
     // Apply spread to direction
     const baseDir = this.camera.getForwardRay().direction;
@@ -202,7 +219,7 @@ export class ShootingManager {
   private reloadStartTime = 0;
 
   private startReload(): void {
-    if (this.reloading || this.ammo === W.magazineSize) return;
+    if (this.reloading || this.ammo === this.W().magazineSize) return;
     this.reloading = true;
     this.reloadStartTime = performance.now();
     playReload();
@@ -215,18 +232,18 @@ export class ShootingManager {
     }
 
     setTimeout(() => {
-      this.ammo = W.magazineSize;
+      this.ammo = this.W().magazineSize;
       this.reloading = false;
       this.armsBaseY = -2.8;
-    }, W.reloadTimeMs);
+    }, this.W().reloadTimeMs);
   }
 
   // Public getters for HUD
   getAmmo(): number { return this.ammo; }
-  getMagazineSize(): number { return W.magazineSize; }
+  getMagazineSize(): number { return this.W().magazineSize; }
   isReloading(): boolean { return this.reloading; }
   getReloadProgress(): number {
     if (!this.reloading) return 0;
-    return Math.min(1, (performance.now() - this.reloadStartTime) / W.reloadTimeMs);
+    return Math.min(1, (performance.now() - this.reloadStartTime) / this.W().reloadTimeMs);
   }
 }

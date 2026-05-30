@@ -4,7 +4,7 @@ import {
   PacketType, GameStatePacket, PlayerJoinedPacket,
   HitConfirmPacket, PlayerDiedPacket, PlayerSpawnedPacket,
   PlayerInputPacket, ShootPacket, MapData,
-  Vec3, TICK_MS, MAX_HP, MAX_ARMOR, ARMOR_ABSORB, WEAPONS,
+  Vec3, TICK_MS, MAX_HP, MAX_ARMOR, ARMOR_ABSORB, WEAPONS, getTeamWeapon,
   ROUND_KILLS_TO_WIN, ROUND_DURATION_MS, ROUND_END_DELAY_MS,
   loadBoxes, raycastWalls, rayVsPlayerHitbox, AABB,
   PLAYER_HEIGHT, PLAYER_RADIUS,
@@ -148,7 +148,7 @@ export class Room {
       shotsFired: 0, shotsHit: 0, headshotsHit: 0,
       lastRotationY: 0, lastRotationAt: 0, aimSnapCount: 0, lastCheatLogAt: 0,
       cheatFlagCount: 0,
-      ammo: WEAPONS.rifle.magazineSize, reloadingUntil: 0,
+      ammo: WEAPONS[getTeamWeapon(team)].magazineSize, reloadingUntil: 0,
     };
     this.players.set(id, bot);
     this.botStates.set(id, newBotState());
@@ -280,7 +280,7 @@ export class Room {
       shotsFired: 0, shotsHit: 0, headshotsHit: 0,
       lastRotationY: 0, lastRotationAt: 0, aimSnapCount: 0, lastCheatLogAt: 0,
       cheatFlagCount: 0,
-      ammo: WEAPONS.rifle.magazineSize, reloadingUntil: 0,
+      ammo: WEAPONS[getTeamWeapon(team)].magazineSize, reloadingUntil: 0,
     };
     this.players.set(id, player);
 
@@ -359,8 +359,8 @@ export class Room {
   handleReload(player: Player): void {
     if (player.hp <= 0) return;
     if (player.reloadingUntil > Date.now()) return;
-    if (player.ammo >= WEAPONS.rifle.magazineSize) return;
-    player.reloadingUntil = Date.now() + WEAPONS.rifle.reloadTimeMs;
+    if (player.ammo >= WEAPONS[getTeamWeapon(player.team)].magazineSize) return;
+    player.reloadingUntil = Date.now() + WEAPONS[getTeamWeapon(player.team)].reloadTimeMs;
   }
 
   handleShoot(shooter: Player, packet: ShootPacket): void {
@@ -370,17 +370,17 @@ export class Room {
     if (shooter.reloadingUntil > now) return;
     // Out of ammo? Auto-reload trigger.
     if (shooter.ammo <= 0) {
-      shooter.reloadingUntil = now + WEAPONS.rifle.reloadTimeMs;
+      shooter.reloadingUntil = now + WEAPONS[getTeamWeapon(shooter.team)].reloadTimeMs;
       return;
     }
-    const minInterval = 1000 / WEAPONS.rifle.fireRate - 10;
+    const minInterval = 1000 / WEAPONS[getTeamWeapon(shooter.team)].fireRate - 10;
     if (now - shooter.lastShootTime < minInterval) return;
     shooter.lastShootTime = now;
     shooter.shotsFired++;
     shooter.ammo--;
     // Auto-reload when empty
     if (shooter.ammo <= 0) {
-      shooter.reloadingUntil = now + WEAPONS.rifle.reloadTimeMs;
+      shooter.reloadingUntil = now + WEAPONS[getTeamWeapon(shooter.team)].reloadTimeMs;
     }
 
     // Broadcast shot event so other players hear spatial audio
@@ -460,7 +460,7 @@ export class Room {
   }
 
   private serverRaycastHit(shooter: Player, origin: Vec3, direction: Vec3): void {
-    const weapon = WEAPONS.rifle;
+    const weapon = WEAPONS[getTeamWeapon(shooter.team)];
     const maxRange = weapon.range;
 
     // Lag compensation: rewind by half RTT (network latency from server to
@@ -598,7 +598,7 @@ export class Room {
           p.currentStreak = 0;
           p.multiKillCount = 0;
           p.lastKillTime = 0;
-          p.ammo = WEAPONS.rifle.magazineSize;
+          p.ammo = WEAPONS[getTeamWeapon(p.team)].magazineSize;
           p.reloadingUntil = 0;
         }
         this.firstBloodClaimed = false;
@@ -618,7 +618,7 @@ export class Room {
     hitY = target.position.y - 0.5,
     hitZ = target.position.z,
   ): void {
-    const weapon = WEAPONS.rifle;
+    const weapon = WEAPONS[getTeamWeapon(shooter.team)];
     const rawDmg = weapon.damage * multiplier;
 
     // CS-style armor: absorbs ARMOR_ABSORB% of damage if armor remains.
@@ -676,7 +676,7 @@ export class Room {
         t.armor = MAX_ARMOR;
         t.position = this.randomSpawn(t.team);
         t.spawnProtectedUntil = Date.now() + SPAWN_PROTECTION_MS;
-        t.ammo = WEAPONS.rifle.magazineSize;
+        t.ammo = WEAPONS[getTeamWeapon(t.team)].magazineSize;
         t.reloadingUntil = 0;
         this.broadcast({
           type: PacketType.PlayerSpawned,
@@ -789,7 +789,7 @@ export class Room {
     // Complete reload if timer expired
     for (const player of this.players.values()) {
       if (player.reloadingUntil > 0 && now >= player.reloadingUntil) {
-        player.ammo = WEAPONS.rifle.magazineSize;
+        player.ammo = WEAPONS[getTeamWeapon(player.team)].magazineSize;
         player.reloadingUntil = 0;
       }
     }
