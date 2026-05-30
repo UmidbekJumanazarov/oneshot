@@ -221,12 +221,51 @@ async function loadWeapon(name) {
     // Simple: weapon parented to camera (sibling of armsRoot, same coord frame)
     weaponRoot = new BABYLON.TransformNode('weaponRoot', scene);
     weaponRoot.parent = camera;
-    for (const node of inst.rootNodes) node.parent = weaponRoot;
+    // Inner node holds the model and is offset so weapon's geometric center
+    // lands on weaponRoot's origin. This way the gizmo (attached to weaponRoot)
+    // appears in the visual center of the weapon, not at the model's authored
+    // origin (often a grip-end corner).
+    const innerNode = new BABYLON.TransformNode('weaponInner', scene);
+    innerNode.parent = weaponRoot;
+    for (const node of inst.rootNodes) node.parent = innerNode;
 
     const allMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
     for (const m of allMeshes) {
       m.renderingGroupId = 1;
       if (m.material) m.material.needDepthPrePass = true;
+    }
+
+    // Compute model bbox while weaponRoot is at world identity, so world coords
+    // = weaponRoot's local coords. Subtract center from innerNode to recenter.
+    if (allMeshes.length > 0) {
+      const oldP = weaponRoot.position.clone();
+      const oldR = weaponRoot.rotation.clone();
+      const oldS = weaponRoot.scaling.clone();
+      weaponRoot.position.set(0,0,0);
+      weaponRoot.rotation.set(0,0,0);
+      weaponRoot.rotationQuaternion = null;
+      weaponRoot.scaling.set(1,1,1);
+      // Detach from camera too (so camera world transform doesn't leak)
+      const oldParent = weaponRoot.parent;
+      weaponRoot.parent = null;
+      scene.updateTransformMatrix();
+      for (const m of allMeshes) m.computeWorldMatrix(true);
+      let minV = null, maxV = null;
+      for (const m of allMeshes) {
+        const bb = m.getBoundingInfo().boundingBox;
+        if (!minV) { minV = bb.minimumWorld.clone(); maxV = bb.maximumWorld.clone(); }
+        else { minV = BABYLON.Vector3.Minimize(minV, bb.minimumWorld); maxV = BABYLON.Vector3.Maximize(maxV, bb.maximumWorld); }
+      }
+      if (minV && maxV) {
+        const center = minV.add(maxV).scale(0.5);
+        innerNode.position.subtractInPlace(center);
+        const size = maxV.subtract(minV);
+        console.log(`[weapon-editor] ${name} size: ${size.x.toFixed(2)} x ${size.y.toFixed(2)} x ${size.z.toFixed(2)} m, center offset: (${center.x.toFixed(2)}, ${center.y.toFixed(2)}, ${center.z.toFixed(2)})`);
+      }
+      weaponRoot.parent = oldParent;
+      weaponRoot.position.copyFrom(oldP);
+      weaponRoot.rotation.copyFrom(oldR);
+      weaponRoot.scaling.copyFrom(oldS);
     }
 
     // Log size for info
