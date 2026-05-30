@@ -8,7 +8,7 @@ import {
   HITBOX_OFFSET_X_LOCAL, HITBOX_OFFSET_Z_LOCAL,
 } from 'shared';
 import { NetworkClient } from './network.js';
-import { playShootAt } from './audio.js';
+import { playShootAt, playStepAt } from './audio.js';
 import { getGlowLayer, getMapBoxes } from './map.js';
 import { raycastWalls } from 'shared';
 
@@ -38,6 +38,7 @@ export interface RemotePlayer {
   currentAnim: string;
   deathTime: number; // performance.now() when died, 0 if alive
   feetLift: number; // y offset to make feet touch ground
+  nextStepAt: number; // performance.now() of next allowed footstep
 }
 
 let DEBUG_SERVER_CAPSULE = false;
@@ -503,6 +504,7 @@ export class PlayerRenderer {
           currentAnim: '',
           deathTime: 0,
           feetLift: 0,
+          nextStepAt: 0,
         };
         this.remotePlayers.set(id, remote);
 
@@ -605,6 +607,37 @@ export class PlayerRenderer {
           const targetAnim = state.anim || 'idle';
           if (remote.currentAnim !== targetAnim) {
             this.playAnim(remote, targetAnim);
+          }
+          // Footsteps for remote players (spatial audio)
+          // Skip own player (id === network.myId) and dead players
+          if (id !== this.network.myId) {
+            const isRunning = targetAnim.startsWith('run_');
+            const isCrouchWalk = targetAnim === 'crouch-walk';
+            if (isRunning || isCrouchWalk) {
+              const now = performance.now();
+              if (now >= remote.nextStepAt) {
+                // Distance cull: skip if too far (>25m camera)
+                const cam = this.scene.activeCamera;
+                if (cam) {
+                  const dx = remote.root.position.x - cam.position.x;
+                  const dy = remote.root.position.y - cam.position.y;
+                  const dz = remote.root.position.z - cam.position.z;
+                  const distSq = dx*dx + dy*dy + dz*dz;
+                  if (distSq < 625) { // 25m squared
+                    playStepAt(
+                      remote.root.position.x,
+                      remote.root.position.y, // feet level
+                      remote.root.position.z,
+                    );
+                  }
+                }
+                // Step interval: running ~0.35s, crouch-walking ~0.55s
+                remote.nextStepAt = now + (isCrouchWalk ? 550 : 350);
+              }
+            } else {
+              // Not moving - reset step timer so next move starts fresh
+              remote.nextStepAt = 0;
+            }
           }
         }
       }
