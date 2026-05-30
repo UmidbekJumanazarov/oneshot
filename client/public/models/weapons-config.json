@@ -3,8 +3,8 @@
     "armsPosition": [0.457, -2.8, 0.13],
     "armsScale": 0.879,
     "weaponModel": "m4a1",
-    "weaponPosition": [0.397, -0.274, 1.504],
-    "weaponRotation": [-0.08278, 1.30486, 2.87258],
+    "weaponPosition": [0.397, -0.29, 1.477],
+    "weaponRotation": [-0.02421, 1.28840, 2.85191],
     "weaponScale": 0.059,
     "hiddenMeshes": ["Clone of Object_7", "Clone of Object_5", "Clone of Object_4"]
   },
