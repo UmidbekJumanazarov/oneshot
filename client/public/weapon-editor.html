@@ -184,6 +184,27 @@ async function loadArms() {
   for (const node of inst.rootNodes) node.parent = armsRoot;
   armsBuiltInMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
 
+  // Render arms on top of world (no clipping through walls)
+  for (const m of armsBuiltInMeshes) {
+    m.renderingGroupId = 1;
+    if (m.material) m.material.needDepthPrePass = true;
+  }
+
+  // Play any animation found (idle, hold, default) so arms aren't in T-pose
+  console.log('[weapon-editor] arms animations:', inst.animationGroups.map(a => a.name));
+  const animPriority = ['idle', 'hold', 'rifle', 'pose', 'default'];
+  let animToPlay = null;
+  for (const key of animPriority) {
+    animToPlay = inst.animationGroups.find(ag => ag.name.toLowerCase().includes(key));
+    if (animToPlay) break;
+  }
+  // Fallback: just play the first available
+  if (!animToPlay && inst.animationGroups.length > 0) animToPlay = inst.animationGroups[0];
+  if (animToPlay) {
+    animToPlay.start(true);
+    console.log('[weapon-editor] playing animation:', animToPlay.name);
+  }
+
   applyArmsTransform();
   buildMeshList();
   applyGunVisibility();
