@@ -48,6 +48,14 @@ export interface Player {
   lastKillTime: number;
   multiKillCount: number;
   input: MovementInput;
+  // Anti-cheat tracking
+  shotsFired: number;
+  shotsHit: number;
+  headshotsHit: number;
+  lastRotationY: number;
+  lastRotationAt: number;
+  aimSnapCount: number;
+  lastCheatLogAt: number;
 }
 
 interface PickupRuntime {
@@ -133,6 +141,8 @@ export class Room {
       lastKillTime: 0,
       multiKillCount: 0,
       input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false },
+      shotsFired: 0, shotsHit: 0, headshotsHit: 0,
+      lastRotationY: 0, lastRotationAt: 0, aimSnapCount: 0, lastCheatLogAt: 0,
     };
     this.players.set(id, bot);
     this.botStates.set(id, newBotState());
@@ -261,6 +271,8 @@ export class Room {
       lastKillTime: 0,
       multiKillCount: 0,
       input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false },
+      shotsFired: 0, shotsHit: 0, headshotsHit: 0,
+      lastRotationY: 0, lastRotationAt: 0, aimSnapCount: 0, lastCheatLogAt: 0,
     };
     this.players.set(id, player);
 
@@ -311,6 +323,24 @@ export class Room {
     if (!input) return;
     player.input = input;
     if (typeof packet.rotationY === 'number' && isFinite(packet.rotationY)) {
+      // Aim snap detection: humans can't rotate >15 rad/s reliably (~860°/sec)
+      const now = Date.now();
+      if (player.lastRotationAt > 0) {
+        const dt = (now - player.lastRotationAt) / 1000;
+        if (dt > 0 && dt < 0.5) {
+          let dy = packet.rotationY - player.lastRotationY;
+          // Normalize to shortest angular distance
+          while (dy > Math.PI) dy -= Math.PI * 2;
+          while (dy < -Math.PI) dy += Math.PI * 2;
+          const angularSpeed = Math.abs(dy) / dt;
+          if (angularSpeed > 25) {  // 25 rad/sec = ~1430°/s = inhuman
+            player.aimSnapCount++;
+            this.checkCheatStats(player);
+          }
+        }
+      }
+      player.lastRotationY = packet.rotationY;
+      player.lastRotationAt = now;
       player.rotationY = packet.rotationY;
     }
     if (typeof packet.seq === 'number' && isFinite(packet.seq)) {
@@ -324,6 +354,7 @@ export class Room {
     const minInterval = 1000 / WEAPONS.rifle.fireRate - 10;
     if (now - shooter.lastShootTime < minInterval) return;
     shooter.lastShootTime = now;
+    shooter.shotsFired++;
 
     // Broadcast shot event so other players hear spatial audio
     this.broadcast({
@@ -554,6 +585,9 @@ export class Room {
     const dmg = Math.round(hpDmg);
     target.hp = Math.max(0, target.hp - dmg);
     target.lastDamageTime = Date.now();
+    shooter.shotsHit++;
+    if (bodyPart === 'head') shooter.headshotsHit++;
+    this.checkCheatStats(shooter);
 
     if (shooter.ws) this.send(shooter.ws, {
       type: PacketType.HitConfirm,
@@ -630,6 +664,30 @@ export class Room {
       username: player.username,
       kind,
     });
+  }
+
+  /**
+   * Anti-cheat heuristic check. Logs warnings, doesn't ban (humans get false positives).
+   * Real action would be: kick after N flags, or shadow-ban (mark for review).
+   */
+  private checkCheatStats(player: Player): void {
+    if (player.isBot) return;
+    const now = Date.now();
+    if (now - player.lastCheatLogAt < 30000) return;  // throttle: 1 log per 30s per player
+
+    const accuracy = player.shotsFired > 0 ? player.shotsHit / player.shotsFired : 0;
+    const hsRatio = player.shotsHit > 0 ? player.headshotsHit / player.shotsHit : 0;
+    const flags: string[] = [];
+    // Need a meaningful sample size first
+    if (player.shotsFired >= 50) {
+      if (accuracy > 0.85) flags.push(`accuracy=${(accuracy * 100).toFixed(0)}%`);
+      if (hsRatio > 0.70 && player.headshotsHit >= 15) flags.push(`HS%=${(hsRatio * 100).toFixed(0)}%`);
+    }
+    if (player.aimSnapCount >= 10) flags.push(`aim_snaps=${player.aimSnapCount}`);
+    if (flags.length > 0) {
+      console.warn(`[ANTICHEAT] Room ${this.id} - Player ${player.id} (${player.username}): ${flags.join(', ')} (${player.shotsHit}/${player.shotsFired})`);
+      player.lastCheatLogAt = now;
+    }
   }
 
   private updatePickups(): void {
@@ -772,17 +830,56 @@ export class Room {
 
     // Only include pickups in state if any are inactive (most of the time all are active)
     const inactivePickups = this.pickups.filter(p => !p.active);
-    const state: GameStatePacket = {
-      type: PacketType.GameState,
-      tick: now,
-      players: playersArr,
-      roundEndsAt: this.roundEndsAt,
-    };
-    if (inactivePickups.length > 0 || this.lastPickupChange) {
-      state.pickups = this.pickups.map(p => ({ id: p.id, active: p.active }));
-      this.lastPickupChange = inactivePickups.length > 0;
+
+    // Interest management: each player gets only:
+    //  - themselves (always)
+    //  - teammates (always, for HUD/score)
+    //  - enemies within 35m OR with line-of-sight
+    // Hides distant occluded enemies → ESP/wallhack reveal less data.
+    const ENEMY_RADIUS = 35;
+    const ENEMY_RADIUS_SQ = ENEMY_RADIUS * ENEMY_RADIUS;
+
+    for (const viewer of this.players.values()) {
+      if (!viewer.ws) continue;  // bot, no need to send
+
+      const filteredPlayers = playersArr.filter((ps: any) => {
+        if (ps.id === viewer.id) return true;
+        // Always include teammates
+        if (ps.team === viewer.team) return true;
+        // Distance check
+        const dx = ps.position.x - viewer.position.x;
+        const dy = ps.position.y - viewer.position.y;
+        const dz = ps.position.z - viewer.position.z;
+        const distSq = dx * dx + dy * dy + dz * dz;
+        if (distSq < ENEMY_RADIUS_SQ) {
+          // Within range: line-of-sight check (eye level → enemy chest)
+          const origin = { x: viewer.position.x, y: viewer.position.y - 0.1, z: viewer.position.z };
+          const targetY = ps.position.y - 1.0;
+          const ddx = ps.position.x - origin.x;
+          const ddy = targetY - origin.y;
+          const ddz = ps.position.z - origin.z;
+          const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
+          if (len < 0.001) return true;
+          const dir = { x: ddx / len, y: ddy / len, z: ddz / len };
+          const wallDist = raycastWalls(origin, dir, len, this.mapBoxes);
+          // Visible if no wall between us and them (or wall further than them)
+          return wallDist >= len - 0.5;
+        }
+        return false;
+      });
+
+      const playerState: GameStatePacket = {
+        type: PacketType.GameState,
+        tick: now,
+        players: filteredPlayers,
+        roundEndsAt: this.roundEndsAt,
+      };
+      if (inactivePickups.length > 0 || this.lastPickupChange) {
+        playerState.pickups = this.pickups.map(p => ({ id: p.id, active: p.active }));
+      }
+      try { viewer.ws.send(encode(playerState), true); } catch {}
     }
-    this.broadcastBinary(state);
+    this.lastPickupChange = inactivePickups.length > 0;
 
     // Save position snapshot for lag compensation
     const snapshot: PositionSnapshot = { time: now, positions: new Map() };
