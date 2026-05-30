@@ -276,23 +276,29 @@ export class PlayerRenderer {
       console.warn('[players] no right-hand bone found, skipping weapon attach');
       return;
     }
-    console.log('[players] attaching weapon to bone:', handBone.name);
+    // Read 3p offset from weapons-config.json (set in editor)
+    let tpPos = [0, 0, 0], tpRot = [0, 0, 0], tpScale = 0.5;
+    try {
+      const res = await fetch('/models/weapons-config.json');
+      const all = await res.json();
+      const teamKey = weaponModel === 'm4a1' ? 'blue' : 'red';
+      const cfg = all[teamKey];
+      if (cfg) {
+        if (Array.isArray(cfg.tpWeaponPosition)) tpPos = cfg.tpWeaponPosition;
+        if (Array.isArray(cfg.tpWeaponRotation)) tpRot = cfg.tpWeaponRotation;
+        if (typeof cfg.tpWeaponScale === 'number') tpScale = cfg.tpWeaponScale;
+      }
+    } catch {}
     const wcontainer = await SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${weaponModel}.glb`, this.scene);
     const winst = wcontainer.instantiateModelsToScene();
     const weaponRoot = new TransformNode(`tpWeapon_${weaponModel}`, this.scene);
     const boneNode = handBone.getTransformNode?.() || handBone;
     weaponRoot.parent = boneNode;
     for (const node of winst.rootNodes) node.parent = weaponRoot;
-    // Default offsets - rough first guess. Will tune via editor later.
-    const offsets: Record<string, { pos: number[]; rot: number[]; scale: number }> = {
-      m4a1: { pos: [0, 0, 0], rot: [0, 0, 0], scale: 0.5 },
-      ak47: { pos: [0, 0, 0], rot: [0, 0, 0], scale: 0.6 },
-    };
-    const off = offsets[weaponModel] || { pos: [0, 0, 0], rot: [0, 0, 0], scale: 0.5 };
-    weaponRoot.position.set(off.pos[0], off.pos[1], off.pos[2]);
+    weaponRoot.position.set(tpPos[0], tpPos[1], tpPos[2]);
     weaponRoot.rotationQuaternion = null;
-    weaponRoot.rotation.set(off.rot[0], off.rot[1], off.rot[2]);
-    weaponRoot.scaling.setAll(off.scale);
+    weaponRoot.rotation.set(tpRot[0], tpRot[1], tpRot[2]);
+    weaponRoot.scaling.setAll(tpScale);
   }
 
   private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null; feetLift: number; instNodes: TransformNode[]; baseInstX: number[]; baseInstZ: number[] }> {

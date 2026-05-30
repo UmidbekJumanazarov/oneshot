@@ -44,6 +44,12 @@
       <button id="tab-red">RED / AK</button>
     </div>
 
+    <h2>VIEW</h2>
+    <div class="tabs">
+      <button id="view-fp" class="active">FIRST PERSON</button>
+      <button id="view-tp">THIRD PERSON</button>
+    </div>
+
     <h2>WEAPON MODEL</h2>
     <select id="weapon-select">
       <option value="">-- show only arms.glb default --</option>
@@ -168,10 +174,17 @@ scene.setRenderingAutoClearDepthStencil(1, true, true, false);
 
 // State per team — match game defaults so editor preview = game preview
 // Weapon defaults match arms position so weapon naturally appears in hand area
+// 3p (third-person) fields: tp_wpx/y/z, tp_wrx/y/z, tp_ws (offset from right-hand bone)
 const teams = {
-  blue: { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0.4, wpy:-2.8, wpz:1.0, wrx:0, wry:0, wrz:0, ws:0.89, hiddenMeshes:[], mpx:0.15, mpy:-0.15, mpz:1.2 },
-  red:  { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0.4, wpy:-2.8, wpz:1.0, wrx:0, wry:0, wrz:0, ws:0.89, hiddenMeshes:[], mpx:0.15, mpy:-0.15, mpz:1.2 },
+  blue: { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0.4, wpy:-2.8, wpz:1.0, wrx:0, wry:0, wrz:0, ws:0.89, hiddenMeshes:[], mpx:0.15, mpy:-0.15, mpz:1.2,
+          tp_wpx:0, tp_wpy:0, tp_wpz:0, tp_wrx:0, tp_wry:0, tp_wrz:0, tp_ws:0.5 },
+  red:  { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0.4, wpy:-2.8, wpz:1.0, wrx:0, wry:0, wrz:0, ws:0.89, hiddenMeshes:[], mpx:0.15, mpy:-0.15, mpz:1.2,
+          tp_wpx:0, tp_wpy:0, tp_wpz:0, tp_wrx:0, tp_wry:0, tp_wrz:0, tp_ws:0.6 },
 };
+let viewMode = 'fp'; // 'fp' or 'tp'
+let playerRoot = null; // 3p player model
+let tpWeaponRoot = null;
+let tpHandBone = null;
 let activeTeam = 'blue';
 let armsRoot = null;
 let weaponRoot = null;
@@ -318,6 +331,57 @@ async function loadWeapon(name) {
   }
 }
 
+async function loadPlayerModel() {
+  if (playerRoot) { playerRoot.dispose(); playerRoot = null; tpHandBone = null; }
+  const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
+  const inst = result.instantiateModelsToScene();
+  playerRoot = new BABYLON.TransformNode('playerRoot', scene);
+  for (const node of inst.rootNodes) node.parent = playerRoot;
+  // Position player visible from camera (camera looks at 0.4,-0.8,5 by default)
+  playerRoot.position.set(0, -1, 4);
+  playerRoot.scaling.set(0.52, 0.56, 0.52);
+  // Find right-hand bone
+  if (inst.skeletons.length > 0) {
+    const sk = inst.skeletons[0];
+    tpHandBone = sk.bones.find(b => {
+      const n = (b.name || '').toLowerCase();
+      if (n.includes('thumb') || n.includes('index') || n.includes('finger') || n.includes('forearm')) return false;
+      return n.includes('righthand') || (n.includes('right') && n.includes('hand'));
+    });
+    console.log('[editor-3p] right hand bone:', tpHandBone?.name);
+  }
+  // Hide all built-in weapon meshes (not the body)
+  for (const m of inst.rootNodes.flatMap(n => n.getChildMeshes())) {
+    const lname = (m.name || '').toLowerCase();
+    const isBody = lname.includes('character') || lname.includes('body') || lname.includes('arm') || lname.includes('hand') || lname.includes('head') || lname.includes('leg');
+    if (!isBody) m.setEnabled(false);
+  }
+  // Play idle animation
+  const idle = inst.animationGroups.find(ag => ag.name.toLowerCase().includes('idle')) || inst.animationGroups[0];
+  if (idle) idle.start(true);
+}
+
+async function load3pWeapon(name) {
+  if (tpWeaponRoot) { tpWeaponRoot.dispose(); tpWeaponRoot = null; }
+  if (!name || !tpHandBone) return;
+  const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${name}.glb`, scene);
+  const inst = result.instantiateModelsToScene();
+  tpWeaponRoot = new BABYLON.TransformNode('tpWeaponRoot', scene);
+  const boneNode = tpHandBone.getTransformNode?.() || tpHandBone;
+  tpWeaponRoot.parent = boneNode;
+  for (const node of inst.rootNodes) node.parent = tpWeaponRoot;
+  apply3pTransform();
+}
+
+function apply3pTransform() {
+  if (!tpWeaponRoot) return;
+  const t = teams[activeTeam];
+  tpWeaponRoot.position.set(t.tp_wpx, t.tp_wpy, t.tp_wpz);
+  tpWeaponRoot.rotationQuaternion = null;
+  tpWeaponRoot.rotation.set(t.tp_wrx, t.tp_wry, t.tp_wrz);
+  tpWeaponRoot.scaling.setAll(t.tp_ws);
+}
+
 function applyArmsTransform() {
   if (!armsRoot) return;
   const t = teams[activeTeam];
@@ -402,6 +466,20 @@ function syncFromWeaponRoot() {
     updateOutput();
     return;
   }
+  if (viewMode === 'tp' && tpWeaponRoot) {
+    const t = teams[activeTeam];
+    t.tp_wpx = tpWeaponRoot.position.x;
+    t.tp_wpy = tpWeaponRoot.position.y;
+    t.tp_wpz = tpWeaponRoot.position.z;
+    tpWeaponRoot.rotationQuaternion = null;
+    t.tp_wrx = tpWeaponRoot.rotation.x;
+    t.tp_wry = tpWeaponRoot.rotation.y;
+    t.tp_wrz = tpWeaponRoot.rotation.z;
+    t.tp_ws = tpWeaponRoot.scaling.x;
+    refreshUI();
+    updateOutput();
+    return;
+  }
   if (!weaponRoot) return;
   const t = teams[activeTeam];
   t.wpx = weaponRoot.position.x;
@@ -470,17 +548,22 @@ function buildMeshList() {
 
 function refreshUI() {
   const t = teams[activeTeam];
-  // Weapon position
-  document.getElementById('px').value = t.wpx; document.getElementById('px-v').textContent = (+t.wpx).toFixed(3);
-  document.getElementById('py').value = t.wpy; document.getElementById('py-v').textContent = (+t.wpy).toFixed(3);
-  document.getElementById('pz').value = t.wpz; document.getElementById('pz-v').textContent = (+t.wpz).toFixed(3);
-  // Weapon rotation
-  document.getElementById('rx').value = t.wrx; document.getElementById('rx-v').textContent = (+t.wrx).toFixed(2);
-  document.getElementById('ry').value = t.wry; document.getElementById('ry-v').textContent = (+t.wry).toFixed(2);
-  document.getElementById('rz').value = t.wrz; document.getElementById('rz-v').textContent = (+t.wrz).toFixed(2);
-  // Weapon scale
-  document.getElementById('ps').value = t.ws; document.getElementById('ps-v').textContent = (+t.ws).toFixed(2);
-  // Arms
+  // Weapon position - show 3p values when in TP mode (sliders edit those)
+  const wx = viewMode === 'tp' ? t.tp_wpx : t.wpx;
+  const wy = viewMode === 'tp' ? t.tp_wpy : t.wpy;
+  const wz = viewMode === 'tp' ? t.tp_wpz : t.wpz;
+  const rx = viewMode === 'tp' ? t.tp_wrx : t.wrx;
+  const ry = viewMode === 'tp' ? t.tp_wry : t.wry;
+  const rz = viewMode === 'tp' ? t.tp_wrz : t.wrz;
+  const ws = viewMode === 'tp' ? t.tp_ws : t.ws;
+  document.getElementById('px').value = wx; document.getElementById('px-v').textContent = (+wx).toFixed(3);
+  document.getElementById('py').value = wy; document.getElementById('py-v').textContent = (+wy).toFixed(3);
+  document.getElementById('pz').value = wz; document.getElementById('pz-v').textContent = (+wz).toFixed(3);
+  document.getElementById('rx').value = rx; document.getElementById('rx-v').textContent = (+rx).toFixed(2);
+  document.getElementById('ry').value = ry; document.getElementById('ry-v').textContent = (+ry).toFixed(2);
+  document.getElementById('rz').value = rz; document.getElementById('rz-v').textContent = (+rz).toFixed(2);
+  document.getElementById('ps').value = ws; document.getElementById('ps-v').textContent = (+ws).toFixed(2);
+  // Arms (only in FP - irrelevant in TP)
   document.getElementById('apx').value = t.px; document.getElementById('apx-v').textContent = (+t.px).toFixed(3);
   document.getElementById('apy').value = t.py; document.getElementById('apy-v').textContent = (+t.py).toFixed(2);
   document.getElementById('apz').value = t.pz; document.getElementById('apz-v').textContent = (+t.pz).toFixed(2);
@@ -504,6 +587,9 @@ function updateOutput() {
       weaponRotation: [teams[k].wrx, teams[k].wry, teams[k].wrz],
       weaponScale: teams[k].ws,
       muzzlePosition: [teams[k].mpx, teams[k].mpy, teams[k].mpz],
+      tpWeaponPosition: [teams[k].tp_wpx, teams[k].tp_wpy, teams[k].tp_wpz],
+      tpWeaponRotation: [teams[k].tp_wrx, teams[k].tp_wry, teams[k].tp_wrz],
+      tpWeaponScale: teams[k].tp_ws,
       hiddenMeshes: teams[k].hiddenMeshes,
     };
   }
@@ -515,6 +601,15 @@ function wireSlider(id, key, fixed=3) {
   const inp = document.getElementById(id);
   const val = document.getElementById(id+'-v');
   inp.addEventListener('input', () => {
+    if (viewMode === 'tp' && key.startsWith('w')) {
+      // In 3p view, weapon sliders affect tp_w* fields
+      const tpKey = 'tp_' + key;
+      teams[activeTeam][tpKey] = parseFloat(inp.value);
+      val.textContent = (+inp.value).toFixed(fixed);
+      apply3pTransform();
+      updateOutput();
+      return;
+    }
     teams[activeTeam][key] = parseFloat(inp.value);
     val.textContent = (+inp.value).toFixed(fixed);
     if (key.startsWith('w')) applyWeaponTransform(); else applyArmsTransform();
@@ -576,6 +671,36 @@ document.getElementById('weapon-custom').addEventListener('change', async (e) =>
   updateOutput();
 });
 
+document.getElementById('view-fp').addEventListener('click', async () => {
+  if (viewMode === 'fp') return;
+  viewMode = 'fp';
+  document.getElementById('view-fp').classList.add('active');
+  document.getElementById('view-tp').classList.remove('active');
+  // Dispose 3p
+  if (tpWeaponRoot) { tpWeaponRoot.dispose(); tpWeaponRoot = null; }
+  if (playerRoot) { playerRoot.dispose(); playerRoot = null; tpHandBone = null; }
+  // Restore arms + weapon
+  await loadArms();
+  if (teams[activeTeam].model) await loadWeapon(teams[activeTeam].model);
+  applyMuzzleTransform();
+  if (muzzleMarker) muzzleMarker.setEnabled(true);
+});
+document.getElementById('view-tp').addEventListener('click', async () => {
+  if (viewMode === 'tp') return;
+  viewMode = 'tp';
+  document.getElementById('view-tp').classList.add('active');
+  document.getElementById('view-fp').classList.remove('active');
+  // Dispose FP
+  if (weaponRoot) { weaponRoot.dispose(); weaponRoot = null; }
+  if (armsRoot) { armsRoot.dispose(); armsRoot = null; }
+  if (muzzleMarker) muzzleMarker.setEnabled(false);
+  // Load 3p player + weapon attached to bone
+  await loadPlayerModel();
+  if (teams[activeTeam].model) await load3pWeapon(teams[activeTeam].model);
+  // Re-attach gizmo to weapon
+  if (tpWeaponRoot) gizmoManager.attachToNode(tpWeaponRoot);
+});
+
 document.getElementById('tab-blue').addEventListener('click', async () => {
   activeTeam = 'blue';
   document.getElementById('tab-blue').classList.add('active');
@@ -612,6 +737,9 @@ function applyImported(data) {
     if (Array.isArray(c.weaponRotation)) { t.wrx = c.weaponRotation[0]; t.wry = c.weaponRotation[1]; t.wrz = c.weaponRotation[2]; }
     if (typeof c.weaponScale === 'number') t.ws = c.weaponScale;
     if (Array.isArray(c.muzzlePosition)) { t.mpx = c.muzzlePosition[0]; t.mpy = c.muzzlePosition[1]; t.mpz = c.muzzlePosition[2]; }
+    if (Array.isArray(c.tpWeaponPosition)) { t.tp_wpx = c.tpWeaponPosition[0]; t.tp_wpy = c.tpWeaponPosition[1]; t.tp_wpz = c.tpWeaponPosition[2]; }
+    if (Array.isArray(c.tpWeaponRotation)) { t.tp_wrx = c.tpWeaponRotation[0]; t.tp_wry = c.tpWeaponRotation[1]; t.tp_wrz = c.tpWeaponRotation[2]; }
+    if (typeof c.tpWeaponScale === 'number') t.tp_ws = c.tpWeaponScale;
     if (Array.isArray(c.hiddenMeshes)) t.hiddenMeshes = c.hiddenMeshes.slice();
   }
   // Re-apply for active team
