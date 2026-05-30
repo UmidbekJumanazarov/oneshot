@@ -370,9 +370,32 @@ async function load3pWeapon(name) {
   const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${name}.glb`, scene);
   const inst = result.instantiateModelsToScene();
   tpWeaponRoot = new BABYLON.TransformNode('tpWeaponRoot', scene);
+  const innerNode = new BABYLON.TransformNode('tpWeaponInner', scene);
+  innerNode.parent = tpWeaponRoot;
+  for (const node of inst.rootNodes) node.parent = innerNode;
+  const allMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
+  // Center model on bbox so gizmo sits on weapon
+  if (allMeshes.length > 0) {
+    tpWeaponRoot.parent = null;
+    tpWeaponRoot.position.set(0, 0, 0);
+    tpWeaponRoot.rotation.set(0, 0, 0);
+    tpWeaponRoot.rotationQuaternion = null;
+    tpWeaponRoot.scaling.set(1, 1, 1);
+    scene.updateTransformMatrix();
+    for (const m of allMeshes) m.computeWorldMatrix(true);
+    let minV = null, maxV = null;
+    for (const m of allMeshes) {
+      const bb = m.getBoundingInfo().boundingBox;
+      if (!minV) { minV = bb.minimumWorld.clone(); maxV = bb.maximumWorld.clone(); }
+      else { minV = BABYLON.Vector3.Minimize(minV, bb.minimumWorld); maxV = BABYLON.Vector3.Maximize(maxV, bb.maximumWorld); }
+    }
+    if (minV && maxV) {
+      const center = minV.add(maxV).scale(0.5);
+      innerNode.position.subtractInPlace(center);
+    }
+  }
   const boneNode = tpHandBone.getTransformNode?.() || tpHandBone;
   tpWeaponRoot.parent = boneNode;
-  for (const node of inst.rootNodes) node.parent = tpWeaponRoot;
   apply3pTransform();
 }
 
@@ -702,13 +725,15 @@ document.getElementById('view-tp').addEventListener('click', async () => {
   if (weaponRoot) { weaponRoot.dispose(); weaponRoot = null; }
   if (armsRoot) { armsRoot.dispose(); armsRoot = null; }
   if (muzzleMarker) muzzleMarker.setEnabled(false);
+  // Reset gizmo target (no muzzle in 3p)
+  gizmoTarget = 'weapon';
   // Camera looks toward player chest level
   camera.setTarget(new BABYLON.Vector3(0, -1.5, 5));
   // Load 3p player + weapon attached to bone
   await loadPlayerModel();
   if (teams[activeTeam].model) await load3pWeapon(teams[activeTeam].model);
-  // Re-attach gizmo to weapon
-  if (tpWeaponRoot) gizmoManager.attachToNode(tpWeaponRoot);
+  // Re-attach gizmo to weapon (force position mode)
+  setGizmoMode('move');
 });
 
 document.getElementById('tab-blue').addEventListener('click', async () => {
