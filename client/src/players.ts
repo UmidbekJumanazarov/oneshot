@@ -281,6 +281,21 @@ export class PlayerRenderer {
         }
       }
     }
+    // Log mesh names once (so user can identify AK mesh to swap per team)
+    if (!(globalThis as any).__loggedPlayerMeshes) {
+      (globalThis as any).__loggedPlayerMeshes = true;
+      console.log('[players] mesh names in player.glb:', bodyMeshes.map(m => m.name));
+    }
+    // Hide weapon meshes for blue team (3rd-person view should differ between teams)
+    // Heuristic: any mesh containing 'gun', 'rifle', 'weapon', 'ak'
+    if (team === 0) {
+      for (const m of bodyMeshes) {
+        const n = m.name.toLowerCase();
+        if (n.includes('gun') || n.includes('rifle') || n.includes('weapon') || n.includes('ak')) {
+          m.isVisible = false;
+        }
+      }
+    }
     // Scale: width 0.52 matches PLAYER_RADIUS=0.43 on server,
     // height 0.58 makes the character look proper height (not stunted).
     root.scaling.set(0.52, 0.56, 0.52);
