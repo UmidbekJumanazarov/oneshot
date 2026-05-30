@@ -310,8 +310,8 @@ function buildFootstep(panner: PannerNode | null, vol: number): void {
 
 export function playStep(): void {
   const file = STEP_FILES[Math.floor(Math.random() * STEP_FILES.length)];
-  if (playSample(file, 0.30)) return;
-  buildFootstep(null, 0.35);
+  if (playSample(file, 0.55)) return;
+  buildFootstep(null, 0.45);
 }
 
 export function playStepAt(x: number, y: number, z: number): void {
