@@ -609,11 +609,11 @@ export class PlayerRenderer {
             this.playAnim(remote, targetAnim);
           }
           // Footsteps for remote players (spatial audio)
-          // Skip own player (id === network.myId) and dead players
+          // Skip own player, dead players, and crouching players (stealth)
           if (id !== this.network.myId) {
             const isRunning = targetAnim.startsWith('run_');
-            const isCrouchWalk = targetAnim === 'crouch-walk';
-            if (isRunning || isCrouchWalk) {
+            // Note: crouch-walk is intentionally silent (stealth movement)
+            if (isRunning) {
               const now = performance.now();
               if (now >= remote.nextStepAt) {
                 // Distance cull: skip if too far (>25m camera)
@@ -626,16 +626,14 @@ export class PlayerRenderer {
                   if (distSq < 625) { // 25m squared
                     playStepAt(
                       remote.root.position.x,
-                      remote.root.position.y, // feet level
+                      remote.root.position.y,
                       remote.root.position.z,
                     );
                   }
                 }
-                // Step interval: running ~0.35s, crouch-walking ~0.55s
-                remote.nextStepAt = now + (isCrouchWalk ? 550 : 350);
+                remote.nextStepAt = now + 350;
               }
             } else {
-              // Not moving - reset step timer so next move starts fresh
               remote.nextStepAt = 0;
             }
           }

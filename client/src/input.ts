@@ -81,11 +81,12 @@ export class InputManager {
     this.camera.position.z = this.state.position.z;
 
     // Footsteps - play when moving on ground (use velocityY check too in case grounded flag is stale)
+    // Crouch = silent (stealth)
     const moving = input.forward || input.backward || input.left || input.right;
     const onGround = this.state.grounded || Math.abs(this.state.velocityY) < 0.5;
-    if (moving && onGround) {
+    if (moving && onGround && !input.crouch) {
       this.stepTimer += dt;
-      const interval = input.crouch ? 0.55 : (input.sprint ? 0.30 : 0.40);
+      const interval = input.sprint ? 0.30 : 0.40;
       if (this.stepTimer >= interval) { playStep(); this.stepTimer = 0; }
     } else {
       this.stepTimer = 0;
