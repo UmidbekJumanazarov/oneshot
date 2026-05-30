@@ -94,8 +94,6 @@ export class Room {
   private pickups: PickupRuntime[] = [];
   private lastPickupChange = false;
   private positionHistory: PositionSnapshot[] = [];
-  // Per-team LoS cache: key = `${team}_${enemyId}`, TTL 100ms
-  private losCache = new Map<string, { visible: boolean; until: number }>();
   private firstBloodClaimed = false;
   private roundEndsAt: number = Date.now() + ROUND_DURATION_MS;
   private roundDurationMs: number = ROUND_DURATION_MS;
@@ -900,107 +898,17 @@ export class Room {
     // Only include pickups in state if any are inactive (most of the time all are active)
     const inactivePickups = this.pickups.filter(p => !p.active);
 
-    // Optimized interest management:
-    // - Compute visibility PER TEAM (not per viewer): one teammate sees → whole team sees
-    // - Cache raycast result for 100ms (player can't move >2m in that time)
-    // - Send 1 encoded message per team (max 2 encodes/tick instead of 10)
-    const ENEMY_RADIUS = 100;  // covers AK range (120m) and most maps
-    const ENEMY_RADIUS_SQ = ENEMY_RADIUS * ENEMY_RADIUS;
-    const NEAR_RADIUS_SQ = 900; // <30m always visible (skip LoS raycast - close-mid range)
-
-    // Build list of human viewers per team
-    const humansByTeam: Player[][] = [[], []];
-    for (const p of this.players.values()) {
-      if (!p.ws) continue;  // only humans get state
-      humansByTeam[p.team]?.push(p);
+    const state: GameStatePacket = {
+      type: PacketType.GameState,
+      tick: now,
+      players: playersArr,
+      roundEndsAt: this.roundEndsAt,
+    };
+    if (inactivePickups.length > 0 || this.lastPickupChange) {
+      state.pickups = this.pickups.map(p => ({ id: p.id, active: p.active }));
+      this.lastPickupChange = inactivePickups.length > 0;
     }
-
-    // Compute per-team visible enemy set
-    const visibleSets: Set<string>[] = [new Set(), new Set()];
-    const teamHasViewers = [humansByTeam[0].length > 0, humansByTeam[1].length > 0];
-
-    for (const enemy of this.players.values()) {
-      // For both teams, decide if enemy is visible
-      for (let team = 0; team < 2; team++) {
-        if (!teamHasViewers[team]) continue;
-        if (enemy.team === team) continue;  // not enemy
-        // Try cache
-        const cacheKey = `${team}_${enemy.id}`;
-        const cached = this.losCache.get(cacheKey);
-        if (cached && now < cached.until) {
-          if (cached.visible) visibleSets[team].add(enemy.id);
-          continue;
-        }
-        // Compute fresh: any teammate within range AND LoS = visible
-        let visible = false;
-        for (const teammate of humansByTeam[team]) {
-          const dx = enemy.position.x - teammate.position.x;
-          const dy = enemy.position.y - teammate.position.y;
-          const dz = enemy.position.z - teammate.position.z;
-          const distSq = dx * dx + dy * dy + dz * dz;
-          if (distSq >= ENEMY_RADIUS_SQ) continue;
-          if (distSq < NEAR_RADIUS_SQ) { visible = true; break; }
-          // LoS raycast - check 3 body points (head, chest, legs)
-          // If ANY is visible, mark visible. Reduces false-negatives when
-          // enemy is partially behind cover.
-          const origin = { x: teammate.position.x, y: teammate.position.y - 0.1, z: teammate.position.z };
-          const targetXs = [enemy.position.x, enemy.position.x, enemy.position.x];
-          const targetYs = [
-            enemy.position.y - 0.2,  // head
-            enemy.position.y - 0.9,  // chest
-            enemy.position.y - 1.5,  // legs
-          ];
-          const targetZs = [enemy.position.z, enemy.position.z, enemy.position.z];
-          let anyVisible = false;
-          for (let i = 0; i < 3; i++) {
-            const ddx = targetXs[i] - origin.x;
-            const ddy = targetYs[i] - origin.y;
-            const ddz = targetZs[i] - origin.z;
-            const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
-            if (len < 0.001) { anyVisible = true; break; }
-            const dir = { x: ddx / len, y: ddy / len, z: ddz / len };
-            const wallDist = raycastWalls(origin, dir, len, this.mapBoxes);
-            // Treat hits very close to viewer (< 0.6m) as "own touching box",
-            // not a real occluder. This prevents false-occlusion when teammate
-            // stands next to a wall/crate.
-            const effectiveWall = wallDist < 0.6 ? len : wallDist;
-            if (effectiveWall >= len - 1.5) { anyVisible = true; break; }
-          }
-          if (anyVisible) { visible = true; break; }
-        }
-        this.losCache.set(cacheKey, { visible, until: now + 50 });
-        if (visible) visibleSets[team].add(enemy.id);
-      }
-    }
-
-    // Build per-team filtered array + encode once per team
-    for (let team = 0; team < 2; team++) {
-      if (!teamHasViewers[team]) continue;
-      const filteredPlayers = playersArr.filter((ps: any) =>
-        ps.team === team || visibleSets[team].has(ps.id)
-      );
-      const teamState: GameStatePacket = {
-        type: PacketType.GameState,
-        tick: now,
-        players: filteredPlayers,
-        roundEndsAt: this.roundEndsAt,
-      };
-      if (inactivePickups.length > 0 || this.lastPickupChange) {
-        teamState.pickups = this.pickups.map(p => ({ id: p.id, active: p.active }));
-      }
-      const buf = encode(teamState);
-      for (const viewer of humansByTeam[team]) {
-        try { viewer.ws!.send(buf, true); } catch {}
-      }
-    }
-    this.lastPickupChange = inactivePickups.length > 0;
-
-    // Periodic cache cleanup (every ~5s)
-    if (this.losCache.size > 100) {
-      for (const [k, v] of this.losCache) {
-        if (v.until < now) this.losCache.delete(k);
-      }
-    }
+    this.broadcastBinary(state);
 
     // Save position snapshot for lag compensation
     const snapshot: PositionSnapshot = { time: now, positions: new Map() };
