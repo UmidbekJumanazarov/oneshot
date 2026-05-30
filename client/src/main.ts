@@ -355,7 +355,18 @@ document.getElementById('settings-back-btn')?.addEventListener('click', () => {
   }
 });
 document.getElementById('lobby-settings-btn')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
-document.getElementById('lobby-skins-btn')?.addEventListener('click', () => { uiClick(); showSkinsModal(); });
+const skinsBtn = document.getElementById('lobby-skins-btn');
+console.log('[skins] button found:', !!skinsBtn);
+skinsBtn?.addEventListener('click', () => { console.log('[skins] click'); uiClick(); showSkinsModal(); });
+// Fallback: event delegation in case button is re-rendered
+document.addEventListener('click', (e) => {
+  const target = e.target as HTMLElement;
+  if (target?.closest('#lobby-skins-btn')) {
+    console.log('[skins] delegated click');
+    uiClick();
+    showSkinsModal();
+  }
+});
 
 function showSkinsModal(): void {
   const existing = document.getElementById('skins-overlay');
