@@ -217,13 +217,6 @@ export class ShootingManager {
       if (minV && maxV) {
         const center = minV.add(maxV).scale(0.5);
         innerNode.position.subtractInPlace(center);
-        // Muzzle = front of weapon (+Z extreme of bbox in inner-local space)
-        // After centering, the most-positive Z of bbox = barrel tip in inner-frame
-        const halfZ = (maxV.z - minV.z) / 2;
-        if (this.muzzlePoint) {
-          this.muzzlePoint.parent = weaponRoot;
-          this.muzzlePoint.position.set(0, 0, halfZ);
-        }
       }
       weaponRoot.parent = this.armsRoot;
     }
