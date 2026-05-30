@@ -266,28 +266,29 @@ export class PlayerRenderer {
 
   /** Load weapon GLB and attach to character's right-hand bone for 3rd-person view. */
   private async attachWeaponToBone(skeleton: any, playerRoot: TransformNode, weaponModel: string): Promise<void> {
-    // Find right-hand bone (heuristic by name)
+    // Find right-hand bone STRICTLY (must contain both 'right' and 'hand', not 'finger/thumb/index')
     const handBone = skeleton.bones.find((b: any) => {
       const n = (b.name || '').toLowerCase();
-      return n.includes('handright') || n.includes('hand_r') || n.includes('righthand') || n.includes('hand.r') || (n.includes('hand') && n.includes('r'));
+      if (n.includes('thumb') || n.includes('index') || n.includes('finger') || n.includes('forearm')) return false;
+      return n.includes('righthand') || (n.includes('right') && n.includes('hand'));
     });
     if (!handBone) {
       console.warn('[players] no right-hand bone found, skipping weapon attach');
       return;
     }
+    console.log('[players] attaching weapon to bone:', handBone.name);
     const wcontainer = await SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${weaponModel}.glb`, this.scene);
     const winst = wcontainer.instantiateModelsToScene();
     const weaponRoot = new TransformNode(`tpWeapon_${weaponModel}`, this.scene);
-    // Get the bone's transform node (which moves with skinning)
     const boneNode = handBone.getTransformNode?.() || handBone;
     weaponRoot.parent = boneNode;
     for (const node of winst.rootNodes) node.parent = weaponRoot;
-    // Default offset (tune per weapon - should be exposed in editor later)
+    // Default offsets - rough first guess. Will tune via editor later.
     const offsets: Record<string, { pos: number[]; rot: number[]; scale: number }> = {
-      m4a1: { pos: [0, 0, 0], rot: [0, 0, 0], scale: 0.1 },
-      ak47: { pos: [0, 0, 0], rot: [0, 0, 0], scale: 0.13 },
+      m4a1: { pos: [0, 0, 0], rot: [0, 0, 0], scale: 0.5 },
+      ak47: { pos: [0, 0, 0], rot: [0, 0, 0], scale: 0.6 },
     };
-    const off = offsets[weaponModel] || { pos: [0, 0, 0], rot: [0, 0, 0], scale: 0.1 };
+    const off = offsets[weaponModel] || { pos: [0, 0, 0], rot: [0, 0, 0], scale: 0.5 };
     weaponRoot.position.set(off.pos[0], off.pos[1], off.pos[2]);
     weaponRoot.rotationQuaternion = null;
     weaponRoot.rotation.set(off.rot[0], off.rot[1], off.rot[2]);
