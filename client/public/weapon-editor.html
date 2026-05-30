@@ -94,10 +94,6 @@
   </div>
 </div>
 
-<script type="module">
-import { Engine, Scene, ArcRotateCamera, FreeCamera, Vector3, HemisphericLight, DirectionalLight, Color3, Color4, MeshBuilder, StandardMaterial, SceneLoader } from 'https://cdn.babylonjs.com/babylon.module.js?b=1';
-// Use ESM Babylon
-</script>
 <script src="https://cdn.babylonjs.com/babylon.js"></script>
 <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
 <script>
@@ -340,19 +336,17 @@ function buildMeshList() {
 
 function refreshUI() {
   const t = teams[activeTeam];
-  for (const k of ['px','py','pz']) {
-    const el = document.getElementById(k.replace('p','wp'));
-    if (el) el.value = t['w'+k];
-    document.getElementById(k.replace('p','wp')+'-v').textContent = (+t['w'+k]).toFixed(3);
-  }
-  // Position uses px/py/pz of weapon (wpx/wpy/wpz)
+  // Weapon position
   document.getElementById('px').value = t.wpx; document.getElementById('px-v').textContent = (+t.wpx).toFixed(3);
   document.getElementById('py').value = t.wpy; document.getElementById('py-v').textContent = (+t.wpy).toFixed(3);
   document.getElementById('pz').value = t.wpz; document.getElementById('pz-v').textContent = (+t.wpz).toFixed(3);
+  // Weapon rotation
   document.getElementById('rx').value = t.wrx; document.getElementById('rx-v').textContent = (+t.wrx).toFixed(2);
   document.getElementById('ry').value = t.wry; document.getElementById('ry-v').textContent = (+t.wry).toFixed(2);
   document.getElementById('rz').value = t.wrz; document.getElementById('rz-v').textContent = (+t.wrz).toFixed(2);
+  // Weapon scale
   document.getElementById('ps').value = t.ws; document.getElementById('ps-v').textContent = (+t.ws).toFixed(2);
+  // Arms
   document.getElementById('apx').value = t.px; document.getElementById('apx-v').textContent = (+t.px).toFixed(3);
   document.getElementById('apy').value = t.py; document.getElementById('apy-v').textContent = (+t.py).toFixed(2);
   document.getElementById('apz').value = t.pz; document.getElementById('apz-v').textContent = (+t.pz).toFixed(2);
