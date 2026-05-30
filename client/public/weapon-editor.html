@@ -48,9 +48,10 @@
     <select id="weapon-select">
       <option value="">-- show only arms.glb default --</option>
     </select>
+    <button id="btn-refresh-list" class="alt" style="margin-top:4px;">REFRESH LIST</button>
     <label style="margin-top:6px;">Custom file name (without .glb):</label>
     <input type="text" id="weapon-custom" placeholder="e.g. ak47" style="width:100%;background:#0a0c10;border:1px solid #2a2f3d;color:#fff;padding:4px 6px;font-family:inherit;font-size:11px;">
-    <p class="help">Put your .glb file in /client/public/models/weapons/ then type its name above.</p>
+    <p class="help">Put .glb files in /client/public/models/weapons/ then run<br><code style="color:#c3f400;">node scripts/gen-weapons-index.js</code><br>then click REFRESH LIST.</p>
 
     <h2>ARMS MESHES (toggle visibility)</h2>
     <div id="mesh-list" style="max-height:140px;overflow-y:auto;font-size:10px;border:1px solid #2a2f3d;padding:4px;background:#0a0c10;"></div>
@@ -140,25 +141,26 @@ let armsRoot = null;
 let weaponRoot = null;
 let armsBuiltInMeshes = [];
 
-// Available weapon GLBs in /client/public/models/weapons/
-const weapons = [
-  'blaster-a','blaster-b','blaster-c','blaster-d','blaster-e','blaster-f',
-  'blaster-g','blaster-h','blaster-i','blaster-j','blaster-k','blaster-l',
-  'blaster-m','blaster-n','blaster-o','blaster-p','blaster-q','blaster-r',
-  'bullet-foam','bullet-foam-thick','bullet-foam-tip','bullet-foam-tip-thick',
-  'clip-large','clip-small',
-  'crate-medium','crate-small','crate-wide',
-  'grenade-a','grenade-b',
-  'scope-large-a','scope-large-b','scope-small',
-  'silencer-larger','silencer-small',
-  'smoke',
-  'target-detail','target-fragment-large','target-fragment-small','target-large','target-small',
-];
+// Available weapon GLBs - fetched at runtime from manifest file.
+// Run `node scripts/gen-weapons-index.js` after changing files in /models/weapons/
+let weapons = [];
 const sel = document.getElementById('weapon-select');
-for (const w of weapons) {
-  const opt = document.createElement('option');
-  opt.value = w; opt.textContent = w;
-  sel.appendChild(opt);
+
+async function loadWeaponsManifest() {
+  try {
+    const res = await fetch('/models/weapons/index.json?t=' + Date.now());
+    weapons = await res.json();
+  } catch {
+    weapons = [];
+  }
+  // Clear existing options (keep first "default" option)
+  while (sel.options.length > 1) sel.remove(1);
+  for (const w of weapons) {
+    const opt = document.createElement('option');
+    opt.value = w; opt.textContent = w;
+    sel.appendChild(opt);
+  }
+  console.log('[weapon-editor] manifest loaded:', weapons);
 }
 
 async function loadArms() {
@@ -372,7 +374,10 @@ document.getElementById('btn-reset').addEventListener('click', () => {
   refreshUI();
 });
 
+document.getElementById('btn-refresh-list').addEventListener('click', loadWeaponsManifest);
+
 (async () => {
+  await loadWeaponsManifest();
   await loadArms();
   refreshUI();
 })();
