@@ -279,18 +279,12 @@ async function loadWeapon(name) {
       if (m.material) m.material.needDepthPrePass = true;
     }
 
-    // Auto-scale only (no centering - rotation pivot will be model origin,
-    // user can compensate with position. Centering didn't work because arms.glb
-    // has visible meshes high above its origin.)
+    // Skip auto-scale/auto-position - respect Blender-exported transforms.
+    // User who exports from Blender wants the weapon EXACTLY where they put it.
+    // (For raw asset packs without proper transforms, use sliders/gizmo manually.)
     if (allMeshes.length > 0) {
       const t = teams[activeTeam];
-      const oldWPos = weaponRoot.position.clone();
-      const oldWRot = weaponRoot.rotation.clone();
-      const oldWScale = weaponRoot.scaling.clone();
-      weaponRoot.position.set(0,0,0);
-      weaponRoot.rotation.set(0,0,0);
-      weaponRoot.rotationQuaternion = null;
-      weaponRoot.scaling.set(1,1,1);
+      // Just compute bbox for logging/debug
       scene.updateTransformMatrix();
       for (const m of allMeshes) m.computeWorldMatrix(true);
       let minV = null, maxV = null;
@@ -301,23 +295,8 @@ async function loadWeapon(name) {
       }
       if (minV && maxV) {
         const size = maxV.subtract(minV);
-        const maxDim = Math.max(size.x, size.y, size.z);
-        if (maxDim > 0 && (t.ws === 1 || t.ws === 0.5)) {
-          const armsScaleAvg = armsRoot.scaling.x;
-          t.ws = Math.max(0.001, 0.4 / (maxDim * armsScaleAvg));
-          // If attached to bone, weapon at (0,0,0) of bone is correct (hand position)
-          // If attached to armsRoot, need offset to where hands are visible
-          if (t.wpy === 0 && t.wpz === 0 && !t.bone) {
-            t.wpy = 2.0;
-            t.wpz = 0.5;
-          }
-          console.log(`[weapon-editor] auto: bbox=${maxDim.toFixed(2)}m -> ws=${t.ws.toFixed(4)}, parent=${t.bone || 'armsRoot'}`);
-          refreshUI();
-        }
+        console.log(`[weapon-editor] ${name} size: ${size.x.toFixed(2)} x ${size.y.toFixed(2)} x ${size.z.toFixed(2)} m`);
       }
-      weaponRoot.position.copyFrom(oldWPos);
-      weaponRoot.rotation.copyFrom(oldWRot);
-      weaponRoot.scaling.copyFrom(oldWScale);
     }
     console.log(`[weapon-editor] ${name} loaded:`, allMeshes.length, 'meshes');
     applyWeaponTransform();
@@ -517,12 +496,6 @@ document.getElementById('weapon-select').addEventListener('change', async (e) =>
   const t = teams[activeTeam];
   t.model = e.target.value;
   document.getElementById('weapon-custom').value = '';
-  // First time loading this weapon - set sensible defaults so it's visible
-  if (e.target.value && t.wpx === 0 && t.wpy === 0 && t.wpz === 0 && t.ws === 1) {
-    t.wpz = 0.5;
-    t.ws = 0.5;
-    refreshUI();
-  }
   await loadWeapon(e.target.value);
   updateOutput();
 });
@@ -540,11 +513,6 @@ document.getElementById('weapon-custom').addEventListener('change', async (e) =>
   const t = teams[activeTeam];
   t.model = name;
   document.getElementById('weapon-select').value = '';
-  if (t.wpx === 0 && t.wpy === 0 && t.wpz === 0 && t.ws === 1) {
-    t.wpz = 0.5;
-    t.ws = 0.5;
-    refreshUI();
-  }
   await loadWeapon(name);
   updateOutput();
 });
