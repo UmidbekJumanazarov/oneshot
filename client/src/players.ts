@@ -265,7 +265,7 @@ export class PlayerRenderer {
   }
 
   /** Load weapon GLB and attach to character's right-hand bone for 3rd-person view. */
-  private async attachWeaponToBone(skeleton: any, playerRoot: TransformNode, weaponModel: string): Promise<void> {
+  private async attachWeaponToBone(skeleton: any, playerRoot: TransformNode, weaponModel: string, skinnedMesh: Mesh | null): Promise<void> {
     // Find right-hand bone STRICTLY (must contain both 'right' and 'hand', not 'finger/thumb/index')
     const handBone = skeleton.bones.find((b: any) => {
       const n = (b.name || '').toLowerCase();
@@ -276,7 +276,7 @@ export class PlayerRenderer {
       console.warn('[players] no right-hand bone found, skipping weapon attach');
       return;
     }
-    // Read 3p offset from weapons-config.json (set in editor)
+    // Read 3p offset from weapons-config.json
     let tpPos = [0, 0, 0], tpRot = [0, 0, 0], tpScale = 0.5;
     try {
       const res = await fetch('/models/weapons-config.json');
@@ -291,10 +291,34 @@ export class PlayerRenderer {
     } catch {}
     const wcontainer = await SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${weaponModel}.glb`, this.scene);
     const winst = wcontainer.instantiateModelsToScene();
-    const weaponRoot = new TransformNode(`tpWeapon_${weaponModel}`, this.scene);
-    const boneNode = handBone.getTransformNode?.() || handBone;
-    weaponRoot.parent = boneNode;
-    for (const node of winst.rootNodes) node.parent = weaponRoot;
+    // Use Mesh (not TransformNode) so we can use attachToBone API
+    const weaponRoot = new Mesh(`tpWeapon_${weaponModel}`, this.scene);
+    const innerNode = new TransformNode(`tpWeaponInner_${weaponModel}`, this.scene);
+    innerNode.parent = weaponRoot;
+    for (const node of winst.rootNodes) node.parent = innerNode;
+    // Center on bbox
+    const allMeshes = winst.rootNodes.flatMap(n => n.getChildMeshes());
+    if (allMeshes.length > 0) {
+      this.scene.updateTransformMatrix();
+      for (const m of allMeshes) m.computeWorldMatrix(true);
+      let minV: Vector3 | null = null, maxV: Vector3 | null = null;
+      for (const m of allMeshes) {
+        const bb = m.getBoundingInfo().boundingBox;
+        if (!minV) { minV = bb.minimumWorld.clone(); maxV = bb.maximumWorld.clone(); }
+        else { minV = Vector3.Minimize(minV, bb.minimumWorld); maxV = Vector3.Maximize(maxV!, bb.maximumWorld); }
+      }
+      if (minV && maxV) {
+        const center = minV.add(maxV).scale(0.5);
+        innerNode.position.subtractInPlace(center);
+      }
+    }
+    // Attach to bone via Babylon's API (mesh follows bone with skinning)
+    if (skinnedMesh) {
+      weaponRoot.attachToBone(handBone, skinnedMesh);
+    } else {
+      const boneNode = handBone.getTransformNode?.() || handBone;
+      weaponRoot.parent = boneNode;
+    }
     weaponRoot.position.set(tpPos[0], tpPos[1], tpPos[2]);
     weaponRoot.rotationQuaternion = null;
     weaponRoot.rotation.set(tpRot[0], tpRot[1], tpRot[2]);
@@ -348,7 +372,10 @@ export class PlayerRenderer {
     // Attach external weapon model to right-hand bone for blue team (M4)
     // This is a separate, async step that loads the M4 GLB
     if (team === 0 && inst.skeletons.length > 0) {
-      this.attachWeaponToBone(inst.skeletons[0], root, 'm4a1').catch(err => {
+      // Find skinned mesh (one that owns the skeleton)
+      const sk = inst.skeletons[0];
+      const skinned = bodyMeshes.find(m => m.skeleton === sk) || null;
+      this.attachWeaponToBone(sk, root, 'm4a1', skinned).catch(err => {
         console.warn('[players] failed to attach weapon:', err);
       });
     }

@@ -186,6 +186,7 @@ let viewMode = 'fp'; // 'fp' or 'tp'
 let playerRoot = null; // 3p player model
 let tpWeaponRoot = null;
 let tpHandBone = null;
+let tpSkinnedMesh = null; // mesh that owns the skeleton (needed for attachToBone)
 let activeTeam = 'blue';
 let armsRoot = null;
 let weaponRoot = null;
@@ -352,6 +353,10 @@ async function loadPlayerModel() {
       return n.includes('righthand') || (n.includes('right') && n.includes('hand'));
     });
     console.log('[editor-3p] right hand bone:', tpHandBone?.name);
+    // Find the skinned mesh that uses this skeleton (needed for attachToBone)
+    tpSkinnedMesh = inst.rootNodes.flatMap(n => n.getChildMeshes())
+      .find(m => m.skeleton === sk) || null;
+    console.log('[editor-3p] skinned mesh:', tpSkinnedMesh?.name);
   }
   // Hide all built-in weapon meshes (not the body)
   for (const m of inst.rootNodes.flatMap(n => n.getChildMeshes())) {
@@ -369,18 +374,14 @@ async function load3pWeapon(name) {
   if (!name || !tpHandBone) return;
   const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${name}.glb`, scene);
   const inst = result.instantiateModelsToScene();
-  tpWeaponRoot = new BABYLON.TransformNode('tpWeaponRoot', scene);
+  // tpWeaponRoot must be a Mesh (not TransformNode) to use attachToBone
+  tpWeaponRoot = new BABYLON.Mesh('tpWeaponRoot', scene);
   const innerNode = new BABYLON.TransformNode('tpWeaponInner', scene);
   innerNode.parent = tpWeaponRoot;
   for (const node of inst.rootNodes) node.parent = innerNode;
   const allMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
   // Center model on bbox so gizmo sits on weapon
   if (allMeshes.length > 0) {
-    tpWeaponRoot.parent = null;
-    tpWeaponRoot.position.set(0, 0, 0);
-    tpWeaponRoot.rotation.set(0, 0, 0);
-    tpWeaponRoot.rotationQuaternion = null;
-    tpWeaponRoot.scaling.set(1, 1, 1);
     scene.updateTransformMatrix();
     for (const m of allMeshes) m.computeWorldMatrix(true);
     let minV = null, maxV = null;
@@ -394,8 +395,13 @@ async function load3pWeapon(name) {
       innerNode.position.subtractInPlace(center);
     }
   }
-  const boneNode = tpHandBone.getTransformNode?.() || tpHandBone;
-  tpWeaponRoot.parent = boneNode;
+  // Attach to bone (proper Babylon API - mesh follows bone with skinning)
+  if (tpSkinnedMesh) {
+    tpWeaponRoot.attachToBone(tpHandBone, tpSkinnedMesh);
+  } else {
+    const boneNode = tpHandBone.getTransformNode?.() || tpHandBone;
+    tpWeaponRoot.parent = boneNode;
+  }
   apply3pTransform();
 }
 
