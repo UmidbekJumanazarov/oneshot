@@ -52,12 +52,6 @@
     <label style="margin-top:6px;">Custom file name (without .glb):</label>
     <input type="text" id="weapon-custom" placeholder="e.g. ak47" style="width:100%;background:#0a0c10;border:1px solid #2a2f3d;color:#fff;padding:4px 6px;font-family:inherit;font-size:11px;">
 
-    <h2>ATTACH TO BONE</h2>
-    <select id="bone-select">
-      <option value="">-- attach to armsRoot (default) --</option>
-    </select>
-    <p class="help">Pick a bone (e.g. right hand) to attach weapon. Weapon will follow that bone's animation automatically.</p>
-
     <p class="help">Put .glb files in /client/public/models/weapons/ then run<br><code style="color:#c3f400;">node scripts/gen-weapons-index.js</code><br>then click REFRESH LIST.</p>
 
     <h2>ARMS MESHES (toggle visibility)</h2>
@@ -149,15 +143,15 @@ dir.intensity = 0.6;
 scene.setRenderingAutoClearDepthStencil(1, true, true, false);
 
 // State per team — match game defaults so editor preview = game preview
+// Weapon defaults match arms position so weapon naturally appears in hand area
 const teams = {
-  blue: { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', bone:'', wpx:0, wpy:0, wpz:0, wrx:0, wry:0, wrz:0, ws:1, hiddenMeshes:[] },
-  red:  { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', bone:'', wpx:0, wpy:0, wpz:0, wrx:0, wry:0, wrz:0, ws:1, hiddenMeshes:[] },
+  blue: { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0.4, wpy:-2.8, wpz:1.0, wrx:0, wry:0, wrz:0, ws:0.89, hiddenMeshes:[] },
+  red:  { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0.4, wpy:-2.8, wpz:1.0, wrx:0, wry:0, wrz:0, ws:0.89, hiddenMeshes:[] },
 };
 let activeTeam = 'blue';
 let armsRoot = null;
 let weaponRoot = null;
 let armsBuiltInMeshes = [];
-let armsBones = [];  // TransformNodes/Bones inside arms.glb (for weapon attachment)
 
 // Available weapon GLBs - fetched at runtime from manifest file.
 // Run `node scripts/gen-weapons-index.js` after changing files in /models/weapons/
@@ -182,7 +176,7 @@ async function loadWeaponsManifest() {
 }
 
 async function loadArms() {
-  if (armsRoot) { armsRoot.dispose(); armsRoot = null; armsBuiltInMeshes = []; armsBones = []; }
+  if (armsRoot) { armsRoot.dispose(); armsRoot = null; armsBuiltInMeshes = []; }
   const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/', 'arms.glb', scene);
   const inst = result.instantiateModelsToScene();
   armsRoot = new BABYLON.TransformNode('armsRoot', scene);
@@ -190,65 +184,9 @@ async function loadArms() {
   for (const node of inst.rootNodes) node.parent = armsRoot;
   armsBuiltInMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
 
-  // Collect ALL TransformNodes (potential bones) under armsRoot
-  // Includes both real bones (from skeleton) and TransformNodes
-  armsBones = [];
-  const visit = (node) => {
-    if (node !== armsRoot && node.name) armsBones.push(node);
-    if (node.getChildren) for (const c of node.getChildren()) visit(c);
-  };
-  visit(armsRoot);
-  // Also include bones from skeleton if any
-  if (inst.skeletons && inst.skeletons.length > 0) {
-    for (const sk of inst.skeletons) {
-      for (const b of sk.bones) {
-        if (b.getTransformNode && b.getTransformNode()) armsBones.push(b.getTransformNode());
-        else armsBones.push(b);
-      }
-    }
-  }
-
-  // Render arms on top of world
-  for (const m of armsBuiltInMeshes) {
-    m.renderingGroupId = 1;
-    if (m.material) m.material.needDepthPrePass = true;
-  }
-  // Play idle animation if present
-  const idle = inst.animationGroups.find(ag => ag.name.toLowerCase().includes('idle'));
-  if (idle) idle.start(true);
-
-  // Populate bone selector
-  populateBoneSelect();
-
   applyArmsTransform();
   buildMeshList();
   applyGunVisibility();
-}
-
-function populateBoneSelect() {
-  const sel = document.getElementById('bone-select');
-  while (sel.options.length > 1) sel.remove(1);
-  // Sort bones with hand/finger/weapon-related ones first
-  const sorted = armsBones.slice().sort((a, b) => {
-    const score = (n) => {
-      const s = (n.name || '').toLowerCase();
-      if (s.includes('weapon') || s.includes('gun')) return 0;
-      if (s.includes('right') && s.includes('hand')) return 1;
-      if (s.includes('hand_r') || s.includes('handright') || s.includes('r_hand')) return 1;
-      if (s.includes('hand')) return 2;
-      if (s.includes('wrist')) return 3;
-      if (s.includes('palm')) return 3;
-      if (s.includes('finger')) return 5;
-      return 9;
-    };
-    return score(a) - score(b);
-  });
-  for (const b of sorted) {
-    const opt = document.createElement('option');
-    opt.value = b.name; opt.textContent = b.name;
-    sel.appendChild(opt);
-  }
-  console.log('[weapon-editor] bones available:', armsBones.map(b => b.name));
 }
 
 async function loadWeapon(name) {
@@ -259,33 +197,10 @@ async function loadWeapon(name) {
     const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${name}.glb`, scene);
     const inst = result.instantiateModelsToScene();
 
-    const t = teams[activeTeam];
-
-    // Weapon parent strategy:
-    //  - If user picked a bone, attach to that bone (will inherit hand animation)
-    //  - Otherwise: parent to camera with SAME transforms as arms
-    //    This means Blender world coords map 1:1 to game world coords
-    //    (arms.glb in Blender at world origin = arms in editor)
-    let parentNode;
-    if (t.bone) {
-      const b = armsBones.find(bn => bn.name === t.bone);
-      parentNode = b || camera;
-    } else {
-      parentNode = camera;
-    }
-
+    // Simple: weapon parented to camera (sibling of armsRoot, same coord frame)
     weaponRoot = new BABYLON.TransformNode('weaponRoot', scene);
-    weaponRoot.parent = parentNode;
-
-    // Match arms transforms when not bone-attached
-    if (parentNode === camera) {
-      weaponRoot.position.copyFrom(armsRoot.position);
-      weaponRoot.scaling.copyFrom(armsRoot.scaling);
-    }
-
-    const innerNode = new BABYLON.TransformNode('weaponInner', scene);
-    innerNode.parent = weaponRoot;
-    for (const node of inst.rootNodes) node.parent = innerNode;
+    weaponRoot.parent = camera;
+    for (const node of inst.rootNodes) node.parent = weaponRoot;
 
     const allMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
     for (const m of allMeshes) {
@@ -293,12 +208,8 @@ async function loadWeapon(name) {
       if (m.material) m.material.needDepthPrePass = true;
     }
 
-    // Skip auto-scale/auto-position - respect Blender-exported transforms.
-    // User who exports from Blender wants the weapon EXACTLY where they put it.
-    // (For raw asset packs without proper transforms, use sliders/gizmo manually.)
+    // Log size for info
     if (allMeshes.length > 0) {
-      const t = teams[activeTeam];
-      // Just compute bbox for logging/debug
       scene.updateTransformMatrix();
       for (const m of allMeshes) m.computeWorldMatrix(true);
       let minV = null, maxV = null;
@@ -311,6 +222,21 @@ async function loadWeapon(name) {
         const size = maxV.subtract(minV);
         console.log(`[weapon-editor] ${name} size: ${size.x.toFixed(2)} x ${size.y.toFixed(2)} x ${size.z.toFixed(2)} m`);
       }
+    }
+
+    console.log(`[weapon-editor] ${name} loaded:`, allMeshes.length, 'meshes');
+    applyWeaponTransform();
+    attachGizmoToWeapon();
+  } catch (err) {
+    console.error('[weapon-editor] failed to load', name, err);
+    alert('Failed to load ' + name + ': ' + err.message);
+  }
+}
+
+    const allMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
+    for (const m of allMeshes) {
+      m.renderingGroupId = 1;
+      if (m.material) m.material.needDepthPrePass = true;
     }
     console.log(`[weapon-editor] ${name} loaded:`, allMeshes.length, 'meshes');
     applyWeaponTransform();
@@ -334,24 +260,13 @@ function applyArmsTransform() {
 function applyWeaponTransform() {
   if (!weaponRoot) return;
   const t = teams[activeTeam];
-  if (weaponRoot.parent === camera) {
-    weaponRoot.position.set(armsRoot.position.x + t.wpx, armsRoot.position.y + t.wpy, armsRoot.position.z + t.wpz);
-    weaponRoot.scaling.setAll(armsRoot.scaling.x * t.ws);
-  } else {
-    // Attached to bone - compensate bone's world scale so weapon shows at natural size
-    weaponRoot.position.set(t.wpx, t.wpy, t.wpz);
-    let boneScale = 1;
-    if (weaponRoot.parent && weaponRoot.parent.getWorldMatrix) {
-      const ws = new BABYLON.Vector3();
-      weaponRoot.parent.computeWorldMatrix(true);
-      weaponRoot.parent.getWorldMatrix().decompose(ws);
-      const sAvg = (Math.abs(ws.x) + Math.abs(ws.y) + Math.abs(ws.z)) / 3;
-      if (sAvg > 0.0001) boneScale = sAvg;
-    }
-    weaponRoot.scaling.setAll(t.ws / boneScale);
-  }
+  // Slider values are absolute (no inheritance). Position/rotation/scale
+  // are in camera-local space - same frame as armsRoot.
+  // To match arms exactly: set sliders to (0.4, -2.8, 1.0) + (0,0,0) + 0.89.
+  weaponRoot.position.set(t.wpx, t.wpy, t.wpz);
   weaponRoot.rotationQuaternion = null;
   weaponRoot.rotation.set(t.wrx, t.wry, t.wrz);
+  weaponRoot.scaling.setAll(t.ws);
 }
 
 function applyGunVisibility() {
@@ -483,7 +398,6 @@ function refreshUI() {
   document.getElementById('apz').value = t.pz; document.getElementById('apz-v').textContent = (+t.pz).toFixed(2);
   document.getElementById('aps').value = t.ps; document.getElementById('aps-v').textContent = (+t.ps).toFixed(2);
   document.getElementById('weapon-select').value = t.model;
-  document.getElementById('bone-select').value = t.bone || '';
   updateOutput();
 }
 
@@ -494,7 +408,6 @@ function updateOutput() {
       armsPosition: [teams[k].px, teams[k].py, teams[k].pz],
       armsScale: teams[k].ps,
       weaponModel: teams[k].model,
-      weaponBone: teams[k].bone,
       weaponPosition: [teams[k].wpx, teams[k].wpy, teams[k].wpz],
       weaponRotation: [teams[k].wrx, teams[k].wry, teams[k].wrz],
       weaponScale: teams[k].ws,
@@ -526,13 +439,6 @@ document.getElementById('weapon-select').addEventListener('change', async (e) =>
   t.model = e.target.value;
   document.getElementById('weapon-custom').value = '';
   await loadWeapon(e.target.value);
-  updateOutput();
-});
-
-document.getElementById('bone-select').addEventListener('change', async (e) => {
-  teams[activeTeam].bone = e.target.value;
-  // Reload weapon to attach to new parent
-  if (teams[activeTeam].model) await loadWeapon(teams[activeTeam].model);
   updateOutput();
 });
 
