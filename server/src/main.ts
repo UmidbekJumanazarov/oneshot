@@ -72,6 +72,7 @@ app.ws<PlayerData>('/*', {
           break;
         case PacketType.JoinRoom: {
           const targetRoom = rooms.get(packet.roomId);
+          console.log(`[JoinRoom] roomId=${packet.roomId} team=${packet.team} room=${!!targetRoom} size=${targetRoom?.players.size}/${targetRoom?.maxPlayers} pending=${!!pending}`);
           if (!targetRoom || targetRoom.players.size >= targetRoom.maxPlayers) {
             ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms() }), false);
             break;

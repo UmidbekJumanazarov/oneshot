@@ -632,6 +632,7 @@ durationButtons.forEach(btn => {
 });
 
 function joinRoom(roomId: string, team?: number) {
+  console.log('[lobby] joinRoom send', { roomId, team, connected: network.connected });
   network.send({ type: PacketType.JoinRoom, roomId, team });
   startGameAfterJoin();
 }
@@ -676,9 +677,9 @@ function showTeamSelect(roomId: string): void {
   // Disable team if it's full
   if (blueCount >= maxPerTeam) { blueBtn.disabled = true; blueBtn.style.opacity = '0.4'; blueBtn.style.cursor = 'not-allowed'; }
   if (redCount >= maxPerTeam) { redBtn.disabled = true; redBtn.style.opacity = '0.4'; redBtn.style.cursor = 'not-allowed'; }
-  blueBtn.addEventListener('click', () => { close(); joinRoom(roomId, 0); });
-  redBtn.addEventListener('click', () => { close(); joinRoom(roomId, 1); });
-  el.querySelector('#ts-auto')!.addEventListener('click', () => { close(); joinRoom(roomId); });
+  blueBtn.addEventListener('click', () => { console.log('[lobby] join blue', roomId); close(); joinRoom(roomId, 0); });
+  redBtn.addEventListener('click', () => { console.log('[lobby] join red', roomId); close(); joinRoom(roomId, 1); });
+  el.querySelector('#ts-auto')!.addEventListener('click', () => { console.log('[lobby] join auto', roomId); close(); joinRoom(roomId); });
   el.querySelector('#ts-cancel')!.addEventListener('click', close);
 }
 
