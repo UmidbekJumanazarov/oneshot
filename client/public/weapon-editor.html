@@ -150,7 +150,7 @@ refMat.diffuseColor = new BABYLON.Color3(0.4, 0.5, 0.6);
 refBox.material = refMat;
 
 // Muzzle marker (small bright sphere parented to camera)
-muzzleMarker = BABYLON.MeshBuilder.CreateSphere('muzzleMarker', { diameter: 0.06 }, scene);
+let muzzleMarker = BABYLON.MeshBuilder.CreateSphere('muzzleMarker', { diameter: 0.06 }, scene);
 muzzleMarker.parent = camera;
 const mmMat = new BABYLON.StandardMaterial('mmMat', scene);
 mmMat.emissiveColor = new BABYLON.Color3(1, 0.3, 0);
@@ -175,7 +175,6 @@ const teams = {
 let activeTeam = 'blue';
 let armsRoot = null;
 let weaponRoot = null;
-let muzzleMarker = null;
 let gizmoTarget = 'weapon'; // 'weapon' or 'muzzle'
 let armsBuiltInMeshes = [];
 
