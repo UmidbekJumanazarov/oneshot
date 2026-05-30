@@ -106,9 +106,9 @@ scene.clearColor = new BABYLON.Color4(0.04, 0.05, 0.07, 1);
 // Camera at origin (the player's "eye"). arms.glb authored relative to this origin
 // with -2.8 Y offset (arms hang down from shoulder/eye level).
 const camera = new BABYLON.FreeCamera('cam', new BABYLON.Vector3(0, 0, 0), scene);
-// Point camera DIRECTLY at where arms+weapon will be (arms position 0.4, -2.8, 1.0)
-// This puts arms/weapon in the center of view at startup. User can mouse-look afterwards.
-camera.setTarget(new BABYLON.Vector3(0.4, -2.8, 5));
+// Look slightly down-forward at where the weapon will appear (arms.position + weapon offset)
+// Arms at (0.4, -2.8, 1.0), weapon offset (0, 2.0, 0.5) → world (0.4, -0.8, 1.5)
+camera.setTarget(new BABYLON.Vector3(0.4, -0.8, 5));
 camera.attachControl(canvas, true);
 camera.minZ = 0.05;
 camera.fov = 1.2;
@@ -215,12 +215,14 @@ async function loadWeapon(name) {
       if (m.material) m.material.needDepthPrePass = true;
     }
 
-    // Compute bbox + center model on weaponRoot origin (so gizmo + rotation pivot at visual center)
+    // Auto-scale only (no centering - rotation pivot will be model origin,
+    // user can compensate with position. Centering didn't work because arms.glb
+    // has visible meshes high above its origin.)
     if (allMeshes.length > 0) {
       const t = teams[activeTeam];
-      // Detach weaponRoot from arms to measure model in pure world space
-      const oldParent = weaponRoot.parent;
-      weaponRoot.parent = null;
+      const oldWPos = weaponRoot.position.clone();
+      const oldWRot = weaponRoot.rotation.clone();
+      const oldWScale = weaponRoot.scaling.clone();
       weaponRoot.position.set(0,0,0);
       weaponRoot.rotation.set(0,0,0);
       weaponRoot.rotationQuaternion = null;
@@ -234,24 +236,24 @@ async function loadWeapon(name) {
         else { minV = BABYLON.Vector3.Minimize(minV, bb.minimumWorld); maxV = BABYLON.Vector3.Maximize(maxV, bb.maximumWorld); }
       }
       if (minV && maxV) {
-        const center = minV.add(maxV).scale(0.5);
         const size = maxV.subtract(minV);
         const maxDim = Math.max(size.x, size.y, size.z);
-        // Now weaponRoot is at world origin with identity, so center IS in weaponRoot's local frame
-        // Offset innerNode so model's geometric center lands at weaponRoot origin
-        innerNode.position.subtractInPlace(center);
-        // Auto-scale: target ~0.4m world size, accounting for parent arms scale
         if (maxDim > 0 && (t.ws === 1 || t.ws === 0.5)) {
           const armsScaleAvg = armsRoot.scaling.x;
-          const targetWorldSize = 0.4;
-          t.ws = Math.max(0.001, targetWorldSize / (maxDim * armsScaleAvg));
-          console.log(`[weapon-editor] auto: bbox=${maxDim.toFixed(2)}m, armsScale=${armsScaleAvg.toFixed(2)} -> ws=${t.ws.toFixed(4)}`);
+          t.ws = Math.max(0.001, 0.4 / (maxDim * armsScaleAvg));
+          // Position weapon near where the in-game gun would be
+          // (above arms origin, in front - approximate hand level)
+          if (t.wpy === 0 && t.wpz === 0) {
+            t.wpy = 2.0;  // up from arms shoulder origin
+            t.wpz = 0.5;  // forward
+          }
+          console.log(`[weapon-editor] auto: bbox=${maxDim.toFixed(2)}m -> ws=${t.ws.toFixed(4)}, pos=(0, 2.0, 0.5)`);
           refreshUI();
         }
       }
-      // Restore parent + user transform
-      weaponRoot.parent = oldParent;
-      applyWeaponTransform();
+      weaponRoot.position.copyFrom(oldWPos);
+      weaponRoot.rotation.copyFrom(oldWRot);
+      weaponRoot.scaling.copyFrom(oldWScale);
     }
     console.log(`[weapon-editor] ${name} loaded:`, allMeshes.length, 'meshes');
     applyWeaponTransform();
