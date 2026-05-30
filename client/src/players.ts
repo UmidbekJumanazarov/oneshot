@@ -350,15 +350,13 @@ export class PlayerRenderer {
         allMeshes.map(m => `${m.name}(${m.getTotalVertices?.() ?? '?'},${(m as any).getClassName?.() ?? '?'})`));
       console.log('[players] bodyMeshes (>0 verts):', bodyMeshes.map(m => m.name));
     }
-    // Hide built-in AK weapon meshes for blue team (those who should hold M4)
-    // In our player.glb the AK parts are named like 'Cube.024_Wood_0_primitive*'
-    if (team === 0) {
-      for (const m of bodyMeshes) {
-        const n = m.name.toLowerCase();
-        const isBody = n.includes('character') || n.includes('body') || n.includes('arm') || n.includes('hand') || n.includes('head') || n.includes('leg');
-        if (!isBody) {
-          m.setEnabled(false);
-        }
+    // Hide built-in weapon meshes (AK in player.glb) for BOTH teams
+    // External weapon model is attached per-team based on weapons-config.json
+    for (const m of bodyMeshes) {
+      const n = m.name.toLowerCase();
+      const isBody = n.includes('character') || n.includes('body') || n.includes('arm') || n.includes('hand') || n.includes('head') || n.includes('leg');
+      if (!isBody) {
+        m.setEnabled(false);
       }
     }
 
@@ -369,13 +367,12 @@ export class PlayerRenderer {
       console.log('[players] bones in skeleton:', bones.map(b => b.name));
     }
 
-    // Attach external weapon model to right-hand bone for blue team (M4)
-    // This is a separate, async step that loads the M4 GLB
-    if (team === 0 && inst.skeletons.length > 0) {
-      // Find skinned mesh (one that owns the skeleton)
+    // Attach external weapon model to right-hand bone (per team)
+    if (inst.skeletons.length > 0) {
+      const weaponModel = team === 0 ? 'm4a1' : 'ak47';
       const sk = inst.skeletons[0];
       const skinned = bodyMeshes.find(m => m.skeleton === sk) || null;
-      this.attachWeaponToBone(sk, root, 'm4a1', skinned).catch(err => {
+      this.attachWeaponToBone(sk, root, weaponModel, skinned).catch(err => {
         console.warn('[players] failed to attach weapon:', err);
       });
     }
