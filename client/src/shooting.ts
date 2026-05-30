@@ -123,12 +123,16 @@ export class ShootingManager {
     }
   }
 
-  /** Load external weapon GLB and place it in camera-local space using config. */
+  /** Load external weapon GLB. Parents to armsRoot so weapon follows arms animations
+   *  (reload, idle, recoil). Editor positions are in CAMERA-local space, so convert
+   *  to arms-local: subtract arms position, divide by arms scale.
+   */
   private async loadWeapon(cfg: any): Promise<void> {
+    if (!this.armsRoot) return;
     const wcontainer = await SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${cfg.weaponModel}.glb`, this.scene);
     const winst = wcontainer.instantiateModelsToScene();
     const weaponRoot = new TransformNode('weaponRoot', this.scene);
-    weaponRoot.parent = this.camera;
+    weaponRoot.parent = this.armsRoot;
     const innerNode = new TransformNode('weaponInner', this.scene);
     innerNode.parent = weaponRoot;
     for (const node of winst.rootNodes) node.parent = innerNode;
@@ -137,7 +141,7 @@ export class ShootingManager {
       m.renderingGroupId = 1;
       if (m.material) m.material.needDepthPrePass = true;
     }
-    // Center model on bbox so transforms apply consistently with editor
+    // Center model on bbox so transforms apply consistently
     if (wmeshes.length > 0) {
       weaponRoot.parent = null;
       this.scene.updateTransformMatrix();
@@ -152,12 +156,20 @@ export class ShootingManager {
         const center = minV.add(maxV).scale(0.5);
         innerNode.position.subtractInPlace(center);
       }
-      weaponRoot.parent = this.camera;
+      weaponRoot.parent = this.armsRoot;
     }
-    weaponRoot.position = new Vector3(cfg.weaponPosition[0], cfg.weaponPosition[1], cfg.weaponPosition[2]);
+    // Convert camera-frame editor values to arms-frame
+    const ap = this.armsRoot.position;
+    const as = this.armsRoot.scaling.x;
+    const wp = cfg.weaponPosition;
+    weaponRoot.position = new Vector3(
+      (wp[0] - ap.x) / as,
+      (wp[1] - ap.y) / as,
+      (wp[2] - ap.z) / as,
+    );
     weaponRoot.rotationQuaternion = null;
     weaponRoot.rotation = new Vector3(cfg.weaponRotation[0], cfg.weaponRotation[1], cfg.weaponRotation[2]);
-    weaponRoot.scaling.setAll(cfg.weaponScale);
+    weaponRoot.scaling.setAll(cfg.weaponScale / as);
   }
 
   private tick(): void {
