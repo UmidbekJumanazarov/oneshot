@@ -602,6 +602,13 @@ export class PlayerRenderer {
         }
         remote.hp = state.hp;
 
+        // Spawn protection: blink player visibility (2Hz)
+        const isProtected = (state as any).protected === true;
+        const blink = isProtected ? (Math.floor(performance.now() / 200) % 2 === 0) : true;
+        for (const m of remote.bodyMeshes) {
+          m.visibility = blink ? 1 : 0.25;
+        }
+
         // Switch animation only if alive
         if (!isDead) {
           const targetAnim = state.anim || 'idle';

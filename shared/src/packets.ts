@@ -64,6 +64,7 @@ export interface PlayerState {
   username?: string;
   ping?: number;
   seq?: number;
+  protected?: boolean;  // spawn protection active
 }
 
 export interface GameStatePacket {

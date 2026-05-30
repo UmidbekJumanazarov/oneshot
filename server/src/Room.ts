@@ -766,6 +766,7 @@ export class Room {
         username: p.username,
         ping: p.lastPingTime,
         seq: p.lastSeq,
+        protected: now < p.spawnProtectedUntil,
       };
     }
 
