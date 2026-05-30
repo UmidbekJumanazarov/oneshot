@@ -259,16 +259,30 @@ async function loadWeapon(name) {
     const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${name}.glb`, scene);
     const inst = result.instantiateModelsToScene();
 
-    // Determine parent: bone (if selected) or armsRoot
     const t = teams[activeTeam];
-    let parentNode = armsRoot;
+
+    // Weapon parent strategy:
+    //  - If user picked a bone, attach to that bone (will inherit hand animation)
+    //  - Otherwise: parent to camera with SAME transforms as arms
+    //    This means Blender world coords map 1:1 to game world coords
+    //    (arms.glb in Blender at world origin = arms in editor)
+    let parentNode;
     if (t.bone) {
       const b = armsBones.find(bn => bn.name === t.bone);
-      if (b) parentNode = b;
+      parentNode = b || camera;
+    } else {
+      parentNode = camera;
     }
 
     weaponRoot = new BABYLON.TransformNode('weaponRoot', scene);
     weaponRoot.parent = parentNode;
+
+    // Match arms transforms when not bone-attached
+    if (parentNode === camera) {
+      weaponRoot.position.copyFrom(armsRoot.position);
+      weaponRoot.scaling.copyFrom(armsRoot.scaling);
+    }
+
     const innerNode = new BABYLON.TransformNode('weaponInner', scene);
     innerNode.parent = weaponRoot;
     for (const node of inst.rootNodes) node.parent = innerNode;
@@ -313,16 +327,24 @@ function applyArmsTransform() {
   armsRoot.position.set(t.px, t.py, t.pz);
   armsRoot.rotationQuaternion = null;
   armsRoot.scaling.setAll(t.ps);
+  // Weapon (if camera-parented) tracks arms transforms
+  applyWeaponTransform();
 }
 
 function applyWeaponTransform() {
   if (!weaponRoot) return;
   const t = teams[activeTeam];
-  weaponRoot.position.set(t.wpx, t.wpy, t.wpz);
-  // Force Euler rotation - clear quaternion that GLB import may have set
+  // If parented to camera (no bone), base = arms transforms; sliders add offset on top
+  // If parented to bone, base = identity; sliders are pure offset from bone origin
+  if (weaponRoot.parent === camera) {
+    weaponRoot.position.set(armsRoot.position.x + t.wpx, armsRoot.position.y + t.wpy, armsRoot.position.z + t.wpz);
+    weaponRoot.scaling.setAll(armsRoot.scaling.x * t.ws);
+  } else {
+    weaponRoot.position.set(t.wpx, t.wpy, t.wpz);
+    weaponRoot.scaling.setAll(t.ws);
+  }
   weaponRoot.rotationQuaternion = null;
   weaponRoot.rotation.set(t.wrx, t.wry, t.wrz);
-  weaponRoot.scaling.setAll(t.ws);
 }
 
 function applyGunVisibility() {
