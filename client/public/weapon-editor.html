@@ -506,7 +506,12 @@ function syncFromWeaponRoot() {
     t.tp_wpx = tpWeaponRoot.position.x;
     t.tp_wpy = tpWeaponRoot.position.y;
     t.tp_wpz = tpWeaponRoot.position.z;
-    tpWeaponRoot.rotationQuaternion = null;
+    // Gizmo updates rotationQuaternion. Convert to Euler before reading.
+    if (tpWeaponRoot.rotationQuaternion) {
+      const e = tpWeaponRoot.rotationQuaternion.toEulerAngles();
+      tpWeaponRoot.rotationQuaternion = null;
+      tpWeaponRoot.rotation.copyFrom(e);
+    }
     t.tp_wrx = tpWeaponRoot.rotation.x;
     t.tp_wry = tpWeaponRoot.rotation.y;
     t.tp_wrz = tpWeaponRoot.rotation.z;
@@ -520,7 +525,12 @@ function syncFromWeaponRoot() {
   t.wpx = weaponRoot.position.x;
   t.wpy = weaponRoot.position.y;
   t.wpz = weaponRoot.position.z;
-  weaponRoot.rotationQuaternion = null;  // ensure euler
+  // Convert gizmo's quaternion to Euler before reading rotation
+  if (weaponRoot.rotationQuaternion) {
+    const e = weaponRoot.rotationQuaternion.toEulerAngles();
+    weaponRoot.rotationQuaternion = null;
+    weaponRoot.rotation.copyFrom(e);
+  }
   t.wrx = weaponRoot.rotation.x;
   t.wry = weaponRoot.rotation.y;
   t.wrz = weaponRoot.rotation.z;
