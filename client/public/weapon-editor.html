@@ -212,6 +212,7 @@ function applyArmsTransform() {
   if (!armsRoot) return;
   const t = teams[activeTeam];
   armsRoot.position.set(t.px, t.py, t.pz);
+  armsRoot.rotationQuaternion = null;
   armsRoot.scaling.setAll(t.ps);
 }
 
@@ -219,6 +220,8 @@ function applyWeaponTransform() {
   if (!weaponRoot) return;
   const t = teams[activeTeam];
   weaponRoot.position.set(t.wpx, t.wpy, t.wpz);
+  // Force Euler rotation - clear quaternion that GLB import may have set
+  weaponRoot.rotationQuaternion = null;
   weaponRoot.rotation.set(t.wrx, t.wry, t.wrz);
   weaponRoot.scaling.setAll(t.ws);
 }
