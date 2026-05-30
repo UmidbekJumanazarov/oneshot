@@ -423,6 +423,13 @@ export function playLand(): void {
   playSample(file, 0.65);
 }
 
+// ─── Spatial reload (heard from other players) ─────────────────
+export function playReloadAt(x: number, y: number, z: number): void {
+  const panner = makePanner(x, y, z);
+  if (playSample(RELOAD_FILE, 0.7, panner)) return;
+  // Fallback synth not implemented for spatial - just attenuated sample is fine
+}
+
 // ─── Reload sound: real AK-47 mag eject + insert sample ─────────
 export function playReload(): void {
   if (playSample(RELOAD_FILE, 0.5)) return;

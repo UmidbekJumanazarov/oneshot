@@ -7,7 +7,7 @@ import { InputManager } from './input.js';
 import { PlayerRenderer } from './players.js';
 import { ShootingManager } from './shooting.js';
 import { HUD } from './hud.js';
-import { updateListener, uiHover, uiClick, playTakeDamage, playShootAt } from './audio.js';
+import { updateListener, uiHover, uiClick, playTakeDamage, playShootAt, playReloadAt } from './audio.js';
 import { icon, fillIcons } from './icons.js';
 import { fillTranslations, setLocale, getLocale, t } from './i18n.js';
 import { TouchManager, isMobile, touchSettings, setButtonScale, setupMobileOrientation, toggleButtonEditMode } from './touch.js';
@@ -987,6 +987,7 @@ async function startGameAfterJoin() {
   network.onRoundEndDetail = (winner, blue, red, topPlayers, mvpId) => hud.showRoundEnd(winner, blue, red, topPlayers, mvpId);
   network.onStreak = (kind, username, isMe) => hud.showStreak(kind, username, isMe);
   network.onRemoteShot = (pos, team) => playShootAt(pos.x, pos.y + 1, pos.z, team);
+  network.onRemoteReload = (pos) => playReloadAt(pos.x, pos.y + 1, pos.z);
   network.onRoundStart = () => hud.hideRoundEnd();
   network.onMapChange = (mapName) => loadMap(scene, mapName);
   network.onRespawn = (pos) => {

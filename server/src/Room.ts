@@ -382,6 +382,11 @@ export class Room {
     if (player.reloadingUntil > Date.now()) return;
     if (player.ammo >= WEAPONS[getTeamWeapon(player.team)].magazineSize) return;
     player.reloadingUntil = Date.now() + WEAPONS[getTeamWeapon(player.team)].reloadTimeMs;
+    this.broadcast({
+      type: PacketType.ReloadStarted,
+      playerId: player.id,
+      pos: { x: player.position.x, y: player.position.y, z: player.position.z },
+    });
   }
 
   handleShoot(shooter: Player, packet: ShootPacket): void {
@@ -392,6 +397,11 @@ export class Room {
     // Out of ammo? Auto-reload trigger.
     if (shooter.ammo <= 0) {
       shooter.reloadingUntil = now + WEAPONS[getTeamWeapon(shooter.team)].reloadTimeMs;
+      this.broadcast({
+        type: PacketType.ReloadStarted,
+        playerId: shooter.id,
+        pos: { x: shooter.position.x, y: shooter.position.y, z: shooter.position.z },
+      });
       return;
     }
     const minInterval = 1000 / WEAPONS[getTeamWeapon(shooter.team)].fireRate - 10;
@@ -402,6 +412,11 @@ export class Room {
     // Auto-reload when empty
     if (shooter.ammo <= 0) {
       shooter.reloadingUntil = now + WEAPONS[getTeamWeapon(shooter.team)].reloadTimeMs;
+      this.broadcast({
+        type: PacketType.ReloadStarted,
+        playerId: shooter.id,
+        pos: { x: shooter.position.x, y: shooter.position.y, z: shooter.position.z },
+      });
     }
 
     // Broadcast shot event so other players hear spatial audio

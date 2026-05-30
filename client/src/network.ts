@@ -32,6 +32,7 @@ export class NetworkClient {
   public onPickupState: ((pickups: { id: string; active: boolean }[]) => void) | null = null;
   public onStreak: ((kind: string, username: string, isMe: boolean) => void) | null = null;
   public onRemoteShot: ((pos: { x: number; y: number; z: number }, team: number) => void) | null = null;
+  public onRemoteReload: ((pos: { x: number; y: number; z: number }) => void) | null = null;
   public onRoundEndDetail: ((winnerTeam: number, blue: number, red: number, topPlayers?: any[], mvpId?: string) => void) | null = null;
   public myHp: number = 100;
   public myArmor: number = 100;
@@ -196,6 +197,11 @@ export class NetworkClient {
           const t = shooter?.team ?? 1;
           console.log('[shot] shooterId=' + packet.shooterId, 'foundInPlayers=' + !!shooter, 'team=' + t);
           this.onRemoteShot?.(packet.pos, t);
+        }
+        break;
+      case PacketType.ReloadStarted:
+        if (packet.playerId !== this.myId) {
+          this.onRemoteReload?.(packet.pos);
         }
         break;
     }
