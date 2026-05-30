@@ -9,6 +9,7 @@ import {
 } from 'shared';
 import { NetworkClient } from './network.js';
 import { playShootAt, playStepAt } from './audio.js';
+import { applyWeaponSkin, getTeamSkin } from './weaponSkins.js';
 import { getGlowLayer, getMapBoxes } from './map.js';
 import { raycastWalls } from 'shared';
 
@@ -265,7 +266,7 @@ export class PlayerRenderer {
   }
 
   /** Load weapon GLB and attach to character's right-hand bone for 3rd-person view. */
-  private async attachWeaponToBone(skeleton: any, playerRoot: TransformNode, weaponModel: string, skinnedMesh: Mesh | null): Promise<void> {
+  private async attachWeaponToBone(skeleton: any, playerRoot: TransformNode, weaponModel: string, skinnedMesh: Mesh | null, team: number): Promise<void> {
     // Find right-hand bone STRICTLY (must contain both 'right' and 'hand', not 'finger/thumb/index')
     const handBone = skeleton.bones.find((b: any) => {
       const n = (b.name || '').toLowerCase();
@@ -312,6 +313,9 @@ export class PlayerRenderer {
         innerNode.position.subtractInPlace(center);
       }
     }
+    // Apply skin texture (same as FP)
+    const skin = getTeamSkin(team);
+    applyWeaponSkin(this.scene, allMeshes, team, skin);
     // Attach to bone via Babylon's API (mesh follows bone with skinning)
     if (skinnedMesh) {
       weaponRoot.attachToBone(handBone, skinnedMesh);
@@ -372,7 +376,7 @@ export class PlayerRenderer {
       const weaponModel = team === 0 ? 'm4a1' : 'ak47';
       const sk = inst.skeletons[0];
       const skinned = bodyMeshes.find(m => m.skeleton === sk) || null;
-      this.attachWeaponToBone(sk, root, weaponModel, skinned).catch(err => {
+      this.attachWeaponToBone(sk, root, weaponModel, skinned, team).catch(err => {
         console.warn('[players] failed to attach weapon:', err);
       });
     }

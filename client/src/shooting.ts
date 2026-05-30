@@ -3,6 +3,7 @@ import '@babylonjs/loaders/glTF';
 import { NetworkClient } from './network.js';
 import { PacketType, ShootPacket, WEAPONS, getTeamWeapon } from 'shared';
 import { playShoot, playReload } from './audio.js';
+import { applyWeaponSkin, getTeamSkin } from './weaponSkins.js';
 import { PlayerRenderer } from './players.js';
 
 // W() removed - use this.W() class method below
@@ -337,23 +338,8 @@ export class ShootingManager {
     }
     // Apply procedural team-colored gun texture (skin from localStorage)
     const team = this.network.myTeam ?? 1;
-    const teamKey = team === 0 ? 'blue' : 'red';
-    const skin = localStorage.getItem(`skin_${teamKey}`) || 'default';
-    const gunTex = this.makeWeaponTexture(team, skin);
-    for (const m of wmeshes) {
-      const mat = m.material as any;
-      if (!mat) continue;
-      if ('albedoTexture' in mat) {
-        mat.albedoTexture = gunTex;
-        // Reset albedoColor to white so texture shows correctly
-        if (mat.albedoColor) mat.albedoColor = new Color3(1, 1, 1);
-        if ('metallic' in mat) mat.metallic = 0.8;
-        if ('roughness' in mat) mat.roughness = 0.45;
-      } else if ('diffuseTexture' in mat) {
-        mat.diffuseTexture = gunTex;
-        if (mat.diffuseColor) mat.diffuseColor = new Color3(1, 1, 1);
-        if ('specularPower' in mat) mat.specularPower = 64;
-      }
+    const skin = getTeamSkin(team);
+    applyWeaponSkin(this.scene, wmeshes, team, skin);
     }
     // Center model on bbox so transforms apply consistently
     if (wmeshes.length > 0) {
