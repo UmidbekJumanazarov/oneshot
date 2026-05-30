@@ -460,9 +460,18 @@ gizmoManager.rotationGizmoEnabled = false;
 gizmoManager.scaleGizmoEnabled = false;
 // Bigger gizmo so it's visible regardless of weapon scale
 const setGizmoSize = () => {
-  if (gizmoManager.gizmos.positionGizmo) gizmoManager.gizmos.positionGizmo.scaleRatio = 1.5;
-  if (gizmoManager.gizmos.rotationGizmo) gizmoManager.gizmos.rotationGizmo.scaleRatio = 1.5;
-  if (gizmoManager.gizmos.scaleGizmo) gizmoManager.gizmos.scaleGizmo.scaleRatio = 1.5;
+  if (gizmoManager.gizmos.positionGizmo) {
+    gizmoManager.gizmos.positionGizmo.scaleRatio = 1.5;
+    gizmoManager.gizmos.positionGizmo.updateGizmoRotationToMatchAttachedMesh = true;
+  }
+  if (gizmoManager.gizmos.rotationGizmo) {
+    gizmoManager.gizmos.rotationGizmo.scaleRatio = 1.5;
+    gizmoManager.gizmos.rotationGizmo.updateGizmoRotationToMatchAttachedMesh = true;
+  }
+  if (gizmoManager.gizmos.scaleGizmo) {
+    gizmoManager.gizmos.scaleGizmo.scaleRatio = 1.5;
+    gizmoManager.gizmos.scaleGizmo.updateGizmoRotationToMatchAttachedMesh = true;
+  }
 };
 setGizmoSize();
 
