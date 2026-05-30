@@ -92,7 +92,8 @@ export class ShootingManager {
 
     this.muzzlePoint = new TransformNode('muzzle', this.scene);
     this.muzzlePoint.parent = this.camera;
-    this.muzzlePoint.position = new Vector3(0.15, -0.15, 1.2);
+    const mp = cfg?.muzzlePosition || [0.15, -0.15, 1.2];
+    this.muzzlePoint.position = new Vector3(mp[0], mp[1], mp[2]);
 
     for (const node of instance.rootNodes) {
       node.parent = this.armsRoot;

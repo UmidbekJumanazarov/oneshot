@@ -79,6 +79,15 @@
     <h2>SCALE</h2>
     <div class="row"><label>S</label><input type="range" id="ps" min="0.001" max="3" step="0.001" value="1"><div class="val" id="ps-v">1</div></div>
 
+    <h2>MUZZLE POINT (where bullets emerge)</h2>
+    <div class="tabs">
+      <button id="g-muzzle" class="alt">EDIT MUZZLE</button>
+      <button id="g-back-weapon" class="alt active">EDIT WEAPON</button>
+    </div>
+    <div class="row"><label>X</label><input type="range" id="mpx" min="-1" max="1" step="0.001" value="0.15"><div class="val" id="mpx-v">0.15</div></div>
+    <div class="row"><label>Y</label><input type="range" id="mpy" min="-1" max="1" step="0.001" value="-0.15"><div class="val" id="mpy-v">-0.15</div></div>
+    <div class="row"><label>Z</label><input type="range" id="mpz" min="0" max="3" step="0.001" value="1.2"><div class="val" id="mpz-v">1.2</div></div>
+
     <h2>ARMS POSITION</h2>
     <div class="row"><label>X</label><input type="range" id="apx" min="-5" max="5" step="0.001" value="0.4"><div class="val" id="apx-v">0.4</div></div>
     <div class="row"><label>Y</label><input type="range" id="apy" min="-10" max="10" step="0.01" value="-2.8"><div class="val" id="apy-v">-2.8</div></div>
@@ -134,6 +143,15 @@ const refMat = new BABYLON.StandardMaterial('rm', scene);
 refMat.diffuseColor = new BABYLON.Color3(0.4, 0.5, 0.6);
 refBox.material = refMat;
 
+// Muzzle marker (small bright sphere parented to camera)
+muzzleMarker = BABYLON.MeshBuilder.CreateSphere('muzzleMarker', { diameter: 0.06 }, scene);
+muzzleMarker.parent = camera;
+const mmMat = new BABYLON.StandardMaterial('mmMat', scene);
+mmMat.emissiveColor = new BABYLON.Color3(1, 0.3, 0);
+mmMat.disableLighting = true;
+muzzleMarker.material = mmMat;
+muzzleMarker.renderingGroupId = 1;
+
 const hemi = new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0, 1, 0), scene);
 hemi.intensity = 0.6;
 const dir = new BABYLON.DirectionalLight('d', new BABYLON.Vector3(-0.5, -0.8, 0.3), scene);
@@ -145,12 +163,14 @@ scene.setRenderingAutoClearDepthStencil(1, true, true, false);
 // State per team — match game defaults so editor preview = game preview
 // Weapon defaults match arms position so weapon naturally appears in hand area
 const teams = {
-  blue: { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0.4, wpy:-2.8, wpz:1.0, wrx:0, wry:0, wrz:0, ws:0.89, hiddenMeshes:[] },
-  red:  { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0.4, wpy:-2.8, wpz:1.0, wrx:0, wry:0, wrz:0, ws:0.89, hiddenMeshes:[] },
+  blue: { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0.4, wpy:-2.8, wpz:1.0, wrx:0, wry:0, wrz:0, ws:0.89, hiddenMeshes:[], mpx:0.15, mpy:-0.15, mpz:1.2 },
+  red:  { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0.4, wpy:-2.8, wpz:1.0, wrx:0, wry:0, wrz:0, ws:0.89, hiddenMeshes:[], mpx:0.15, mpy:-0.15, mpz:1.2 },
 };
 let activeTeam = 'blue';
 let armsRoot = null;
 let weaponRoot = null;
+let muzzleMarker = null;
+let gizmoTarget = 'weapon'; // 'weapon' or 'muzzle'
 let armsBuiltInMeshes = [];
 
 // Available weapon GLBs - fetched at runtime from manifest file.
@@ -301,6 +321,13 @@ function applyArmsTransform() {
   armsRoot.scaling.setAll(t.ps);
   // Weapon (if camera-parented) tracks arms transforms
   applyWeaponTransform();
+  applyMuzzleTransform();
+}
+
+function applyMuzzleTransform() {
+  if (!muzzleMarker) return;
+  const t = teams[activeTeam];
+  muzzleMarker.position.set(t.mpx, t.mpy, t.mpz);
 }
 
 function applyWeaponTransform() {
@@ -360,6 +387,16 @@ function setGizmoMode(mode) {
 
 // Hook gizmo drag -> sync state + UI
 function syncFromWeaponRoot() {
+  if (gizmoTarget === 'muzzle') {
+    if (!muzzleMarker) return;
+    const t = teams[activeTeam];
+    t.mpx = muzzleMarker.position.x;
+    t.mpy = muzzleMarker.position.y;
+    t.mpz = muzzleMarker.position.z;
+    refreshUI();
+    updateOutput();
+    return;
+  }
   if (!weaponRoot) return;
   const t = teams[activeTeam];
   t.wpx = weaponRoot.position.x;
@@ -443,6 +480,10 @@ function refreshUI() {
   document.getElementById('apy').value = t.py; document.getElementById('apy-v').textContent = (+t.py).toFixed(2);
   document.getElementById('apz').value = t.pz; document.getElementById('apz-v').textContent = (+t.pz).toFixed(2);
   document.getElementById('aps').value = t.ps; document.getElementById('aps-v').textContent = (+t.ps).toFixed(2);
+  // Muzzle
+  document.getElementById('mpx').value = t.mpx; document.getElementById('mpx-v').textContent = (+t.mpx).toFixed(3);
+  document.getElementById('mpy').value = t.mpy; document.getElementById('mpy-v').textContent = (+t.mpy).toFixed(3);
+  document.getElementById('mpz').value = t.mpz; document.getElementById('mpz-v').textContent = (+t.mpz).toFixed(3);
   document.getElementById('weapon-select').value = t.model;
   updateOutput();
 }
@@ -457,6 +498,7 @@ function updateOutput() {
       weaponPosition: [teams[k].wpx, teams[k].wpy, teams[k].wpz],
       weaponRotation: [teams[k].wrx, teams[k].wry, teams[k].wrz],
       weaponScale: teams[k].ws,
+      muzzlePosition: [teams[k].mpx, teams[k].mpy, teams[k].mpz],
       hiddenMeshes: teams[k].hiddenMeshes,
     };
   }
@@ -479,6 +521,37 @@ wireSlider('rx','wrx',2); wireSlider('ry','wry',2); wireSlider('rz','wrz',2);
 wireSlider('ps','ws',2);
 wireSlider('apx','px'); wireSlider('apy','py',2); wireSlider('apz','pz',2);
 wireSlider('aps','ps',2);
+
+// Muzzle sliders
+function wireMuzzleSlider(id, key) {
+  const inp = document.getElementById(id);
+  const val = document.getElementById(id+'-v');
+  inp.addEventListener('input', () => {
+    teams[activeTeam][key] = parseFloat(inp.value);
+    val.textContent = (+inp.value).toFixed(3);
+    applyMuzzleTransform();
+    updateOutput();
+  });
+}
+wireMuzzleSlider('mpx','mpx');
+wireMuzzleSlider('mpy','mpy');
+wireMuzzleSlider('mpz','mpz');
+
+// Gizmo target switch (weapon vs muzzle)
+document.getElementById('g-muzzle').addEventListener('click', () => {
+  gizmoTarget = 'muzzle';
+  document.getElementById('g-muzzle').classList.add('active');
+  document.getElementById('g-back-weapon').classList.remove('active');
+  if (muzzleMarker) gizmoManager.attachToNode(muzzleMarker);
+  // Force position-only mode for muzzle (rotation irrelevant)
+  setGizmoMode('move');
+});
+document.getElementById('g-back-weapon').addEventListener('click', () => {
+  gizmoTarget = 'weapon';
+  document.getElementById('g-back-weapon').classList.add('active');
+  document.getElementById('g-muzzle').classList.remove('active');
+  attachGizmoToWeapon();
+});
 
 document.getElementById('weapon-select').addEventListener('change', async (e) => {
   const t = teams[activeTeam];
@@ -527,6 +600,7 @@ document.getElementById('btn-refresh-list').addEventListener('click', loadWeapon
 (async () => {
   await loadWeaponsManifest();
   await loadArms();
+  applyMuzzleTransform();
   refreshUI();
 })();
 
