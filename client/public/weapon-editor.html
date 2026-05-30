@@ -106,7 +106,9 @@ scene.clearColor = new BABYLON.Color4(0.04, 0.05, 0.07, 1);
 // Camera at origin (the player's "eye"). arms.glb authored relative to this origin
 // with -2.8 Y offset (arms hang down from shoulder/eye level).
 const camera = new BABYLON.FreeCamera('cam', new BABYLON.Vector3(0, 0, 0), scene);
-camera.setTarget(new BABYLON.Vector3(0, -1, 5));  // look slightly down at arms
+// Point camera DIRECTLY at where arms+weapon will be (arms position 0.4, -2.8, 1.0)
+// This puts arms/weapon in the center of view at startup. User can mouse-look afterwards.
+camera.setTarget(new BABYLON.Vector3(0.4, -2.8, 5));
 camera.attachControl(canvas, true);
 camera.minZ = 0.05;
 camera.fov = 1.2;
