@@ -1,12 +1,12 @@
 {
   "blue": {
-    "armsPosition": [0.4, -2.8, 1.0],
-    "armsScale": 0.89,
-    "weaponModel": "",
-    "weaponPosition": [0.4, -2.8, 1.0],
-    "weaponRotation": [0, 0, 0],
-    "weaponScale": 0.89,
-    "hiddenMeshes": []
+    "armsPosition": [0.457, -2.8, 0.13],
+    "armsScale": 0.879,
+    "weaponModel": "m4a1",
+    "weaponPosition": [0.413, -0.264, 1.48],
+    "weaponRotation": [0.02889, 1.30337, 2.87109],
+    "weaponScale": 0.059,
+    "hiddenMeshes": ["Clone of Object_7", "Clone of Object_5", "Clone of Object_4"]
   },
   "red": {
     "armsPosition": [0.457, -2.8, 0.13],
