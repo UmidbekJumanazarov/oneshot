@@ -498,6 +498,7 @@ network.onRoomList = (rooms) => {
   roomAreaEl.querySelectorAll('.room-card:not(.full)').forEach(card => {
     card.addEventListener('click', () => {
       const id = (card as HTMLElement).dataset.roomId!;
+      console.log('[lobby] card clicked, room id =', id);
       uiClick();
       showTeamSelect(id);
     });
@@ -639,6 +640,7 @@ function joinRoom(roomId: string, team?: number) {
 
 /** Show CS2-style team-select modal. Calls joinRoom(roomId, team) on choice. */
 function showTeamSelect(roomId: string): void {
+  console.log('[lobby] showTeamSelect for', roomId);
   const existing = document.getElementById('team-select-overlay');
   if (existing) existing.remove();
 
@@ -650,7 +652,7 @@ function showTeamSelect(roomId: string): void {
 
   const el = document.createElement('div');
   el.id = 'team-select-overlay';
-  el.style.cssText = `position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;`;
+  el.style.cssText = `position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;`;
   el.innerHTML = `
     <div style="background:#161922;border:1px solid #2a2f3d;padding:32px;min-width:520px;text-align:center;">
       <div style="font-family:'Anton',sans-serif;font-size:28px;color:#c3f400;letter-spacing:0.15em;margin-bottom:8px;">SELECT TEAM</div>
