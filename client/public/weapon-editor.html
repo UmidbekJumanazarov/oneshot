@@ -197,49 +197,70 @@ async function loadWeapon(name) {
   try {
     const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${name}.glb`, scene);
     const inst = result.instantiateModelsToScene();
+
+    // Build structure: weaponRoot (positioned/rotated/scaled by user) -> weaponInner (centering offset) -> model nodes
     weaponRoot = new BABYLON.TransformNode('weaponRoot', scene);
     weaponRoot.parent = armsRoot;
-    // Inner node holds the model and is offset so weapon's geometric center
-    // lands on weaponRoot's origin. This makes rotation pivot the visible
-    // mesh center, not the model's authored origin (often a corner/grip).
     const innerNode = new BABYLON.TransformNode('weaponInner', scene);
     innerNode.parent = weaponRoot;
     for (const node of inst.rootNodes) node.parent = innerNode;
 
     const allMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
-    // Render weapon on top (consistent with arms)
     for (const m of allMeshes) {
       m.renderingGroupId = 1;
       if (m.material) m.material.needDepthPrePass = true;
     }
-    // Compute geometric center across all child meshes (world space)
+
+    // Compute bbox in INNER LOCAL space (parent of model, no scale yet on weaponRoot/inner).
+    // We force everything to identity, get world bbox = pure model space, then restore.
     if (allMeshes.length > 0) {
-      // Force matrix update so bounding info is fresh
+      const t = teams[activeTeam];
+      // Detach for clean measurement
+      const oldWPos = weaponRoot.position.clone();
+      const oldWRot = weaponRoot.rotation.clone();
+      const oldWScale = weaponRoot.scaling.clone();
+      weaponRoot.position.set(0,0,0);
+      weaponRoot.rotation.set(0,0,0);
+      weaponRoot.rotationQuaternion = null;
+      weaponRoot.scaling.set(1,1,1);
+      // Force matrix update on all
       scene.updateTransformMatrix();
-      let min = null, max = null;
+      for (const m of allMeshes) m.computeWorldMatrix(true);
+      let minV = null, maxV = null;
       for (const m of allMeshes) {
-        m.computeWorldMatrix(true);
         const bb = m.getBoundingInfo().boundingBox;
-        if (!min) { min = bb.minimumWorld.clone(); max = bb.maximumWorld.clone(); }
-        else { min = BABYLON.Vector3.Minimize(min, bb.minimumWorld); max = BABYLON.Vector3.Maximize(max, bb.maximumWorld); }
+        if (!minV) { minV = bb.minimumWorld.clone(); maxV = bb.maximumWorld.clone(); }
+        else { minV = BABYLON.Vector3.Minimize(minV, bb.minimumWorld); maxV = BABYLON.Vector3.Maximize(maxV, bb.maximumWorld); }
       }
-      if (min && max) {
-        const center = min.add(max).scale(0.5);
-        const size = max.subtract(min);
+      if (minV && maxV) {
+        const center = minV.add(maxV).scale(0.5);
+        const size = maxV.subtract(minV);
         const maxDim = Math.max(size.x, size.y, size.z);
-        // Auto-scale: target ~0.4m max dimension for FP weapon view
-        // (only if user hasn't manually adjusted - i.e. ws is still default)
-        const t = teams[activeTeam];
+        // Center the model on weaponRoot origin (in arms-local space; arms scale will apply on top)
+        // Convert world center to weaponRoot's local frame: divide by parent (arms) world scale
+        const armsWorldScale = armsRoot.getWorldMatrix().getScale ? armsRoot.getWorldMatrix().getScale() : new BABYLON.Vector3(0.89, 0.89, 0.89);
+        const localCenter = new BABYLON.Vector3(
+          center.x / Math.max(0.0001, armsWorldScale.x),
+          center.y / Math.max(0.0001, armsWorldScale.y),
+          center.z / Math.max(0.0001, armsWorldScale.z),
+        );
+        innerNode.position.subtractInPlace(localCenter);
+
+        // Auto-scale so weapon is ~0.4m world size (only if user hasn't tweaked yet)
         if (maxDim > 0 && (t.ws === 1 || t.ws === 0.5)) {
-          const targetSize = 0.4;
-          const autoScale = targetSize / maxDim;
-          t.ws = Math.max(0.001, autoScale);
-          console.log(`[weapon-editor] auto-scale: bbox=${maxDim.toFixed(2)}m -> scale=${t.ws.toFixed(4)}`);
+          const armsScaleAvg = (armsWorldScale.x + armsWorldScale.y + armsWorldScale.z) / 3;
+          const targetWorldSize = 0.4;
+          // worldSize = maxDim_in_inner * weaponRoot.scale * armsScale = 0.4
+          // weaponRoot.scale = 0.4 / (maxDim * armsScale)
+          t.ws = Math.max(0.001, targetWorldSize / (maxDim * armsScaleAvg));
+          console.log(`[weapon-editor] auto: bbox=${maxDim.toFixed(2)}m, armsScale=${armsScaleAvg.toFixed(2)} -> ws=${t.ws.toFixed(4)}`);
           refreshUI();
         }
-        // Offset innerNode so center lands at weaponRoot origin
-        innerNode.position.subtractInPlace(center);
       }
+      // Restore weaponRoot transform
+      weaponRoot.position.copyFrom(oldWPos);
+      weaponRoot.rotation.copyFrom(oldWRot);
+      weaponRoot.scaling.copyFrom(oldWScale);
     }
     console.log(`[weapon-editor] ${name} loaded:`, allMeshes.length, 'meshes');
     applyWeaponTransform();
