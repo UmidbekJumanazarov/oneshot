@@ -73,7 +73,7 @@
     <textarea id="output" readonly></textarea>
     <button id="btn-copy">COPY TO CLIPBOARD</button>
     <button id="btn-reset" class="alt">RESET</button>
-    <p class="help">Switch tabs to configure each team. Position/rotation/scale = weapon offset relative to arms. Click in scene + WASD to walk camera. Right-drag to look.</p>
+    <p class="help">FIRST-PERSON view (arms follow camera). Click in scene then move with WASD, look with mouse-drag. Switch tabs to configure each team. Position/rotation/scale = weapon offset relative to arms.</p>
   </div>
 </div>
 
@@ -89,30 +89,40 @@ const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, s
 const scene = new BABYLON.Scene(engine);
 scene.clearColor = new BABYLON.Color4(0.04, 0.05, 0.07, 1);
 
-// Camera (orbital so user can inspect)
-const camera = new BABYLON.ArcRotateCamera('cam', -Math.PI/2, Math.PI/2.4, 4, BABYLON.Vector3.Zero(), scene);
+// First-person camera (arms parented to camera so they follow look direction)
+const camera = new BABYLON.FreeCamera('cam', new BABYLON.Vector3(0, 1.7, 0), scene);
+camera.setTarget(new BABYLON.Vector3(0, 1.7, 5));
 camera.attachControl(canvas, true);
 camera.minZ = 0.05;
-camera.wheelPrecision = 50;
-camera.lowerRadiusLimit = 0.5;
-camera.upperRadiusLimit = 10;
+camera.fov = 1.2; // matches game FOV roughly
+camera.speed = 0.15;
+camera.angularSensibility = 800;
+camera.keysUp = [87];    // W
+camera.keysDown = [83];  // S
+camera.keysLeft = [65];  // A
+camera.keysRight = [68]; // D
+
+// Add a static reference object in front so user has world context
+const refBox = BABYLON.MeshBuilder.CreateBox('ref', { size: 1 }, scene);
+refBox.position.set(0, 1, 5);
+const refMat = new BABYLON.StandardMaterial('rm', scene);
+refMat.diffuseColor = new BABYLON.Color3(0.4, 0.5, 0.6);
+refBox.material = refMat;
+
+// Ground for spatial reference
+const ground = BABYLON.MeshBuilder.CreateGround('g', { width: 20, height: 20 }, scene);
+const gmat = new BABYLON.StandardMaterial('gm', scene);
+gmat.diffuseColor = new BABYLON.Color3(0.15, 0.16, 0.2);
+gmat.specularColor = new BABYLON.Color3(0,0,0);
+ground.material = gmat;
 
 const hemi = new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0, 1, 0), scene);
 hemi.intensity = 0.6;
 const dir = new BABYLON.DirectionalLight('d', new BABYLON.Vector3(-0.5, -0.8, 0.3), scene);
 dir.intensity = 0.6;
 
-// Origin marker
-const origin = BABYLON.MeshBuilder.CreateSphere('origin', { diameter: 0.05 }, scene);
-const omat = new BABYLON.StandardMaterial('om', scene);
-omat.emissiveColor = new BABYLON.Color3(1, 0, 0);
-origin.material = omat;
-
-// Forward axis
-const fwd = BABYLON.MeshBuilder.CreateLines('fwd', {
-  points: [new BABYLON.Vector3(0,0,0), new BABYLON.Vector3(0,0,2)],
-  colors: [new BABYLON.Color4(0,1,0,1), new BABYLON.Color4(0,1,0,1)],
-}, scene);
+// Render group: arms always on top (no clipping through ref box)
+scene.setRenderingAutoClearDepthStencil(1, true, true, false);
 
 // State per team
 const teams = {
@@ -138,8 +148,17 @@ async function loadArms() {
   const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/', 'arms.glb', scene);
   const inst = result.instantiateModelsToScene();
   armsRoot = new BABYLON.TransformNode('armsRoot', scene);
+  armsRoot.parent = camera;  // first-person: arms follow camera
   for (const node of inst.rootNodes) node.parent = armsRoot;
   armsBuiltInMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
+  // Render arms on top of world (no clipping)
+  for (const m of armsBuiltInMeshes) {
+    m.renderingGroupId = 1;
+    if (m.material) m.material.needDepthPrePass = true;
+  }
+  // Play idle animation if present
+  const idle = inst.animationGroups.find(ag => ag.name.toLowerCase().includes('idle'));
+  if (idle) idle.start(true);
   applyArmsTransform();
   applyGunVisibility();
 }
@@ -152,6 +171,11 @@ async function loadWeapon(name) {
   weaponRoot = new BABYLON.TransformNode('weaponRoot', scene);
   weaponRoot.parent = armsRoot;
   for (const node of inst.rootNodes) node.parent = weaponRoot;
+  // Render weapon on top of world too (consistent with arms)
+  for (const m of inst.rootNodes.flatMap(n => n.getChildMeshes())) {
+    m.renderingGroupId = 1;
+    if (m.material) m.material.needDepthPrePass = true;
+  }
   applyWeaponTransform();
 }
 
