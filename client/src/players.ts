@@ -1,4 +1,4 @@
-import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion } from '@babylonjs/core';
+import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion, SceneLoader } from '@babylonjs/core';
 import { AdvancedDynamicTexture, TextBlock, Rectangle } from '@babylonjs/gui';
 import {
   PlayerState, PLAYER_HEIGHT, PLAYER_RADIUS, MAX_HP,
@@ -264,6 +264,36 @@ export class PlayerRenderer {
     return { bg, fill, mat: fillMat };
   }
 
+  /** Load weapon GLB and attach to character's right-hand bone for 3rd-person view. */
+  private async attachWeaponToBone(skeleton: any, playerRoot: TransformNode, weaponModel: string): Promise<void> {
+    // Find right-hand bone (heuristic by name)
+    const handBone = skeleton.bones.find((b: any) => {
+      const n = (b.name || '').toLowerCase();
+      return n.includes('handright') || n.includes('hand_r') || n.includes('righthand') || n.includes('hand.r') || (n.includes('hand') && n.includes('r'));
+    });
+    if (!handBone) {
+      console.warn('[players] no right-hand bone found, skipping weapon attach');
+      return;
+    }
+    const wcontainer = await SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${weaponModel}.glb`, this.scene);
+    const winst = wcontainer.instantiateModelsToScene();
+    const weaponRoot = new TransformNode(`tpWeapon_${weaponModel}`, this.scene);
+    // Get the bone's transform node (which moves with skinning)
+    const boneNode = handBone.getTransformNode?.() || handBone;
+    weaponRoot.parent = boneNode;
+    for (const node of winst.rootNodes) node.parent = weaponRoot;
+    // Default offset (tune per weapon - should be exposed in editor later)
+    const offsets: Record<string, { pos: number[]; rot: number[]; scale: number }> = {
+      m4a1: { pos: [0, 0, 0], rot: [0, 0, 0], scale: 0.1 },
+      ak47: { pos: [0, 0, 0], rot: [0, 0, 0], scale: 0.13 },
+    };
+    const off = offsets[weaponModel] || { pos: [0, 0, 0], rot: [0, 0, 0], scale: 0.1 };
+    weaponRoot.position.set(off.pos[0], off.pos[1], off.pos[2]);
+    weaponRoot.rotationQuaternion = null;
+    weaponRoot.rotation.set(off.rot[0], off.rot[1], off.rot[2]);
+    weaponRoot.scaling.setAll(off.scale);
+  }
+
   private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null; feetLift: number; instNodes: TransformNode[]; baseInstX: number[]; baseInstZ: number[] }> {
     // Use shared AssetContainer (loaded once in main.ts) - clones meshes/skeletons/animations
     const container = this.models[0]; // single model for both teams for now
@@ -291,16 +321,29 @@ export class PlayerRenderer {
     }
     // Hide built-in AK weapon meshes for blue team (those who should hold M4)
     // In our player.glb the AK parts are named like 'Cube.024_Wood_0_primitive*'
-    // (Wood = AK's wooden parts). Match anything that's NOT the character body.
     if (team === 0) {
       for (const m of bodyMeshes) {
         const n = m.name.toLowerCase();
-        // Hide if not the character body and not anything we want to keep
         const isBody = n.includes('character') || n.includes('body') || n.includes('arm') || n.includes('hand') || n.includes('head') || n.includes('leg');
         if (!isBody) {
           m.setEnabled(false);
         }
       }
+    }
+
+    // Log bones to find the right-hand attachment point (one-time)
+    if (!(globalThis as any).__loggedBones && inst.skeletons.length > 0) {
+      (globalThis as any).__loggedBones = true;
+      const bones = inst.skeletons[0].bones;
+      console.log('[players] bones in skeleton:', bones.map(b => b.name));
+    }
+
+    // Attach external weapon model to right-hand bone for blue team (M4)
+    // This is a separate, async step that loads the M4 GLB
+    if (team === 0 && inst.skeletons.length > 0) {
+      this.attachWeaponToBone(inst.skeletons[0], root, 'm4a1').catch(err => {
+        console.warn('[players] failed to attach weapon:', err);
+      });
     }
     // Scale: width 0.52 matches PLAYER_RADIUS=0.43 on server,
     // height 0.58 makes the character look proper height (not stunted).
