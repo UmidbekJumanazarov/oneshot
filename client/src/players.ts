@@ -292,7 +292,8 @@ export class PlayerRenderer {
       for (const m of bodyMeshes) {
         const n = m.name.toLowerCase();
         if (n.includes('gun') || n.includes('rifle') || n.includes('weapon') || n.includes('ak')) {
-          m.isVisible = false;
+          // setEnabled works for both regular and instanced meshes (visibility doesn't on instances)
+          m.setEnabled(false);
         }
       }
     }
