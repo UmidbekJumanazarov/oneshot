@@ -284,7 +284,10 @@ export class PlayerRenderer {
     // Log mesh names once (so user can identify AK mesh to swap per team)
     if (!(globalThis as any).__loggedPlayerMeshes) {
       (globalThis as any).__loggedPlayerMeshes = true;
-      console.log('[players] mesh names in player.glb:', bodyMeshes.map(m => m.name));
+      const allMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
+      console.log('[players] ALL meshes in player.glb (vertex count + class):',
+        allMeshes.map(m => `${m.name}(${m.getTotalVertices?.() ?? '?'},${(m as any).getClassName?.() ?? '?'})`));
+      console.log('[players] bodyMeshes (>0 verts):', bodyMeshes.map(m => m.name));
     }
     // Hide weapon meshes for blue team (3rd-person view should differ between teams)
     // Heuristic: any mesh containing 'gun', 'rifle', 'weapon', 'ak'
