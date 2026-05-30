@@ -906,7 +906,7 @@ export class Room {
     // - Send 1 encoded message per team (max 2 encodes/tick instead of 10)
     const ENEMY_RADIUS = 100;  // covers AK range (120m) and most maps
     const ENEMY_RADIUS_SQ = ENEMY_RADIUS * ENEMY_RADIUS;
-    const NEAR_RADIUS_SQ = 25; // <5m always visible (skip raycast)
+    const NEAR_RADIUS_SQ = 225; // <15m always visible (skip raycast - close-range play)
 
     // Build list of human viewers per team
     const humansByTeam: Player[][] = [[], []];
@@ -940,17 +940,31 @@ export class Room {
           const distSq = dx * dx + dy * dy + dz * dz;
           if (distSq >= ENEMY_RADIUS_SQ) continue;
           if (distSq < NEAR_RADIUS_SQ) { visible = true; break; }
-          // LoS raycast
-          const len = Math.sqrt(distSq);
+          // LoS raycast - check 3 body points (head, chest, legs)
+          // If ANY is visible, mark visible. Reduces false-negatives when
+          // enemy is partially behind cover.
           const origin = { x: teammate.position.x, y: teammate.position.y - 0.1, z: teammate.position.z };
-          const targetY = enemy.position.y - 1.0;
-          const ddy = targetY - origin.y;
-          const dirLen = Math.sqrt(dx * dx + ddy * ddy + dz * dz);
-          const dir = { x: dx / dirLen, y: ddy / dirLen, z: dz / dirLen };
-          const wallDist = raycastWalls(origin, dir, len, this.mapBoxes);
-          if (wallDist >= len - 0.5) { visible = true; break; }
+          const targetXs = [enemy.position.x, enemy.position.x, enemy.position.x];
+          const targetYs = [
+            enemy.position.y - 0.2,  // head
+            enemy.position.y - 0.9,  // chest
+            enemy.position.y - 1.5,  // legs
+          ];
+          const targetZs = [enemy.position.z, enemy.position.z, enemy.position.z];
+          let anyVisible = false;
+          for (let i = 0; i < 3; i++) {
+            const ddx = targetXs[i] - origin.x;
+            const ddy = targetYs[i] - origin.y;
+            const ddz = targetZs[i] - origin.z;
+            const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
+            if (len < 0.001) { anyVisible = true; break; }
+            const dir = { x: ddx / len, y: ddy / len, z: ddz / len };
+            const wallDist = raycastWalls(origin, dir, len, this.mapBoxes);
+            if (wallDist >= len - 0.5) { anyVisible = true; break; }
+          }
+          if (anyVisible) { visible = true; break; }
         }
-        this.losCache.set(cacheKey, { visible, until: now + 100 });
+        this.losCache.set(cacheKey, { visible, until: now + 50 });
         if (visible) visibleSets[team].add(enemy.id);
       }
     }
