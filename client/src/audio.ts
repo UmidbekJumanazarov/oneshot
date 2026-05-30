@@ -156,7 +156,56 @@ function makePanner(x: number, y: number, z: number): PannerNode {
 }
 
 // Local shot - uses real CC0 gunshot sample with synth fallback
-export function playShoot(): void {
+// Build a procedural M4-style shot (sharper, higher pitch, shorter than AK).
+// Used for blue team. Connects to dest (or panner).
+function buildM4Shot(dest: AudioNode, vol: number): void {
+  if (ctx.state === 'suspended') ctx.resume();
+  const now = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.value = vol;
+  master.connect(dest);
+  // Very sharp transient click
+  const click = noise(0.008, 1.0);
+  const clickHP = ctx.createBiquadFilter();
+  clickHP.type = 'highpass';
+  clickHP.frequency.value = 4000;
+  const clickG = ctx.createGain();
+  clickG.gain.setValueAtTime(1.0, now);
+  clickG.gain.exponentialRampToValueAtTime(0.001, now + 0.01);
+  click.connect(clickHP).connect(clickG).connect(master);
+  click.start(now); click.stop(now + 0.012);
+  // Higher-pitched body, shorter tail (M4 = supersonic crack)
+  const body = noise(0.10, 0.9);
+  const bodyBP = ctx.createBiquadFilter();
+  bodyBP.type = 'bandpass';
+  bodyBP.frequency.setValueAtTime(2200, now);
+  bodyBP.frequency.exponentialRampToValueAtTime(800, now + 0.09);
+  bodyBP.Q.value = 3;
+  const bodyG = ctx.createGain();
+  bodyG.gain.setValueAtTime(0.0, now);
+  bodyG.gain.linearRampToValueAtTime(0.6, now + 0.003);
+  bodyG.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+  body.connect(bodyBP).connect(bodyG).connect(master);
+  body.start(now); body.stop(now + 0.11);
+  // Smaller sub thump (less bass than AK)
+  const sub = ctx.createOscillator();
+  sub.type = 'sine';
+  sub.frequency.setValueAtTime(180, now);
+  sub.frequency.exponentialRampToValueAtTime(80, now + 0.06);
+  const subG = ctx.createGain();
+  subG.gain.setValueAtTime(0.0, now);
+  subG.gain.linearRampToValueAtTime(0.25, now + 0.003);
+  subG.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+  sub.connect(subG).connect(master);
+  sub.start(now); sub.stop(now + 0.11);
+}
+
+export function playShoot(team: number = 1): void {
+  // Blue team (0) = M4 synth, Red team (1) = AK samples
+  if (team === 0) {
+    buildM4Shot(ctx.destination, 0.65);
+    return;
+  }
   const file = SHOT_FILES[Math.floor(Math.random() * SHOT_FILES.length)];
   if (playSampleLocalShot(file, 0.55)) return;
   // Fallback to synth if sample not loaded yet
@@ -199,8 +248,12 @@ export function playShoot(): void {
 }
 
 // Spatial shot from another player
-export function playShootAt(x: number, y: number, z: number): void {
+export function playShootAt(x: number, y: number, z: number, team: number = 1): void {
   const panner = makePanner(x, y, z);
+  if (team === 0) {
+    buildM4Shot(panner, 0.85);
+    return;
+  }
   const file = SHOT_FILES[Math.floor(Math.random() * SHOT_FILES.length)];
   if (playSample(file, 0.85, panner)) return;
   // Synth fallback

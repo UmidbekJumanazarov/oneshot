@@ -31,7 +31,7 @@ export class NetworkClient {
   public onMyDeath: ((killerName: string) => void) | null = null;
   public onPickupState: ((pickups: { id: string; active: boolean }[]) => void) | null = null;
   public onStreak: ((kind: string, username: string, isMe: boolean) => void) | null = null;
-  public onRemoteShot: ((pos: { x: number; y: number; z: number }) => void) | null = null;
+  public onRemoteShot: ((pos: { x: number; y: number; z: number }, team: number) => void) | null = null;
   public onRoundEndDetail: ((winnerTeam: number, blue: number, red: number, topPlayers?: any[], mvpId?: string) => void) | null = null;
   public myHp: number = 100;
   public myArmor: number = 100;
@@ -181,7 +181,8 @@ export class NetworkClient {
         break;
       case PacketType.ShotFired:
         if (packet.shooterId !== this.myId) {
-          this.onRemoteShot?.(packet.pos);
+          const shooter = this.players.get(packet.shooterId);
+          this.onRemoteShot?.(packet.pos, shooter?.team ?? 1);
         }
         break;
     }

@@ -904,7 +904,7 @@ async function startGameAfterJoin() {
   network.onRoundEnd = (winner, blue, red) => hud.showRoundEnd(winner, blue, red);
   network.onRoundEndDetail = (winner, blue, red, topPlayers, mvpId) => hud.showRoundEnd(winner, blue, red, topPlayers, mvpId);
   network.onStreak = (kind, username, isMe) => hud.showStreak(kind, username, isMe);
-  network.onRemoteShot = (pos) => playShootAt(pos.x, pos.y + 1, pos.z);
+  network.onRemoteShot = (pos, team) => playShootAt(pos.x, pos.y + 1, pos.z, team);
   network.onRoundStart = () => hud.hideRoundEnd();
   network.onMapChange = (mapName) => loadMap(scene, mapName);
   network.onRespawn = (pos) => {

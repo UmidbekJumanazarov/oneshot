@@ -276,7 +276,7 @@ export class ShootingManager {
     this.lastShotTime = now;
     this.ammo--;
 
-    playShoot();
+    playShoot(this.network.myTeam ?? 1);
 
     // Visual kickback on arms only (no camera shake)
     if (this.armsRoot) {
