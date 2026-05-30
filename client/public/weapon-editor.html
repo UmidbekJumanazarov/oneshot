@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Weapon Editor</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #0a0c10; color: #c4c9ac; font-family: 'JetBrains Mono', monospace; overflow: hidden; }
+  #app { display: flex; height: 100vh; }
+  #canvas-wrap { flex: 1; position: relative; }
+  canvas { display: block; width: 100%; height: 100%; outline: none; }
+  #crosshair { position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; background: #c3f400; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+  #panel { width: 360px; background: #161922; border-left: 1px solid #2a2f3d; padding: 12px; overflow-y: auto; }
+  h2 { color: #c3f400; font-size: 14px; letter-spacing: 0.1em; margin: 16px 0 8px; }
+  h2:first-child { margin-top: 0; }
+  label { display: block; font-size: 11px; color: #8e9379; margin: 4px 0 2px; }
+  select, input[type="number"], textarea { width: 100%; background: #0a0c10; border: 1px solid #2a2f3d; color: #fff; padding: 4px 6px; font-family: inherit; font-size: 11px; }
+  input[type="range"] { width: 100%; }
+  .row { display: flex; gap: 6px; margin-bottom: 4px; align-items: center; }
+  .row label { flex: 0 0 18px; margin: 0; }
+  .row input[type="range"] { flex: 1; }
+  .row .val { flex: 0 0 50px; text-align: right; font-size: 10px; color: #fff; }
+  button { background: #c3f400; color: #161e00; border: none; padding: 8px 12px; font-family: inherit; font-weight: bold; cursor: pointer; font-size: 11px; letter-spacing: 0.05em; width: 100%; margin-top: 8px; }
+  button:hover { background: #d8f64c; }
+  button.alt { background: transparent; color: #c4c9ac; border: 1px solid #2a2f3d; }
+  textarea { height: 110px; resize: vertical; font-size: 10px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .tabs button { flex: 1; margin: 0; }
+  .tabs button.active { background: #c3f400; color: #161e00; }
+  .tabs button:not(.active) { background: transparent; color: #8e9379; border: 1px solid #2a2f3d; }
+  .help { font-size: 10px; color: #8e9379; line-height: 1.4; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="canvas-wrap">
+    <canvas id="renderCanvas"></canvas>
+    <div id="crosshair"></div>
+  </div>
+  <div id="panel">
+    <h2>TEAM</h2>
+    <div class="tabs">
+      <button id="tab-blue" class="active">BLUE / M4</button>
+      <button id="tab-red">RED / AK</button>
+    </div>
+
+    <h2>WEAPON MODEL</h2>
+    <select id="weapon-select">
+      <option value="">-- show only arms.glb default --</option>
+    </select>
+    <button id="btn-hide-arms-gun" class="alt">TOGGLE BUILT-IN GUN VISIBLE</button>
+
+    <h2>POSITION</h2>
+    <div class="row"><label>X</label><input type="range" id="px" min="-1" max="1" step="0.001" value="0"><div class="val" id="px-v">0</div></div>
+    <div class="row"><label>Y</label><input type="range" id="py" min="-1" max="1" step="0.001" value="0"><div class="val" id="py-v">0</div></div>
+    <div class="row"><label>Z</label><input type="range" id="pz" min="-1" max="1" step="0.001" value="0"><div class="val" id="pz-v">0</div></div>
+
+    <h2>ROTATION (rad)</h2>
+    <div class="row"><label>X</label><input type="range" id="rx" min="-3.14" max="3.14" step="0.01" value="0"><div class="val" id="rx-v">0</div></div>
+    <div class="row"><label>Y</label><input type="range" id="ry" min="-3.14" max="3.14" step="0.01" value="0"><div class="val" id="ry-v">0</div></div>
+    <div class="row"><label>Z</label><input type="range" id="rz" min="-3.14" max="3.14" step="0.01" value="0"><div class="val" id="rz-v">0</div></div>
+
+    <h2>SCALE</h2>
+    <div class="row"><label>S</label><input type="range" id="ps" min="0.05" max="3" step="0.01" value="1"><div class="val" id="ps-v">1</div></div>
+
+    <h2>ARMS POSITION</h2>
+    <div class="row"><label>X</label><input type="range" id="apx" min="-1" max="1" step="0.001" value="0.4"><div class="val" id="apx-v">0.4</div></div>
+    <div class="row"><label>Y</label><input type="range" id="apy" min="-5" max="0" step="0.01" value="-2.8"><div class="val" id="apy-v">-2.8</div></div>
+    <div class="row"><label>Z</label><input type="range" id="apz" min="0" max="3" step="0.01" value="1.0"><div class="val" id="apz-v">1.0</div></div>
+    <div class="row"><label>S</label><input type="range" id="aps" min="0.1" max="2" step="0.01" value="0.89"><div class="val" id="aps-v">0.89</div></div>
+
+    <h2>OUTPUT JSON</h2>
+    <textarea id="output" readonly></textarea>
+    <button id="btn-copy">COPY TO CLIPBOARD</button>
+    <button id="btn-reset" class="alt">RESET</button>
+    <p class="help">Switch tabs to configure each team. Position/rotation/scale = weapon offset relative to arms. Click in scene + WASD to walk camera. Right-drag to look.</p>
+  </div>
+</div>
+
+<script type="module">
+import { Engine, Scene, ArcRotateCamera, FreeCamera, Vector3, HemisphericLight, DirectionalLight, Color3, Color4, MeshBuilder, StandardMaterial, SceneLoader } from 'https://cdn.babylonjs.com/babylon.module.js?b=1';
+// Use ESM Babylon
+</script>
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+<script>
+const canvas = document.getElementById('renderCanvas');
+const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
+const scene = new BABYLON.Scene(engine);
+scene.clearColor = new BABYLON.Color4(0.04, 0.05, 0.07, 1);
+
+// Camera (orbital so user can inspect)
+const camera = new BABYLON.ArcRotateCamera('cam', -Math.PI/2, Math.PI/2.4, 4, BABYLON.Vector3.Zero(), scene);
+camera.attachControl(canvas, true);
+camera.minZ = 0.05;
+camera.wheelPrecision = 50;
+camera.lowerRadiusLimit = 0.5;
+camera.upperRadiusLimit = 10;
+
+const hemi = new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0, 1, 0), scene);
+hemi.intensity = 0.6;
+const dir = new BABYLON.DirectionalLight('d', new BABYLON.Vector3(-0.5, -0.8, 0.3), scene);
+dir.intensity = 0.6;
+
+// Origin marker
+const origin = BABYLON.MeshBuilder.CreateSphere('origin', { diameter: 0.05 }, scene);
+const omat = new BABYLON.StandardMaterial('om', scene);
+omat.emissiveColor = new BABYLON.Color3(1, 0, 0);
+origin.material = omat;
+
+// Forward axis
+const fwd = BABYLON.MeshBuilder.CreateLines('fwd', {
+  points: [new BABYLON.Vector3(0,0,0), new BABYLON.Vector3(0,0,2)],
+  colors: [new BABYLON.Color4(0,1,0,1), new BABYLON.Color4(0,1,0,1)],
+}, scene);
+
+// State per team
+const teams = {
+  blue: { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0, wpy:0, wpz:0, wrx:0, wry:0, wrz:0, ws:1, gunVisible:true, _aps:0.89 },
+  red:  { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0, wpy:0, wpz:0, wrx:0, wry:0, wrz:0, ws:1, gunVisible:true, _aps:0.89 },
+};
+let activeTeam = 'blue';
+let armsRoot = null;
+let weaponRoot = null;
+let armsBuiltInMeshes = [];
+
+// List of available weapons
+const weapons = ['blaster-a','blaster-b','blaster-c','blaster-d','blaster-e','blaster-f','blaster-g','blaster-h','blaster-i','blaster-j','blaster-k','blaster-l','blaster-m','blaster-n','blaster-o','blaster-p','blaster-q','blaster-r'];
+const sel = document.getElementById('weapon-select');
+for (const w of weapons) {
+  const opt = document.createElement('option');
+  opt.value = w; opt.textContent = w;
+  sel.appendChild(opt);
+}
+
+async function loadArms() {
+  if (armsRoot) { armsRoot.dispose(); armsRoot = null; armsBuiltInMeshes = []; }
+  const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/', 'arms.glb', scene);
+  const inst = result.instantiateModelsToScene();
+  armsRoot = new BABYLON.TransformNode('armsRoot', scene);
+  for (const node of inst.rootNodes) node.parent = armsRoot;
+  armsBuiltInMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
+  applyArmsTransform();
+  applyGunVisibility();
+}
+
+async function loadWeapon(name) {
+  if (weaponRoot) { weaponRoot.dispose(); weaponRoot = null; }
+  if (!name) return;
+  const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${name}.glb`, scene);
+  const inst = result.instantiateModelsToScene();
+  weaponRoot = new BABYLON.TransformNode('weaponRoot', scene);
+  weaponRoot.parent = armsRoot;
+  for (const node of inst.rootNodes) node.parent = weaponRoot;
+  applyWeaponTransform();
+}
+
+function applyArmsTransform() {
+  if (!armsRoot) return;
+  const t = teams[activeTeam];
+  armsRoot.position.set(t.px, t.py, t.pz);
+  armsRoot.scaling.setAll(t.ps);
+}
+
+function applyWeaponTransform() {
+  if (!weaponRoot) return;
+  const t = teams[activeTeam];
+  weaponRoot.position.set(t.wpx, t.wpy, t.wpz);
+  weaponRoot.rotation.set(t.wrx, t.wry, t.wrz);
+  weaponRoot.scaling.setAll(t.ws);
+}
+
+function applyGunVisibility() {
+  // Heuristic: hide meshes with name containing 'gun', 'rifle', 'weapon' if user toggled
+  const t = teams[activeTeam];
+  for (const m of armsBuiltInMeshes) {
+    const n = m.name.toLowerCase();
+    if (n.includes('gun') || n.includes('rifle') || n.includes('weapon') || n.includes('ak') || n.includes('m4')) {
+      m.isVisible = t.gunVisible;
+    }
+  }
+}
+
+function refreshUI() {
+  const t = teams[activeTeam];
+  for (const k of ['px','py','pz']) {
+    const el = document.getElementById(k.replace('p','wp'));
+    if (el) el.value = t['w'+k];
+    document.getElementById(k.replace('p','wp')+'-v').textContent = (+t['w'+k]).toFixed(3);
+  }
+  // Position uses px/py/pz of weapon (wpx/wpy/wpz)
+  document.getElementById('px').value = t.wpx; document.getElementById('px-v').textContent = (+t.wpx).toFixed(3);
+  document.getElementById('py').value = t.wpy; document.getElementById('py-v').textContent = (+t.wpy).toFixed(3);
+  document.getElementById('pz').value = t.wpz; document.getElementById('pz-v').textContent = (+t.wpz).toFixed(3);
+  document.getElementById('rx').value = t.wrx; document.getElementById('rx-v').textContent = (+t.wrx).toFixed(2);
+  document.getElementById('ry').value = t.wry; document.getElementById('ry-v').textContent = (+t.wry).toFixed(2);
+  document.getElementById('rz').value = t.wrz; document.getElementById('rz-v').textContent = (+t.wrz).toFixed(2);
+  document.getElementById('ps').value = t.ws; document.getElementById('ps-v').textContent = (+t.ws).toFixed(2);
+  document.getElementById('apx').value = t.px; document.getElementById('apx-v').textContent = (+t.px).toFixed(3);
+  document.getElementById('apy').value = t.py; document.getElementById('apy-v').textContent = (+t.py).toFixed(2);
+  document.getElementById('apz').value = t.pz; document.getElementById('apz-v').textContent = (+t.pz).toFixed(2);
+  document.getElementById('aps').value = t.ps; document.getElementById('aps-v').textContent = (+t.ps).toFixed(2);
+  document.getElementById('weapon-select').value = t.model;
+  updateOutput();
+}
+
+function updateOutput() {
+  const out = {};
+  for (const k of ['blue','red']) {
+    out[k] = {
+      armsPosition: [teams[k].px, teams[k].py, teams[k].pz],
+      armsScale: teams[k].ps,
+      weaponModel: teams[k].model,
+      weaponPosition: [teams[k].wpx, teams[k].wpy, teams[k].wpz],
+      weaponRotation: [teams[k].wrx, teams[k].wry, teams[k].wrz],
+      weaponScale: teams[k].ws,
+      hideBuiltInGun: !teams[k].gunVisible,
+    };
+  }
+  document.getElementById('output').value = JSON.stringify(out, null, 2);
+}
+
+// Wire sliders
+function wireSlider(id, key, fixed=3) {
+  const inp = document.getElementById(id);
+  const val = document.getElementById(id+'-v');
+  inp.addEventListener('input', () => {
+    teams[activeTeam][key] = parseFloat(inp.value);
+    val.textContent = (+inp.value).toFixed(fixed);
+    if (key.startsWith('w')) applyWeaponTransform(); else applyArmsTransform();
+    updateOutput();
+  });
+}
+wireSlider('px','wpx'); wireSlider('py','wpy'); wireSlider('pz','wpz');
+wireSlider('rx','wrx',2); wireSlider('ry','wry',2); wireSlider('rz','wrz',2);
+wireSlider('ps','ws',2);
+wireSlider('apx','px'); wireSlider('apy','py',2); wireSlider('apz','pz',2);
+wireSlider('aps','ps',2);
+
+document.getElementById('weapon-select').addEventListener('change', async (e) => {
+  teams[activeTeam].model = e.target.value;
+  await loadWeapon(e.target.value);
+  updateOutput();
+});
+
+document.getElementById('btn-hide-arms-gun').addEventListener('click', () => {
+  teams[activeTeam].gunVisible = !teams[activeTeam].gunVisible;
+  applyGunVisibility();
+  updateOutput();
+});
+
+document.getElementById('tab-blue').addEventListener('click', async () => {
+  activeTeam = 'blue';
+  document.getElementById('tab-blue').classList.add('active');
+  document.getElementById('tab-red').classList.remove('active');
+  refreshUI(); applyArmsTransform(); await loadWeapon(teams.blue.model); applyGunVisibility();
+});
+document.getElementById('tab-red').addEventListener('click', async () => {
+  activeTeam = 'red';
+  document.getElementById('tab-red').classList.add('active');
+  document.getElementById('tab-blue').classList.remove('active');
+  refreshUI(); applyArmsTransform(); await loadWeapon(teams.red.model); applyGunVisibility();
+});
+
+document.getElementById('btn-copy').addEventListener('click', () => {
+  navigator.clipboard.writeText(document.getElementById('output').value);
+  alert('Copied to clipboard');
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  Object.assign(teams[activeTeam], { wpx:0, wpy:0, wpz:0, wrx:0, wry:0, wrz:0, ws:1 });
+  applyWeaponTransform();
+  refreshUI();
+});
+
+(async () => {
+  await loadArms();
+  refreshUI();
+})();
+
+engine.runRenderLoop(() => scene.render());
+window.addEventListener('resize', () => engine.resize());
+</script>
+</body>
+</html>
