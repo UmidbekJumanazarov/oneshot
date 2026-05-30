@@ -960,7 +960,11 @@ export class Room {
             if (len < 0.001) { anyVisible = true; break; }
             const dir = { x: ddx / len, y: ddy / len, z: ddz / len };
             const wallDist = raycastWalls(origin, dir, len, this.mapBoxes);
-            if (wallDist >= len - 1.5) { anyVisible = true; break; }
+            // Treat hits very close to viewer (< 0.6m) as "own touching box",
+            // not a real occluder. This prevents false-occlusion when teammate
+            // stands next to a wall/crate.
+            const effectiveWall = wallDist < 0.6 ? len : wallDist;
+            if (effectiveWall >= len - 1.5) { anyVisible = true; break; }
           }
           if (anyVisible) { visible = true; break; }
         }
