@@ -490,6 +490,7 @@ function setGizmoMode(mode) {
   gizmoManager.rotationGizmoEnabled = mode === 'rot';
   gizmoManager.scaleGizmoEnabled = mode === 'scale';
   setGizmoSize();
+  hookGizmoDrag();  // re-bind drag observers (gizmos recreated on mode change)
   for (const id of ['g-move','g-rot','g-scale','g-off']) {
     document.getElementById(id).classList.remove('active');
   }
@@ -547,10 +548,63 @@ function syncFromWeaponRoot() {
   refreshUI();
   updateOutput();
 }
+// Sync only when user is dragging (avoids euler conversion loss every frame).
+// Position/scale: sync each frame is safe (no precision loss).
+// Rotation: sync only on dragEnd to avoid gimbal lock.
+let isDraggingPos = false;
+let isDraggingScale = false;
 scene.onBeforeRenderObservable.add(() => {
-  // Sync each frame while a gizmo is being dragged (cheap, weaponRoot only)
-  if (gizmoManager.attachedNode && (weaponRoot || tpWeaponRoot || gizmoTarget === 'muzzle')) syncFromWeaponRoot();
+  if (!gizmoManager.attachedNode) return;
+  if (gizmoTarget === 'muzzle') {
+    syncFromWeaponRoot();
+    return;
+  }
+  // For weapon: only sync position/scale per frame, NOT rotation
+  if (isDraggingPos || isDraggingScale) {
+    if (viewMode === 'tp' && tpWeaponRoot) {
+      const t = teams[activeTeam];
+      t.tp_wpx = tpWeaponRoot.position.x;
+      t.tp_wpy = tpWeaponRoot.position.y;
+      t.tp_wpz = tpWeaponRoot.position.z;
+      t.tp_ws = tpWeaponRoot.scaling.x;
+      refreshUI();
+      updateOutput();
+    } else if (weaponRoot) {
+      const t = teams[activeTeam];
+      t.wpx = weaponRoot.position.x;
+      t.wpy = weaponRoot.position.y;
+      t.wpz = weaponRoot.position.z;
+      t.ws = weaponRoot.scaling.x;
+      refreshUI();
+      updateOutput();
+    }
+  }
 });
+
+// Hook drag observers to switch sync mode
+function hookGizmoDrag() {
+  const pos = gizmoManager.gizmos.positionGizmo;
+  if (pos) {
+    for (const ax of [pos.xGizmo, pos.yGizmo, pos.zGizmo]) {
+      ax.dragBehavior.onDragStartObservable.add(() => { isDraggingPos = true; });
+      ax.dragBehavior.onDragEndObservable.add(() => { isDraggingPos = false; syncFromWeaponRoot(); });
+    }
+  }
+  const rot = gizmoManager.gizmos.rotationGizmo;
+  if (rot) {
+    for (const ax of [rot.xGizmo, rot.yGizmo, rot.zGizmo]) {
+      ax.dragBehavior.onDragEndObservable.add(() => { syncFromWeaponRoot(); });
+    }
+  }
+  const scl = gizmoManager.gizmos.scaleGizmo;
+  if (scl) {
+    for (const ax of [scl.xGizmo, scl.yGizmo, scl.zGizmo, scl.uniformScaleGizmo]) {
+      if (!ax) continue;
+      ax.dragBehavior.onDragStartObservable.add(() => { isDraggingScale = true; });
+      ax.dragBehavior.onDragEndObservable.add(() => { isDraggingScale = false; syncFromWeaponRoot(); });
+    }
+  }
+}
 
 // Hotkeys G / R / S (Blender-style)
 window.addEventListener('keydown', (e) => {
