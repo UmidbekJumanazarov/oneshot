@@ -289,13 +289,15 @@ export class PlayerRenderer {
         allMeshes.map(m => `${m.name}(${m.getTotalVertices?.() ?? '?'},${(m as any).getClassName?.() ?? '?'})`));
       console.log('[players] bodyMeshes (>0 verts):', bodyMeshes.map(m => m.name));
     }
-    // Hide weapon meshes for blue team (3rd-person view should differ between teams)
-    // Heuristic: any mesh containing 'gun', 'rifle', 'weapon', 'ak'
+    // Hide built-in AK weapon meshes for blue team (those who should hold M4)
+    // In our player.glb the AK parts are named like 'Cube.024_Wood_0_primitive*'
+    // (Wood = AK's wooden parts). Match anything that's NOT the character body.
     if (team === 0) {
       for (const m of bodyMeshes) {
         const n = m.name.toLowerCase();
-        if (n.includes('gun') || n.includes('rifle') || n.includes('weapon') || n.includes('ak')) {
-          // setEnabled works for both regular and instanced meshes (visibility doesn't on instances)
+        // Hide if not the character body and not anything we want to keep
+        const isBody = n.includes('character') || n.includes('body') || n.includes('arm') || n.includes('hand') || n.includes('head') || n.includes('leg');
+        if (!isBody) {
           m.setEnabled(false);
         }
       }
