@@ -41,21 +41,52 @@ export class ShootingManager {
     });
 
     this.loadArms();
+
+    // Reload arms+weapon when team becomes known (or changes between matches)
+    let lastTeam = this.network.myTeam;
+    this.scene.onBeforeRenderObservable.add(() => {
+      if (this.network.myTeam !== lastTeam) {
+        lastTeam = this.network.myTeam;
+        this.reloadArms();
+      }
+    });
     this.scene.registerBeforeRender(() => this.tick());
   }
 
+  private async reloadArms(): Promise<void> {
+    // Dispose existing arms + weapon and reload with current team's config
+    if (this.armsRoot) {
+      this.armsRoot.dispose(false, true);
+      this.armsRoot = null;
+    }
+    const old = this.scene.getTransformNodeByName('weaponRoot');
+    if (old) old.dispose(false, true);
+    await this.loadArms();
+  }
+
   private async loadArms(): Promise<void> {
+    // Load per-team weapon config (positioned in /weapon-editor.html)
+    let cfg: any = null;
+    try {
+      const res = await fetch('/models/weapons-config.json');
+      const all = await res.json();
+      const teamKey = (this.network.myTeam ?? 1) === 0 ? 'blue' : 'red';
+      cfg = all[teamKey];
+    } catch (e) {
+      console.warn('[shooting] no weapons-config.json, using defaults', e);
+    }
+
+    const armsPos = cfg?.armsPosition || [0.4, this.armsBaseY, this.armsBaseZ];
+    const armsScale = cfg?.armsScale || 0.89;
+
     const container = await SceneLoader.LoadAssetContainerAsync('/models/', 'arms.glb', this.scene);
     const instance = container.instantiateModelsToScene();
 
     this.armsRoot = new TransformNode('armsRoot', this.scene);
     this.armsRoot.parent = this.camera;
-    this.armsRoot.position = new Vector3(0.4, this.armsBaseY, this.armsBaseZ);
-    this.armsRoot.scaling.setAll(0.89);
+    this.armsRoot.position = new Vector3(armsPos[0], armsPos[1], armsPos[2]);
+    this.armsRoot.scaling.setAll(armsScale);
 
-    // Muzzle point - attached to camera (not arms) so tracer always
-    // emerges from screen center near barrel tip, regardless of model offset.
-    // Position: slightly right (so it looks like coming from gun, not eye), down a bit, forward
     this.muzzlePoint = new TransformNode('muzzle', this.scene);
     this.muzzlePoint.parent = this.camera;
     this.muzzlePoint.position = new Vector3(0.15, -0.15, 1.2);
@@ -66,25 +97,64 @@ export class ShootingManager {
 
     // FP arms render on top of world (no clipping through walls)
     this.scene.setRenderingAutoClearDepthStencil(1, true, true, false);
-    for (const mesh of instance.rootNodes.flatMap(n => n.getChildMeshes())) {
+    const armMeshes = instance.rootNodes.flatMap(n => n.getChildMeshes());
+    for (const mesh of armMeshes) {
       mesh.renderingGroupId = 1;
       if (mesh.material) mesh.material.needDepthPrePass = true;
+    }
+
+    // Hide built-in gun meshes per team config (so external weapon model takes over)
+    if (cfg?.hiddenMeshes && cfg.hiddenMeshes.length > 0) {
+      const hiddenSet = new Set<string>(cfg.hiddenMeshes);
+      for (const m of armMeshes) {
+        if (hiddenSet.has(m.name)) m.isVisible = false;
+      }
     }
 
     const idleAg = instance.animationGroups.find(ag => ag.name.toLowerCase().includes('idle'));
     if (idleAg) idleAg.start(true);
 
-    // Visual team tint on weapon: blue team = M4 (cooler/blueish), red team = AK (orange/warm)
-    // Until separate models exist, distinguishes weapons via color cast
-    const team = this.network.myTeam ?? 1;
-    const tint = team === 0 ? new Color3(0.7, 0.8, 1.05) : new Color3(1.05, 0.85, 0.7);
-    for (const mesh of instance.rootNodes.flatMap(n => n.getChildMeshes())) {
-      const mat = mesh.material as any;
-      if (!mat) continue;
-      // Tint via emissive to keep diffuse intact
-      if (mat.albedoColor) mat.albedoColor = mat.albedoColor.multiply(tint);
-      else if (mat.diffuseColor) mat.diffuseColor = mat.diffuseColor.multiply(tint);
+    // Load attached weapon model if configured
+    if (cfg?.weaponModel) {
+      await this.loadWeapon(cfg);
     }
+  }
+
+  /** Load external weapon GLB and place it in camera-local space using config. */
+  private async loadWeapon(cfg: any): Promise<void> {
+    const wcontainer = await SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${cfg.weaponModel}.glb`, this.scene);
+    const winst = wcontainer.instantiateModelsToScene();
+    const weaponRoot = new TransformNode('weaponRoot', this.scene);
+    weaponRoot.parent = this.camera;
+    const innerNode = new TransformNode('weaponInner', this.scene);
+    innerNode.parent = weaponRoot;
+    for (const node of winst.rootNodes) node.parent = innerNode;
+    const wmeshes = winst.rootNodes.flatMap(n => n.getChildMeshes());
+    for (const m of wmeshes) {
+      m.renderingGroupId = 1;
+      if (m.material) m.material.needDepthPrePass = true;
+    }
+    // Center model on bbox so transforms apply consistently with editor
+    if (wmeshes.length > 0) {
+      weaponRoot.parent = null;
+      this.scene.updateTransformMatrix();
+      for (const m of wmeshes) m.computeWorldMatrix(true);
+      let minV: Vector3 | null = null, maxV: Vector3 | null = null;
+      for (const m of wmeshes) {
+        const bb = m.getBoundingInfo().boundingBox;
+        if (!minV) { minV = bb.minimumWorld.clone(); maxV = bb.maximumWorld.clone(); }
+        else { minV = Vector3.Minimize(minV, bb.minimumWorld); maxV = Vector3.Maximize(maxV!, bb.maximumWorld); }
+      }
+      if (minV && maxV) {
+        const center = minV.add(maxV).scale(0.5);
+        innerNode.position.subtractInPlace(center);
+      }
+      weaponRoot.parent = this.camera;
+    }
+    weaponRoot.position = new Vector3(cfg.weaponPosition[0], cfg.weaponPosition[1], cfg.weaponPosition[2]);
+    weaponRoot.rotationQuaternion = null;
+    weaponRoot.rotation = new Vector3(cfg.weaponRotation[0], cfg.weaponRotation[1], cfg.weaponRotation[2]);
+    weaponRoot.scaling.setAll(cfg.weaponScale);
   }
 
   private tick(): void {

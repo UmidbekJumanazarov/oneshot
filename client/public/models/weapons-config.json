@@ -1,0 +1,20 @@
+{
+  "blue": {
+    "armsPosition": [0.479, -2.8, 0.07],
+    "armsScale": 0.879,
+    "weaponModel": "ak47",
+    "weaponPosition": [0.413, -0.446, 1.082],
+    "weaponRotation": [-0.0784799, -0.1110428, 0.1220932],
+    "weaponScale": 0.077,
+    "hiddenMeshes": ["Clone of Object_7", "Clone of Object_5", "Clone of Object_4"]
+  },
+  "red": {
+    "armsPosition": [0.4, -2.8, 1.0],
+    "armsScale": 0.89,
+    "weaponModel": "",
+    "weaponPosition": [0.4, -2.8, 1.0],
+    "weaponRotation": [0, 0, 0],
+    "weaponScale": 0.89,
+    "hiddenMeshes": []
+  }
+}
