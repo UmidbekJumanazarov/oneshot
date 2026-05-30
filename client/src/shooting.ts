@@ -340,7 +340,6 @@ export class ShootingManager {
     const team = this.network.myTeam ?? 1;
     const skin = getTeamSkin(team);
     applyWeaponSkin(this.scene, wmeshes, team, skin);
-    }
     // Center model on bbox so transforms apply consistently
     if (wmeshes.length > 0) {
       weaponRoot.parent = null;
