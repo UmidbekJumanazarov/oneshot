@@ -259,12 +259,30 @@ export class Room {
     }
   }
 
-  addPlayer(ws: uWS.WebSocket<PlayerData>, username: string): Player {
+  addPlayer(ws: uWS.WebSocket<PlayerData>, username: string, requestedTeam?: number): Player {
     const id = String(this.nextPlayerId++);
     ws.getUserData().id = id;
     ws.getUserData().roomId = this.id;
 
-    const team = this.assignTeam();
+    // Honor team choice if given AND it doesn't break balance too badly
+    let team: number;
+    if (requestedTeam === 0 || requestedTeam === 1) {
+      // Allow only if requested team has <= other team's count + 1 (max 1 imbalance)
+      let blue = 0, red = 0;
+      for (const p of this.players.values()) {
+        if (p.team === 0) blue++; else red++;
+      }
+      const otherCount = requestedTeam === 0 ? red : blue;
+      const reqCount = requestedTeam === 0 ? blue : red;
+      if (reqCount <= otherCount) {
+        team = requestedTeam;
+      } else {
+        // Would over-fill, fall back to auto
+        team = this.assignTeam();
+      }
+    } else {
+      team = this.assignTeam();
+    }
     const spawn = this.randomSpawn(team);
     const player: Player = {
       id, ws, isBot: false, position: spawn, rotationY: 0, hp: MAX_HP, armor: MAX_ARMOR, team,

@@ -77,7 +77,8 @@ app.ws<PlayerData>('/*', {
             break;
           }
           if (pending) {
-            targetRoom.addPlayer(ws, pending.username);
+            const requestedTeam = (packet.team === 0 || packet.team === 1) ? packet.team : undefined;
+            targetRoom.addPlayer(ws, pending.username, requestedTeam);
             pendingClients.delete(ws);
           }
           break;

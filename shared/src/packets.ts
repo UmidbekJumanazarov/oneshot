@@ -175,6 +175,7 @@ export interface ListRoomsPacket {
 export interface JoinRoomPacket {
   type: PacketType.JoinRoom;
   roomId: string;
+  team?: number;  // 0 = blue, 1 = red, undefined = auto-balance
 }
 
 export interface CreateRoomPacket {

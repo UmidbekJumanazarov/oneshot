@@ -499,7 +499,7 @@ network.onRoomList = (rooms) => {
     card.addEventListener('click', () => {
       const id = (card as HTMLElement).dataset.roomId!;
       uiClick();
-      joinRoom(id);
+      showTeamSelect(id);
     });
     card.addEventListener('mouseenter', () => uiHover());
   });
@@ -631,9 +631,55 @@ durationButtons.forEach(btn => {
   });
 });
 
-function joinRoom(roomId: string) {
-  network.send({ type: PacketType.JoinRoom, roomId });
+function joinRoom(roomId: string, team?: number) {
+  network.send({ type: PacketType.JoinRoom, roomId, team });
   startGameAfterJoin();
+}
+
+/** Show CS2-style team-select modal. Calls joinRoom(roomId, team) on choice. */
+function showTeamSelect(roomId: string): void {
+  const existing = document.getElementById('team-select-overlay');
+  if (existing) existing.remove();
+
+  // Find current team counts from cached room list
+  const room = lastRooms.find(r => r.id === roomId);
+  const blueCount = room?.blueCount ?? 0;
+  const redCount = room?.redCount ?? 0;
+  const maxPerTeam = Math.ceil((room?.maxPlayers ?? 10) / 2);
+
+  const el = document.createElement('div');
+  el.id = 'team-select-overlay';
+  el.style.cssText = `position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;`;
+  el.innerHTML = `
+    <div style="background:#161922;border:1px solid #2a2f3d;padding:32px;min-width:520px;text-align:center;">
+      <div style="font-family:'Anton',sans-serif;font-size:28px;color:#c3f400;letter-spacing:0.15em;margin-bottom:8px;">SELECT TEAM</div>
+      <div style="font-size:11px;color:#8e9379;margin-bottom:24px;">choose your side</div>
+      <div style="display:flex;gap:16px;">
+        <button id="ts-blue" style="flex:1;padding:24px;background:rgba(100,150,200,0.15);border:2px solid #6496c8;color:#6496c8;font-family:'Anton',sans-serif;font-size:32px;letter-spacing:0.1em;cursor:pointer;">
+          BLUE
+          <div style="font-size:11px;color:#8e9379;font-family:'JetBrains Mono',monospace;letter-spacing:0;margin-top:6px;">${blueCount}/${maxPerTeam}</div>
+        </button>
+        <button id="ts-red" style="flex:1;padding:24px;background:rgba(200,90,40,0.15);border:2px solid #ff571a;color:#ff571a;font-family:'Anton',sans-serif;font-size:32px;letter-spacing:0.1em;cursor:pointer;">
+          RED
+          <div style="font-size:11px;color:#8e9379;font-family:'JetBrains Mono',monospace;letter-spacing:0;margin-top:6px;">${redCount}/${maxPerTeam}</div>
+        </button>
+      </div>
+      <button id="ts-auto" style="margin-top:16px;background:transparent;border:1px solid #2a2f3d;color:#c4c9ac;padding:10px 20px;font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.1em;cursor:pointer;">AUTO-BALANCE</button>
+      <button id="ts-cancel" style="margin-top:8px;background:transparent;border:none;color:#8e9379;font-family:inherit;font-size:11px;cursor:pointer;display:block;margin:8px auto 0;">cancel</button>
+    </div>
+  `;
+  document.body.appendChild(el);
+
+  const close = () => el.remove();
+  const blueBtn = el.querySelector<HTMLButtonElement>('#ts-blue')!;
+  const redBtn = el.querySelector<HTMLButtonElement>('#ts-red')!;
+  // Disable team if it's full
+  if (blueCount >= maxPerTeam) { blueBtn.disabled = true; blueBtn.style.opacity = '0.4'; blueBtn.style.cursor = 'not-allowed'; }
+  if (redCount >= maxPerTeam) { redBtn.disabled = true; redBtn.style.opacity = '0.4'; redBtn.style.cursor = 'not-allowed'; }
+  blueBtn.addEventListener('click', () => { close(); joinRoom(roomId, 0); });
+  redBtn.addEventListener('click', () => { close(); joinRoom(roomId, 1); });
+  el.querySelector('#ts-auto')!.addEventListener('click', () => { close(); joinRoom(roomId); });
+  el.querySelector('#ts-cancel')!.addEventListener('click', close);
 }
 
 // Auto-refresh room list every 2 seconds while in lobby
