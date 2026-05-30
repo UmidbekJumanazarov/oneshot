@@ -438,10 +438,13 @@ const setGizmoSize = () => {
 setGizmoSize();
 
 function attachGizmoToWeapon() {
-  if (!weaponRoot) { gizmoManager.attachToNode(null); return; }
-  gizmoManager.attachToNode(weaponRoot);
+  // In 3p mode, attach to tpWeaponRoot (parented to bone)
+  // In FP mode, attach to weaponRoot
+  const target = viewMode === 'tp' ? tpWeaponRoot : weaponRoot;
+  if (!target) { gizmoManager.attachToNode(null); return; }
+  gizmoManager.attachToNode(target);
   setGizmoSize();
-  console.log('[weapon-editor] gizmo attached to weaponRoot at world', weaponRoot.getAbsolutePosition?.());
+  console.log('[weapon-editor] gizmo attached to', target.name, 'at world', target.getAbsolutePosition?.());
 }
 
 function setGizmoMode(mode) {
@@ -498,7 +501,7 @@ function syncFromWeaponRoot() {
 }
 scene.onBeforeRenderObservable.add(() => {
   // Sync each frame while a gizmo is being dragged (cheap, weaponRoot only)
-  if (weaponRoot && gizmoManager.attachedNode) syncFromWeaponRoot();
+  if (gizmoManager.attachedNode && (weaponRoot || tpWeaponRoot || gizmoTarget === 'muzzle')) syncFromWeaponRoot();
 });
 
 // Hotkeys G / R / S (Blender-style)
