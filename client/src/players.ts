@@ -560,9 +560,12 @@ export class PlayerRenderer {
         // Detect death and respawn
         if (remote.hp > 0 && state.hp <= 0) {
           remote.deathTime = performance.now();
-          // Lay model flat: rotate 90° around X axis and lower to ground
+          // Lay model flat: rotate 90° around X axis. Lift slightly so body
+          // lies ON ground rather than half-submerged (rotation pivot is at
+          // root, but the model has feet offset 0.85m up from root in bind
+          // pose - after rotation that becomes Z offset, leaving body sunk).
           remote.root.rotation.x = Math.PI / 2;
-          remote.root.position.y = groundY;
+          remote.root.position.y = groundY + 0.3;
           // Stop any active animation
           for (const ag of remote.anims.values()) ag.pause();
           // Freeze skeleton update - dead body doesn't need bone matrix recalc
