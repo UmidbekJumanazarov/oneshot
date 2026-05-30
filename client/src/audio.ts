@@ -106,21 +106,24 @@ export function updateListener(
   px: number, py: number, pz: number,
   fx: number, fy: number, fz: number
 ): void {
-  // Modern API
+  // Babylon uses left-handed coords (Z+ = into screen / forward).
+  // WebAudio uses right-handed (Z+ = toward viewer / backward).
+  // Flip Z to match: listener Z and forward Z both negated.
+  const apz = -pz;
+  const afz = -fz;
   if ('positionX' in listener) {
     listener.positionX.value = px;
     listener.positionY.value = py;
-    listener.positionZ.value = pz;
+    listener.positionZ.value = apz;
     listener.forwardX.value = fx;
     listener.forwardY.value = fy;
-    listener.forwardZ.value = fz;
+    listener.forwardZ.value = afz;
     listener.upX.value = 0;
     listener.upY.value = 1;
     listener.upZ.value = 0;
   } else {
-    // Legacy API fallback
-    (listener as any).setPosition?.(px, py, pz);
-    (listener as any).setOrientation?.(fx, fy, fz, 0, 1, 0);
+    (listener as any).setPosition?.(px, py, apz);
+    (listener as any).setOrientation?.(fx, fy, afz, 0, 1, 0);
   }
 }
 
@@ -140,12 +143,14 @@ function makePanner(x: number, y: number, z: number): PannerNode {
   p.refDistance = 4;
   p.maxDistance = 60;
   p.rolloffFactor = 1.5;
+  // Flip Z: Babylon LH -> WebAudio RH
+  const az = -z;
   if ('positionX' in p) {
     p.positionX.value = x;
     p.positionY.value = y;
-    p.positionZ.value = z;
+    p.positionZ.value = az;
   } else {
-    (p as any).setPosition?.(x, y, z);
+    (p as any).setPosition?.(x, y, az);
   }
   return p;
 }
