@@ -98,6 +98,12 @@
     <textarea id="output" readonly></textarea>
     <button id="btn-copy">COPY TO CLIPBOARD</button>
     <button id="btn-reset" class="alt">RESET</button>
+
+    <h2>IMPORT JSON</h2>
+    <textarea id="import" placeholder='{"blue":{...}, "red":{...}}'></textarea>
+    <button id="btn-import">APPLY IMPORTED</button>
+    <button id="btn-load-from-game" class="alt">LOAD FROM GAME (weapons-config.json)</button>
+
     <p class="help">FIRST-PERSON view (arms follow camera). Click in scene then move with WASD, look with mouse-drag.<br><br>
     <b>GIZMO:</b> Press <code style="color:#c3f400;">G</code> = move, <code style="color:#c3f400;">R</code> = rotate, <code style="color:#c3f400;">Shift+S</code> = scale (or use buttons).<br>
     Drag colored arrows/circles/boxes in scene to transform weapon. Sliders auto-update.</p>
@@ -593,6 +599,54 @@ document.getElementById('btn-reset').addEventListener('click', () => {
   Object.assign(teams[activeTeam], { wpx:0, wpy:0, wpz:0, wrx:0, wry:0, wrz:0, ws:1 });
   applyWeaponTransform();
   refreshUI();
+});
+
+function applyImported(data) {
+  for (const teamKey of ['blue', 'red']) {
+    const c = data[teamKey];
+    if (!c) continue;
+    const t = teams[teamKey];
+    if (Array.isArray(c.armsPosition)) { t.px = c.armsPosition[0]; t.py = c.armsPosition[1]; t.pz = c.armsPosition[2]; }
+    if (typeof c.armsScale === 'number') t.ps = c.armsScale;
+    if (typeof c.weaponModel === 'string') t.model = c.weaponModel;
+    if (Array.isArray(c.weaponPosition)) { t.wpx = c.weaponPosition[0]; t.wpy = c.weaponPosition[1]; t.wpz = c.weaponPosition[2]; }
+    if (Array.isArray(c.weaponRotation)) { t.wrx = c.weaponRotation[0]; t.wry = c.weaponRotation[1]; t.wrz = c.weaponRotation[2]; }
+    if (typeof c.weaponScale === 'number') t.ws = c.weaponScale;
+    if (Array.isArray(c.muzzlePosition)) { t.mpx = c.muzzlePosition[0]; t.mpy = c.muzzlePosition[1]; t.mpz = c.muzzlePosition[2]; }
+    if (Array.isArray(c.hiddenMeshes)) t.hiddenMeshes = c.hiddenMeshes.slice();
+  }
+  // Re-apply for active team
+  applyArmsTransform();
+  applyMuzzleTransform();
+  if (teams[activeTeam].model) loadWeapon(teams[activeTeam].model);
+  buildMeshList();
+  applyGunVisibility();
+  refreshUI();
+  console.log('[weapon-editor] config imported');
+}
+
+document.getElementById('btn-import').addEventListener('click', () => {
+  const txt = document.getElementById('import').value.trim();
+  if (!txt) { alert('Paste JSON first'); return; }
+  try {
+    const data = JSON.parse(txt);
+    applyImported(data);
+    alert('Imported');
+  } catch (err) {
+    alert('Invalid JSON: ' + err.message);
+  }
+});
+
+document.getElementById('btn-load-from-game').addEventListener('click', async () => {
+  try {
+    const res = await fetch('/models/weapons-config.json?t=' + Date.now());
+    const data = await res.json();
+    document.getElementById('import').value = JSON.stringify(data, null, 2);
+    applyImported(data);
+    alert('Loaded current game config');
+  } catch (err) {
+    alert('Failed to load: ' + err.message);
+  }
 });
 
 document.getElementById('btn-refresh-list').addEventListener('click', loadWeaponsManifest);
