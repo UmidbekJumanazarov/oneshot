@@ -44,6 +44,13 @@ export class NetworkClient {
 
   constructor() {
     this.connect();
+    // Sync skin to server whenever user changes it in lobby modal
+    window.addEventListener('skin-changed', () => {
+      if (this.myTeam === null) return;
+      const teamKey = this.myTeam === 0 ? 'blue' : 'red';
+      const skin = localStorage.getItem(`skin_${teamKey}`) || 'default';
+      this.send({ type: PacketType.SetSkin, skin });
+    });
   }
 
   private connect(): void {
@@ -132,6 +139,10 @@ export class NetworkClient {
           this.myId = packet.player.id;
           this.myTeam = packet.player.team;
           this.mySpawn = packet.player.position;
+          // Now we know our team - send selected skin to server
+          const teamKey = this.myTeam === 0 ? 'blue' : 'red';
+          const skin = localStorage.getItem(`skin_${teamKey}`) || 'default';
+          this.send({ type: PacketType.SetSkin, skin });
         }
         if (packet.mapName && packet.mapName !== this.currentMap) {
           this.currentMap = packet.mapName;

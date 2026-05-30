@@ -48,6 +48,7 @@ export interface Player {
   lastKillTime: number;
   multiKillCount: number;
   input: MovementInput;
+  skin: string;
   // Anti-cheat tracking
   shotsFired: number;
   shotsHit: number;
@@ -145,6 +146,7 @@ export class Room {
       lastKillTime: 0,
       multiKillCount: 0,
       input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false },
+      skin: 'default',
       shotsFired: 0, shotsHit: 0, headshotsHit: 0,
       lastRotationY: 0, lastRotationAt: 0, aimSnapCount: 0, lastCheatLogAt: 0,
       cheatFlagCount: 0,
@@ -295,6 +297,7 @@ export class Room {
       lastKillTime: 0,
       multiKillCount: 0,
       input: { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false },
+      skin: 'default',
       shotsFired: 0, shotsHit: 0, headshotsHit: 0,
       lastRotationY: 0, lastRotationAt: 0, aimSnapCount: 0, lastCheatLogAt: 0,
       cheatFlagCount: 0,
@@ -910,6 +913,7 @@ export class Room {
         ping: p.lastPingTime,
         seq: p.lastSeq,
         protected: now < p.spawnProtectedUntil,
+        skin: p.skin,
       };
     }
 

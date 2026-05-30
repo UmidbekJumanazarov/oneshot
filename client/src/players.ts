@@ -266,7 +266,7 @@ export class PlayerRenderer {
   }
 
   /** Load weapon GLB and attach to character's right-hand bone for 3rd-person view. */
-  private async attachWeaponToBone(skeleton: any, playerRoot: TransformNode, weaponModel: string, skinnedMesh: Mesh | null, team: number): Promise<void> {
+  private async attachWeaponToBone(skeleton: any, playerRoot: TransformNode, weaponModel: string, skinnedMesh: Mesh | null, team: number, skin: string = 'default'): Promise<void> {
     // Find right-hand bone STRICTLY (must contain both 'right' and 'hand', not 'finger/thumb/index')
     const handBone = skeleton.bones.find((b: any) => {
       const n = (b.name || '').toLowerCase();
@@ -313,8 +313,7 @@ export class PlayerRenderer {
         innerNode.position.subtractInPlace(center);
       }
     }
-    // Apply skin texture (same as FP)
-    const skin = getTeamSkin(team);
+    // Apply skin texture (server-synced - whatever the player chose for themselves)
     applyWeaponSkin(this.scene, allMeshes, team, skin);
     // Attach to bone via Babylon's API (mesh follows bone with skinning)
     if (skinnedMesh) {
@@ -329,7 +328,7 @@ export class PlayerRenderer {
     weaponRoot.scaling.setAll(tpScale);
   }
 
-  private async instantiateModel(team: number, root: TransformNode): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null; feetLift: number; instNodes: TransformNode[]; baseInstX: number[]; baseInstZ: number[] }> {
+  private async instantiateModel(team: number, root: TransformNode, skin: string = 'default'): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null; feetLift: number; instNodes: TransformNode[]; baseInstX: number[]; baseInstZ: number[] }> {
     // Use shared AssetContainer (loaded once in main.ts) - clones meshes/skeletons/animations
     const container = this.models[0]; // single model for both teams for now
     const inst = container.instantiateModelsToScene(name => name, false, { doNotInstantiate: false });
@@ -376,7 +375,7 @@ export class PlayerRenderer {
       const weaponModel = team === 0 ? 'm4a1' : 'ak47';
       const sk = inst.skeletons[0];
       const skinned = bodyMeshes.find(m => m.skeleton === sk) || null;
-      this.attachWeaponToBone(sk, root, weaponModel, skinned, team).catch(err => {
+      this.attachWeaponToBone(sk, root, weaponModel, skinned, team, skin).catch(err => {
         console.warn('[players] failed to attach weapon:', err);
       });
     }
@@ -608,7 +607,7 @@ export class PlayerRenderer {
         this.remotePlayers.set(id, remote);
 
         // Load model async
-        this.instantiateModel(state.team, root).then(({ anims, bones, bodyMeshes, skeleton, mainMesh, feetLift, instNodes, baseInstX, baseInstZ }) => {
+        this.instantiateModel(state.team, root, (state as any).skin || 'default').then(({ anims, bones, bodyMeshes, skeleton, mainMesh, feetLift, instNodes, baseInstX, baseInstZ }) => {
           if (!remote) return;
           remote.anims = anims;
           remote.bones = bones;

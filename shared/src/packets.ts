@@ -3,6 +3,7 @@ export enum PacketType {
   PlayerInput = 'player_input',
   Shoot = 'shoot',
   Reload = 'reload',
+  SetSkin = 'set_skin',
   Ping = 'ping',
   Hello = 'hello',
   ListRooms = 'list_rooms',
@@ -65,7 +66,8 @@ export interface PlayerState {
   username?: string;
   ping?: number;
   seq?: number;
-  protected?: boolean;  // spawn protection active
+  protected?: boolean;
+  skin?: string;
 }
 
 export interface GameStatePacket {
@@ -163,6 +165,11 @@ export interface ReloadPacket {
   type: PacketType.Reload;
 }
 
+export interface SetSkinPacket {
+  type: PacketType.SetSkin;
+  skin: string;
+}
+
 export interface HelloPacket {
   type: PacketType.Hello;
   username: string;
@@ -239,5 +246,5 @@ export interface PongPacket {
   t: number;
 }
 
-export type ClientPacket = PlayerInputPacket | ShootPacket | PingPacket | HelloPacket | ListRoomsPacket | JoinRoomPacket | CreateRoomPacket | ReloadPacket;
+export type ClientPacket = PlayerInputPacket | ShootPacket | PingPacket | HelloPacket | ListRoomsPacket | JoinRoomPacket | CreateRoomPacket | ReloadPacket | SetSkinPacket;
 export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket | RoundEndPacket | RoundStartPacket | RoomListPacket | StreakPacket | ShotFiredPacket;

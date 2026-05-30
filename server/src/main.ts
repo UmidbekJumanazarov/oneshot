@@ -133,6 +133,11 @@ app.ws<PlayerData>('/*', {
       case PacketType.Reload:
         room.handleReload(player);
         break;
+      case PacketType.SetSkin:
+        if (typeof packet.skin === 'string' && packet.skin.length < 32) {
+          player.skin = packet.skin;
+        }
+        break;
       case PacketType.Ping:
         if (typeof packet.t === 'number' && isFinite(packet.t)) {
           player.lastPingTime = Math.max(50, now - packet.t);
