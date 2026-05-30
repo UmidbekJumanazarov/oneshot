@@ -154,6 +154,7 @@ refBox.position.set(0, -2.5, 5);
 const refMat = new BABYLON.StandardMaterial('rm', scene);
 refMat.diffuseColor = new BABYLON.Color3(0.4, 0.5, 0.6);
 refBox.material = refMat;
+refBox.setEnabled(false);  // hidden - was just spatial reference
 
 // Muzzle marker (small bright sphere parented to camera)
 let muzzleMarker = BABYLON.MeshBuilder.CreateSphere('muzzleMarker', { diameter: 0.06 }, scene);
