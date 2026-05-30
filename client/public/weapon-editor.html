@@ -233,20 +233,6 @@ async function loadWeapon(name) {
   }
 }
 
-    const allMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
-    for (const m of allMeshes) {
-      m.renderingGroupId = 1;
-      if (m.material) m.material.needDepthPrePass = true;
-    }
-    console.log(`[weapon-editor] ${name} loaded:`, allMeshes.length, 'meshes');
-    applyWeaponTransform();
-    attachGizmoToWeapon();
-  } catch (err) {
-    console.error('[weapon-editor] failed to load', name, err);
-    alert('Failed to load ' + name + ': ' + err.message);
-  }
-}
-
 function applyArmsTransform() {
   if (!armsRoot) return;
   const t = teams[activeTeam];
