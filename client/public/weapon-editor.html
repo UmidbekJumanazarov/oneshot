@@ -57,6 +57,14 @@
     <div id="mesh-list" style="max-height:140px;overflow-y:auto;font-size:10px;border:1px solid #2a2f3d;padding:4px;background:#0a0c10;"></div>
     <p class="help">Hide the built-in AK mesh so your selected weapon shows alone.</p>
 
+    <h2>GIZMO (drag in scene)</h2>
+    <div class="tabs">
+      <button id="g-move" class="active">MOVE (G)</button>
+      <button id="g-rot">ROT (R)</button>
+      <button id="g-scale">SCALE (S)</button>
+      <button id="g-off">OFF</button>
+    </div>
+
     <h2>POSITION</h2>
     <div class="row"><label>X</label><input type="range" id="px" min="-1" max="1" step="0.001" value="0"><div class="val" id="px-v">0</div></div>
     <div class="row"><label>Y</label><input type="range" id="py" min="-1" max="1" step="0.001" value="0"><div class="val" id="py-v">0</div></div>
@@ -80,7 +88,9 @@
     <textarea id="output" readonly></textarea>
     <button id="btn-copy">COPY TO CLIPBOARD</button>
     <button id="btn-reset" class="alt">RESET</button>
-    <p class="help">FIRST-PERSON view (arms follow camera). Click in scene then move with WASD, look with mouse-drag. Switch tabs to configure each team. Position/rotation/scale = weapon offset relative to arms.</p>
+    <p class="help">FIRST-PERSON view (arms follow camera). Click in scene then move with WASD, look with mouse-drag.<br><br>
+    <b>GIZMO:</b> Press <code style="color:#c3f400;">G</code> = move, <code style="color:#c3f400;">R</code> = rotate, <code style="color:#c3f400;">Shift+S</code> = scale (or use buttons).<br>
+    Drag colored arrows/circles/boxes in scene to transform weapon. Sliders auto-update.</p>
   </div>
 </div>
 
@@ -202,6 +212,7 @@ async function loadWeapon(name) {
     }
     console.log(`[weapon-editor] ${name} loaded:`, allMeshes.length, 'meshes');
     applyWeaponTransform();
+    attachGizmoToWeapon();
   } catch (err) {
     console.error('[weapon-editor] failed to load', name, err);
     alert('Failed to load ' + name + ': ' + err.message);
@@ -233,6 +244,65 @@ function applyGunVisibility() {
     m.isVisible = !hidden.has(m.name);
   }
 }
+
+// Gizmo manager (Blender-style move/rotate/scale)
+const utilLayer = new BABYLON.UtilityLayerRenderer(scene);
+const gizmoManager = new BABYLON.GizmoManager(scene, 1, utilLayer);
+gizmoManager.usePointerToAttachGizmos = false;  // we attach manually
+gizmoManager.positionGizmoEnabled = true;
+gizmoManager.rotationGizmoEnabled = false;
+gizmoManager.scaleGizmoEnabled = false;
+
+function attachGizmoToWeapon() {
+  if (!weaponRoot) { gizmoManager.attachToNode(null); return; }
+  gizmoManager.attachToNode(weaponRoot);
+}
+
+function setGizmoMode(mode) {
+  gizmoManager.positionGizmoEnabled = mode === 'move';
+  gizmoManager.rotationGizmoEnabled = mode === 'rot';
+  gizmoManager.scaleGizmoEnabled = mode === 'scale';
+  for (const id of ['g-move','g-rot','g-scale','g-off']) {
+    document.getElementById(id).classList.remove('active');
+  }
+  if (mode) document.getElementById('g-' + mode).classList.add('active');
+  else document.getElementById('g-off').classList.add('active');
+  attachGizmoToWeapon();
+}
+
+// Hook gizmo drag -> sync state + UI
+function syncFromWeaponRoot() {
+  if (!weaponRoot) return;
+  const t = teams[activeTeam];
+  t.wpx = weaponRoot.position.x;
+  t.wpy = weaponRoot.position.y;
+  t.wpz = weaponRoot.position.z;
+  weaponRoot.rotationQuaternion = null;  // ensure euler
+  t.wrx = weaponRoot.rotation.x;
+  t.wry = weaponRoot.rotation.y;
+  t.wrz = weaponRoot.rotation.z;
+  t.ws = weaponRoot.scaling.x;
+  refreshUI();
+  updateOutput();
+}
+scene.onBeforeRenderObservable.add(() => {
+  // Sync each frame while a gizmo is being dragged (cheap, weaponRoot only)
+  if (weaponRoot && gizmoManager.attachedNode) syncFromWeaponRoot();
+});
+
+// Hotkeys G / R / S (Blender-style)
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.code === 'KeyG') setGizmoMode('move');
+  if (e.code === 'KeyR') setGizmoMode('rot');
+  // Note: S conflicts with WASD camera. Use Shift+S or button.
+  if (e.shiftKey && e.code === 'KeyS') setGizmoMode('scale');
+});
+
+document.getElementById('g-move').addEventListener('click', () => setGizmoMode('move'));
+document.getElementById('g-rot').addEventListener('click', () => setGizmoMode('rot'));
+document.getElementById('g-scale').addEventListener('click', () => setGizmoMode('scale'));
+document.getElementById('g-off').addEventListener('click', () => setGizmoMode(null));
 
 function buildMeshList() {
   const container = document.getElementById('mesh-list');
