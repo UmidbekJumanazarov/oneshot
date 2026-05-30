@@ -5,7 +5,7 @@ import {
   PLAYER_HEIGHT, PLAYER_CROUCH_HEIGHT, TICK_MS,
   simulateMovement, MovementInput, MovementState,
 } from 'shared';
-import { playStep } from './audio.js';
+import { playStep, playJump, playLand } from './audio.js';
 import { currentMapBoxes } from './map.js';
 import { TouchManager } from './touch.js';
 
@@ -20,6 +20,7 @@ export class InputManager {
   };
   private stepTimer = 0;
   private sendTimer = 0;
+  private wasGrounded = true;
   public touch: TouchManager | null = null;
 
   constructor(private camera: UniversalCamera, private network: NetworkClient) {
@@ -58,6 +59,16 @@ export class InputManager {
 
     // Run shared simulation
     simulateMovement(this.state, input, dt, currentMapBoxes);
+
+    // Jump / land detection
+    if (this.wasGrounded && !this.state.grounded && this.state.velocityY > 0) {
+      // Just jumped (was on ground, now airborne with upward velocity)
+      playJump();
+    } else if (!this.wasGrounded && this.state.grounded) {
+      // Just landed
+      playLand();
+    }
+    this.wasGrounded = this.state.grounded;
 
     // Smooth crouch height transition (visual only)
     const targetHeight = input.crouch ? PLAYER_CROUCH_HEIGHT : PLAYER_HEIGHT;

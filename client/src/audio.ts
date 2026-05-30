@@ -321,6 +321,43 @@ export function playStepAt(x: number, y: number, z: number): void {
   buildFootstep(panner, 0.55);
 }
 
+// ─── Jump grunt: short higher-pitched whoosh ────────────────────
+export function playJump(): void {
+  if (ctx.state === 'suspended') ctx.resume();
+  const now = ctx.currentTime;
+  // Short upward whoosh - filtered noise with rising pitch
+  const n = noise(0.12, 0.35);
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(800, now);
+  bp.frequency.exponentialRampToValueAtTime(1800, now + 0.10);
+  bp.Q.value = 4;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0, now);
+  g.gain.linearRampToValueAtTime(0.4, now + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+  n.connect(bp).connect(g).connect(ctx.destination);
+}
+
+// ─── Landing thump: low frequency thud ──────────────────────────
+export function playLand(): void {
+  if (ctx.state === 'suspended') ctx.resume();
+  const now = ctx.currentTime;
+  // Low thud
+  const osc = ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(80, now);
+  osc.frequency.exponentialRampToValueAtTime(40, now + 0.10);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.5, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.16);
+  // Plus footstep sample for crunch
+  const file = STEP_FILES[Math.floor(Math.random() * STEP_FILES.length)];
+  playSample(file, 0.65);
+}
+
 // ─── Reload sound: real AK-47 mag eject + insert sample ─────────
 export function playReload(): void {
   if (playSample(RELOAD_FILE, 0.5)) return;
