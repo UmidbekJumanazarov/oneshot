@@ -94,6 +94,8 @@ export class Room {
   private pickups: PickupRuntime[] = [];
   private lastPickupChange = false;
   private positionHistory: PositionSnapshot[] = [];
+  // Per-team LoS cache: key = `${team}_${enemyId}`, TTL 100ms
+  private losCache = new Map<string, { visible: boolean; until: number }>();
   private firstBloodClaimed = false;
   private roundEndsAt: number = Date.now() + ROUND_DURATION_MS;
   private roundDurationMs: number = ROUND_DURATION_MS;
@@ -898,55 +900,89 @@ export class Room {
     // Only include pickups in state if any are inactive (most of the time all are active)
     const inactivePickups = this.pickups.filter(p => !p.active);
 
-    // Interest management: each player gets only:
-    //  - themselves (always)
-    //  - teammates (always, for HUD/score)
-    //  - enemies within 35m OR with line-of-sight
-    // Hides distant occluded enemies → ESP/wallhack reveal less data.
+    // Optimized interest management:
+    // - Compute visibility PER TEAM (not per viewer): one teammate sees → whole team sees
+    // - Cache raycast result for 100ms (player can't move >2m in that time)
+    // - Send 1 encoded message per team (max 2 encodes/tick instead of 10)
     const ENEMY_RADIUS = 35;
     const ENEMY_RADIUS_SQ = ENEMY_RADIUS * ENEMY_RADIUS;
+    const NEAR_RADIUS_SQ = 25; // <5m always visible (skip raycast)
 
-    for (const viewer of this.players.values()) {
-      if (!viewer.ws) continue;  // bot, no need to send
+    // Build list of human viewers per team
+    const humansByTeam: Player[][] = [[], []];
+    for (const p of this.players.values()) {
+      if (!p.ws) continue;  // only humans get state
+      humansByTeam[p.team]?.push(p);
+    }
 
-      const filteredPlayers = playersArr.filter((ps: any) => {
-        if (ps.id === viewer.id) return true;
-        // Always include teammates
-        if (ps.team === viewer.team) return true;
-        // Distance check
-        const dx = ps.position.x - viewer.position.x;
-        const dy = ps.position.y - viewer.position.y;
-        const dz = ps.position.z - viewer.position.z;
-        const distSq = dx * dx + dy * dy + dz * dz;
-        if (distSq < ENEMY_RADIUS_SQ) {
-          // Within range: line-of-sight check (eye level → enemy chest)
-          const origin = { x: viewer.position.x, y: viewer.position.y - 0.1, z: viewer.position.z };
-          const targetY = ps.position.y - 1.0;
-          const ddx = ps.position.x - origin.x;
-          const ddy = targetY - origin.y;
-          const ddz = ps.position.z - origin.z;
-          const len = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
-          if (len < 0.001) return true;
-          const dir = { x: ddx / len, y: ddy / len, z: ddz / len };
-          const wallDist = raycastWalls(origin, dir, len, this.mapBoxes);
-          // Visible if no wall between us and them (or wall further than them)
-          return wallDist >= len - 0.5;
+    // Compute per-team visible enemy set
+    const visibleSets: Set<string>[] = [new Set(), new Set()];
+    const teamHasViewers = [humansByTeam[0].length > 0, humansByTeam[1].length > 0];
+
+    for (const enemy of this.players.values()) {
+      // For both teams, decide if enemy is visible
+      for (let team = 0; team < 2; team++) {
+        if (!teamHasViewers[team]) continue;
+        if (enemy.team === team) continue;  // not enemy
+        // Try cache
+        const cacheKey = `${team}_${enemy.id}`;
+        const cached = this.losCache.get(cacheKey);
+        if (cached && now < cached.until) {
+          if (cached.visible) visibleSets[team].add(enemy.id);
+          continue;
         }
-        return false;
-      });
+        // Compute fresh: any teammate within range AND LoS = visible
+        let visible = false;
+        for (const teammate of humansByTeam[team]) {
+          const dx = enemy.position.x - teammate.position.x;
+          const dy = enemy.position.y - teammate.position.y;
+          const dz = enemy.position.z - teammate.position.z;
+          const distSq = dx * dx + dy * dy + dz * dz;
+          if (distSq >= ENEMY_RADIUS_SQ) continue;
+          if (distSq < NEAR_RADIUS_SQ) { visible = true; break; }
+          // LoS raycast
+          const len = Math.sqrt(distSq);
+          const origin = { x: teammate.position.x, y: teammate.position.y - 0.1, z: teammate.position.z };
+          const targetY = enemy.position.y - 1.0;
+          const ddy = targetY - origin.y;
+          const dirLen = Math.sqrt(dx * dx + ddy * ddy + dz * dz);
+          const dir = { x: dx / dirLen, y: ddy / dirLen, z: dz / dirLen };
+          const wallDist = raycastWalls(origin, dir, len, this.mapBoxes);
+          if (wallDist >= len - 0.5) { visible = true; break; }
+        }
+        this.losCache.set(cacheKey, { visible, until: now + 100 });
+        if (visible) visibleSets[team].add(enemy.id);
+      }
+    }
 
-      const playerState: GameStatePacket = {
+    // Build per-team filtered array + encode once per team
+    for (let team = 0; team < 2; team++) {
+      if (!teamHasViewers[team]) continue;
+      const filteredPlayers = playersArr.filter((ps: any) =>
+        ps.team === team || visibleSets[team].has(ps.id)
+      );
+      const teamState: GameStatePacket = {
         type: PacketType.GameState,
         tick: now,
         players: filteredPlayers,
         roundEndsAt: this.roundEndsAt,
       };
       if (inactivePickups.length > 0 || this.lastPickupChange) {
-        playerState.pickups = this.pickups.map(p => ({ id: p.id, active: p.active }));
+        teamState.pickups = this.pickups.map(p => ({ id: p.id, active: p.active }));
       }
-      try { viewer.ws.send(encode(playerState), true); } catch {}
+      const buf = encode(teamState);
+      for (const viewer of humansByTeam[team]) {
+        try { viewer.ws!.send(buf, true); } catch {}
+      }
     }
     this.lastPickupChange = inactivePickups.length > 0;
+
+    // Periodic cache cleanup (every ~5s)
+    if (this.losCache.size > 100) {
+      for (const [k, v] of this.losCache) {
+        if (v.until < now) this.losCache.delete(k);
+      }
+    }
 
     // Save position snapshot for lag compensation
     const snapshot: PositionSnapshot = { time: now, positions: new Map() };
