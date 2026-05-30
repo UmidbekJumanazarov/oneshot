@@ -370,11 +370,11 @@ function showSkinsModal(): void {
   if (existing) existing.remove();
 
   const SKINS: { id: string; name: string; preview: string }[] = [
-    { id: 'default', name: 'STEEL',   preview: 'linear-gradient(135deg,#3b4350,#1a1f28)' },
-    { id: 'camo',    name: 'CAMO',    preview: 'radial-gradient(circle at 30% 40%,#5d6e3f 20%,#3b4828 40%,#677a45 60%,#2d3820 80%)' },
-    { id: 'carbon',  name: 'CARBON',  preview: 'repeating-linear-gradient(45deg,#1a1a1d,#1a1a1d 4px,#222 4px,#222 8px)' },
-    { id: 'gold',    name: 'GOLD',    preview: 'linear-gradient(135deg,#fbe35a,#d4a526,#8a6810)' },
-    { id: 'stealth', name: 'STEALTH', preview: '#0e0e10' },
+    { id: 'default', name: 'STEEL',   preview: 'linear-gradient(180deg,#3b4350 0%,#1a1f28 50%,#3b4350 51%,#1a1f28 100%)' },
+    { id: 'camo',    name: 'CAMO',    preview: 'radial-gradient(circle at 30% 35%,#7a5d3a 25%,#332515 60%),radial-gradient(circle at 70% 70%,#a87a3f 20%,transparent 60%)' },
+    { id: 'carbon',  name: 'CARBON',  preview: 'repeating-linear-gradient(45deg,#1a1c20,#1a1c20 4px,#252830 4px,#252830 8px)' },
+    { id: 'gold',    name: 'GOLD',    preview: 'linear-gradient(135deg,#fff5b8,#f6c545 35%,#c08e1e 70%,#6e4910)' },
+    { id: 'stealth', name: 'STEALTH', preview: 'radial-gradient(circle at 50% 50%,#1a1d23 0%,#0a0b0e 70%)' },
   ];
 
   const renderRow = (teamKey: 'blue' | 'red', accent: string) => {

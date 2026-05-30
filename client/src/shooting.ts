@@ -133,112 +133,179 @@ export class ShootingManager {
   private makeWeaponTexture(team: number, skin: string = 'default'): DynamicTexture {
     const size = 256;
     const tex = new DynamicTexture(`weaponTex_${skin}`, size, this.scene, false);
-    const ctx = tex.getContext();
-    const teamWarm = team === 1;  // red team = warmer
+    const ctx = tex.getContext() as CanvasRenderingContext2D;
+    const teamWarm = team === 1;
+
     switch (skin) {
       case 'camo': {
-        // Splotchy camouflage
+        // Multi-layer woodland/urban camo with darker outlines
         const palette = teamWarm
-          ? [[80, 65, 50], [55, 45, 35], [110, 90, 65], [40, 35, 25]]
-          : [[60, 70, 80], [40, 50, 65], [85, 95, 110], [25, 35, 45]];
-        for (const [r, g, b] of palette) {
-          ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-          for (let i = 0; i < 60; i++) {
+          ? [['#332515','#5a3f25'],['#7a5d3a','#3d2a18'],['#a87a3f','#5d4220']]
+          : [['#1f2530','#3a4555'],['#5a6878','#283040'],['#7a8694','#1a1f28']];
+        // Base
+        ctx.fillStyle = palette[0][1];
+        ctx.fillRect(0, 0, size, size);
+        // Splotches with outline (digital camo style)
+        for (const [light, dark] of palette) {
+          for (let i = 0; i < 50; i++) {
             const x = Math.random() * size;
             const y = Math.random() * size;
-            const r2 = 15 + Math.random() * 35;
-            ctx.beginPath();
-            ctx.arc(x, y, r2, 0, Math.PI * 2);
-            ctx.fill();
+            const r = 12 + Math.random() * 28;
+            ctx.fillStyle = light;
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = dark;
+            ctx.beginPath(); ctx.arc(x + 3, y + 3, r * 0.5, 0, Math.PI * 2); ctx.fill();
           }
         }
-        // Slight overall tint
-        ctx.fillStyle = teamWarm ? 'rgba(80, 60, 30, 0.15)' : 'rgba(40, 60, 80, 0.15)';
-        ctx.fillRect(0, 0, size, size);
-        break;
-      }
-      case 'carbon': {
-        // Carbon fiber pattern (dark with thin diagonal lines)
-        ctx.fillStyle = '#1a1a1d';
-        ctx.fillRect(0, 0, size, size);
-        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-        ctx.lineWidth = 1;
-        for (let i = -size; i < size * 2; i += 4) {
-          ctx.beginPath();
-          ctx.moveTo(i, 0);
-          ctx.lineTo(i + size, size);
-          ctx.stroke();
-        }
-        ctx.strokeStyle = 'rgba(255,255,255,0.04)';
-        for (let i = -size; i < size * 2; i += 4) {
-          ctx.beginPath();
-          ctx.moveTo(i, size);
-          ctx.lineTo(i + size, 0);
-          ctx.stroke();
-        }
-        // Team accent tint
-        ctx.fillStyle = teamWarm ? 'rgba(120, 40, 10, 0.05)' : 'rgba(20, 60, 120, 0.05)';
-        ctx.fillRect(0, 0, size, size);
-        break;
-      }
-      case 'gold': {
-        // Polished gold with sparkle noise
-        const grad = ctx.createLinearGradient(0, 0, 0, size);
-        grad.addColorStop(0, '#fbe35a');
-        grad.addColorStop(0.5, '#d4a526');
-        grad.addColorStop(1, '#8a6810');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, size, size);
-        for (let i = 0; i < 1500; i++) {
-          ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.5})`;
+        // Grain overlay
+        for (let i = 0; i < 3000; i++) {
+          ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.3})`;
           ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
         }
         break;
       }
-      case 'stealth': {
-        // Matte black with subtle hex pattern hint
-        ctx.fillStyle = '#0e0e10';
+      case 'carbon': {
+        // Carbon fiber weave + subtle accent stripes
+        ctx.fillStyle = '#15161a';
         ctx.fillRect(0, 0, size, size);
-        ctx.strokeStyle = 'rgba(255,255,255,0.04)';
-        ctx.lineWidth = 0.5;
-        for (let y = 0; y < size; y += 14) {
-          for (let x = 0; x < size; x += 14) {
-            const off = (y / 14) % 2 === 0 ? 0 : 7;
+        // Weave pattern (alternating squares)
+        const cell = 8;
+        for (let y = 0; y < size; y += cell) {
+          for (let x = 0; x < size; x += cell) {
+            const dark = ((x + y) / cell) % 2 === 0;
+            ctx.fillStyle = dark ? '#1a1c20' : '#252830';
+            ctx.fillRect(x, y, cell, cell);
+            // Highlight on diagonal of each cell
+            ctx.fillStyle = dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.10)';
             ctx.beginPath();
-            ctx.arc(x + off, y, 5, 0, Math.PI * 2);
+            ctx.moveTo(x + 1, y + cell - 1);
+            ctx.lineTo(x + cell - 1, y + 1);
+            ctx.lineTo(x + cell - 1, y + 2);
+            ctx.lineTo(x + 2, y + cell - 1);
+            ctx.fill();
+          }
+        }
+        // Diagonal accent stripe
+        ctx.save();
+        ctx.translate(size / 2, size / 2);
+        ctx.rotate(Math.PI / 4);
+        const accentColor = teamWarm ? '#d2440f' : '#0085ff';
+        ctx.fillStyle = accentColor;
+        ctx.globalAlpha = 0.55;
+        ctx.fillRect(-size, -8, size * 2, 5);
+        ctx.fillRect(-size, 12, size * 2, 2);
+        ctx.restore();
+        break;
+      }
+      case 'gold': {
+        // Polished gold with engraved swirls and crown
+        const grad = ctx.createLinearGradient(0, 0, size, size);
+        grad.addColorStop(0, '#fff5b8');
+        grad.addColorStop(0.4, '#f6c545');
+        grad.addColorStop(0.7, '#c08e1e');
+        grad.addColorStop(1, '#6e4910');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+        // Engraved swirls
+        ctx.strokeStyle = 'rgba(60,40,5,0.6)';
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < 18; i++) {
+          ctx.beginPath();
+          const cx = Math.random() * size;
+          const cy = Math.random() * size;
+          const r = 15 + Math.random() * 35;
+          for (let a = 0; a < Math.PI * 2; a += 0.1) {
+            const rr = r + Math.sin(a * 5) * 3;
+            const px = cx + Math.cos(a) * rr;
+            const py = cy + Math.sin(a) * rr;
+            if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+        // Sparkle dots
+        for (let i = 0; i < 800; i++) {
+          ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.7})`;
+          ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
+        }
+        // Tint overlay
+        ctx.fillStyle = 'rgba(255,180,40,0.15)';
+        ctx.fillRect(0, 0, size, size);
+        break;
+      }
+      case 'stealth': {
+        // Matte black + glowing tactical hexagons
+        ctx.fillStyle = '#0a0b0e';
+        ctx.fillRect(0, 0, size, size);
+        // Hex grid (filled subtle)
+        const accent = teamWarm ? 'rgba(255,87,26,' : 'rgba(0,150,255,';
+        const hexSize = 12;
+        for (let y = 0; y < size + hexSize; y += hexSize * 1.5) {
+          for (let x = 0; x < size + hexSize; x += hexSize * Math.sqrt(3)) {
+            const off = (y / (hexSize * 1.5)) % 2 === 0 ? 0 : hexSize * Math.sqrt(3) / 2;
+            const cx = x + off;
+            const cy = y;
+            // Outline
+            ctx.strokeStyle = accent + (Math.random() * 0.15 + 0.08) + ')';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let i = 0; i < 6; i++) {
+              const a = (Math.PI / 3) * i + Math.PI / 6;
+              const px = cx + Math.cos(a) * hexSize;
+              const py = cy + Math.sin(a) * hexSize;
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
             ctx.stroke();
+            // Random glow on some
+            if (Math.random() < 0.06) {
+              ctx.fillStyle = accent + '0.25)';
+              ctx.fill();
+            }
           }
         }
         break;
       }
       default: {
-        // 'default' = scratched metal (original)
-        const base = teamWarm ? { r: 80, g: 65, b: 50 } : { r: 60, g: 70, b: 80 };
+        // 'default' STEEL: brushed metal with team accent stripes
+        const base = teamWarm ? { r: 60, g: 50, b: 40 } : { r: 50, g: 55, b: 65 };
         ctx.fillStyle = `rgb(${base.r}, ${base.g}, ${base.b})`;
         ctx.fillRect(0, 0, size, size);
-        for (let i = 0; i < 6000; i++) {
+        // Horizontal brush lines
+        for (let y = 0; y < size; y += 1) {
+          const v = (Math.random() - 0.5) * 30;
+          ctx.fillStyle = `rgba(255,255,255,${Math.abs(v) / 100})`;
+          ctx.fillRect(0, y, size, 1);
+        }
+        // Pixel noise
+        for (let i = 0; i < 4000; i++) {
           const v = (Math.random() - 0.5) * 50;
           const r = Math.max(0, Math.min(255, base.r + v));
           const g = Math.max(0, Math.min(255, base.g + v));
           const b = Math.max(0, Math.min(255, base.b + v));
-          ctx.fillStyle = `rgba(${r|0}, ${g|0}, ${b|0}, 0.6)`;
+          ctx.fillStyle = `rgba(${r|0}, ${g|0}, ${b|0}, 0.5)`;
           ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
         }
-        ctx.strokeStyle = `rgba(${base.r + 40 | 0}, ${base.g + 40 | 0}, ${base.b + 40 | 0}, 0.3)`;
-        ctx.lineWidth = 0.5;
-        for (let i = 0; i < 80; i++) {
+        // Scratches
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.lineWidth = 0.4;
+        for (let i = 0; i < 60; i++) {
           ctx.beginPath();
           const x = Math.random() * size;
           const y = Math.random() * size;
-          const len = 5 + Math.random() * 30;
-          const ang = Math.random() * Math.PI * 2;
           ctx.moveTo(x, y);
-          ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+          ctx.lineTo(x + (Math.random() - 0.5) * 60, y + (Math.random() - 0.5) * 4);
           ctx.stroke();
         }
+        // Team accent stripe across center
+        const accent = teamWarm ? 'rgba(220,90,40,0.7)' : 'rgba(80,150,220,0.7)';
+        ctx.fillStyle = accent;
+        ctx.fillRect(0, size / 2 - 2, size, 1);
+        ctx.fillStyle = teamWarm ? 'rgba(255,140,40,0.4)' : 'rgba(140,200,255,0.4)';
+        ctx.fillRect(0, size / 2 - 4, size, 1);
+        // Vignette
         const grad2 = ctx.createRadialGradient(size/2, size/2, size*0.3, size/2, size/2, size*0.7);
         grad2.addColorStop(0, 'rgba(0,0,0,0)');
-        grad2.addColorStop(1, 'rgba(0,0,0,0.4)');
+        grad2.addColorStop(1, 'rgba(0,0,0,0.5)');
         ctx.fillStyle = grad2;
         ctx.fillRect(0, 0, size, size);
       }
@@ -247,7 +314,7 @@ export class ShootingManager {
     return tex;
   }
 
-  /** Available skins (per weapon - keys used in localStorage and UI). */
+  /** Available skins. */
   public static readonly SKINS = ['default', 'camo', 'carbon', 'gold', 'stealth'];
 
   /** Load external weapon GLB. Parents to armsRoot so weapon follows arms animations
