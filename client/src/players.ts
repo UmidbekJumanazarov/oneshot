@@ -602,38 +602,15 @@ export class PlayerRenderer {
         }
         remote.hp = state.hp;
 
-        // Spawn protection: show shield dome around player
+        // Spawn protection: render player semi-transparent (ghost effect)
         const isProtected = (state as any).protected === true;
-        // Restore full opacity (no transparency)
+        const visibility = isProtected ? 0.7 : 1.0;
         for (const m of remote.bodyMeshes) {
-          if (m.visibility !== 1) m.visibility = 1;
+          m.visibility = visibility;
           if (m.material) {
-            (m.material as any).transparencyMode = 0;
-            (m.material as any).alpha = 1.0;
+            (m.material as any).transparencyMode = isProtected ? 2 : 0; // 2 = ALPHABLEND
+            (m.material as any).alpha = visibility;
           }
-        }
-        // Create/show/hide shield bubble
-        if (isProtected) {
-          if (!(remote as any).shieldMesh) {
-            const shield = MeshBuilder.CreateSphere(`shield_${id}`, { diameter: 1.6, segments: 14 }, this.scene);
-            const shieldMat = new StandardMaterial(`shieldMat_${id}`, this.scene);
-            shieldMat.emissiveColor = new Color3(0.3, 0.7, 1.0);
-            shieldMat.diffuseColor = new Color3(0, 0, 0);
-            shieldMat.alpha = 0.25;
-            shieldMat.wireframe = true;
-            shieldMat.disableLighting = true;
-            shieldMat.backFaceCulling = false;
-            shield.material = shieldMat;
-            shield.parent = remote.root;
-            shield.position.y = 0.9; // center on player torso
-            shield.isPickable = false;
-            const gl = getGlowLayer();
-            if (gl) gl.addIncludedOnlyMesh(shield);
-            (remote as any).shieldMesh = shield;
-          }
-          (remote as any).shieldMesh.isVisible = true;
-        } else if ((remote as any).shieldMesh) {
-          (remote as any).shieldMesh.isVisible = false;
         }
 
         // Switch animation only if alive
