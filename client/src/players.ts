@@ -625,9 +625,13 @@ export class PlayerRenderer {
         const isProtected = (state as any).protected === true;
         const visibility = isProtected ? 0.7 : 1.0;
         for (const m of remote.bodyMeshes) {
-          m.visibility = visibility;
+          // Skip visibility on instances (warning), material.alpha already
+          // handles transparency per-player (material is cloned per remote)
+          if ((m as any).getClassName?.() !== 'InstancedMesh') {
+            m.visibility = visibility;
+          }
           if (m.material) {
-            (m.material as any).transparencyMode = isProtected ? 2 : 0; // 2 = ALPHABLEND
+            (m.material as any).transparencyMode = isProtected ? 2 : 0;
             (m.material as any).alpha = visibility;
           }
         }
