@@ -331,10 +331,10 @@ export class ShootingManager {
     ps.color1 = new Color4(1, 0.9, 0.4, 1);
     ps.color2 = new Color4(1, 0.7, 0.2, 1);
     ps.colorDead = new Color4(1, 0.5, 0, 0);
-    ps.minSize = 0.05;
-    ps.maxSize = 0.1;
-    ps.minLifeTime = 0.08;
-    ps.maxLifeTime = 0.12;
+    ps.minSize = 0.12;
+    ps.maxSize = 0.22;
+    ps.minLifeTime = 0.10;
+    ps.maxLifeTime = 0.16;
     ps.emitRate = 0; // manual emit only
     ps.blendMode = ParticleSystem.BLENDMODE_ADD;
     ps.gravity = Vector3.Zero();
