@@ -699,6 +699,35 @@ async function startGameAfterJoin() {
   (window as any).__gameStarted = true;
   showScreen('none');
 
+  // Loading overlay until first GameState arrives
+  let loadingEl = document.getElementById('connecting-overlay');
+  if (!loadingEl) {
+    loadingEl = document.createElement('div');
+    loadingEl.id = 'connecting-overlay';
+    loadingEl.style.cssText = `position:fixed;inset:0;z-index:300;background:#0a0c10;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Anton',sans-serif;color:#c3f400;`;
+    loadingEl.innerHTML = `
+      <div style="font-size:42px;letter-spacing:0.2em;margin-bottom:16px;">CONNECTING</div>
+      <div style="font-size:12px;color:#8e9379;font-family:'JetBrains Mono',monospace;letter-spacing:0.05em;">syncing with server...</div>
+    `;
+    document.body.appendChild(loadingEl);
+  } else {
+    loadingEl.style.display = 'flex';
+  }
+  // Hide once server sends our team + first GameState
+  const hideLoader = () => {
+    const el = document.getElementById('connecting-overlay');
+    if (el) el.style.display = 'none';
+  };
+  // Watch for myTeam being set (means PlayerJoined arrived from server)
+  const checkInterval = window.setInterval(() => {
+    if (network.myTeam !== null && network.myTeam !== undefined) {
+      hideLoader();
+      clearInterval(checkInterval);
+    }
+  }, 100);
+  // Safety timeout: after 8s, hide anyway (server might not respond)
+  window.setTimeout(() => { hideLoader(); clearInterval(checkInterval); }, 8000);
+
   // Try lock orientation to landscape on mobile
   if (isMobile) {
     try {
