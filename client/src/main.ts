@@ -428,6 +428,8 @@ function showSkinsModal(): void {
       const s = btn.dataset.skin!;
       localStorage.setItem(`skin_${t}`, s);
       uiClick();
+      // Notify game (if in-game) to reload weapon with new skin
+      window.dispatchEvent(new CustomEvent('skin-changed', { detail: { team: t, skin: s } }));
       // Re-render to update selection mark
       el.remove();
       showSkinsModal();
