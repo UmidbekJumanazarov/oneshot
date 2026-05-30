@@ -1,4 +1,4 @@
-import { Scene, UniversalCamera, Vector3, PointLight, Color3, Color4, SceneLoader, TransformNode, MeshBuilder, Mesh, ParticleSystem, Texture } from '@babylonjs/core';
+import { Scene, UniversalCamera, Vector3, PointLight, Color3, Color4, SceneLoader, TransformNode, MeshBuilder, Mesh, ParticleSystem, Texture, DynamicTexture } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { NetworkClient } from './network.js';
 import { PacketType, ShootPacket, WEAPONS, getTeamWeapon } from 'shared';
@@ -123,6 +123,53 @@ export class ShootingManager {
     }
   }
 
+  /** Generate a procedural metal+scratches texture with team-colored tint.
+   *  Returns a DynamicTexture ready to use as albedoTexture.
+   */
+  private makeWeaponTexture(team: number): DynamicTexture {
+    const size = 256;
+    const tex = new DynamicTexture('weaponTex', size, this.scene, false);
+    const ctx = tex.getContext();
+    // Base metal tone (tinted by team)
+    const base = team === 0
+      ? { r: 60, g: 70, b: 80 }     // blue team: tactical dark gray-blue
+      : { r: 80, g: 65, b: 50 };    // red team: warm gunmetal/wood-ish
+    ctx.fillStyle = `rgb(${base.r}, ${base.g}, ${base.b})`;
+    ctx.fillRect(0, 0, size, size);
+    // Noise / wear
+    for (let i = 0; i < 6000; i++) {
+      const x = Math.random() * size;
+      const y = Math.random() * size;
+      const v = (Math.random() - 0.5) * 50;
+      const r = Math.max(0, Math.min(255, base.r + v));
+      const g = Math.max(0, Math.min(255, base.g + v));
+      const b = Math.max(0, Math.min(255, base.b + v));
+      ctx.fillStyle = `rgba(${r|0}, ${g|0}, ${b|0}, 0.6)`;
+      ctx.fillRect(x, y, 1, 1);
+    }
+    // Scratches (random thin lines)
+    ctx.strokeStyle = `rgba(${base.r + 40 | 0}, ${base.g + 40 | 0}, ${base.b + 40 | 0}, 0.3)`;
+    ctx.lineWidth = 0.5;
+    for (let i = 0; i < 80; i++) {
+      ctx.beginPath();
+      const x = Math.random() * size;
+      const y = Math.random() * size;
+      const len = 5 + Math.random() * 30;
+      const ang = Math.random() * Math.PI * 2;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      ctx.stroke();
+    }
+    // Slightly darker corners (vignette)
+    const grad = ctx.createRadialGradient(size/2, size/2, size*0.3, size/2, size/2, size*0.7);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.4)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    tex.update();
+    return tex;
+  }
+
   /** Load external weapon GLB. Parents to armsRoot so weapon follows arms animations
    *  (reload, idle, recoil). Editor positions are in CAMERA-local space, so convert
    *  to arms-local: subtract arms position, divide by arms scale.
@@ -140,6 +187,21 @@ export class ShootingManager {
     for (const m of wmeshes) {
       m.renderingGroupId = 1;
       if (m.material) m.material.needDepthPrePass = true;
+    }
+    // Apply procedural team-colored gun texture
+    const team = this.network.myTeam ?? 1;
+    const gunTex = this.makeWeaponTexture(team);
+    for (const m of wmeshes) {
+      const mat = m.material as any;
+      if (!mat) continue;
+      if ('albedoTexture' in mat) {
+        mat.albedoTexture = gunTex;
+        if ('metallic' in mat) mat.metallic = 0.8;
+        if ('roughness' in mat) mat.roughness = 0.45;
+      } else if ('diffuseTexture' in mat) {
+        mat.diffuseTexture = gunTex;
+        if ('specularPower' in mat) mat.specularPower = 64;
+      }
     }
     // Center model on bbox so transforms apply consistently
     if (wmeshes.length > 0) {
