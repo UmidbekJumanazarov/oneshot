@@ -338,7 +338,9 @@ async function loadPlayerModel() {
   playerRoot = new BABYLON.TransformNode('playerRoot', scene);
   for (const node of inst.rootNodes) node.parent = playerRoot;
   // Position player visible from camera (camera looks at 0.4,-0.8,5 by default)
-  playerRoot.position.set(0, -1, 4);
+  // Match game player setup: scale 0.52,0.56,0.52. Position 5m forward,
+  // slightly down so feet are on the ground reference.
+  playerRoot.position.set(0, -2.7, 5);
   playerRoot.scaling.set(0.52, 0.56, 0.52);
   // Find right-hand bone
   if (inst.skeletons.length > 0) {
@@ -679,6 +681,8 @@ document.getElementById('view-fp').addEventListener('click', async () => {
   // Dispose 3p
   if (tpWeaponRoot) { tpWeaponRoot.dispose(); tpWeaponRoot = null; }
   if (playerRoot) { playerRoot.dispose(); playerRoot = null; tpHandBone = null; }
+  // Restore FP camera target (arms position)
+  camera.setTarget(new BABYLON.Vector3(0.4, -0.8, 5));
   // Restore arms + weapon
   await loadArms();
   if (teams[activeTeam].model) await loadWeapon(teams[activeTeam].model);
@@ -694,6 +698,8 @@ document.getElementById('view-tp').addEventListener('click', async () => {
   if (weaponRoot) { weaponRoot.dispose(); weaponRoot = null; }
   if (armsRoot) { armsRoot.dispose(); armsRoot = null; }
   if (muzzleMarker) muzzleMarker.setEnabled(false);
+  // Camera looks toward player chest level
+  camera.setTarget(new BABYLON.Vector3(0, -1.5, 5));
   // Load 3p player + weapon attached to bone
   await loadPlayerModel();
   if (teams[activeTeam].model) await load3pWeapon(teams[activeTeam].model);
