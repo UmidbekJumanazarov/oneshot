@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Weapon Editor 3P</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #0a0c10; color: #c4c9ac; font-family: 'JetBrains Mono', monospace; overflow: hidden; }
+  #app { display: flex; height: 100vh; }
+  #canvas-wrap { flex: 1; position: relative; }
+  canvas { display: block; width: 100%; height: 100%; outline: none; }
+  #panel { width: 360px; background: #161922; border-left: 1px solid #2a2f3d; padding: 12px; overflow-y: auto; }
+  h2 { color: #ff571a; font-size: 14px; letter-spacing: 0.1em; margin: 16px 0 8px; }
+  h2:first-child { margin-top: 0; }
+  label { display: block; font-size: 11px; color: #8e9379; margin: 4px 0 2px; }
+  select, input[type="number"], textarea { width: 100%; background: #0a0c10; border: 1px solid #2a2f3d; color: #fff; padding: 4px 6px; font-family: inherit; font-size: 11px; }
+  input[type="range"] { width: 100%; }
+  .row { display: flex; gap: 6px; margin-bottom: 4px; align-items: center; }
+  .row label { flex: 0 0 18px; margin: 0; }
+  .row input[type="range"] { flex: 1; }
+  .row .val { flex: 0 0 50px; text-align: right; font-size: 10px; color: #fff; }
+  button { background: #ff571a; color: #fff; border: none; padding: 8px 12px; font-family: inherit; font-weight: bold; cursor: pointer; font-size: 11px; letter-spacing: 0.05em; width: 100%; margin-top: 8px; }
+  button:hover { background: #ff7440; }
+  button.alt { background: transparent; color: #c4c9ac; border: 1px solid #2a2f3d; }
+  textarea { height: 110px; resize: vertical; font-size: 10px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .tabs button { flex: 1; margin: 0; }
+  .tabs button.active { background: #ff571a; color: #fff; }
+  .tabs button:not(.active) { background: transparent; color: #8e9379; border: 1px solid #2a2f3d; }
+  .help { font-size: 10px; color: #8e9379; line-height: 1.4; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="canvas-wrap">
+    <canvas id="renderCanvas"></canvas>
+  </div>
+  <div id="panel">
+    <h2>3P EDITOR</h2>
+    <p class="help">Adjusts weapon position relative to character's right-hand bone in third-person view. For first-person, see <a href="/weapon-editor.html" style="color:#c3f400;">/weapon-editor.html</a>.</p>
+
+    <h2>TEAM</h2>
+    <div class="tabs">
+      <button id="tab-blue" class="active">BLUE / M4</button>
+      <button id="tab-red">RED / AK</button>
+    </div>
+
+    <h2>WEAPON MODEL</h2>
+    <select id="weapon-select">
+      <option value="">-- none --</option>
+    </select>
+    <button id="btn-refresh-list" class="alt">REFRESH LIST</button>
+
+    <h2>GIZMO</h2>
+    <div class="tabs">
+      <button id="g-move" class="active">MOVE (G)</button>
+      <button id="g-rot">ROT (R)</button>
+      <button id="g-scale">SCALE (S)</button>
+      <button id="g-off">OFF</button>
+    </div>
+
+    <h2>POSITION (bone-local)</h2>
+    <div class="row"><label>X</label><input type="range" id="px" min="-30" max="30" step="0.01" value="0"><div class="val" id="px-v">0</div></div>
+    <div class="row"><label>Y</label><input type="range" id="py" min="-30" max="100" step="0.01" value="0"><div class="val" id="py-v">0</div></div>
+    <div class="row"><label>Z</label><input type="range" id="pz" min="-30" max="30" step="0.01" value="0"><div class="val" id="pz-v">0</div></div>
+
+    <h2>ROTATION (rad, Euler)</h2>
+    <div class="row"><label>X</label><input type="range" id="rx" min="-3.14" max="3.14" step="0.01" value="0"><div class="val" id="rx-v">0</div></div>
+    <div class="row"><label>Y</label><input type="range" id="ry" min="-3.14" max="3.14" step="0.01" value="0"><div class="val" id="ry-v">0</div></div>
+    <div class="row"><label>Z</label><input type="range" id="rz" min="-3.14" max="3.14" step="0.01" value="0"><div class="val" id="rz-v">0</div></div>
+
+    <h2>SCALE</h2>
+    <div class="row"><label>S</label><input type="range" id="ps" min="0.001" max="20" step="0.001" value="1"><div class="val" id="ps-v">1</div></div>
+
+    <h2>OUTPUT JSON</h2>
+    <textarea id="output" readonly></textarea>
+    <button id="btn-copy">COPY TO CLIPBOARD</button>
+    <button id="btn-reset" class="alt">RESET</button>
+
+    <h2>IMPORT</h2>
+    <textarea id="import" placeholder='{"blue":{...}, "red":{...}}'></textarea>
+    <button id="btn-import">APPLY IMPORTED</button>
+    <button id="btn-load-from-game" class="alt">LOAD FROM GAME (weapons-config.json)</button>
+  </div>
+</div>
+
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+<script>
+const canvas = document.getElementById('renderCanvas');
+const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
+const scene = new BABYLON.Scene(engine);
+scene.clearColor = new BABYLON.Color4(0.04, 0.05, 0.07, 1);
+
+// Camera: ArcRotate so user can orbit around character
+const camera = new BABYLON.ArcRotateCamera('cam', -Math.PI/2, Math.PI/2.4, 4, new BABYLON.Vector3(0, 1.2, 0), scene);
+camera.attachControl(canvas, true);
+camera.minZ = 0.05;
+camera.wheelPrecision = 50;
+camera.lowerRadiusLimit = 1;
+camera.upperRadiusLimit = 15;
+
+new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0, 1, 0), scene).intensity = 0.7;
+new BABYLON.DirectionalLight('d', new BABYLON.Vector3(-0.5, -0.8, 0.3), scene).intensity = 0.6;
+
+// Ground
+const ground = BABYLON.MeshBuilder.CreateGround('g', { width: 20, height: 20 }, scene);
+const gmat = new BABYLON.StandardMaterial('gm', scene);
+gmat.diffuseColor = new BABYLON.Color3(0.15, 0.16, 0.2);
+ground.material = gmat;
+
+// State per team
+const teams = {
+  blue: { model: '', tp_wpx:0, tp_wpy:0, tp_wpz:0, tp_wq: null, tp_wrx:0, tp_wry:0, tp_wrz:0, tp_ws: 0.5 },
+  red:  { model: '', tp_wpx:0, tp_wpy:0, tp_wpz:0, tp_wq: null, tp_wrx:0, tp_wry:0, tp_wrz:0, tp_ws: 0.6 },
+};
+let activeTeam = 'blue';
+let playerRoot = null;
+let weaponMesh = null;
+let handBone = null;
+let skinnedMesh = null;
+
+// Gizmo manager
+const utilLayer = new BABYLON.UtilityLayerRenderer(scene);
+const gizmoManager = new BABYLON.GizmoManager(scene, 1, utilLayer);
+gizmoManager.usePointerToAttachGizmos = false;
+gizmoManager.positionGizmoEnabled = true;
+
+const setupGizmoConfig = () => {
+  if (gizmoManager.gizmos.positionGizmo) {
+    gizmoManager.gizmos.positionGizmo.scaleRatio = 1.5;
+    gizmoManager.gizmos.positionGizmo.updateGizmoRotationToMatchAttachedMesh = true;
+  }
+  if (gizmoManager.gizmos.rotationGizmo) {
+    gizmoManager.gizmos.rotationGizmo.scaleRatio = 1.5;
+    gizmoManager.gizmos.rotationGizmo.updateGizmoRotationToMatchAttachedMesh = false;  // world rings
+  }
+  if (gizmoManager.gizmos.scaleGizmo) {
+    gizmoManager.gizmos.scaleGizmo.scaleRatio = 1.5;
+  }
+};
+
+function setGizmoMode(mode) {
+  gizmoManager.positionGizmoEnabled = mode === 'move';
+  gizmoManager.rotationGizmoEnabled = mode === 'rot';
+  gizmoManager.scaleGizmoEnabled = mode === 'scale';
+  setupGizmoConfig();
+  for (const id of ['g-move','g-rot','g-scale','g-off']) {
+    document.getElementById(id).classList.remove('active');
+  }
+  if (mode) document.getElementById('g-'+mode).classList.add('active');
+  else document.getElementById('g-off').classList.add('active');
+  if (weaponMesh) gizmoManager.attachToNode(weaponMesh);
+}
+
+// Per-frame sync (quaternion-based, no gimbal lock)
+scene.onBeforeRenderObservable.add(() => {
+  if (!weaponMesh || !gizmoManager.attachedNode) return;
+  const t = teams[activeTeam];
+  t.tp_wpx = weaponMesh.position.x;
+  t.tp_wpy = weaponMesh.position.y;
+  t.tp_wpz = weaponMesh.position.z;
+  if (weaponMesh.rotationQuaternion) t.tp_wq = weaponMesh.rotationQuaternion.asArray();
+  t.tp_ws = weaponMesh.scaling.x;
+  refreshUI();
+  updateOutput();
+});
+
+async function loadPlayer() {
+  if (playerRoot) { playerRoot.dispose(); playerRoot = null; handBone = null; skinnedMesh = null; }
+  const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
+  const inst = result.instantiateModelsToScene();
+  playerRoot = new BABYLON.TransformNode('playerRoot', scene);
+  for (const node of inst.rootNodes) node.parent = playerRoot;
+  playerRoot.scaling.set(0.52, 0.56, 0.52);
+  // Hide built-in weapon meshes (everything not character body)
+  for (const m of inst.rootNodes.flatMap(n => n.getChildMeshes())) {
+    const lname = (m.name || '').toLowerCase();
+    const isBody = lname.includes('character') || lname.includes('body') || lname.includes('arm') || lname.includes('hand') || lname.includes('head') || lname.includes('leg');
+    if (!isBody) m.setEnabled(false);
+  }
+  if (inst.skeletons.length > 0) {
+    const sk = inst.skeletons[0];
+    handBone = sk.bones.find(b => {
+      const n = (b.name || '').toLowerCase();
+      if (n.includes('thumb') || n.includes('index') || n.includes('finger') || n.includes('forearm')) return false;
+      return n.includes('righthand') || (n.includes('right') && n.includes('hand'));
+    });
+    skinnedMesh = inst.rootNodes.flatMap(n => n.getChildMeshes()).find(m => m.skeleton === sk) || null;
+    console.log('[3p] hand bone:', handBone?.name, ' skinned:', skinnedMesh?.name);
+  }
+  // Idle anim
+  const idle = inst.animationGroups.find(ag => ag.name.toLowerCase().includes('idle')) || inst.animationGroups[0];
+  if (idle) idle.start(true);
+}
+
+async function loadWeapon(name) {
+  if (weaponMesh) { weaponMesh.dispose(); weaponMesh = null; }
+  if (!name || !handBone) return;
+  const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${name}.glb`, scene);
+  const inst = result.instantiateModelsToScene();
+  weaponMesh = new BABYLON.Mesh('tpWeapon', scene);
+  const inner = new BABYLON.TransformNode('tpInner', scene);
+  inner.parent = weaponMesh;
+  for (const node of inst.rootNodes) node.parent = inner;
+  // Center on bbox
+  const allMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
+  if (allMeshes.length > 0) {
+    scene.updateTransformMatrix();
+    for (const m of allMeshes) m.computeWorldMatrix(true);
+    let minV = null, maxV = null;
+    for (const m of allMeshes) {
+      const bb = m.getBoundingInfo().boundingBox;
+      if (!minV) { minV = bb.minimumWorld.clone(); maxV = bb.maximumWorld.clone(); }
+      else { minV = BABYLON.Vector3.Minimize(minV, bb.minimumWorld); maxV = BABYLON.Vector3.Maximize(maxV, bb.maximumWorld); }
+    }
+    if (minV && maxV) {
+      const center = minV.add(maxV).scale(0.5);
+      inner.position.subtractInPlace(center);
+    }
+  }
+  if (skinnedMesh) {
+    weaponMesh.attachToBone(handBone, skinnedMesh);
+  } else {
+    weaponMesh.parent = handBone.getTransformNode?.() || handBone;
+  }
+  applyTransform();
+  setGizmoMode('move');
+}
+
+function applyTransform() {
+  if (!weaponMesh) return;
+  const t = teams[activeTeam];
+  weaponMesh.position.set(t.tp_wpx, t.tp_wpy, t.tp_wpz);
+  if (Array.isArray(t.tp_wq) && t.tp_wq.length === 4) {
+    weaponMesh.rotationQuaternion = new BABYLON.Quaternion(t.tp_wq[0], t.tp_wq[1], t.tp_wq[2], t.tp_wq[3]);
+  } else {
+    weaponMesh.rotationQuaternion = null;
+    weaponMesh.rotation.set(t.tp_wrx, t.tp_wry, t.tp_wrz);
+  }
+  weaponMesh.scaling.setAll(t.tp_ws);
+}
+
+function refreshUI() {
+  const t = teams[activeTeam];
+  document.getElementById('px').value = t.tp_wpx; document.getElementById('px-v').textContent = (+t.tp_wpx).toFixed(2);
+  document.getElementById('py').value = t.tp_wpy; document.getElementById('py-v').textContent = (+t.tp_wpy).toFixed(2);
+  document.getElementById('pz').value = t.tp_wpz; document.getElementById('pz-v').textContent = (+t.tp_wpz).toFixed(2);
+  // Rotation: convert quaternion to euler for display
+  let rx = t.tp_wrx, ry = t.tp_wry, rz = t.tp_wrz;
+  if (Array.isArray(t.tp_wq) && t.tp_wq.length === 4) {
+    const q = new BABYLON.Quaternion(t.tp_wq[0], t.tp_wq[1], t.tp_wq[2], t.tp_wq[3]);
+    const e = q.toEulerAngles();
+    rx = e.x; ry = e.y; rz = e.z;
+  }
+  document.getElementById('rx').value = rx; document.getElementById('rx-v').textContent = (+rx).toFixed(2);
+  document.getElementById('ry').value = ry; document.getElementById('ry-v').textContent = (+ry).toFixed(2);
+  document.getElementById('rz').value = rz; document.getElementById('rz-v').textContent = (+rz).toFixed(2);
+  document.getElementById('ps').value = t.tp_ws; document.getElementById('ps-v').textContent = (+t.tp_ws).toFixed(2);
+  document.getElementById('weapon-select').value = t.model;
+}
+
+function updateOutput() {
+  const out = {};
+  for (const k of ['blue', 'red']) {
+    const t = teams[k];
+    let rx = t.tp_wrx, ry = t.tp_wry, rz = t.tp_wrz;
+    if (Array.isArray(t.tp_wq) && t.tp_wq.length === 4) {
+      const q = new BABYLON.Quaternion(t.tp_wq[0], t.tp_wq[1], t.tp_wq[2], t.tp_wq[3]);
+      const e = q.toEulerAngles();
+      rx = e.x; ry = e.y; rz = e.z;
+    }
+    out[k] = {
+      tpWeaponModel: t.model,
+      tpWeaponPosition: [t.tp_wpx, t.tp_wpy, t.tp_wpz],
+      tpWeaponRotation: [rx, ry, rz],
+      tpWeaponScale: t.tp_ws,
+    };
+  }
+  document.getElementById('output').value = JSON.stringify(out, null, 2);
+}
+
+// Sliders
+function wireSlider(id, key, fixed=2) {
+  const inp = document.getElementById(id);
+  const val = document.getElementById(id+'-v');
+  inp.addEventListener('input', () => {
+    teams[activeTeam][key] = parseFloat(inp.value);
+    val.textContent = (+inp.value).toFixed(fixed);
+    if (key === 'tp_wrx' || key === 'tp_wry' || key === 'tp_wrz') teams[activeTeam].tp_wq = null;
+    applyTransform();
+    updateOutput();
+  });
+}
+wireSlider('px', 'tp_wpx');
+wireSlider('py', 'tp_wpy');
+wireSlider('pz', 'tp_wpz');
+wireSlider('rx', 'tp_wrx');
+wireSlider('ry', 'tp_wry');
+wireSlider('rz', 'tp_wrz');
+wireSlider('ps', 'tp_ws');
+
+// Gizmo mode buttons
+document.getElementById('g-move').addEventListener('click', () => setGizmoMode('move'));
+document.getElementById('g-rot').addEventListener('click', () => setGizmoMode('rot'));
+document.getElementById('g-scale').addEventListener('click', () => setGizmoMode('scale'));
+document.getElementById('g-off').addEventListener('click', () => setGizmoMode(null));
+
+// Keyboard shortcuts
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.code === 'KeyG') setGizmoMode('move');
+  if (e.code === 'KeyR') setGizmoMode('rot');
+  if (e.shiftKey && e.code === 'KeyS') setGizmoMode('scale');
+});
+
+// Tab switch
+document.getElementById('tab-blue').addEventListener('click', async () => {
+  activeTeam = 'blue';
+  document.getElementById('tab-blue').classList.add('active');
+  document.getElementById('tab-red').classList.remove('active');
+  await loadWeapon(teams.blue.model);
+  refreshUI();
+});
+document.getElementById('tab-red').addEventListener('click', async () => {
+  activeTeam = 'red';
+  document.getElementById('tab-red').classList.add('active');
+  document.getElementById('tab-blue').classList.remove('active');
+  await loadWeapon(teams.red.model);
+  refreshUI();
+});
+
+// Weapon list
+let weapons = [];
+async function loadWeaponsManifest() {
+  try {
+    const res = await fetch('/models/weapons/index.json?t=' + Date.now());
+    weapons = await res.json();
+  } catch { weapons = []; }
+  const sel = document.getElementById('weapon-select');
+  while (sel.options.length > 1) sel.remove(1);
+  for (const w of weapons) {
+    const opt = document.createElement('option');
+    opt.value = w; opt.textContent = w;
+    sel.appendChild(opt);
+  }
+}
+document.getElementById('btn-refresh-list').addEventListener('click', loadWeaponsManifest);
+document.getElementById('weapon-select').addEventListener('change', async (e) => {
+  teams[activeTeam].model = e.target.value;
+  await loadWeapon(e.target.value);
+  updateOutput();
+});
+
+// Buttons
+document.getElementById('btn-copy').addEventListener('click', () => {
+  navigator.clipboard.writeText(document.getElementById('output').value);
+  alert('Copied');
+});
+document.getElementById('btn-reset').addEventListener('click', () => {
+  Object.assign(teams[activeTeam], { tp_wpx:0, tp_wpy:0, tp_wpz:0, tp_wq:null, tp_wrx:0, tp_wry:0, tp_wrz:0, tp_ws: 0.5 });
+  applyTransform();
+  refreshUI();
+});
+
+function applyImported(data) {
+  for (const k of ['blue', 'red']) {
+    const c = data[k];
+    if (!c) continue;
+    const t = teams[k];
+    if (typeof c.tpWeaponModel === 'string') t.model = c.tpWeaponModel;
+    if (typeof c.weaponModel === 'string' && !c.tpWeaponModel) t.model = c.weaponModel;
+    if (Array.isArray(c.tpWeaponPosition)) { t.tp_wpx = c.tpWeaponPosition[0]; t.tp_wpy = c.tpWeaponPosition[1]; t.tp_wpz = c.tpWeaponPosition[2]; }
+    if (Array.isArray(c.tpWeaponRotation)) { t.tp_wrx = c.tpWeaponRotation[0]; t.tp_wry = c.tpWeaponRotation[1]; t.tp_wrz = c.tpWeaponRotation[2]; t.tp_wq = null; }
+    if (typeof c.tpWeaponScale === 'number') t.tp_ws = c.tpWeaponScale;
+  }
+  if (teams[activeTeam].model) loadWeapon(teams[activeTeam].model);
+  refreshUI();
+  updateOutput();
+}
+
+document.getElementById('btn-import').addEventListener('click', () => {
+  try {
+    const data = JSON.parse(document.getElementById('import').value);
+    applyImported(data);
+    alert('Imported');
+  } catch (err) {
+    alert('Invalid JSON: ' + err.message);
+  }
+});
+document.getElementById('btn-load-from-game').addEventListener('click', async () => {
+  try {
+    const res = await fetch('/models/weapons-config.json?t=' + Date.now());
+    const data = await res.json();
+    document.getElementById('import').value = JSON.stringify(data, null, 2);
+    applyImported(data);
+    alert('Loaded current game config');
+  } catch (err) {
+    alert('Failed to load: ' + err.message);
+  }
+});
+
+(async () => {
+  await loadWeaponsManifest();
+  await loadPlayer();
+  refreshUI();
+  updateOutput();
+})();
+
+engine.runRenderLoop(() => scene.render());
+window.addEventListener('resize', () => engine.resize());
+</script>
+</body>
+</html>

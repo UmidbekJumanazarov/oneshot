@@ -44,12 +44,6 @@
       <button id="tab-red">RED / AK</button>
     </div>
 
-    <h2>VIEW</h2>
-    <div class="tabs">
-      <button id="view-fp" class="active">FIRST PERSON</button>
-      <button id="view-tp">THIRD PERSON</button>
-    </div>
-
     <h2>WEAPON MODEL</h2>
     <select id="weapon-select">
       <option value="">-- show only arms.glb default --</option>
@@ -83,7 +77,7 @@
     <div class="row"><label>Z</label><input type="range" id="rz" min="-3.14" max="3.14" step="0.01" value="0"><div class="val" id="rz-v">0</div></div>
 
     <h2>SCALE</h2>
-    <div class="row"><label>S</label><input type="range" id="ps" min="0.001" max="20" step="0.001" value="1"><div class="val" id="ps-v">1</div></div>
+    <div class="row"><label>S</label><input type="range" id="ps" min="0.001" max="3" step="0.001" value="1"><div class="val" id="ps-v">1</div></div>
 
     <h2>MUZZLE POINT (where bullets emerge)</h2>
     <div class="tabs">
@@ -154,7 +148,6 @@ refBox.position.set(0, -2.5, 5);
 const refMat = new BABYLON.StandardMaterial('rm', scene);
 refMat.diffuseColor = new BABYLON.Color3(0.4, 0.5, 0.6);
 refBox.material = refMat;
-refBox.setEnabled(false);  // hidden - was just spatial reference
 
 // Muzzle marker (small bright sphere parented to camera)
 let muzzleMarker = BABYLON.MeshBuilder.CreateSphere('muzzleMarker', { diameter: 0.06 }, scene);
@@ -175,18 +168,10 @@ scene.setRenderingAutoClearDepthStencil(1, true, true, false);
 
 // State per team — match game defaults so editor preview = game preview
 // Weapon defaults match arms position so weapon naturally appears in hand area
-// 3p (third-person) fields: tp_wpx/y/z, tp_wrx/y/z, tp_ws (offset from right-hand bone)
 const teams = {
-  blue: { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0.4, wpy:-2.8, wpz:1.0, wrx:0, wry:0, wrz:0, ws:0.89, hiddenMeshes:[], mpx:0.15, mpy:-0.15, mpz:1.2,
-          tp_wpx:0, tp_wpy:0, tp_wpz:0, tp_wrx:0, tp_wry:0, tp_wrz:0, tp_ws:0.5 },
-  red:  { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0.4, wpy:-2.8, wpz:1.0, wrx:0, wry:0, wrz:0, ws:0.89, hiddenMeshes:[], mpx:0.15, mpy:-0.15, mpz:1.2,
-          tp_wpx:0, tp_wpy:0, tp_wpz:0, tp_wrx:0, tp_wry:0, tp_wrz:0, tp_ws:0.6 },
+  blue: { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0.4, wpy:-2.8, wpz:1.0, wrx:0, wry:0, wrz:0, ws:0.89, hiddenMeshes:[], mpx:0.15, mpy:-0.15, mpz:1.2 },
+  red:  { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0.4, wpy:-2.8, wpz:1.0, wrx:0, wry:0, wrz:0, ws:0.89, hiddenMeshes:[], mpx:0.15, mpy:-0.15, mpz:1.2 },
 };
-let viewMode = 'fp'; // 'fp' or 'tp'
-let playerRoot = null; // 3p player model
-let tpWeaponRoot = null;
-let tpHandBone = null;
-let tpSkinnedMesh = null; // mesh that owns the skeleton (needed for attachToBone)
 let activeTeam = 'blue';
 let armsRoot = null;
 let weaponRoot = null;
@@ -333,92 +318,6 @@ async function loadWeapon(name) {
   }
 }
 
-async function loadPlayerModel() {
-  if (playerRoot) { playerRoot.dispose(); playerRoot = null; tpHandBone = null; }
-  const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
-  const inst = result.instantiateModelsToScene();
-  playerRoot = new BABYLON.TransformNode('playerRoot', scene);
-  for (const node of inst.rootNodes) node.parent = playerRoot;
-  // Position player visible from camera (camera looks at 0.4,-0.8,5 by default)
-  // Match game player setup: scale 0.52,0.56,0.52. Position 5m forward,
-  // slightly down so feet are on the ground reference.
-  playerRoot.position.set(0, -2.7, 5);
-  playerRoot.scaling.set(0.52, 0.56, 0.52);
-  // Find right-hand bone
-  if (inst.skeletons.length > 0) {
-    const sk = inst.skeletons[0];
-    tpHandBone = sk.bones.find(b => {
-      const n = (b.name || '').toLowerCase();
-      if (n.includes('thumb') || n.includes('index') || n.includes('finger') || n.includes('forearm')) return false;
-      return n.includes('righthand') || (n.includes('right') && n.includes('hand'));
-    });
-    console.log('[editor-3p] right hand bone:', tpHandBone?.name);
-    // Find the skinned mesh that uses this skeleton (needed for attachToBone)
-    tpSkinnedMesh = inst.rootNodes.flatMap(n => n.getChildMeshes())
-      .find(m => m.skeleton === sk) || null;
-    console.log('[editor-3p] skinned mesh:', tpSkinnedMesh?.name);
-  }
-  // Hide all built-in weapon meshes (not the body)
-  for (const m of inst.rootNodes.flatMap(n => n.getChildMeshes())) {
-    const lname = (m.name || '').toLowerCase();
-    const isBody = lname.includes('character') || lname.includes('body') || lname.includes('arm') || lname.includes('hand') || lname.includes('head') || lname.includes('leg');
-    if (!isBody) m.setEnabled(false);
-  }
-  // Play idle animation
-  const idle = inst.animationGroups.find(ag => ag.name.toLowerCase().includes('idle')) || inst.animationGroups[0];
-  if (idle) idle.start(true);
-}
-
-async function load3pWeapon(name) {
-  if (tpWeaponRoot) { tpWeaponRoot.dispose(); tpWeaponRoot = null; }
-  if (!name || !tpHandBone) return;
-  const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${name}.glb`, scene);
-  const inst = result.instantiateModelsToScene();
-  // tpWeaponRoot must be a Mesh (not TransformNode) to use attachToBone
-  tpWeaponRoot = new BABYLON.Mesh('tpWeaponRoot', scene);
-  const innerNode = new BABYLON.TransformNode('tpWeaponInner', scene);
-  innerNode.parent = tpWeaponRoot;
-  for (const node of inst.rootNodes) node.parent = innerNode;
-  const allMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
-  // Center model on bbox so gizmo sits on weapon
-  if (allMeshes.length > 0) {
-    scene.updateTransformMatrix();
-    for (const m of allMeshes) m.computeWorldMatrix(true);
-    let minV = null, maxV = null;
-    for (const m of allMeshes) {
-      const bb = m.getBoundingInfo().boundingBox;
-      if (!minV) { minV = bb.minimumWorld.clone(); maxV = bb.maximumWorld.clone(); }
-      else { minV = BABYLON.Vector3.Minimize(minV, bb.minimumWorld); maxV = BABYLON.Vector3.Maximize(maxV, bb.maximumWorld); }
-    }
-    if (minV && maxV) {
-      const center = minV.add(maxV).scale(0.5);
-      innerNode.position.subtractInPlace(center);
-    }
-  }
-  // Attach to bone (proper Babylon API - mesh follows bone with skinning)
-  if (tpSkinnedMesh) {
-    tpWeaponRoot.attachToBone(tpHandBone, tpSkinnedMesh);
-  } else {
-    const boneNode = tpHandBone.getTransformNode?.() || tpHandBone;
-    tpWeaponRoot.parent = boneNode;
-  }
-  apply3pTransform();
-}
-
-function apply3pTransform() {
-  if (!tpWeaponRoot) return;
-  const t = teams[activeTeam];
-  tpWeaponRoot.position.set(t.tp_wpx, t.tp_wpy, t.tp_wpz);
-  // Prefer quaternion if cached (lossless), fall back to Euler
-  if (Array.isArray(t.tp_wq) && t.tp_wq.length === 4) {
-    tpWeaponRoot.rotationQuaternion = new BABYLON.Quaternion(t.tp_wq[0], t.tp_wq[1], t.tp_wq[2], t.tp_wq[3]);
-  } else {
-    tpWeaponRoot.rotationQuaternion = null;
-    tpWeaponRoot.rotation.set(t.tp_wrx, t.tp_wry, t.tp_wrz);
-  }
-  tpWeaponRoot.scaling.setAll(t.tp_ws);
-}
-
 function applyArmsTransform() {
   if (!armsRoot) return;
   const t = teams[activeTeam];
@@ -439,13 +338,12 @@ function applyMuzzleTransform() {
 function applyWeaponTransform() {
   if (!weaponRoot) return;
   const t = teams[activeTeam];
+  // Slider values are absolute (no inheritance). Position/rotation/scale
+  // are in camera-local space - same frame as armsRoot.
+  // To match arms exactly: set sliders to (0.4, -2.8, 1.0) + (0,0,0) + 0.89.
   weaponRoot.position.set(t.wpx, t.wpy, t.wpz);
-  if (Array.isArray(t.wq) && t.wq.length === 4) {
-    weaponRoot.rotationQuaternion = new BABYLON.Quaternion(t.wq[0], t.wq[1], t.wq[2], t.wq[3]);
-  } else {
-    weaponRoot.rotationQuaternion = null;
-    weaponRoot.rotation.set(t.wrx, t.wry, t.wrz);
-  }
+  weaponRoot.rotationQuaternion = null;
+  weaponRoot.rotation.set(t.wrx, t.wry, t.wrz);
   weaponRoot.scaling.setAll(t.ws);
 }
 
@@ -466,31 +364,17 @@ gizmoManager.rotationGizmoEnabled = false;
 gizmoManager.scaleGizmoEnabled = false;
 // Bigger gizmo so it's visible regardless of weapon scale
 const setGizmoSize = () => {
-  if (gizmoManager.gizmos.positionGizmo) {
-    gizmoManager.gizmos.positionGizmo.scaleRatio = 1.5;
-    gizmoManager.gizmos.positionGizmo.updateGizmoRotationToMatchAttachedMesh = true;
-  }
-  if (gizmoManager.gizmos.rotationGizmo) {
-    gizmoManager.gizmos.rotationGizmo.scaleRatio = 1.5;
-    // WORLD axes for rotation - X=red(world X), Y=green(world Y), Z=blue(world Z)
-    // Easier to align weapon to horizontal (drag X ring or Z ring at world level)
-    gizmoManager.gizmos.rotationGizmo.updateGizmoRotationToMatchAttachedMesh = false;
-  }
-  if (gizmoManager.gizmos.scaleGizmo) {
-    gizmoManager.gizmos.scaleGizmo.scaleRatio = 1.5;
-    gizmoManager.gizmos.scaleGizmo.updateGizmoRotationToMatchAttachedMesh = true;
-  }
+  if (gizmoManager.gizmos.positionGizmo) gizmoManager.gizmos.positionGizmo.scaleRatio = 1.5;
+  if (gizmoManager.gizmos.rotationGizmo) gizmoManager.gizmos.rotationGizmo.scaleRatio = 1.5;
+  if (gizmoManager.gizmos.scaleGizmo) gizmoManager.gizmos.scaleGizmo.scaleRatio = 1.5;
 };
 setGizmoSize();
 
 function attachGizmoToWeapon() {
-  // In 3p mode, attach to tpWeaponRoot (parented to bone)
-  // In FP mode, attach to weaponRoot
-  const target = viewMode === 'tp' ? tpWeaponRoot : weaponRoot;
-  if (!target) { gizmoManager.attachToNode(null); return; }
-  gizmoManager.attachToNode(target);
+  if (!weaponRoot) { gizmoManager.attachToNode(null); return; }
+  gizmoManager.attachToNode(weaponRoot);
   setGizmoSize();
-  console.log('[weapon-editor] gizmo attached to', target.name, 'at world', target.getAbsolutePosition?.());
+  console.log('[weapon-editor] gizmo attached to weaponRoot at world', weaponRoot.getAbsolutePosition?.());
 }
 
 function setGizmoMode(mode) {
@@ -498,7 +382,6 @@ function setGizmoMode(mode) {
   gizmoManager.rotationGizmoEnabled = mode === 'rot';
   gizmoManager.scaleGizmoEnabled = mode === 'scale';
   setGizmoSize();
-  hookGizmoDrag();  // re-bind drag observers (gizmos recreated on mode change)
   for (const id of ['g-move','g-rot','g-scale','g-off']) {
     document.getElementById(id).classList.remove('active');
   }
@@ -519,36 +402,12 @@ function syncFromWeaponRoot() {
     updateOutput();
     return;
   }
-  if (viewMode === 'tp' && tpWeaponRoot) {
-    const t = teams[activeTeam];
-    t.tp_wpx = tpWeaponRoot.position.x;
-    t.tp_wpy = tpWeaponRoot.position.y;
-    t.tp_wpz = tpWeaponRoot.position.z;
-    // Gizmo updates rotationQuaternion. Convert to Euler before reading.
-    if (tpWeaponRoot.rotationQuaternion) {
-      const e = tpWeaponRoot.rotationQuaternion.toEulerAngles();
-      tpWeaponRoot.rotationQuaternion = null;
-      tpWeaponRoot.rotation.copyFrom(e);
-    }
-    t.tp_wrx = tpWeaponRoot.rotation.x;
-    t.tp_wry = tpWeaponRoot.rotation.y;
-    t.tp_wrz = tpWeaponRoot.rotation.z;
-    t.tp_ws = tpWeaponRoot.scaling.x;
-    refreshUI();
-    updateOutput();
-    return;
-  }
   if (!weaponRoot) return;
   const t = teams[activeTeam];
   t.wpx = weaponRoot.position.x;
   t.wpy = weaponRoot.position.y;
   t.wpz = weaponRoot.position.z;
-  // Convert gizmo's quaternion to Euler before reading rotation
-  if (weaponRoot.rotationQuaternion) {
-    const e = weaponRoot.rotationQuaternion.toEulerAngles();
-    weaponRoot.rotationQuaternion = null;
-    weaponRoot.rotation.copyFrom(e);
-  }
+  weaponRoot.rotationQuaternion = null;  // ensure euler
   t.wrx = weaponRoot.rotation.x;
   t.wry = weaponRoot.rotation.y;
   t.wrz = weaponRoot.rotation.z;
@@ -556,42 +415,10 @@ function syncFromWeaponRoot() {
   refreshUI();
   updateOutput();
 }
-// Sync per frame - position/scale immediately, rotation as quaternion
-// (no Euler conversion until JSON save → no gimbal lock)
 scene.onBeforeRenderObservable.add(() => {
-  if (!gizmoManager.attachedNode) return;
-  if (gizmoTarget === 'muzzle') {
-    syncFromWeaponRoot();
-    return;
-  }
-  if (viewMode === 'tp' && tpWeaponRoot) {
-    const t = teams[activeTeam];
-    t.tp_wpx = tpWeaponRoot.position.x;
-    t.tp_wpy = tpWeaponRoot.position.y;
-    t.tp_wpz = tpWeaponRoot.position.z;
-    // Cache quaternion (lossless rotation)
-    if (tpWeaponRoot.rotationQuaternion) {
-      t.tp_wq = tpWeaponRoot.rotationQuaternion.asArray();
-    }
-    t.tp_ws = tpWeaponRoot.scaling.x;
-    refreshUI();
-    updateOutput();
-  } else if (weaponRoot) {
-    const t = teams[activeTeam];
-    t.wpx = weaponRoot.position.x;
-    t.wpy = weaponRoot.position.y;
-    t.wpz = weaponRoot.position.z;
-    if (weaponRoot.rotationQuaternion) {
-      t.wq = weaponRoot.rotationQuaternion.asArray();
-    }
-    t.ws = weaponRoot.scaling.x;
-    refreshUI();
-    updateOutput();
-  }
+  // Sync each frame while a gizmo is being dragged (cheap, weaponRoot only)
+  if (weaponRoot && gizmoManager.attachedNode) syncFromWeaponRoot();
 });
-
-// no-op (kept for old code compat)
-function hookGizmoDrag() {}
 
 // Hotkeys G / R / S (Blender-style)
 window.addEventListener('keydown', (e) => {
@@ -643,22 +470,17 @@ function buildMeshList() {
 
 function refreshUI() {
   const t = teams[activeTeam];
-  // Weapon position - show 3p values when in TP mode (sliders edit those)
-  const wx = viewMode === 'tp' ? t.tp_wpx : t.wpx;
-  const wy = viewMode === 'tp' ? t.tp_wpy : t.wpy;
-  const wz = viewMode === 'tp' ? t.tp_wpz : t.wpz;
-  const rx = viewMode === 'tp' ? t.tp_wrx : t.wrx;
-  const ry = viewMode === 'tp' ? t.tp_wry : t.wry;
-  const rz = viewMode === 'tp' ? t.tp_wrz : t.wrz;
-  const ws = viewMode === 'tp' ? t.tp_ws : t.ws;
-  document.getElementById('px').value = wx; document.getElementById('px-v').textContent = (+wx).toFixed(3);
-  document.getElementById('py').value = wy; document.getElementById('py-v').textContent = (+wy).toFixed(3);
-  document.getElementById('pz').value = wz; document.getElementById('pz-v').textContent = (+wz).toFixed(3);
-  document.getElementById('rx').value = rx; document.getElementById('rx-v').textContent = (+rx).toFixed(2);
-  document.getElementById('ry').value = ry; document.getElementById('ry-v').textContent = (+ry).toFixed(2);
-  document.getElementById('rz').value = rz; document.getElementById('rz-v').textContent = (+rz).toFixed(2);
-  document.getElementById('ps').value = ws; document.getElementById('ps-v').textContent = (+ws).toFixed(2);
-  // Arms (only in FP - irrelevant in TP)
+  // Weapon position
+  document.getElementById('px').value = t.wpx; document.getElementById('px-v').textContent = (+t.wpx).toFixed(3);
+  document.getElementById('py').value = t.wpy; document.getElementById('py-v').textContent = (+t.wpy).toFixed(3);
+  document.getElementById('pz').value = t.wpz; document.getElementById('pz-v').textContent = (+t.wpz).toFixed(3);
+  // Weapon rotation
+  document.getElementById('rx').value = t.wrx; document.getElementById('rx-v').textContent = (+t.wrx).toFixed(2);
+  document.getElementById('ry').value = t.wry; document.getElementById('ry-v').textContent = (+t.wry).toFixed(2);
+  document.getElementById('rz').value = t.wrz; document.getElementById('rz-v').textContent = (+t.wrz).toFixed(2);
+  // Weapon scale
+  document.getElementById('ps').value = t.ws; document.getElementById('ps-v').textContent = (+t.ws).toFixed(2);
+  // Arms
   document.getElementById('apx').value = t.px; document.getElementById('apx-v').textContent = (+t.px).toFixed(3);
   document.getElementById('apy').value = t.py; document.getElementById('apy-v').textContent = (+t.py).toFixed(2);
   document.getElementById('apz').value = t.pz; document.getElementById('apz-v').textContent = (+t.pz).toFixed(2);
@@ -674,32 +496,15 @@ function refreshUI() {
 function updateOutput() {
   const out = {};
   for (const k of ['blue','red']) {
-    const t = teams[k];
-    // Resolve rotation: prefer quaternion (lossless source), convert to Euler for JSON
-    let wrx = t.wrx, wry = t.wry, wrz = t.wrz;
-    if (Array.isArray(t.wq) && t.wq.length === 4) {
-      const q = new BABYLON.Quaternion(t.wq[0], t.wq[1], t.wq[2], t.wq[3]);
-      const e = q.toEulerAngles();
-      wrx = e.x; wry = e.y; wrz = e.z;
-    }
-    let tprx = t.tp_wrx, tpry = t.tp_wry, tprz = t.tp_wrz;
-    if (Array.isArray(t.tp_wq) && t.tp_wq.length === 4) {
-      const q = new BABYLON.Quaternion(t.tp_wq[0], t.tp_wq[1], t.tp_wq[2], t.tp_wq[3]);
-      const e = q.toEulerAngles();
-      tprx = e.x; tpry = e.y; tprz = e.z;
-    }
     out[k] = {
-      armsPosition: [t.px, t.py, t.pz],
-      armsScale: t.ps,
-      weaponModel: t.model,
-      weaponPosition: [t.wpx, t.wpy, t.wpz],
-      weaponRotation: [wrx, wry, wrz],
-      weaponScale: t.ws,
-      muzzlePosition: [t.mpx, t.mpy, t.mpz],
-      tpWeaponPosition: [t.tp_wpx, t.tp_wpy, t.tp_wpz],
-      tpWeaponRotation: [tprx, tpry, tprz],
-      tpWeaponScale: t.tp_ws,
-      hiddenMeshes: t.hiddenMeshes,
+      armsPosition: [teams[k].px, teams[k].py, teams[k].pz],
+      armsScale: teams[k].ps,
+      weaponModel: teams[k].model,
+      weaponPosition: [teams[k].wpx, teams[k].wpy, teams[k].wpz],
+      weaponRotation: [teams[k].wrx, teams[k].wry, teams[k].wrz],
+      weaponScale: teams[k].ws,
+      muzzlePosition: [teams[k].mpx, teams[k].mpy, teams[k].mpz],
+      hiddenMeshes: teams[k].hiddenMeshes,
     };
   }
   document.getElementById('output').value = JSON.stringify(out, null, 2);
@@ -710,20 +515,8 @@ function wireSlider(id, key, fixed=3) {
   const inp = document.getElementById(id);
   const val = document.getElementById(id+'-v');
   inp.addEventListener('input', () => {
-    if (viewMode === 'tp' && key.startsWith('w')) {
-      // In 3p view, weapon sliders affect tp_w* fields
-      const tpKey = 'tp_' + key;
-      teams[activeTeam][tpKey] = parseFloat(inp.value);
-      val.textContent = (+inp.value).toFixed(fixed);
-      // If user is editing rotation via slider, clear quaternion override
-      if (key === 'wrx' || key === 'wry' || key === 'wrz') teams[activeTeam].tp_wq = null;
-      apply3pTransform();
-      updateOutput();
-      return;
-    }
     teams[activeTeam][key] = parseFloat(inp.value);
     val.textContent = (+inp.value).toFixed(fixed);
-    if (key === 'wrx' || key === 'wry' || key === 'wrz') teams[activeTeam].wq = null;
     if (key.startsWith('w')) applyWeaponTransform(); else applyArmsTransform();
     updateOutput();
   });
@@ -783,42 +576,6 @@ document.getElementById('weapon-custom').addEventListener('change', async (e) =>
   updateOutput();
 });
 
-document.getElementById('view-fp').addEventListener('click', async () => {
-  if (viewMode === 'fp') return;
-  viewMode = 'fp';
-  document.getElementById('view-fp').classList.add('active');
-  document.getElementById('view-tp').classList.remove('active');
-  // Dispose 3p
-  if (tpWeaponRoot) { tpWeaponRoot.dispose(); tpWeaponRoot = null; }
-  if (playerRoot) { playerRoot.dispose(); playerRoot = null; tpHandBone = null; }
-  // Restore FP camera target (arms position)
-  camera.setTarget(new BABYLON.Vector3(0.4, -0.8, 5));
-  // Restore arms + weapon
-  await loadArms();
-  if (teams[activeTeam].model) await loadWeapon(teams[activeTeam].model);
-  applyMuzzleTransform();
-  if (muzzleMarker) muzzleMarker.setEnabled(true);
-});
-document.getElementById('view-tp').addEventListener('click', async () => {
-  if (viewMode === 'tp') return;
-  viewMode = 'tp';
-  document.getElementById('view-tp').classList.add('active');
-  document.getElementById('view-fp').classList.remove('active');
-  // Dispose FP
-  if (weaponRoot) { weaponRoot.dispose(); weaponRoot = null; }
-  if (armsRoot) { armsRoot.dispose(); armsRoot = null; }
-  if (muzzleMarker) muzzleMarker.setEnabled(false);
-  // Reset gizmo target (no muzzle in 3p)
-  gizmoTarget = 'weapon';
-  // Camera looks toward player chest level
-  camera.setTarget(new BABYLON.Vector3(0, -1.5, 5));
-  // Load 3p player + weapon attached to bone
-  await loadPlayerModel();
-  if (teams[activeTeam].model) await load3pWeapon(teams[activeTeam].model);
-  // Re-attach gizmo to weapon (force position mode)
-  setGizmoMode('move');
-});
-
 document.getElementById('tab-blue').addEventListener('click', async () => {
   activeTeam = 'blue';
   document.getElementById('tab-blue').classList.add('active');
@@ -855,9 +612,6 @@ function applyImported(data) {
     if (Array.isArray(c.weaponRotation)) { t.wrx = c.weaponRotation[0]; t.wry = c.weaponRotation[1]; t.wrz = c.weaponRotation[2]; }
     if (typeof c.weaponScale === 'number') t.ws = c.weaponScale;
     if (Array.isArray(c.muzzlePosition)) { t.mpx = c.muzzlePosition[0]; t.mpy = c.muzzlePosition[1]; t.mpz = c.muzzlePosition[2]; }
-    if (Array.isArray(c.tpWeaponPosition)) { t.tp_wpx = c.tpWeaponPosition[0]; t.tp_wpy = c.tpWeaponPosition[1]; t.tp_wpz = c.tpWeaponPosition[2]; }
-    if (Array.isArray(c.tpWeaponRotation)) { t.tp_wrx = c.tpWeaponRotation[0]; t.tp_wry = c.tpWeaponRotation[1]; t.tp_wrz = c.tpWeaponRotation[2]; }
-    if (typeof c.tpWeaponScale === 'number') t.tp_ws = c.tpWeaponScale;
     if (Array.isArray(c.hiddenMeshes)) t.hiddenMeshes = c.hiddenMeshes.slice();
   }
   // Re-apply for active team
