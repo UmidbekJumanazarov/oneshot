@@ -355,14 +355,11 @@ document.getElementById('settings-back-btn')?.addEventListener('click', () => {
   }
 });
 document.getElementById('lobby-settings-btn')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
-const skinsBtn = document.getElementById('lobby-skins-btn');
-console.log('[skins] button found:', !!skinsBtn);
-skinsBtn?.addEventListener('click', () => { console.log('[skins] click'); uiClick(); showSkinsModal(); });
-// Fallback: event delegation in case button is re-rendered
+// Skins button: use event delegation only (avoid double-fire)
 document.addEventListener('click', (e) => {
   const target = e.target as HTMLElement;
   if (target?.closest('#lobby-skins-btn')) {
-    console.log('[skins] delegated click');
+    console.log('[skins] click');
     uiClick();
     showSkinsModal();
   }
@@ -411,7 +408,7 @@ function showSkinsModal(): void {
 
   const el = document.createElement('div');
   el.id = 'skins-overlay';
-  el.style.cssText = `position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;`;
+  el.style.cssText = `position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;`;
   el.innerHTML = `
     <div style="background:#161922;border:1px solid #2a2f3d;padding:28px;width:580px;max-width:92vw;">
       <div style="font-family:'Anton',sans-serif;font-size:24px;color:#c3f400;letter-spacing:0.15em;margin-bottom:6px;">WEAPON SKINS</div>
