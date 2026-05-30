@@ -103,31 +103,33 @@ const scene = new BABYLON.Scene(engine);
 scene.clearColor = new BABYLON.Color4(0.04, 0.05, 0.07, 1);
 
 // First-person camera (arms parented to camera so they follow look direction)
-const camera = new BABYLON.FreeCamera('cam', new BABYLON.Vector3(0, 1.7, 0), scene);
-camera.setTarget(new BABYLON.Vector3(0, 1.7, 5));
+// Camera at origin (the player's "eye"). arms.glb authored relative to this origin
+// with -2.8 Y offset (arms hang down from shoulder/eye level).
+const camera = new BABYLON.FreeCamera('cam', new BABYLON.Vector3(0, 0, 0), scene);
+camera.setTarget(new BABYLON.Vector3(0, -1, 5));  // look slightly down at arms
 camera.attachControl(canvas, true);
 camera.minZ = 0.05;
-camera.fov = 1.2; // matches game FOV roughly
+camera.fov = 1.2;
 camera.speed = 0.15;
 camera.angularSensibility = 800;
-camera.keysUp = [87];    // W
-camera.keysDown = [83];  // S
-camera.keysLeft = [65];  // A
-camera.keysRight = [68]; // D
+camera.keysUp = [87];
+camera.keysDown = [83];
+camera.keysLeft = [65];
+camera.keysRight = [68];
 
-// Add a static reference object in front so user has world context
-const refBox = BABYLON.MeshBuilder.CreateBox('ref', { size: 1 }, scene);
-refBox.position.set(0, 1, 5);
-const refMat = new BABYLON.StandardMaterial('rm', scene);
-refMat.diffuseColor = new BABYLON.Color3(0.4, 0.5, 0.6);
-refBox.material = refMat;
-
-// Ground for spatial reference
-const ground = BABYLON.MeshBuilder.CreateGround('g', { width: 20, height: 20 }, scene);
+// Reference floor + box for spatial context (placed in the world below player)
+const ground = BABYLON.MeshBuilder.CreateGround('g', { width: 30, height: 30 }, scene);
+ground.position.y = -3;  // floor 3m below player eye
 const gmat = new BABYLON.StandardMaterial('gm', scene);
 gmat.diffuseColor = new BABYLON.Color3(0.15, 0.16, 0.2);
 gmat.specularColor = new BABYLON.Color3(0,0,0);
 ground.material = gmat;
+
+const refBox = BABYLON.MeshBuilder.CreateBox('ref', { size: 1 }, scene);
+refBox.position.set(0, -2.5, 5);
+const refMat = new BABYLON.StandardMaterial('rm', scene);
+refMat.diffuseColor = new BABYLON.Color3(0.4, 0.5, 0.6);
+refBox.material = refMat;
 
 const hemi = new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0, 1, 0), scene);
 hemi.intensity = 0.6;
@@ -137,10 +139,10 @@ dir.intensity = 0.6;
 // Render group: arms always on top (no clipping through ref box)
 scene.setRenderingAutoClearDepthStencil(1, true, true, false);
 
-// State per team — defaults visible in editor (in-game uses different anchor)
+// State per team — match game defaults so editor preview = game preview
 const teams = {
-  blue: { px:0.3, py:-0.3, pz:0.6, ps:1.0, model:'', wpx:0, wpy:0, wpz:0, wrx:0, wry:0, wrz:0, ws:1, hiddenMeshes:[] },
-  red:  { px:0.3, py:-0.3, pz:0.6, ps:1.0, model:'', wpx:0, wpy:0, wpz:0, wrx:0, wry:0, wrz:0, ws:1, hiddenMeshes:[] },
+  blue: { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0, wpy:0, wpz:0, wrx:0, wry:0, wrz:0, ws:1, hiddenMeshes:[] },
+  red:  { px:0.4, py:-2.8, pz:1.0, ps:0.89, model:'', wpx:0, wpy:0, wpz:0, wrx:0, wry:0, wrz:0, ws:1, hiddenMeshes:[] },
 };
 let activeTeam = 'blue';
 let armsRoot = null;
@@ -211,13 +213,12 @@ async function loadWeapon(name) {
       if (m.material) m.material.needDepthPrePass = true;
     }
 
-    // Compute bbox for auto-scale (no centering — keeps weapon at expected position)
+    // Compute bbox + center model on weaponRoot origin (so gizmo + rotation pivot at visual center)
     if (allMeshes.length > 0) {
       const t = teams[activeTeam];
-      // Detach for clean measurement
-      const oldWPos = weaponRoot.position.clone();
-      const oldWRot = weaponRoot.rotation.clone();
-      const oldWScale = weaponRoot.scaling.clone();
+      // Detach weaponRoot from arms to measure model in pure world space
+      const oldParent = weaponRoot.parent;
+      weaponRoot.parent = null;
       weaponRoot.position.set(0,0,0);
       weaponRoot.rotation.set(0,0,0);
       weaponRoot.rotationQuaternion = null;
@@ -231,20 +232,24 @@ async function loadWeapon(name) {
         else { minV = BABYLON.Vector3.Minimize(minV, bb.minimumWorld); maxV = BABYLON.Vector3.Maximize(maxV, bb.maximumWorld); }
       }
       if (minV && maxV) {
+        const center = minV.add(maxV).scale(0.5);
         const size = maxV.subtract(minV);
         const maxDim = Math.max(size.x, size.y, size.z);
-        // Auto-scale only (no centering)
+        // Now weaponRoot is at world origin with identity, so center IS in weaponRoot's local frame
+        // Offset innerNode so model's geometric center lands at weaponRoot origin
+        innerNode.position.subtractInPlace(center);
+        // Auto-scale: target ~0.4m world size, accounting for parent arms scale
         if (maxDim > 0 && (t.ws === 1 || t.ws === 0.5)) {
-          const armsScaleAvg = armsRoot.scaling.x;  // arms parent scale (uniform)
+          const armsScaleAvg = armsRoot.scaling.x;
           const targetWorldSize = 0.4;
           t.ws = Math.max(0.001, targetWorldSize / (maxDim * armsScaleAvg));
           console.log(`[weapon-editor] auto: bbox=${maxDim.toFixed(2)}m, armsScale=${armsScaleAvg.toFixed(2)} -> ws=${t.ws.toFixed(4)}`);
           refreshUI();
         }
       }
-      weaponRoot.position.copyFrom(oldWPos);
-      weaponRoot.rotation.copyFrom(oldWRot);
-      weaponRoot.scaling.copyFrom(oldWScale);
+      // Restore parent + user transform
+      weaponRoot.parent = oldParent;
+      applyWeaponTransform();
     }
     console.log(`[weapon-editor] ${name} loaded:`, allMeshes.length, 'meshes');
     applyWeaponTransform();
