@@ -40,11 +40,13 @@ function loadSample(url: string): Promise<AudioBuffer | null> {
 
 // Pre-load common samples in background so first shot doesn't lag
 const SHOT_FILES = ['/sounds/ak47_1.mp3', '/sounds/ak47_2.mp3', '/sounds/ak47_3.mp3'];
+const M4_FILES = ['/sounds/m4_1.mp3', '/sounds/m4_2.mp3', '/sounds/m4_3.mp3'];
 const STEP_FILES = ['/sounds/fs1.mp3', '/sounds/fs2.mp3', '/sounds/fs3.mp3', '/sounds/fs4.mp3'];
 const RELOAD_FILE = '/sounds/reload.mp3';
 const HIT_FILE = '/sounds/hit.mp3';
 const TAKE_DAMAGE_FILE = '/sounds/take_dmg.mp3';
 SHOT_FILES.forEach(loadSample);
+M4_FILES.forEach(loadSample);
 STEP_FILES.forEach(loadSample);
 loadSample(RELOAD_FILE);
 loadSample(HIT_FILE);
@@ -201,8 +203,11 @@ function buildM4Shot(dest: AudioNode, vol: number): void {
 }
 
 export function playShoot(team: number = 1): void {
-  // Blue team (0) = M4 synth, Red team (1) = AK samples
+  // Blue team (0) = M4 mp3 sample, Red team (1) = AK mp3 samples
   if (team === 0) {
+    const f = M4_FILES[Math.floor(Math.random() * M4_FILES.length)];
+    if (playSampleLocalShot(f, 0.55)) return;
+    // Fallback: synth
     buildM4Shot(ctx.destination, 0.65);
     return;
   }
@@ -251,6 +256,8 @@ export function playShoot(team: number = 1): void {
 export function playShootAt(x: number, y: number, z: number, team: number = 1): void {
   const panner = makePanner(x, y, z);
   if (team === 0) {
+    const f = M4_FILES[Math.floor(Math.random() * M4_FILES.length)];
+    if (playSample(f, 0.85, panner)) return;
     buildM4Shot(panner, 0.85);
     return;
   }
