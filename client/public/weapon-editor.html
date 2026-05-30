@@ -361,16 +361,26 @@ gizmoManager.usePointerToAttachGizmos = false;  // we attach manually
 gizmoManager.positionGizmoEnabled = true;
 gizmoManager.rotationGizmoEnabled = false;
 gizmoManager.scaleGizmoEnabled = false;
+// Bigger gizmo so it's visible regardless of weapon scale
+const setGizmoSize = () => {
+  if (gizmoManager.gizmos.positionGizmo) gizmoManager.gizmos.positionGizmo.scaleRatio = 1.5;
+  if (gizmoManager.gizmos.rotationGizmo) gizmoManager.gizmos.rotationGizmo.scaleRatio = 1.5;
+  if (gizmoManager.gizmos.scaleGizmo) gizmoManager.gizmos.scaleGizmo.scaleRatio = 1.5;
+};
+setGizmoSize();
 
 function attachGizmoToWeapon() {
   if (!weaponRoot) { gizmoManager.attachToNode(null); return; }
   gizmoManager.attachToNode(weaponRoot);
+  setGizmoSize();
+  console.log('[weapon-editor] gizmo attached to weaponRoot at world', weaponRoot.getAbsolutePosition?.());
 }
 
 function setGizmoMode(mode) {
   gizmoManager.positionGizmoEnabled = mode === 'move';
   gizmoManager.rotationGizmoEnabled = mode === 'rot';
   gizmoManager.scaleGizmoEnabled = mode === 'scale';
+  setGizmoSize();
   for (const id of ['g-move','g-rot','g-scale','g-off']) {
     document.getElementById(id).classList.remove('active');
   }
