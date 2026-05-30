@@ -4,8 +4,9 @@
     "armsScale": 0.879,
     "weaponModel": "m4a1",
     "weaponPosition": [0.397, -0.29, 1.477],
-    "weaponRotation": [-0.02421, 1.28840, 2.89523],
+    "weaponRotation": [-0.02421, 1.2884, 2.89523],
     "weaponScale": 0.059,
+    "muzzlePosition": [0.271, -0.191, 2.767],
     "hiddenMeshes": ["Clone of Object_7", "Clone of Object_5", "Clone of Object_4"]
   },
   "red": {
@@ -15,6 +16,7 @@
     "weaponPosition": [0.413, -0.446, 1.293],
     "weaponRotation": [-0.07848, -0.11104, 0.08883],
     "weaponScale": 0.077,
+    "muzzlePosition": [0.302, -0.215, 3.0],
     "hiddenMeshes": ["Clone of Object_7", "Clone of Object_5", "Clone of Object_4"]
   }
 }
