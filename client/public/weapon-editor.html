@@ -334,14 +334,21 @@ function applyArmsTransform() {
 function applyWeaponTransform() {
   if (!weaponRoot) return;
   const t = teams[activeTeam];
-  // If parented to camera (no bone), base = arms transforms; sliders add offset on top
-  // If parented to bone, base = identity; sliders are pure offset from bone origin
   if (weaponRoot.parent === camera) {
     weaponRoot.position.set(armsRoot.position.x + t.wpx, armsRoot.position.y + t.wpy, armsRoot.position.z + t.wpz);
     weaponRoot.scaling.setAll(armsRoot.scaling.x * t.ws);
   } else {
+    // Attached to bone - compensate bone's world scale so weapon shows at natural size
     weaponRoot.position.set(t.wpx, t.wpy, t.wpz);
-    weaponRoot.scaling.setAll(t.ws);
+    let boneScale = 1;
+    if (weaponRoot.parent && weaponRoot.parent.getWorldMatrix) {
+      const ws = new BABYLON.Vector3();
+      weaponRoot.parent.computeWorldMatrix(true);
+      weaponRoot.parent.getWorldMatrix().decompose(ws);
+      const sAvg = (Math.abs(ws.x) + Math.abs(ws.y) + Math.abs(ws.z)) / 3;
+      if (sAvg > 0.0001) boneScale = sAvg;
+    }
+    weaponRoot.scaling.setAll(t.ws / boneScale);
   }
   weaponRoot.rotationQuaternion = null;
   weaponRoot.rotation.set(t.wrx, t.wry, t.wrz);
