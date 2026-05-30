@@ -604,9 +604,14 @@ export class PlayerRenderer {
 
         // Spawn protection: render player semi-transparent (ghost effect)
         const isProtected = (state as any).protected === true;
-        const visibility = isProtected ? 0.35 : 1.0;
+        const visibility = isProtected ? 0.2 : 1.0;
         for (const m of remote.bodyMeshes) {
           m.visibility = visibility;
+          // Force alpha blending so visibility takes effect on PBR materials
+          if (m.material) {
+            (m.material as any).transparencyMode = isProtected ? 2 : 0; // 2 = ALPHABLEND, 0 = OPAQUE
+            (m.material as any).alpha = visibility;
+          }
         }
 
         // Switch animation only if alive
