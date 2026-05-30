@@ -602,11 +602,11 @@ export class PlayerRenderer {
         }
         remote.hp = state.hp;
 
-        // Spawn protection: blink player visibility (2Hz)
+        // Spawn protection: render player semi-transparent (ghost effect)
         const isProtected = (state as any).protected === true;
-        const blink = isProtected ? (Math.floor(performance.now() / 200) % 2 === 0) : true;
+        const visibility = isProtected ? 0.35 : 1.0;
         for (const m of remote.bodyMeshes) {
-          m.visibility = blink ? 1 : 0.25;
+          m.visibility = visibility;
         }
 
         // Switch animation only if alive
