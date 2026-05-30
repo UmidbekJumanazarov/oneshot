@@ -904,7 +904,7 @@ export class Room {
     // - Compute visibility PER TEAM (not per viewer): one teammate sees → whole team sees
     // - Cache raycast result for 100ms (player can't move >2m in that time)
     // - Send 1 encoded message per team (max 2 encodes/tick instead of 10)
-    const ENEMY_RADIUS = 35;
+    const ENEMY_RADIUS = 100;  // covers AK range (120m) and most maps
     const ENEMY_RADIUS_SQ = ENEMY_RADIUS * ENEMY_RADIUS;
     const NEAR_RADIUS_SQ = 25; // <5m always visible (skip raycast)
 
