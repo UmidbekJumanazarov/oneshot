@@ -170,17 +170,25 @@ async function loadArms() {
 async function loadWeapon(name) {
   if (weaponRoot) { weaponRoot.dispose(); weaponRoot = null; }
   if (!name) return;
-  const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${name}.glb`, scene);
-  const inst = result.instantiateModelsToScene();
-  weaponRoot = new BABYLON.TransformNode('weaponRoot', scene);
-  weaponRoot.parent = armsRoot;
-  for (const node of inst.rootNodes) node.parent = weaponRoot;
-  // Render weapon on top of world too (consistent with arms)
-  for (const m of inst.rootNodes.flatMap(n => n.getChildMeshes())) {
-    m.renderingGroupId = 1;
-    if (m.material) m.material.needDepthPrePass = true;
+  console.log('[weapon-editor] loading', name);
+  try {
+    const result = await BABYLON.SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${name}.glb`, scene);
+    const inst = result.instantiateModelsToScene();
+    weaponRoot = new BABYLON.TransformNode('weaponRoot', scene);
+    weaponRoot.parent = armsRoot;
+    for (const node of inst.rootNodes) node.parent = weaponRoot;
+    const allMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
+    // Render weapon on top (consistent with arms)
+    for (const m of allMeshes) {
+      m.renderingGroupId = 1;
+      if (m.material) m.material.needDepthPrePass = true;
+    }
+    console.log(`[weapon-editor] ${name} loaded:`, allMeshes.length, 'meshes');
+    applyWeaponTransform();
+  } catch (err) {
+    console.error('[weapon-editor] failed to load', name, err);
+    alert('Failed to load ' + name + ': ' + err.message);
   }
-  applyWeaponTransform();
 }
 
 function applyArmsTransform() {
@@ -297,7 +305,16 @@ wireSlider('apx','px'); wireSlider('apy','py',2); wireSlider('apz','pz',2);
 wireSlider('aps','ps',2);
 
 document.getElementById('weapon-select').addEventListener('change', async (e) => {
-  teams[activeTeam].model = e.target.value;
+  const t = teams[activeTeam];
+  t.model = e.target.value;
+  // First time loading this weapon - set sensible defaults so it's visible
+  if (e.target.value && t.wpx === 0 && t.wpy === 0 && t.wpz === 0 && t.ws === 1) {
+    // armsRoot is parented to camera at origin, scale=0.89 already applied.
+    // Place weapon ~0.3m forward of arms origin, small scale (kenney models are ~30cm).
+    t.wpz = 0.5;
+    t.ws = 0.5;
+    refreshUI();
+  }
   await loadWeapon(e.target.value);
   updateOutput();
 });
