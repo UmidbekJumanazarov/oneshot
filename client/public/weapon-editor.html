@@ -199,12 +199,35 @@ async function loadWeapon(name) {
     const inst = result.instantiateModelsToScene();
     weaponRoot = new BABYLON.TransformNode('weaponRoot', scene);
     weaponRoot.parent = armsRoot;
-    for (const node of inst.rootNodes) node.parent = weaponRoot;
+    // Inner node holds the model and is offset so weapon's geometric center
+    // lands on weaponRoot's origin. This makes rotation pivot the visible
+    // mesh center, not the model's authored origin (often a corner/grip).
+    const innerNode = new BABYLON.TransformNode('weaponInner', scene);
+    innerNode.parent = weaponRoot;
+    for (const node of inst.rootNodes) node.parent = innerNode;
+
     const allMeshes = inst.rootNodes.flatMap(n => n.getChildMeshes());
     // Render weapon on top (consistent with arms)
     for (const m of allMeshes) {
       m.renderingGroupId = 1;
       if (m.material) m.material.needDepthPrePass = true;
+    }
+    // Compute geometric center across all child meshes (world space)
+    if (allMeshes.length > 0) {
+      // Force matrix update so bounding info is fresh
+      scene.updateTransformMatrix();
+      let min = null, max = null;
+      for (const m of allMeshes) {
+        m.computeWorldMatrix(true);
+        const bb = m.getBoundingInfo().boundingBox;
+        if (!min) { min = bb.minimumWorld.clone(); max = bb.maximumWorld.clone(); }
+        else { min = BABYLON.Vector3.Minimize(min, bb.minimumWorld); max = BABYLON.Vector3.Maximize(max, bb.maximumWorld); }
+      }
+      if (min && max) {
+        const center = min.add(max).scale(0.5);
+        // Offset innerNode so center lands at weaponRoot origin
+        innerNode.position.subtractInPlace(center);
+      }
     }
     console.log(`[weapon-editor] ${name} loaded:`, allMeshes.length, 'meshes');
     applyWeaponTransform();
