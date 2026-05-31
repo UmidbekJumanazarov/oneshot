@@ -330,16 +330,21 @@ export function updateBot(
     }
   }
   if (state.stuckTime > 1.0) {
-    // Tier 2: panic — sharp random turn 30-90°, sprint, clear patrol target.
-    // Drop ATTACK→CHASE so wall avoidance can override aim direction.
+    // Tier 2: panic — clear patrol target so a new one is picked.
+    // NOTE: we do NOT teleport state.aimYaw — the smooth turn via stepAngle
+    // below produces a CHEATER-LIKE flick if we suddenly jump it. Instead
+    // we set the avoidance bias hard so the feelers steer us out, and drop
+    // ATTACK→CHASE so aim updates from a new patrol point smoothly.
     panicMode = true;
-    state.aimYaw += (Math.random() < 0.5 ? 1 : -1) * (Math.PI * 0.6 + Math.random() * 0.8);
     state.patrolTarget = null;
+    state.avoidanceUntil = now + 1500;
+    state.avoidanceBias = (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.3);
     if (state.mode === STATE_ATTACK) state.mode = STATE_CHASE;
   }
-  if (state.stuckTime > 2.0) {
-    // Tier 3: full reset — random aim + drop target completely
-    state.aimYaw = Math.random() * Math.PI * 2;
+  if (state.stuckTime > 2.5) {
+    // Tier 3: hardest reset — clear target + new patrol. Still no instant
+    // aim teleport. The smooth stepAngle on next frame will turn naturally
+    // toward the new patrol point at profile.aimSpeed pace.
     state.patrolTarget = null;
     state.mode = STATE_PATROL;
     state.targetId = null;
