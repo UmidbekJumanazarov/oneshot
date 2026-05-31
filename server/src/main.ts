@@ -35,6 +35,28 @@ function sanitizeName(s: unknown, max: number): string {
   return s.slice(0, max).replace(/[<>"'&]/g, '');
 }
 
+/**
+ * Send the current room list to every client currently in the lobby
+ * (i.e. not yet inside a room). Called whenever the room set or
+ * any room's player count changes so users see new rooms / counts
+ * without having to refresh.
+ *
+ * Throttled so a burst of changes (e.g. 10 players joining at once)
+ * results in at most one broadcast per 100 ms.
+ */
+let pendingRoomListBroadcast = false;
+function broadcastRoomList(): void {
+  if (pendingRoomListBroadcast) return;
+  pendingRoomListBroadcast = true;
+  setTimeout(() => {
+    pendingRoomListBroadcast = false;
+    const payload = JSON.stringify({ type: PacketType.RoomList, rooms: listRooms(), maps: MAPS });
+    for (const ws of pendingClients.keys()) {
+      try { ws.send(payload, false); } catch { /* socket closed */ }
+    }
+  }, 100);
+}
+
 const app = uWS.App();
 
 // Allowed client origins (set via env var, comma-separated)
@@ -111,6 +133,7 @@ app.ws<PlayerData>('/*', {
             const requestedTeam = (packet.team === 0 || packet.team === 1) ? packet.team : undefined;
             targetRoom.addPlayer(ws, pending.username, requestedTeam);
             pendingClients.delete(ws);
+            broadcastRoomList();
           }
           break;
         }
@@ -134,6 +157,7 @@ app.ws<PlayerData>('/*', {
           rooms.set(newRoom.id, newRoom);
           newRoom.addPlayer(ws, pending.username);
           pendingClients.delete(ws);
+          broadcastRoomList();
           break;
         }
         case PacketType.Ping:
@@ -203,6 +227,7 @@ app.ws<PlayerData>('/*', {
         room.destroy();
         rooms.delete(room.id);
       }
+      broadcastRoomList();
     }
     pendingClients.delete(ws);
   },
