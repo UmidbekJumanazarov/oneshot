@@ -1,6 +1,6 @@
 import {
   Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, DirectionalLight,
-  Color3, Color4, SceneLoader,
+  Color3, Color4, SceneLoader, TransformNode,
 } from '@babylonjs/core';
 import { applyWeaponSkin } from './weaponSkins.js';
 import { SKINS as SKIN_NAMES } from './weaponSkins.js';
@@ -79,25 +79,49 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
         container.addAllToScene();
         const meshes = container.meshes;
 
-        // Frame the weapon: compute bounding box, position camera relative
-        let min = new Vector3(Infinity, Infinity, Infinity);
-        let max = new Vector3(-Infinity, -Infinity, -Infinity);
-        for (const m of meshes) {
-          if (!m.getBoundingInfo) continue;
-          const bb = m.getBoundingInfo().boundingBox;
-          min = Vector3.Minimize(min, bb.minimumWorld);
-          max = Vector3.Maximize(max, bb.maximumWorld);
+        // Reparent everything under a single root so we can normalize orientation.
+        // Different GLBs have different internal axes — we rotate to make sure
+        // the rifle's long axis always ends up horizontal along world X.
+        const root = new TransformNode('previewRoot', scene);
+        for (const n of container.rootNodes) {
+          if (!n.parent) n.parent = root;
         }
-        const center = min.add(max).scale(0.5);
-        const size = max.subtract(min);
-        // For a rifle the "long" dimension is what matters most; we want
-        // the weapon to span roughly 80% of the frame width.
-        const longestDim = Math.max(size.x, size.z);  // typically X or Z is along the barrel
-        camera.target = center;
-        // Distance derived from FOV: half the dim should subtend ~half the FOV
-        // radius = (half-dim) / tan(half-fov), with a small padding factor
+
+        // Compute initial bbox to figure out which axis is longest
+        const computeBbox = () => {
+          let min = new Vector3(Infinity, Infinity, Infinity);
+          let max = new Vector3(-Infinity, -Infinity, -Infinity);
+          for (const m of meshes) {
+            if (!m.getBoundingInfo) continue;
+            m.computeWorldMatrix(true);  // refresh after parent rotation
+            const bb = m.getBoundingInfo().boundingBox;
+            min = Vector3.Minimize(min, bb.minimumWorld);
+            max = Vector3.Maximize(max, bb.maximumWorld);
+          }
+          return { min, max, size: max.subtract(min), center: min.add(max).scale(0.5) };
+        };
+
+        let bb = computeBbox();
+        // If long axis is Y, rotate 90° around Z so it becomes horizontal X.
+        // If long axis is Z, rotate 90° around Y so it becomes X.
+        if (bb.size.y > bb.size.x && bb.size.y > bb.size.z) {
+          root.rotation.z = -Math.PI / 2;
+        } else if (bb.size.z > bb.size.x) {
+          root.rotation.y = Math.PI / 2;
+        }
+        // Recompute after rotation
+        bb = computeBbox();
+
+        // Center the model at world origin so the camera target = origin
+        root.position = root.position.subtract(bb.center);
+        bb = computeBbox();
+
+        // Frame the camera based on the now-normalized bbox
+        const longestDim = bb.size.x;
+        camera.target = Vector3.Zero();
+        camera.alpha = -Math.PI / 2 - 0.15;  // ~ -π/2.4: slight 3/4 angle from pure +Z side
         const halfFov = camera.fov / 2;
-        camera.radius = (longestDim / 2) / Math.tan(halfFov) * 1.15;
+        camera.radius = (longestDim / 2) / Math.tan(halfFov) * 1.2;
 
         for (const skin of SKIN_NAMES) {
           // Apply skin to all meshes with materials
