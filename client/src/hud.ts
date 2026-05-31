@@ -719,7 +719,7 @@ export class HUD {
 
   private pauseEl: HTMLElement | null = null;
 
-  showPause(onContinue: () => void, onSettings: () => void, onLeave: () => void): void {
+  showPause(onContinue: () => void, onSettings: () => void, onLeave: () => void, onChooseTeam?: () => void): void {
     if (!this.pauseEl) {
       const el = document.createElement('div');
       el.id = 'pause-overlay';
@@ -732,6 +732,7 @@ export class HUD {
           <div style="font-size:10px;color:#c3f400;letter-spacing:0.4em;margin-bottom:6px;">— GAME PAUSED —</div>
           <div style="font-family:'Anton',sans-serif;font-size:48px;color:#fff;letter-spacing:0.1em;margin-bottom:24px;">PAUSED</div>
           <button id="pause-continue" style="width:100%;padding:14px;margin-bottom:10px;background:#c3f400;border:none;border-radius:4px;font-family:'Anton',sans-serif;font-size:16px;letter-spacing:0.1em;color:#161e00;cursor:pointer;">▶  CONTINUE</button>
+          <button id="pause-team" style="width:100%;padding:12px;margin-bottom:10px;background:transparent;border:1px solid rgba(195,244,0,0.4);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;letter-spacing:0.15em;color:#c3f400;cursor:pointer;">CHOOSE TEAM</button>
           <button id="pause-settings" style="width:100%;padding:12px;margin-bottom:10px;background:transparent;border:1px solid rgba(255,255,255,0.15);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;letter-spacing:0.15em;color:#fff;cursor:pointer;">SETTINGS</button>
           <button id="pause-leave" style="width:100%;padding:12px;background:transparent;border:1px solid rgba(255,87,26,0.5);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;letter-spacing:0.15em;color:#ff571a;cursor:pointer;">LEAVE ROOM</button>
           <div style="margin-top:14px;font-size:9px;color:#555;letter-spacing:0.2em;">[ ESC TO CLOSE ]</div>
@@ -742,10 +743,12 @@ export class HUD {
     }
     this.pauseEl.style.display = 'flex';
     // Hide touch controls under pause
-    document.querySelectorAll<HTMLElement>('#touch-fire,#touch-jump,#touch-reload,#touch-crouch,#touch-joystick,#mobile-menu-btn').forEach(el => el.style.display = 'none');
+    document.querySelectorAll<HTMLElement>('#touch-fire,#touch-jump,#touch-reload,#touch-crouch,#touch-joystick,#mobile-menu-btn,#mobile-team-btn').forEach(el => el.style.display = 'none');
     (this.pauseEl.querySelector('#pause-continue') as HTMLElement).onclick = () => { uiClick(); onContinue(); };
     (this.pauseEl.querySelector('#pause-settings') as HTMLElement).onclick = () => { uiClick(); onSettings(); };
     (this.pauseEl.querySelector('#pause-leave') as HTMLElement).onclick = () => { uiClick(); onLeave(); };
+    const teamBtn = this.pauseEl.querySelector('#pause-team') as HTMLElement | null;
+    if (teamBtn) teamBtn.onclick = () => { uiClick(); onChooseTeam?.(); };
   }
 
   /** Render a small overlay 'SPECTATING — press M to join a team' while
@@ -766,7 +769,7 @@ export class HUD {
       `;
       el.innerHTML = `
         <div style="font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.25em;color:#c3f400;text-align:center;">SPECTATING</div>
-        <div style="font-size:9px;letter-spacing:0.2em;color:#888;text-align:center;margin-top:3px;">PRESS <span style="color:#c3f400;">M</span> TO JOIN A TEAM</div>
+        <div style="font-size:9px;letter-spacing:0.2em;color:#888;text-align:center;margin-top:3px;">PAUSE → <span style="color:#c3f400;">CHOOSE TEAM</span></div>
       `;
       document.body.appendChild(el);
       this.specBannerEl = el;

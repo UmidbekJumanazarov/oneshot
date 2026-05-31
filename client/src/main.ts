@@ -1548,6 +1548,7 @@ async function startGameAfterJoin() {
         () => { setPauseVisible(false); if (!isMobile) canvas.requestPointerLock(); },
         () => { setPauseVisible(false); settingsReturnTo = 'pause'; openLobbySettings(); },
         () => { leaveRoomSoft(); },
+        () => { setPauseVisible(false); showTeamSelect(); },
       );
     } else {
       hud.hidePause();
@@ -1579,41 +1580,13 @@ async function startGameAfterJoin() {
     };
     gearBtn.addEventListener('touchstart', onTap, { passive: false });
     gearBtn.addEventListener('click', onTap);
-
-    // Mobile team-select button (M-key equivalent). Top-right next to gear.
-    const teamBtn = document.createElement('div');
-    teamBtn.id = 'mobile-team-btn';
-    teamBtn.style.cssText = `
-      position:fixed;top:14px;right:66px;width:44px;height:44px;
-      border-radius:50%;background:rgba(0,0,0,0.5);border:1px solid rgba(195,244,0,0.4);
-      display:flex;align-items:center;justify-content:center;
-      z-index:60;pointer-events:auto;cursor:pointer;
-      backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
-      user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
-      font-family:'Anton',sans-serif;font-size:18px;letter-spacing:0.1em;color:#c3f400;
-    `;
-    teamBtn.textContent = 'M';
-    document.body.appendChild(teamBtn);
-    const onTeamTap = (e: Event) => {
-      e.preventDefault();
-      e.stopPropagation();
-      showTeamSelect();
-    };
-    teamBtn.addEventListener('touchstart', onTeamTap, { passive: false });
-    teamBtn.addEventListener('click', onTeamTap);
+    // Team-select is now reachable through the gear (pause) menu's
+    // CHOOSE TEAM button — no separate M key / M button needed.
   }
 
-  // M key opens team-select overlay (CS 1.6 style).
-  // Auto-show on first entry as spectator below in setTimeout.
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'm' || e.key === 'M') {
-      e.preventDefault();
-      showTeamSelect();
-    }
-  });
-
   // Auto-open team-select 500ms after entering as spectator
-  // (gives time for camera + scene to be ready).
+  // (gives time for camera + scene to be ready). After this, team-select
+  // is reachable via Esc → CHOOSE TEAM button in the pause menu.
   if (network.myTeam === -1) {
     setTimeout(() => {
       if (network.myTeam === -1) showTeamSelect();
