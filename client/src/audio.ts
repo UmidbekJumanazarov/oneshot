@@ -34,6 +34,17 @@ function unlockAudio() {
     b.connect(c.destination);
     b.start(0);
   } catch {}
+  // Preload common samples now that AudioContext is alive (deferred from
+  // module load to avoid the pre-gesture Chrome warning).
+  const SHOT_FILES = ['/sounds/ak47_1.mp3', '/sounds/ak47_2.mp3', '/sounds/ak47_3.mp3'];
+  const M4_FILES = ['/sounds/m4_1.mp3', '/sounds/m4_2.mp3', '/sounds/m4_3.mp3'];
+  const STEP_FILES = ['/sounds/fs1.mp3', '/sounds/fs2.mp3', '/sounds/fs3.mp3', '/sounds/fs4.mp3'];
+  SHOT_FILES.forEach(loadSample);
+  M4_FILES.forEach(loadSample);
+  STEP_FILES.forEach(loadSample);
+  loadSample('/sounds/reload.mp3');
+  loadSample('/sounds/hit.mp3');
+  loadSample('/sounds/take_dmg.mp3');
   window.removeEventListener('pointerdown', unlockAudio);
   window.removeEventListener('keydown', unlockAudio);
   window.removeEventListener('touchstart', unlockAudio);
@@ -68,12 +79,9 @@ const STEP_FILES = ['/sounds/fs1.mp3', '/sounds/fs2.mp3', '/sounds/fs3.mp3', '/s
 const RELOAD_FILE = '/sounds/reload.mp3';
 const HIT_FILE = '/sounds/hit.mp3';
 const TAKE_DAMAGE_FILE = '/sounds/take_dmg.mp3';
-SHOT_FILES.forEach(loadSample);
-M4_FILES.forEach(loadSample);
-STEP_FILES.forEach(loadSample);
-loadSample(RELOAD_FILE);
-loadSample(HIT_FILE);
-loadSample(TAKE_DAMAGE_FILE);
+// Note: sample preload is deferred to unlockAudio() — calling loadSample()
+// at module load would invoke ctx.decodeAudioData(), forcing AudioContext
+// construction before any user gesture (Chrome warning).
 
 function playSample(url: string, volume: number, panner?: PannerNode): boolean {
   const buffer = sampleCache.get(url);
@@ -124,8 +132,11 @@ function playSampleLocalShot(url: string, volume: number): boolean {
   return true;
 }
 
-// Spatial audio listener - updated each frame from camera position/orientation
-const listener = ctx.listener;
+// Spatial audio listener — accessed lazily so we don't trigger
+// AudioContext construction at module load.
+function getListener(): AudioListener {
+  return ctx.listener;
+}
 
 export function updateListener(
   px: number, py: number, pz: number,
@@ -136,6 +147,9 @@ export function updateListener(
   // Flip Z to match: listener Z and forward Z both negated.
   const apz = -pz;
   const afz = -fz;
+  // Bail if AudioContext hasn't been created yet (no user gesture)
+  if (!_ctx) return;
+  const listener = getListener();
   if ('positionX' in listener) {
     listener.positionX.value = px;
     listener.positionY.value = py;

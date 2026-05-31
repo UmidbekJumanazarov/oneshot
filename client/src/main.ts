@@ -1268,10 +1268,11 @@ async function startGameAfterJoin() {
       if ((screen.orientation as any)?.lock) {
         await (screen.orientation as any).lock('landscape').catch(() => {});
       }
-      // Try fullscreen on first user gesture
-      if (document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      }
+      // NOTE: requestFullscreen is intentionally NOT called here. By this
+      // point in startGameAfterJoin we're past awaits, the original user-
+      // gesture context is stale, and Chrome would log a warning. Fullscreen
+      // is acquired earlier inside joinRoom() via ensureFullscreenLandscape()
+      // which runs in the fresh tap handler.
     } catch {}
   }
 
