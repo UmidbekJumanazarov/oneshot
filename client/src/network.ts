@@ -166,9 +166,16 @@ export class NetworkClient {
             this.send({ type: PacketType.SetSkin, skin });
           }
         }
+        // Always cache fresh mapData when provided (server is source of truth).
+        // Previously gated on 'mapName !== currentMap', which silently dropped
+        // the mapData on the very first join because currentMap defaults to
+        // 'dustfield' — same as the actual map → no callback fired → loadMap
+        // crashed with 'no map data'.
+        if (packet.mapData) {
+          this.currentMapData = packet.mapData;
+        }
         if (packet.mapName && packet.mapName !== this.currentMap) {
           this.currentMap = packet.mapName;
-          if (packet.mapData) this.currentMapData = packet.mapData;
           this.onMapChange?.(packet.mapName, packet.mapData);
         }
         break;
