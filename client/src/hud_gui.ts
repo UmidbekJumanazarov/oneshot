@@ -106,121 +106,97 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   hpWrap.isPointerBlocker = false;
   tex.addControl(hpWrap);
 
-  // Big HP number (left)
-  const hpText = new TextBlock('hpText', '100');
+  // Cleaner CS2-style: two columns side-by-side, each = ICON + big number.
+  // Drops the bar+label arrangement that crowded the panel.
+  const colW = M ? 78 : 100;
+
+  // ---- HP column (left half) ----
+  const hpHeart = new Image('hpHeart',
+    `data:image/svg+xml;charset=utf-8,${encodeURIComponent(icon('heart', 18, '#ff4d6d'))}`);
+  hpHeart.width = M ? '16px' : '20px';
+  hpHeart.height = M ? '16px' : '20px';
+  hpHeart.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  hpHeart.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+  hpHeart.left = M ? '10px' : '14px';
+  hpHeart.stretch = Image.STRETCH_UNIFORM;
+  hpWrap.addControl(hpHeart);
+
+  // Big "+ 100" HP number with leading green '+' sign (CS2 healing-stat vibe).
+  const hpText = new TextBlock('hpText', '+ 100');
   hpText.fontFamily = "'Anton', Impact, sans-serif";
-  hpText.fontSize = M ? 30 : 38;
+  hpText.fontSize = M ? 26 : 32;
   hpText.color = '#fff';
   hpText.shadowColor = 'rgba(0,0,0,0.8)';
   hpText.shadowBlur = 4;
-  hpText.width = M ? '60px' : '76px';
   hpText.height = '100%';
-  hpText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+  hpText.width = `${colW - (M ? 32 : 40)}px`;
+  hpText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   hpText.textVerticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
   hpText.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  hpText.left = M ? '32px' : '40px';
   hpWrap.addControl(hpText);
 
-  // Vertical separator line
-  const sep1 = new Rectangle('sep1');
-  sep1.width = '1px';
-  sep1.height = '70%';
-  sep1.background = PANEL_BORDER;
-  sep1.thickness = 0;
-  sep1.left = M ? '60px' : '76px';
-  sep1.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  hpWrap.addControl(sep1);
-
-  // Right: HP bar then armor bar with armor number above
-  const barW = M ? 100 : 130;
-  const barWrapW = `${barW + 4}px`;
-  const rightLeft = M ? '70px' : '90px';
-
-  // HP icon/label (small)
-  const hpLabel = new TextBlock('hpLabel', 'HP');
-  hpLabel.fontSize = M ? 9 : 10;
-  hpLabel.color = G;
-  hpLabel.width = '20px';
-  hpLabel.height = '12px';
-  hpLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
-  hpLabel.fontWeight = '700';
-  hpLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  hpLabel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-  hpLabel.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  hpLabel.left = rightLeft;
-  hpLabel.top = M ? '10px' : '12px';
-  hpWrap.addControl(hpLabel);
-
-  // HP bar
-  const hpBar = new Rectangle('hpBar');
-  hpBar.width = barWrapW;
-  hpBar.height = M ? '5px' : '6px';
-  hpBar.background = 'rgba(0,0,0,0.5)';
-  hpBar.thickness = 0;
-  hpBar.cornerRadius = 2;
-  hpBar.top = M ? '24px' : '24px';
-  hpBar.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-  hpBar.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  hpBar.left = rightLeft;
-  hpWrap.addControl(hpBar);
+  // Subtle accent bar UNDER the HP number — width still tied to current hp%
+  // so we keep visual feedback on damage/regen without taking layout space.
   const hpBarFill = new Rectangle('hpFill');
-  hpBarFill.width = `${barW}px`;
-  hpBarFill.height = M ? '3px' : '4px';
+  hpBarFill.width = `${colW - (M ? 14 : 18)}px`;
+  hpBarFill.height = '2px';
   hpBarFill.background = G;
   hpBarFill.thickness = 0;
   hpBarFill.cornerRadius = 1;
   hpBarFill.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  hpBar.addControl(hpBarFill);
+  hpBarFill.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
+  hpBarFill.left = M ? '8px' : '12px';
+  hpBarFill.top = '-6px';
+  hpWrap.addControl(hpBarFill);
 
-  // ARMOR label
-  const armorLabel = new TextBlock('armorLabel', 'AR');
-  armorLabel.fontSize = M ? 9 : 10;
-  armorLabel.color = CYAN;
-  armorLabel.width = '20px';
-  armorLabel.height = '12px';
-  armorLabel.fontFamily = "'JetBrains Mono', Consolas, monospace";
-  armorLabel.fontWeight = '700';
-  armorLabel.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  armorLabel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-  armorLabel.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  armorLabel.left = rightLeft;
-  armorLabel.top = M ? '32px' : '36px';
-  hpWrap.addControl(armorLabel);
+  // ---- Vertical divider ----
+  const sep1 = new Rectangle('sep1');
+  sep1.width = '1px';
+  sep1.height = '60%';
+  sep1.background = 'rgba(255,255,255,0.12)';
+  sep1.thickness = 0;
+  sep1.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+  hpWrap.addControl(sep1);
 
-  // Armor number (right of label)
+  // ---- Armor column (right half) ----
+  const arShield = new Image('arShield',
+    `data:image/svg+xml;charset=utf-8,${encodeURIComponent(icon('shield', 18, CYAN))}`);
+  arShield.width = M ? '16px' : '20px';
+  arShield.height = M ? '16px' : '20px';
+  arShield.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  arShield.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+  arShield.left = `${colW + (M ? 8 : 12)}px`;
+  arShield.stretch = Image.STRETCH_UNIFORM;
+  hpWrap.addControl(arShield);
+
+  // Big shield number (cyan).
   const armorText = new TextBlock('armorText', '100');
-  armorText.fontSize = M ? 11 : 12;
+  armorText.fontFamily = "'Anton', Impact, sans-serif";
+  armorText.fontSize = M ? 26 : 32;
   armorText.color = CYAN;
-  armorText.fontFamily = "'JetBrains Mono', Consolas, monospace";
-  armorText.fontWeight = '700';
-  armorText.width = '40px';
-  armorText.height = '14px';
-  armorText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
-  armorText.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
-  armorText.left = '-8px';
-  armorText.top = M ? '32px' : '36px';
-  armorText.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  armorText.shadowColor = 'rgba(0,0,0,0.8)';
+  armorText.shadowBlur = 4;
+  armorText.height = '100%';
+  armorText.width = `${colW - (M ? 32 : 40)}px`;
+  armorText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  armorText.textVerticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+  armorText.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  armorText.left = `${colW + (M ? 30 : 38)}px`;
   hpWrap.addControl(armorText);
 
-  // Armor bar
-  const armorBar = new Rectangle('armorBar');
-  armorBar.width = barWrapW;
-  armorBar.height = M ? '4px' : '5px';
-  armorBar.background = 'rgba(0,0,0,0.5)';
-  armorBar.thickness = 0;
-  armorBar.cornerRadius = 2;
-  armorBar.top = M ? '46px' : '50px';
-  armorBar.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-  armorBar.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  armorBar.left = rightLeft;
-  hpWrap.addControl(armorBar);
+  // Accent bar under armor number.
   const armorBarFill = new Rectangle('armorFill');
-  armorBarFill.width = `${barW}px`;
-  armorBarFill.height = M ? '2px' : '3px';
+  armorBarFill.width = `${colW - (M ? 14 : 18)}px`;
+  armorBarFill.height = '2px';
   armorBarFill.background = CYAN;
   armorBarFill.thickness = 0;
   armorBarFill.cornerRadius = 1;
   armorBarFill.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  armorBar.addControl(armorBarFill);
+  armorBarFill.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
+  armorBarFill.left = `${colW + (M ? 8 : 12)}px`;
+  armorBarFill.top = '-6px';
+  hpWrap.addControl(armorBarFill);
 
   // ===== Ammo block =====
   const ammoWrap = new Rectangle('ammoWrap');

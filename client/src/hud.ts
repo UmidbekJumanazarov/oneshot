@@ -986,11 +986,15 @@ export class HUD {
 
     if (this.gui) {
       if (this._lastHpText !== displayHp) {
-        this.gui.hpText.text = String(displayHp);
+        this.gui.hpText.text = `+ ${displayHp}`;
         this._lastHpText = displayHp;
       }
       const pct = Math.max(0, Math.min(100, this.displayedHp));
-      const wpx = Math.round((isMobile ? 100 : 130) * pct / 100);
+      // Bar widths now match the new column accent sizes (colW - inset).
+      const colW = isMobile ? 78 : 100;
+      const inset = isMobile ? 14 : 18;
+      const fullW = colW - inset;
+      const wpx = Math.round(fullW * pct / 100);
       if (this._lastHpW !== wpx) {
         this.gui.hpBarFill.width = `${wpx}px`;
         this._lastHpW = wpx;
@@ -1030,7 +1034,9 @@ export class HUD {
         this.gui.armorText.alpha = armor > 0 ? 1 : 0.3;
         this._lastArmor = armor;
       }
-      const aWpx = Math.round((isMobile ? 100 : 130) * Math.max(0, Math.min(100, armor)) / 100);
+      const colW2 = isMobile ? 78 : 100;
+      const inset2 = isMobile ? 14 : 18;
+      const aWpx = Math.round((colW2 - inset2) * Math.max(0, Math.min(100, armor)) / 100);
       if (this._lastArmorW !== aWpx) {
         this.gui.armorBarFill.width = `${aWpx}px`;
         this._lastArmorW = aWpx;
