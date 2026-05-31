@@ -272,6 +272,7 @@ function openLobbySettings(): void {
     const settingsContent = document.getElementById('settings-content');
     const roomArea = document.getElementById('room-area');
     const profileHost = document.getElementById('mobile-profile-host');
+    const skinsHost = document.getElementById('lobby-skins-host');
     if (host && settingsContent) {
       if (settingsContent.parentElement !== host) {
         host.appendChild(settingsContent);
@@ -281,6 +282,7 @@ function openLobbySettings(): void {
       host.style.padding = '0';
       if (roomArea) roomArea.style.display = 'none';
       if (profileHost) profileHost.style.display = 'none';
+      if (skinsHost) skinsHost.style.display = 'none';
     }
     setActiveDesktopTab('settings');
     if (isMobile) setActiveMobileTab('settings');
@@ -406,6 +408,7 @@ document.getElementById('settings-back-btn')?.addEventListener('click', () => {
 document.getElementById('lobby-profile-btn')?.addEventListener('click', () => {
   uiClick();
   setActiveDesktopTab('profile');
+  closeSkinsPanel();
   openMobileProfile();  // host is shared between mobile + desktop
 });
 document.getElementById('lobby-servers-btn')?.addEventListener('click', () => {
@@ -413,6 +416,7 @@ document.getElementById('lobby-servers-btn')?.addEventListener('click', () => {
   setActiveDesktopTab('servers');
   closeMobileSettings();
   closeMobileProfile();
+  closeSkinsPanel();
 });
 document.getElementById('lobby-settings-btn')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
 // Skins button: use event delegation only (avoid double-fire)
@@ -422,81 +426,133 @@ document.addEventListener('click', (e) => {
     console.log('[skins] click');
     uiClick();
     setActiveDesktopTab('skins');
-    showSkinsModal();
+    showSkinsPanel();
   }
 });
 
-function showSkinsModal(): void {
-  const existing = document.getElementById('skins-overlay');
-  if (existing) existing.remove();
+function closeSkinsPanel(): void {
+  const host = document.getElementById('lobby-skins-host');
+  const roomArea = document.getElementById('room-area');
+  if (host) host.style.display = 'none';
+  if (roomArea) roomArea.style.display = '';
+}
 
-  const SKINS: { id: string; name: string; preview: string }[] = [
-    { id: 'default', name: 'STEEL',   preview: 'linear-gradient(180deg,#3b4350 0%,#1a1f28 50%,#3b4350 51%,#1a1f28 100%)' },
-    { id: 'camo',    name: 'CAMO',    preview: 'radial-gradient(circle at 30% 35%,#7a5d3a 25%,#332515 60%),radial-gradient(circle at 70% 70%,#a87a3f 20%,transparent 60%)' },
-    { id: 'carbon',  name: 'CARBON',  preview: 'repeating-linear-gradient(45deg,#1a1c20,#1a1c20 4px,#252830 4px,#252830 8px)' },
-    { id: 'gold',    name: 'GOLD',    preview: 'linear-gradient(135deg,#fff5b8,#f6c545 35%,#c08e1e 70%,#6e4910)' },
-    { id: 'stealth', name: 'STEALTH', preview: 'radial-gradient(circle at 50% 50%,#1a1d23 0%,#0a0b0e 70%)' },
+/**
+ * Render skins picker INLINE in the lobby's main area (mirrors
+ * Profile/Settings panels — no modal overlay). Each skin is shown as a
+ * weapon-themed preview card with the skin gradient + a rifle silhouette
+ * overlay so the user can see the skin "applied to a weapon" at a glance.
+ */
+function showSkinsPanel(): void {
+  const host = document.getElementById('lobby-skins-host');
+  const roomArea = document.getElementById('room-area');
+  if (!host) return;
+
+  closeMobileSettings();
+  closeMobileProfile();
+  if (roomArea) roomArea.style.display = 'none';
+  host.style.display = 'flex';
+
+  const SKINS: { id: string; name: string; preview: string; accent: string }[] = [
+    { id: 'default', name: 'STEEL',   accent: '#8a93a3', preview: 'linear-gradient(180deg,#3b4350 0%,#1a1f28 50%,#3b4350 51%,#1a1f28 100%)' },
+    { id: 'camo',    name: 'CAMO',    accent: '#a87a3f', preview: 'radial-gradient(circle at 30% 35%,#7a5d3a 25%,#332515 60%),radial-gradient(circle at 70% 70%,#a87a3f 20%,transparent 60%),linear-gradient(135deg,#2a1f10,#3a2a18)' },
+    { id: 'carbon',  name: 'CARBON',  accent: '#0085ff', preview: 'repeating-linear-gradient(45deg,#1a1c20,#1a1c20 4px,#252830 4px,#252830 8px)' },
+    { id: 'gold',    name: 'GOLD',    accent: '#f6c545', preview: 'linear-gradient(135deg,#fff5b8,#f6c545 35%,#c08e1e 70%,#6e4910)' },
+    { id: 'stealth', name: 'STEALTH', accent: '#3a4050', preview: 'radial-gradient(circle at 50% 50%,#1a1d23 0%,#0a0b0e 70%)' },
   ];
 
-  const renderRow = (teamKey: 'blue' | 'red', accent: string) => {
+  // Stylized rifle silhouette — sits over the skin gradient. mix-blend-mode
+  // makes light skins darken the silhouette and dark skins keep contrast.
+  const rifleSvg = `
+    <svg viewBox="0 0 240 80" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:overlay;opacity:0.85;pointer-events:none;">
+      <defs>
+        <linearGradient id="rifleShade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#000" stop-opacity="0.25"/>
+          <stop offset="0.5" stop-color="#000" stop-opacity="0.6"/>
+          <stop offset="1" stop-color="#000" stop-opacity="0.4"/>
+        </linearGradient>
+      </defs>
+      <path d="M5,42 L130,42 L130,30 L165,30 L165,34 L195,34 L195,42 L220,42 L220,52 L165,52 L165,48 L130,48 L130,55 L100,55 L100,62 L40,62 L40,55 L18,55 L5,52 Z"
+            fill="url(#rifleShade)" stroke="rgba(0,0,0,0.7)" stroke-width="0.8"/>
+      <rect x="160" y="22" width="4" height="10" fill="rgba(0,0,0,0.5)"/>
+      <circle cx="158" cy="42" r="3" fill="rgba(0,0,0,0.4)"/>
+    </svg>
+  `;
+
+  const renderTeamRow = (teamKey: 'blue' | 'red', accent: string, label: string) => {
     const current = localStorage.getItem(`skin_${teamKey}`) || 'default';
     return `
-      <div style="margin:18px 0;">
-        <div style="font-family:'Anton',sans-serif;font-size:18px;letter-spacing:0.15em;color:${accent};margin-bottom:10px;">
-          ${teamKey.toUpperCase()} TEAM
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+          <div style="width:4px;height:24px;background:${accent};box-shadow:0 0 12px ${accent}80;"></div>
+          <div style="font-family:'Anton',sans-serif;font-size:22px;letter-spacing:0.2em;color:${accent};">${label}</div>
+          <div style="flex:1;height:1px;background:linear-gradient(90deg,${accent}66,transparent);"></div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;">
-          ${SKINS.map(s => `
-            <button class="skin-card" data-team="${teamKey}" data-skin="${s.id}" style="
-              background:${s.preview};
-              border:2px solid ${current === s.id ? '#c3f400' : 'rgba(255,255,255,0.1)'};
-              padding:0;
-              height:70px;
-              cursor:pointer;
-              position:relative;
-              overflow:hidden;
-              border-radius:2px;
-            ">
-              <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.7);padding:3px;font-family:'Anton',sans-serif;font-size:10px;letter-spacing:0.1em;color:${current === s.id ? '#c3f400' : '#fff'};">
-                ${s.name}${current === s.id ? ' ✓' : ''}
-              </div>
-            </button>
-          `).join('')}
+        <div class="skins-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+          ${SKINS.map(s => {
+            const selected = current === s.id;
+            return `
+              <button class="skin-card" data-team="${teamKey}" data-skin="${s.id}" style="
+                position:relative;
+                padding:0;
+                cursor:pointer;
+                border:2px solid ${selected ? '#c3f400' : 'rgba(255,255,255,0.08)'};
+                border-radius:6px;
+                overflow:hidden;
+                background:transparent;
+                box-shadow:${selected ? '0 0 18px rgba(195,244,0,0.3)' : 'none'};
+                transition:transform 0.15s, box-shadow 0.15s;
+                font-family:inherit;
+              ">
+                <!-- Weapon canvas: skin gradient + rifle silhouette overlay -->
+                <div style="position:relative;width:100%;height:90px;background:${s.preview};">
+                  ${rifleSvg}
+                  <!-- subtle vignette -->
+                  <div style="position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,0.4) 100%);"></div>
+                  ${selected ? `<div style="position:absolute;top:6px;right:6px;background:#c3f400;color:#161e00;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Anton',sans-serif;font-size:14px;font-weight:700;">✓</div>` : ''}
+                </div>
+                <!-- Label -->
+                <div style="padding:10px 12px;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:space-between;">
+                  <div style="font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.15em;color:${selected ? '#c3f400' : '#fff'};">${s.name}</div>
+                  <div style="width:8px;height:8px;border-radius:50%;background:${s.accent};box-shadow:0 0 8px ${s.accent};"></div>
+                </div>
+              </button>
+            `;
+          }).join('')}
         </div>
       </div>
     `;
   };
 
-  const el = document.createElement('div');
-  el.id = 'skins-overlay';
-  el.style.cssText = `position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;`;
-  el.innerHTML = `
-    <div style="background:#161922;border:1px solid #2a2f3d;padding:28px;width:580px;max-width:92vw;">
-      <div style="font-family:'Anton',sans-serif;font-size:24px;color:#c3f400;letter-spacing:0.15em;margin-bottom:6px;">WEAPON SKINS</div>
-      <div style="font-size:11px;color:#8e9379;margin-bottom:8px;">Pick a skin per team. Applied next time you spawn.</div>
-      ${renderRow('blue', '#6496c8')}
-      ${renderRow('red',  '#ff571a')}
-      <div style="text-align:center;margin-top:12px;">
-        <button id="skins-close" style="background:transparent;border:1px solid #2a2f3d;color:#c4c9ac;padding:10px 24px;font-family:'Anton',sans-serif;font-size:13px;letter-spacing:0.12em;cursor:pointer;">CLOSE</button>
+  host.innerHTML = `
+    <div style="max-width:900px;width:100%;margin:0 auto;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
+        <span data-icon="zap" data-icon-size="22" data-icon-color="#c3f400"></span>
+        <div>
+          <div style="font-family:'Anton',sans-serif;font-size:26px;letter-spacing:0.18em;color:#fff;line-height:1;">WEAPON SKINS</div>
+          <div style="font-size:10px;color:#666;letter-spacing:0.2em;margin-top:4px;">CHOOSE PER TEAM · APPLIED ON RESPAWN</div>
+        </div>
       </div>
+      ${renderTeamRow('blue', '#6496c8', 'BLUE TEAM · M4A1')}
+      ${renderTeamRow('red',  '#ff571a', 'RED TEAM · AK47')}
     </div>
   `;
-  document.body.appendChild(el);
+  fillIcons();
 
-  el.querySelectorAll<HTMLButtonElement>('.skin-card').forEach(btn => {
+  host.querySelectorAll<HTMLButtonElement>('.skin-card').forEach(btn => {
     btn.addEventListener('click', () => {
       const t = btn.dataset.team!;
       const s = btn.dataset.skin!;
       localStorage.setItem(`skin_${t}`, s);
       uiClick();
-      // Notify game (if in-game) to reload weapon with new skin
       window.dispatchEvent(new CustomEvent('skin-changed', { detail: { team: t, skin: s } }));
-      // Re-render to update selection mark
-      el.remove();
-      showSkinsModal();
+      // Re-render to update selection state
+      showSkinsPanel();
     });
+    // Subtle hover feedback
+    btn.addEventListener('mouseenter', () => { btn.style.transform = 'translateY(-2px)'; });
+    btn.addEventListener('mouseleave', () => { btn.style.transform = ''; });
   });
-  el.querySelector('#skins-close')!.addEventListener('click', () => el.remove());
 }
 document.getElementById('mobile-lobby-settings')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
 
@@ -519,6 +575,7 @@ function openMobileProfile(): void {
   const roomArea = document.getElementById('room-area');
   if (!host) return;
   closeMobileSettings();  // ensure settings panel is closed
+  closeSkinsPanel();      // ensure skins panel is closed
   host.style.display = 'flex';
   if (roomArea) roomArea.style.display = 'none';
   // Sync the input value with current username
@@ -562,26 +619,31 @@ document.querySelectorAll<HTMLElement>('#mobile-icon-sidebar .msb').forEach(btn 
     if (tab === 'profile') {
       setActiveMobileTab('profile');
       closeMobileSettings();
+      closeSkinsPanel();
       openMobileProfile();
     } else if (tab === 'servers') {
       setActiveMobileTab('servers');
       closeMobileSettings();
       closeMobileProfile();
+      closeSkinsPanel();
       showScreen('rooms');
     } else if (tab === 'skins') {
-      // Skins is a modal — keep current tab visually active until closed
       setActiveMobileTab('skins');
-      showSkinsModal();
+      closeMobileSettings();
+      closeMobileProfile();
+      showSkinsPanel();
     } else if (tab === 'create') {
       setActiveMobileTab('create');
       closeMobileSettings();
       closeMobileProfile();
+      closeSkinsPanel();
       const cm = document.getElementById('create-modal') as HTMLElement;
       cm.style.display = 'flex';
       (document.getElementById('room-name') as HTMLInputElement)?.focus();
     } else if (tab === 'settings') {
       setActiveMobileTab('settings');
       closeMobileProfile();
+      closeSkinsPanel();
       settingsReturnTo = 'rooms';
       openLobbySettings();
     }
@@ -596,10 +658,11 @@ const showScreen = (name: 'rooms' | 'settings' | 'none') => {
   screens.rooms.style.display = name === 'rooms' ? 'flex' : 'none';
   screens.settings.style.display = name === 'settings' ? 'flex' : 'none';
   // When showing the rooms screen, default to the SERVERS tab (close any
-  // inline settings/profile panels left from a prior session).
+  // inline settings/profile/skins panels left from a prior session).
   if (name === 'rooms') {
     closeMobileSettings();
     closeMobileProfile();
+    closeSkinsPanel();
     setActiveDesktopTab('servers');
     if (isMobile) setActiveMobileTab('servers');
   }
