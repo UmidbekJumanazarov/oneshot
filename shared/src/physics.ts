@@ -132,32 +132,44 @@ export function simulateMovement(
   // Vertical: gravity + integrate
   state.velocityY += GRAVITY * dt;
   state.position.y += state.velocityY * dt;
-  // Resolve horizontal collisions after vertical step too (prevents clipping
-  // when falling into a wall corner).
-  resolveCollisions(state.position, boxes);
 
-  // Find highest box top under player for stand-on-box
-  const feetY = state.position.y - currentHeight;
-  let groundY = 0;
-  const r = 0.4;
-  for (const box of boxes) {
-    if (state.position.x + r < box.minX || state.position.x - r > box.maxX) continue;
-    if (state.position.z + r < box.minZ || state.position.z - r > box.maxZ) continue;
-    if (box.maxY > groundY && box.maxY <= feetY + 0.1) {
-      groundY = box.maxY;
+  // CRITICAL: check landing on box tops BEFORE the horizontal collision pass.
+  // If we run resolveCollisions first, a player descending onto a box would
+  // be pushed off horizontally (their feet have dipped 1-5 cm below box top
+  // due to gravity that frame, so resolveCollisions sees vertical overlap
+  // and slides them off). Snapping vertically first gives them a clean
+  // landing — and any box where feet are ABOVE its top is then skipped by
+  // resolveCollisions (correct).
+  {
+    const feetY = state.position.y - currentHeight;
+    let groundY = 0;
+    const r = 0.4;
+    for (const box of boxes) {
+      if (state.position.x + r < box.minX || state.position.x - r > box.maxX) continue;
+      if (state.position.z + r < box.minZ || state.position.z - r > box.maxZ) continue;
+      // Allow snap-up if feet have descended into the box top by up to 0.5m
+      // (covers a fast fall in one tick) AND the player is moving down (or
+      // already below box top). Without the larger tolerance, fast falls
+      // would skip every box and land on the floor.
+      if (box.maxY > groundY && box.maxY - feetY <= 0.5 && box.maxY - feetY >= -0.05) {
+        groundY = box.maxY;
+      }
+    }
+    const minHeadY = groundY + currentHeight;
+    if (state.position.y <= minHeadY) {
+      state.position.y = minHeadY;
+      if (state.velocityY < 0) {
+        state.velocityY = 0;
+        state.grounded = true;
+      }
+    } else {
+      state.grounded = false;
     }
   }
-  const minHeadY = groundY + currentHeight;
-  if (state.position.y <= minHeadY) {
-    state.position.y = minHeadY;
-    if (state.velocityY < 0) {
-      state.velocityY = 0;
-      state.grounded = true;
-    }
-  } else {
-    state.grounded = false;
-  }
 
+  // Resolve horizontal collisions after vertical step (prevents clipping
+  // when falling into a wall corner). Now that we've already snapped to box
+  // tops, any remaining vertical overlap is genuine wall contact.
   resolveCollisions(state.position, boxes);
 }
 
