@@ -23,8 +23,10 @@ const WEAPON_BY_TEAM: Record<Team, string> = { blue: 'm4a1', red: 'ak47' };
  *  Use this when an exporter's axis convention makes auto-detect flip
  *  the model the wrong way. */
 const ORIENT_OVERRIDE: Record<string, [number, number, number]> = {
-  // M4A1 was rendering upside-down — flip 180° around its (now horizontal) X axis
-  m4a1: [Math.PI, 0, 0],
+  // M4A1: flip 180° around X (was upside-down) + small Z tilt to lift the
+  // barrel up so the nose is level with the stock (the M4 GLB has an
+  // intrinsic downward angle that AK47 doesn't have).
+  m4a1: [Math.PI, 0, 0.15],
 };
 
 type PreviewMap = { [team: string]: { [skin: string]: string } };
