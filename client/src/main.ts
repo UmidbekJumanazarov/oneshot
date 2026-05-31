@@ -1109,9 +1109,12 @@ async function startGameAfterJoin() {
     }
     if (e.key === 'F1') {
       e.preventDefault();
-      document.exitPointerLock();
-      await import('@babylonjs/inspector');
-      scene.debugLayer.show();
+      // Inspector is dev-only. In production build it gets tree-shaken out.
+      if (import.meta.env.DEV) {
+        document.exitPointerLock();
+        await import('@babylonjs/inspector');
+        scene.debugLayer.show();
+      }
     }
   });
 }
