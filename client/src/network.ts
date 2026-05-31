@@ -27,6 +27,10 @@ export class NetworkClient {
    *  Used by the map-picker to render visual top-down previews. */
   public mapsCatalog: { [name: string]: MapData } = {};
   public onMapsCatalog: ((maps: { [name: string]: MapData }) => void) | null = null;
+  /** Region label for the server we're connected to ("FRANKFURT",
+   *  "MOSCOW", "LOCAL", etc.). Set via SERVER_REGION env on the
+   *  backend. Used by the lobby header to show user where they connect. */
+  public serverRegion: string = '?';
   public onConnect: (() => void) | null = null;
   public onDisconnect: (() => void) | null = null;
   public connected: boolean = false;
@@ -239,6 +243,7 @@ export class NetworkClient {
         break;
       case PacketType.MapsCatalog:
         this.mapsCatalog = packet.maps;
+        if (packet.region) this.serverRegion = packet.region;
         this.onMapsCatalog?.(packet.maps);
         break;
       case PacketType.Streak:

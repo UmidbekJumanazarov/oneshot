@@ -67,6 +67,7 @@ app.ws<PlayerData>('/*', {
       ws.send(JSON.stringify({
         type: PacketType.MapsCatalog,
         maps: getMapsCatalog(),
+        region: process.env.SERVER_REGION || 'LOCAL',
       }), false);
     } catch (e) {
       console.warn('[server] failed to send MapsCatalog on open:', e);

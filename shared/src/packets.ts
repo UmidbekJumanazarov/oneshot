@@ -271,6 +271,10 @@ export interface RoomListPacket {
 export interface MapsCatalogPacket {
   type: PacketType.MapsCatalog;
   maps: { [name: string]: MapData };
+  /** Human-readable region label (e.g. "FRANKFURT", "MOSCOW"). Set
+   *  via SERVER_REGION env var on the server. Surfaced in the lobby
+   *  header so users know where the VDS is hosted. */
+  region?: string;
 }
 
 export interface PongPacket {

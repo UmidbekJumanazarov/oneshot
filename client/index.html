@@ -637,9 +637,15 @@
           <span id="main-header-icon" data-icon="gamepad" data-icon-size="20"></span>
           <span id="main-header-title" class="header-title" data-t="gameRooms"></span>
         </div>
-        <div class="header-right" id="main-header-right">
-          <span class="server-badge">● <span data-t="serversOnline"></span></span>
-          <span class="header-hint" data-t="clickToJoin"></span>
+        <div class="header-right" id="main-header-right" style="display:flex;align-items:center;gap:14px;">
+          <span id="header-ping" style="display:inline-flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.15em;color:#888;">
+            <span id="header-ping-dot" style="width:8px;height:8px;border-radius:50%;background:#5acb6e;box-shadow:0 0 8px rgba(90,203,110,0.6);"></span>
+            <span id="header-ping-value" style="color:#c3f400;font-weight:700;">— ms</span>
+          </span>
+          <span id="header-region" style="display:inline-flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.15em;color:#888;">
+            <span data-icon="server" data-icon-size="14" data-icon-color="#888"></span>
+            <span id="header-region-value" style="color:#aab;font-weight:700;">—</span>
+          </span>
         </div>
         <button id="mobile-lobby-settings" style="display:none;background:transparent;border:1px solid rgba(195,244,0,0.4);color:#c3f400;padding:10px 14px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;cursor:pointer;align-items:center;gap:6px;min-height:44px;"><span data-icon="settings" data-icon-size="16"></span> <span data-t="settings"></span></button>
       </header>

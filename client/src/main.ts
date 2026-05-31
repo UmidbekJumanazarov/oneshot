@@ -725,10 +725,39 @@ function setMainHeader(tab: 'profile' | 'servers' | 'skins' | 'create' | 'settin
   // dynamic title back to gameRooms on locale change.
   titleEl.removeAttribute('data-t');
   titleEl.dataset.t = c.titleKey;
-  rightEl.style.display = c.showStatus ? '' : 'none';
+  rightEl.style.display = c.showStatus ? 'flex' : 'none';
   // Re-render the icon (icons.ts reads data-icon and replaces innerHTML).
   fillIcons();
+  // If we're showing the status pill, kick off a value refresh.
+  if (c.showStatus) updateHeaderStatus();
 }
+
+/** Pushes current ping (ms) + server region into the lobby header pill.
+ *  Called on tab switch and every second while the lobby is open. */
+function updateHeaderStatus(): void {
+  const pingValue = document.getElementById('header-ping-value');
+  const pingDot = document.getElementById('header-ping-dot');
+  const regionValue = document.getElementById('header-region-value');
+  if (!pingValue || !regionValue || !pingDot) return;
+
+  const ping = network.connected ? network.ping : -1;
+  if (ping < 0) {
+    pingValue.textContent = 'OFFLINE';
+    pingValue.style.color = '#ff6060';
+    pingDot.style.background = '#ff6060';
+    pingDot.style.boxShadow = '0 0 8px rgba(255,96,96,0.7)';
+  } else {
+    pingValue.textContent = `${ping} MS`;
+    // Colour bands: green ≤80, yellow ≤150, red >150 ms
+    const colour = ping <= 80 ? '#5acb6e' : ping <= 150 ? '#f6c545' : '#ff6060';
+    pingValue.style.color = colour;
+    pingDot.style.background = colour;
+    pingDot.style.boxShadow = `0 0 8px ${colour}80`;
+  }
+  regionValue.textContent = (network.serverRegion || '?').toUpperCase();
+}
+// Refresh every second so the displayed ping stays fresh.
+setInterval(updateHeaderStatus, 1000);
 
 /** Close the inline mobile settings panel (return to room list). */
 function closeMobileSettings(): void {
