@@ -25,6 +25,11 @@ export interface MovementState {
   velocityZ?: number;
   grounded: boolean;
   rotationY: number;
+  /** Whether the player was crouched on the previous tick. Used to detect
+   *  crouch state transitions and adjust position.y so feet stay on the
+   *  ground (without this, position.y is head-position so toggling crouch
+   *  appears to teleport the player up/down by 60cm). */
+  crouchActive?: boolean;
 }
 
 /**
@@ -49,6 +54,18 @@ export function simulateMovement(
       : PLAYER_SPEED;
 
   const currentHeight = input.crouch ? PLAYER_CROUCH_HEIGHT : PLAYER_HEIGHT;
+
+  // Crouch toggle: position.y is the HEAD position. When player switches
+  // between crouch and stand, height changes but pos.y stays — that would
+  // teleport the feet by (PLAYER_HEIGHT - CROUCH_HEIGHT) = 0.6m. Adjust
+  // pos.y by the height delta so the FEET remain at the same world Y.
+  const wasCrouched = !!state.crouchActive;
+  const isCrouched = !!input.crouch;
+  if (wasCrouched !== isCrouched) {
+    const heightDelta = PLAYER_HEIGHT - PLAYER_CROUCH_HEIGHT;
+    state.position.y += isCrouched ? -heightDelta : heightDelta;
+  }
+  state.crouchActive = isCrouched;
 
   const sin = Math.sin(state.rotationY);
   const cos = Math.cos(state.rotationY);
