@@ -118,10 +118,14 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
 
         // Frame the camera based on the now-normalized bbox
         const longestDim = bb.size.x;
-        camera.target = Vector3.Zero();
+        // Shift target slightly UP so the rifle sits a bit BELOW the frame
+        // center (matches CS:GO inspect feel — weapon weighted to the
+        // bottom-half of the panel).
+        camera.target = new Vector3(0, bb.size.y * 0.18, 0);
         camera.alpha = -Math.PI / 2 - 0.15;  // ~ -π/2.4: slight 3/4 angle from pure +Z side
         const halfFov = camera.fov / 2;
-        camera.radius = (longestDim / 2) / Math.tan(halfFov) * 1.2;
+        // Tighter padding: 1.0 = barely contained, 1.2 was too loose
+        camera.radius = (longestDim / 2) / Math.tan(halfFov) * 1.0;
 
         for (const skin of SKIN_NAMES) {
           // Apply skin to all meshes with materials
