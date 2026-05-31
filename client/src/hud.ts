@@ -983,4 +983,20 @@ export class HUD {
       this.updateDeathOverlay();
     }
   }
+
+  /**
+   * Tear down all HUD DOM elements. Called by main.ts on soft leave-room
+   * so a stale pause/death/scoreboard overlay doesn't linger when the
+   * player returns to the lobby and joins a new room.
+   */
+  dispose(): void {
+    this.damageVignette?.remove();
+    this.deathEl?.remove();
+    this.scoreboardEl?.remove();
+    this.pauseEl?.remove();
+    for (const el of this.dmgPool) el.remove();
+    this.dmgPool = [];
+    document.getElementById('hud-mobile-style')?.remove();
+    document.getElementById('hud-mobile-style-extra')?.remove();
+  }
 }

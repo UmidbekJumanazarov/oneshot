@@ -1179,7 +1179,11 @@ async function startGameAfterJoin() {
     try { engine.stopRenderLoop(); } catch {}
     // engine.dispose() also disposes scene + GUI textures + lights + meshes
     try { engine.dispose(); } catch {}
-    // Remove any DOM overlays added during game
+    // Remove all HUD-owned DOM elements (pause overlay, scoreboard, death banner, etc).
+    // CRITICAL: pause overlay must be removed — if user clicked LEAVE ROOM from inside
+    // the pause menu, the overlay is still display:flex; new game would inherit it.
+    try { hud.dispose(); } catch {}
+    // Remove other DOM overlays added during game
     document.getElementById('mobile-menu-btn')?.remove();
     document.getElementById('connecting-overlay')?.remove();
     document.getElementById('team-select-overlay')?.remove();
