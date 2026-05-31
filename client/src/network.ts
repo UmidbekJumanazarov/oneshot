@@ -179,6 +179,11 @@ export class NetworkClient {
               const skin = localStorage.getItem(`skin_${teamKey}`) || 'default';
               this.send({ type: PacketType.SetSkin, skin });
             }
+            // CRITICAL: fire team-change callback so client can switch
+            // FPS ↔ spectator camera. Without this, GameState would arrive
+            // next with the same team and skip the change-detection,
+            // leaving the user stuck in spectator camera.
+            this.onTeamChange?.(this.myTeam);
           }
           this.mySpawn = packet.player.position;
           this.onRespawn?.(packet.player.position);
