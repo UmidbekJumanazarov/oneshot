@@ -55,8 +55,17 @@ export class NetworkClient {
   }
 
   private connect(): void {
+    // Server URL priority:
+    // 1. VITE_SERVER_URL env var (set in .env / Vercel env / Capacitor build)
+    // 2. localStorage 'server_url' (for runtime override / mobile config)
+    // 3. Same-host fallback (works when client + server on same domain)
+    const envUrl = (import.meta.env.VITE_SERVER_URL as string | undefined);
+    const lsUrl = localStorage.getItem('server_url') || undefined;
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    this.ws = new WebSocket(`${protocol}//${location.hostname}:9001`);
+    const fallback = `${protocol}//${location.hostname}:9001`;
+    const url = envUrl || lsUrl || fallback;
+    console.log('[network] connecting to', url);
+    this.ws = new WebSocket(url);
 
     this.ws.onopen = () => {
       this.connected = true;

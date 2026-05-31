@@ -37,7 +37,27 @@ function sanitizeName(s: unknown, max: number): string {
 
 const app = uWS.App();
 
+// Allowed client origins (set via env var, comma-separated)
+// Empty = allow all (dev mode)
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
+  .split(',').map(s => s.trim()).filter(Boolean);
+
 app.ws<PlayerData>('/*', {
+  upgrade: (res, req, context) => {
+    const origin = req.getHeader('origin');
+    if (ALLOWED_ORIGINS.length > 0 && origin && !ALLOWED_ORIGINS.includes(origin)) {
+      console.warn(`[server] rejected origin: ${origin}`);
+      res.writeStatus('403').end();
+      return;
+    }
+    res.upgrade<PlayerData>(
+      {},
+      req.getHeader('sec-websocket-key'),
+      req.getHeader('sec-websocket-protocol'),
+      req.getHeader('sec-websocket-extensions'),
+      context,
+    );
+  },
   open: (ws) => {
     pendingClients.set(ws, { username: 'Player', lastCreate: 0 });
   },
@@ -161,9 +181,15 @@ app.ws<PlayerData>('/*', {
   },
 });
 
-app.listen('0.0.0.0', 9001, (token) => {
+const PORT = parseInt(process.env.PORT || '9001', 10);
+app.listen('0.0.0.0', PORT, (token) => {
   if (token) {
-    console.log('Server running on ws://0.0.0.0:9001');
+    console.log(`Server running on ws://0.0.0.0:${PORT}`);
+    if (ALLOWED_ORIGINS.length > 0) {
+      console.log(`Origin whitelist: ${ALLOWED_ORIGINS.join(', ')}`);
+    } else {
+      console.log('Origin whitelist: OFF (dev mode - allowing all)');
+    }
     console.log(`Default rooms: ${defaultRooms.length} created`);
   } else {
     console.error('Failed to start server');
