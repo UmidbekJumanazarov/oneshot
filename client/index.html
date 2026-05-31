@@ -602,7 +602,7 @@
           <button id="quick-play-btn" class="quick-btn"><span style="display:inline-flex;align-items:center;gap:6px;"><span data-icon="zap" data-icon-size="16"></span><span data-t="quickStart"></span></span></button>
         </div>
         <div class="section" style="padding: 0;margin-top:6px;">
-          <button id="open-create-btn" class="quick-btn" style="background:transparent;border:1px solid rgba(195,244,0,0.4);color:#c3f400;"><span style="display:inline-flex;align-items:center;gap:6px;"><span data-icon="plus" data-icon-size="16"></span><span data-t="createRoom"></span></span></button>
+          <button id="open-create-btn" class="quick-btn" data-dtab="create" style="background:transparent;border:1px solid rgba(195,244,0,0.4);color:#c3f400;"><span style="display:inline-flex;align-items:center;gap:6px;"><span data-icon="plus" data-icon-size="16"></span><span data-t="createRoom"></span></span></button>
         </div>
         <nav style="margin-top:8px;">
           <div id="lobby-profile-btn" class="nav-item" data-dtab="profile" style="cursor:pointer;"><span class="nav-icon" data-icon="user" data-icon-size="16"></span> PROFILE</div>
@@ -695,6 +695,50 @@
       <!-- Skins host (inline panel, mirrors profile/settings) -->
       <div id="lobby-skins-host" style="display:none;flex:1;overflow-y:auto;padding:24px 24px;font-family:'JetBrains Mono',monospace;color:#fff;flex-direction:column;gap:18px;"></div>
 
+      <!-- Create-room host (inline panel, mirrors profile/skins). Replaces the
+           old #create-modal overlay so users see form + room list at once. -->
+      <div id="lobby-create-host" style="display:none;flex:1;overflow-y:auto;padding:24px 24px;font-family:'JetBrains Mono',monospace;color:#fff;flex-direction:column;gap:18px;">
+        <div style="max-width:640px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:18px;">
+          <div style="text-align:center;">
+            <div style="font-family:'Anton','Impact',sans-serif;font-size:26px;letter-spacing:0.15em;color:#fff;display:inline-flex;align-items:center;gap:10px;">
+              <span data-icon="plus" data-icon-size="22" data-icon-color="#c3f400"></span>
+              <span data-t="createNewRoom"></span>
+            </div>
+            <div style="font-size:10px;letter-spacing:0.2em;color:#666;margin-top:4px;">CONFIGURE NEW MATCH</div>
+          </div>
+
+          <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:18px;">
+            <div style="font-size:10px;font-weight:700;color:#c3f400;letter-spacing:0.2em;margin-bottom:10px;" data-t="protocolName"></div>
+            <div class="create-input-wrap">
+              <span style="opacity:0.5;" data-icon="folder" data-icon-size="14"></span>
+              <input id="room-name" class="create-input" placeholder="My room" maxlength="20" />
+            </div>
+          </div>
+
+          <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:18px;">
+            <div style="font-size:10px;font-weight:700;color:#c3f400;letter-spacing:0.2em;margin-bottom:10px;" data-t="map"></div>
+            <select id="room-map" class="map-select" style="width:100%;">
+              <option value="dustfield">DUSTFIELD (4V4)</option>
+              <option value="fy_iceworld">FY ICEWORLD</option>
+            </select>
+          </div>
+
+          <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:18px;">
+            <div style="font-size:10px;font-weight:700;color:#c3f400;letter-spacing:0.2em;margin-bottom:10px;" data-t="roundDuration"></div>
+            <div id="duration-picker" style="display:flex;gap:6px;">
+              <button data-duration="5" style="flex:1;padding:12px 0;background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.15em;cursor:pointer;">5 <span data-t="minutes"></span></button>
+              <button data-duration="10" style="flex:1;padding:12px 0;background:rgba(195,244,0,0.18);border:1px solid var(--green);border-radius:6px;color:var(--green);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.15em;cursor:pointer;">10 <span data-t="minutes"></span></button>
+              <button data-duration="20" style="flex:1;padding:12px 0;background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.15em;cursor:pointer;">20 <span data-t="minutes"></span></button>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:10px;">
+            <button id="create-cancel-btn" style="flex:1;padding:14px 0;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-family:'Anton','Impact',sans-serif;font-size:16px;letter-spacing:0.1em;cursor:pointer;" data-t="cancel"></button>
+            <button id="create-btn" class="create-btn" style="flex:2;padding:14px 0;" data-t="create"></button>
+          </div>
+        </div>
+      </div>
+
       <!-- Mobile-only inline settings host. Rendered into when user taps
            the settings icon in the mobile sidebar — keeps the icon sidebar
            visible (no full-screen settings overlay on mobile). -->
@@ -771,43 +815,6 @@
         }
       }
     </style>
-  </div>
-
-  <!-- Create Room Modal -->
-  <div id="create-modal" class="menu-screen" style="display:none;background:rgba(0,0,0,0.75);backdrop-filter:blur(14px);align-items:center;justify-content:center;">
-    <div style="position:relative;background:var(--glass-strong);border:1px solid var(--border);border-radius:10px;padding:32px 40px;width:min(480px, 92vw);box-shadow:0 20px 60px rgba(0,0,0,0.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);">
-      <div style="position:absolute;top:0;left:14px;right:14px;height:2px;background:var(--green);border-radius:2px;"></div>
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:22px;">
-        <span data-icon="plus" data-icon-size="20" data-icon-color="#c3f400"></span>
-        <span style="font-family:'Anton','Impact',sans-serif;font-size:24px;letter-spacing:0.1em;color:#fff;" data-t="createNewRoom"></span>
-      </div>
-      <div style="margin-bottom:14px;">
-        <div style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:0.2em;color:var(--muted);margin-bottom:8px;" data-t="protocolName"></div>
-        <div class="create-input-wrap">
-          <span style="opacity:0.5;" data-icon="folder" data-icon-size="14"></span>
-          <input id="room-name" class="create-input" placeholder="My room" maxlength="20" />
-        </div>
-      </div>
-      <div style="margin-bottom:16px;">
-        <div style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:0.2em;color:var(--muted);margin-bottom:8px;" data-t="map"></div>
-        <select id="room-map" class="map-select" style="width:100%;">
-          <option value="dustfield">DUSTFIELD (4V4)</option>
-          <option value="fy_iceworld">FY ICEWORLD</option>
-        </select>
-      </div>
-      <div style="margin-bottom:20px;">
-        <div style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:0.2em;color:var(--muted);margin-bottom:8px;" data-t="roundDuration"></div>
-        <div id="duration-picker" style="display:flex;gap:6px;">
-          <button data-duration="5" style="flex:1;padding:12px 0;background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.15em;cursor:pointer;">5 <span data-t="minutes"></span></button>
-          <button data-duration="10" style="flex:1;padding:12px 0;background:rgba(195,244,0,0.18);border:1px solid var(--green);border-radius:6px;color:var(--green);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.15em;cursor:pointer;">10 <span data-t="minutes"></span></button>
-          <button data-duration="20" style="flex:1;padding:12px 0;background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.15em;cursor:pointer;">20 <span data-t="minutes"></span></button>
-        </div>
-      </div>
-      <div style="display:flex;gap:10px;">
-        <button id="create-cancel-btn" style="flex:1;padding:13px 0;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-family:'Anton','Impact',sans-serif;font-size:16px;letter-spacing:0.1em;cursor:pointer;" data-t="cancel"></button>
-        <button id="create-btn" class="create-btn" style="flex:2;" data-t="create"></button>
-      </div>
-    </div>
   </div>
 
   <!-- ─── LOADING ─── -->

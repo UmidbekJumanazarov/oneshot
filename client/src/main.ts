@@ -457,6 +457,7 @@ document.getElementById('lobby-profile-btn')?.addEventListener('click', () => {
   uiClick();
   setActiveDesktopTab('profile');
   closeSkinsPanel();
+  closeCreatePanel();
   openMobileProfile();  // host is shared between mobile + desktop
 });
 document.getElementById('lobby-servers-btn')?.addEventListener('click', () => {
@@ -465,6 +466,7 @@ document.getElementById('lobby-servers-btn')?.addEventListener('click', () => {
   closeMobileSettings();
   closeMobileProfile();
   closeSkinsPanel();
+  closeCreatePanel();
 });
 document.getElementById('lobby-settings-btn')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
 // Skins button: use event delegation only (avoid double-fire)
@@ -474,6 +476,7 @@ document.addEventListener('click', (e) => {
     console.log('[skins] click');
     uiClick();
     setActiveDesktopTab('skins');
+    closeCreatePanel();
     showSkinsPanel();
   }
 });
@@ -500,6 +503,7 @@ function showSkinsPanel(): void {
 
   closeMobileSettings();
   closeMobileProfile();
+  closeCreatePanel();
   if (roomArea) roomArea.style.display = 'none';
   host.style.display = 'flex';
 
@@ -670,6 +674,7 @@ function openMobileProfile(): void {
   if (!host) return;
   closeMobileSettings();  // ensure settings panel is closed
   closeSkinsPanel();      // ensure skins panel is closed
+  closeCreatePanel();     // ensure create panel is closed
   host.style.display = 'flex';
   if (roomArea) roomArea.style.display = 'none';
   // Sync the input value with current username
@@ -684,7 +689,7 @@ function closeMobileProfile(): void {
 }
 
 /** Highlight active desktop sidebar nav item. */
-function setActiveDesktopTab(tab: 'profile' | 'servers' | 'skins' | 'settings'): void {
+function setActiveDesktopTab(tab: 'profile' | 'servers' | 'skins' | 'create' | 'settings'): void {
   document.querySelectorAll<HTMLElement>('[data-dtab]').forEach(el => {
     if (el.dataset.dtab === tab) el.classList.add('active');
     else el.classList.remove('active');
@@ -714,30 +719,32 @@ document.querySelectorAll<HTMLElement>('#mobile-icon-sidebar .msb').forEach(btn 
       setActiveMobileTab('profile');
       closeMobileSettings();
       closeSkinsPanel();
+      closeCreatePanel();
       openMobileProfile();
     } else if (tab === 'servers') {
       setActiveMobileTab('servers');
       closeMobileSettings();
       closeMobileProfile();
       closeSkinsPanel();
+      closeCreatePanel();
       showScreen('rooms');
     } else if (tab === 'skins') {
       setActiveMobileTab('skins');
       closeMobileSettings();
       closeMobileProfile();
+      closeCreatePanel();
       showSkinsPanel();
     } else if (tab === 'create') {
       setActiveMobileTab('create');
       closeMobileSettings();
       closeMobileProfile();
       closeSkinsPanel();
-      const cm = document.getElementById('create-modal') as HTMLElement;
-      cm.style.display = 'flex';
-      (document.getElementById('room-name') as HTMLInputElement)?.focus();
+      showCreatePanel();
     } else if (tab === 'settings') {
       setActiveMobileTab('settings');
       closeMobileProfile();
       closeSkinsPanel();
+      closeCreatePanel();
       settingsReturnTo = 'rooms';
       openLobbySettings();
     }
@@ -757,6 +764,7 @@ const showScreen = (name: 'rooms' | 'settings' | 'none') => {
     closeMobileSettings();
     closeMobileProfile();
     closeSkinsPanel();
+    closeCreatePanel();
     setActiveDesktopTab('servers');
     if (isMobile) setActiveMobileTab('servers');
   }
@@ -1009,24 +1017,42 @@ const roomMapSelect = document.getElementById('room-map') as HTMLSelectElement;
 const createBtn = document.getElementById('create-btn') as HTMLButtonElement;
 const openCreateBtn = document.getElementById('open-create-btn') as HTMLButtonElement;
 const createCancelBtn = document.getElementById('create-cancel-btn') as HTMLButtonElement;
-const createModal = document.getElementById('create-modal') as HTMLElement;
+
+/** Show the inline create-room panel (mirrors profile/skins pattern). */
+function showCreatePanel(): void {
+  const host = document.getElementById('lobby-create-host');
+  const roomArea = document.getElementById('room-area');
+  if (!host) return;
+  closeMobileSettings();
+  closeMobileProfile();
+  closeSkinsPanel();
+  host.style.display = 'flex';
+  if (roomArea) roomArea.style.display = 'none';
+  setTimeout(() => roomNameInput?.focus(), 50);
+}
+function closeCreatePanel(): void {
+  const host = document.getElementById('lobby-create-host');
+  const roomArea = document.getElementById('room-area');
+  if (host) host.style.display = 'none';
+  if (roomArea) roomArea.style.display = '';
+}
 
 openCreateBtn.addEventListener('click', () => {
   uiClick();
-  createModal.style.display = 'flex';
-  roomNameInput.focus();
+  setActiveDesktopTab('create');
+  showCreatePanel();
 });
 openCreateBtn.addEventListener('mouseenter', () => uiHover());
 
 mobileCreateRoom?.addEventListener('click', () => {
   uiClick();
-  createModal.style.display = 'flex';
-  roomNameInput.focus();
+  showCreatePanel();
 });
 
 createCancelBtn.addEventListener('click', () => {
   uiClick();
-  createModal.style.display = 'none';
+  closeCreatePanel();
+  setActiveDesktopTab('servers');
 });
 
 createBtn.addEventListener('click', () => {
@@ -1035,13 +1061,16 @@ createBtn.addEventListener('click', () => {
   const mapName = roomMapSelect.value;
   const durationMin = selectedDuration;
   network.send({ type: PacketType.CreateRoom, name, mapName, durationMin });
-  createModal.style.display = 'none';
+  closeCreatePanel();
   startGameAfterJoin();
 });
 createBtn.addEventListener('mouseenter', () => uiHover());
 roomNameInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') createBtn.click();
-  if (e.key === 'Escape') createModal.style.display = 'none';
+  if (e.key === 'Escape') {
+    closeCreatePanel();
+    setActiveDesktopTab('servers');
+  }
 });
 
 // Duration picker
