@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <title>ONESHOT | MULTIPLAYER FPS</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no, viewport-fit=cover" />
+  <meta name="HandheldFriendly" content="true" />
+  <meta name="MobileOptimized" content="width" />
   <meta name="theme-color" content="#c3f400" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -11,8 +13,23 @@
   <link rel="icon" type="image/svg+xml" href="/icon-192.svg" />
   <link rel="apple-touch-icon" href="/icon-192.svg" />
   <script>
-    // Early touch detection - applies before CSS evaluates / before body content renders
+    // Force-apply viewport (defends against any third-party script rewriting it)
+    // and add 'is-mobile' class before body renders.
     (function() {
+      var VIEWPORT = 'width=device-width, initial-scale=1.0, shrink-to-fit=no, viewport-fit=cover';
+      function applyViewport() {
+        var meta = document.querySelector('meta[name=viewport]');
+        if (!meta) {
+          meta = document.createElement('meta');
+          meta.setAttribute('name', 'viewport');
+          document.head.appendChild(meta);
+        }
+        meta.setAttribute('content', VIEWPORT);
+      }
+      applyViewport();
+      window.addEventListener('resize', applyViewport);
+      window.addEventListener('orientationchange', applyViewport);
+
       var isTouch = ('ontouchstart' in window) ||
         (navigator.maxTouchPoints > 0) ||
         /Android|webOS|iPhone|iPad|iPod/i.test(navigator.userAgent);

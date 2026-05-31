@@ -4,7 +4,7 @@
   "description": "Browser-based multiplayer FPS",
   "start_url": "/",
   "display": "fullscreen",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#0e0e13",
   "theme_color": "#c3f400",
   "categories": ["games"],
