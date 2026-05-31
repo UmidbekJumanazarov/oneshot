@@ -262,15 +262,16 @@ function openLobbySettings(): void {
   // Re-fill icons after innerHTML
   fillIcons();
 
-  if (isMobile && settingsReturnTo === 'rooms') {
-    // Mobile lobby: render settings INSIDE the lobby's main area so the
-    // icon sidebar stays visible. Don't switch to a full-screen overlay.
+  if (settingsReturnTo === 'rooms') {
+    // Lobby (mobile OR desktop): render settings INSIDE the lobby's main
+    // area so the sidebar nav stays visible. Don't switch to a separate
+    // full-screen overlay.
     // (Settings opened from pause menu still uses the regular full-screen
     //  flow because the lobby isn't visible during a match.)
     const host = document.getElementById('mobile-settings-host');
     const settingsContent = document.getElementById('settings-content');
     const roomArea = document.getElementById('room-area');
-    const mobileTop = document.getElementById('mobile-top');
+    const profileHost = document.getElementById('mobile-profile-host');
     if (host && settingsContent) {
       if (settingsContent.parentElement !== host) {
         host.appendChild(settingsContent);
@@ -279,11 +280,13 @@ function openLobbySettings(): void {
       host.style.flexDirection = 'column';
       host.style.padding = '0';
       if (roomArea) roomArea.style.display = 'none';
-      if (mobileTop) mobileTop.style.display = 'none';
+      if (profileHost) profileHost.style.display = 'none';
     }
+    setActiveDesktopTab('settings');
+    if (isMobile) setActiveMobileTab('settings');
   } else {
-    // Desktop or in-game pause: show as separate full-screen overlay
-    closeMobileSettings();  // ensure inline panel is closed if it was open
+    // In-game pause: show as separate full-screen overlay
+    closeMobileSettings();
     showScreen('settings');
   }
 
@@ -400,6 +403,17 @@ document.getElementById('settings-back-btn')?.addEventListener('click', () => {
     showScreen('rooms');
   }
 });
+document.getElementById('lobby-profile-btn')?.addEventListener('click', () => {
+  uiClick();
+  setActiveDesktopTab('profile');
+  openMobileProfile();  // host is shared between mobile + desktop
+});
+document.getElementById('lobby-servers-btn')?.addEventListener('click', () => {
+  uiClick();
+  setActiveDesktopTab('servers');
+  closeMobileSettings();
+  closeMobileProfile();
+});
 document.getElementById('lobby-settings-btn')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
 // Skins button: use event delegation only (avoid double-fire)
 document.addEventListener('click', (e) => {
@@ -407,6 +421,7 @@ document.addEventListener('click', (e) => {
   if (target?.closest('#lobby-skins-btn')) {
     console.log('[skins] click');
     uiClick();
+    setActiveDesktopTab('skins');
     showSkinsModal();
   }
 });
@@ -517,6 +532,14 @@ function closeMobileProfile(): void {
   if (roomArea) roomArea.style.display = '';
 }
 
+/** Highlight active desktop sidebar nav item. */
+function setActiveDesktopTab(tab: 'profile' | 'servers' | 'skins' | 'settings'): void {
+  document.querySelectorAll<HTMLElement>('[data-dtab]').forEach(el => {
+    if (el.dataset.dtab === tab) el.classList.add('active');
+    else el.classList.remove('active');
+  });
+}
+
 /** Close the inline mobile settings panel (return to room list). */
 function closeMobileSettings(): void {
   const host = document.getElementById('mobile-settings-host');
@@ -572,12 +595,13 @@ const screens = {
 const showScreen = (name: 'rooms' | 'settings' | 'none') => {
   screens.rooms.style.display = name === 'rooms' ? 'flex' : 'none';
   screens.settings.style.display = name === 'settings' ? 'flex' : 'none';
-  // When showing the rooms screen on mobile, default to the SERVERS tab
-  // (close any inline settings/profile panels left from a prior session).
-  if (name === 'rooms' && isMobile) {
+  // When showing the rooms screen, default to the SERVERS tab (close any
+  // inline settings/profile panels left from a prior session).
+  if (name === 'rooms') {
     closeMobileSettings();
     closeMobileProfile();
-    setActiveMobileTab('servers');
+    setActiveDesktopTab('servers');
+    if (isMobile) setActiveMobileTab('servers');
   }
 };
 

@@ -595,13 +595,9 @@
             <button data-locale="uz" style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:0.1em;padding:3px 7px;cursor:pointer;background:transparent;color:#8e9379;border:1px solid rgba(255,255,255,0.1);">UZ</button>
           </div>
         </div>
-        <div class="section">
-          <label class="field-label" data-t="yourName"></label>
-          <div class="input-wrap">
-            <span class="input-icon" data-icon="user" data-icon-size="14"></span>
-            <input id="lobby-username-input" class="name-input" maxlength="16" />
-          </div>
-        </div>
+        <!-- Hidden master input — synced with profile panel input. Kept here so existing
+             code that references #lobby-username-input (network sync, profile sync) still works. -->
+        <input id="lobby-username-input" type="hidden" maxlength="16" />
         <div class="section" style="padding: 0;">
           <button id="quick-play-btn" class="quick-btn"><span style="display:inline-flex;align-items:center;gap:6px;"><span data-icon="zap" data-icon-size="16"></span><span data-t="quickStart"></span></span></button>
         </div>
@@ -609,10 +605,10 @@
           <button id="open-create-btn" class="quick-btn" style="background:transparent;border:1px solid rgba(195,244,0,0.4);color:#c3f400;"><span style="display:inline-flex;align-items:center;gap:6px;"><span data-icon="plus" data-icon-size="16"></span><span data-t="createRoom"></span></span></button>
         </div>
         <nav style="margin-top:8px;">
-          <div class="nav-item active"><span class="nav-icon" data-icon="home" data-icon-size="16"></span> <span data-t="home"></span></div>
-          <div class="nav-item"><span class="nav-icon" data-icon="server" data-icon-size="16"></span> <span data-t="servers"></span></div>
-          <div id="lobby-skins-btn" class="nav-item" style="cursor:pointer;"><span class="nav-icon" data-icon="zap" data-icon-size="16"></span> SKINS</div>
-          <div id="lobby-settings-btn" class="nav-item" style="cursor:pointer;"><span class="nav-icon" data-icon="settings" data-icon-size="16"></span> <span data-t="settings"></span></div>
+          <div id="lobby-profile-btn" class="nav-item" data-dtab="profile" style="cursor:pointer;"><span class="nav-icon" data-icon="user" data-icon-size="16"></span> PROFILE</div>
+          <div id="lobby-servers-btn" class="nav-item active" data-dtab="servers" style="cursor:pointer;"><span class="nav-icon" data-icon="server" data-icon-size="16"></span> <span data-t="servers"></span></div>
+          <div id="lobby-skins-btn" class="nav-item" data-dtab="skins" style="cursor:pointer;"><span class="nav-icon" data-icon="zap" data-icon-size="16"></span> SKINS</div>
+          <div id="lobby-settings-btn" class="nav-item" data-dtab="settings" style="cursor:pointer;"><span class="nav-icon" data-icon="settings" data-icon-size="16"></span> <span data-t="settings"></span></div>
         </nav>
       </div>
       <div>
