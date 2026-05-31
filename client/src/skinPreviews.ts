@@ -193,6 +193,16 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
                 if (prop !== 'emissiveTexture') mat[prop] = skinTex;
               }
             }
+            // CRITICAL: nuke textures that override our metallic/roughness property
+            // values. M4 GLB ships with a baked metallicRoughnessTexture that
+            // makes everything fully metallic — so without an environment map,
+            // dark albedo (steel, camo) renders pure black.
+            for (const nukeTex of [
+              'metallicTexture', 'metallicRoughnessTexture',
+              'reflectivityTexture', 'ambientTexture', 'lightmapTexture',
+            ]) {
+              if (nukeTex in mat) mat[nukeTex] = null;
+            }
             // Reset base/diffuse color to white so the texture isn't tinted to black
             for (const colorProp of ['albedoColor', 'diffuseColor', 'baseColor']) {
               if (colorProp in mat && mat[colorProp]?.set) mat[colorProp].set(1, 1, 1);
@@ -203,6 +213,7 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
             // Lighting response — direct-light friendly (no IBL in preview)
             if ('metallic' in mat) mat.metallic = 0.15;
             if ('roughness' in mat) mat.roughness = 0.7;
+            if ('metallicF0Factor' in mat) mat.metallicF0Factor = 0.15;
             if ('specularPower' in mat) mat.specularPower = 32;
             // Increase max lights so all 4 directionals + hemi affect the mesh
             if ('maxSimultaneousLights' in mat) mat.maxSimultaneousLights = 8;
