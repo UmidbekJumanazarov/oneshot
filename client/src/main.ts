@@ -666,6 +666,7 @@ function setActiveMobileTab(tab: 'profile' | 'servers' | 'skins' | 'create' | 's
     if (ic) ic.dataset.iconColor = isActive ? '#c3f400' : '#888';
   });
   fillIcons();
+  setMainHeader(tab);
 }
 
 /** Show/hide mobile profile panel (name input + stats). */
@@ -695,6 +696,38 @@ function setActiveDesktopTab(tab: 'profile' | 'servers' | 'skins' | 'create' | '
     if (el.dataset.dtab === tab) el.classList.add('active');
     else el.classList.remove('active');
   });
+  setMainHeader(tab);
+}
+
+/**
+ * Update the lobby main panel's header (icon + title + right-side hint)
+ * to reflect the currently visible content. Without this the header
+ * stayed locked on "GAME ROOMS" even after switching to Profile/Skins/etc.
+ */
+function setMainHeader(tab: 'profile' | 'servers' | 'skins' | 'create' | 'settings'): void {
+  const iconEl = document.getElementById('main-header-icon');
+  const titleEl = document.getElementById('main-header-title');
+  const rightEl = document.getElementById('main-header-right');
+  if (!iconEl || !titleEl || !rightEl) return;
+
+  const config: Record<typeof tab, { icon: string; titleKey: 'gameRooms' | 'profileTitle' | 'skinsTitle' | 'createNewRoom' | 'settings'; showStatus: boolean }> = {
+    servers:  { icon: 'gamepad',  titleKey: 'gameRooms',     showStatus: true  },
+    profile:  { icon: 'user',     titleKey: 'profileTitle',  showStatus: false },
+    skins:    { icon: 'zap',      titleKey: 'skinsTitle',    showStatus: false },
+    create:   { icon: 'plus',     titleKey: 'createNewRoom', showStatus: false },
+    settings: { icon: 'settings', titleKey: 'settings',      showStatus: false },
+  };
+  const c = config[tab];
+
+  iconEl.dataset.icon = c.icon;
+  titleEl.textContent = t(c.titleKey);
+  // Strip stale data-t so applyTranslations() doesn't overwrite the
+  // dynamic title back to gameRooms on locale change.
+  titleEl.removeAttribute('data-t');
+  titleEl.dataset.t = c.titleKey;
+  rightEl.style.display = c.showStatus ? '' : 'none';
+  // Re-render the icon (icons.ts reads data-icon and replaces innerHTML).
+  fillIcons();
 }
 
 /** Close the inline mobile settings panel (return to room list). */
