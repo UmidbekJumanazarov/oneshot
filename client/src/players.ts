@@ -43,6 +43,11 @@ export interface RemotePlayer {
   // Bone-attached weapon mesh. Stored separately because attachToBone
   // overrides parent → won't be cleaned up by root.dispose(true).
   weaponMesh: Mesh | null;
+  // Last skin applied to the weapon — used to detect server-side skin
+  // changes (player picks a different skin after we've already
+  // instantiated their model) so we can update the texture live.
+  currentSkin: string;
+  team: number;
 }
 
 let DEBUG_SERVER_CAPSULE = false;
@@ -630,6 +635,8 @@ export class PlayerRenderer {
           feetLift: 0,
           nextStepAt: 0,
           weaponMesh: null,
+          currentSkin: (state as any).skin || 'default',
+          team: state.team,
         };
         this.remotePlayers.set(id, remote);
 
@@ -682,6 +689,20 @@ export class PlayerRenderer {
         const isDead = state.hp <= 0;
         remote.targetPos.set(state.position.x, groundY + (isDead ? 0 : remote.feetLift), state.position.z);
         remote.targetRotY = state.rotationY;
+
+        // Skin live-update: if the server says this player is now using a
+        // different skin than what's painted on their weapon, re-apply.
+        // This handles the case where a player joins, picks a skin, then
+        // we receive their actual skin via the per-tick GameState (the
+        // initial PlayerJoined arrived before they sent SetSkin).
+        const newSkin = (state as any).skin || 'default';
+        if (newSkin !== remote.currentSkin && remote.weaponMesh) {
+          const allMeshes = remote.weaponMesh.getChildMeshes(false);
+          if (allMeshes.length > 0) {
+            applyWeaponSkin(this.scene, allMeshes, remote.team, newSkin);
+          }
+          remote.currentSkin = newSkin;
+        }
 
         // Detect death and respawn
         if (remote.hp > 0 && state.hp <= 0) {
