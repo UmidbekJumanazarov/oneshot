@@ -478,7 +478,7 @@ function showSkinsPanel(): void {
             const selected = current === s.id;
             const preview = skinPreviewsCache?.[teamKey]?.[s.id];
             const visualHtml = preview
-              ? `<img src="${preview}" alt="${s.name}" style="width:100%;height:140px;object-fit:cover;display:block;background:#0a0c10;" />`
+              ? `<img src="${preview}" alt="${s.name}" style="width:100%;height:140px;object-fit:contain;display:block;background:#0a0c10;" />`
               : `<div style="width:100%;height:140px;background:${s.preview};display:flex;align-items:center;justify-content:center;">
                    <div style="width:18px;height:18px;border:2px solid rgba(255,255,255,0.15);border-top-color:#c3f400;border-radius:50%;animation:loader-spin 0.8s linear infinite;"></div>
                  </div>`;

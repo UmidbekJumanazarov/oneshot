@@ -29,10 +29,11 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
   inFlight = (async () => {
     const result: PreviewMap = { blue: {}, red: {} };
 
-    // Hidden offscreen canvas for rendering. Smallish — these are thumbnails.
+    // Hidden offscreen canvas for rendering. Aspect 10:7 matches the card
+    // image box so we can use object-fit: contain without distortion.
     const canvas = document.createElement('canvas');
-    canvas.width = 320;
-    canvas.height = 180;
+    canvas.width = 400;
+    canvas.height = 280;
     canvas.style.cssText = 'position:absolute;left:-99999px;top:-99999px;pointer-events:none;';
     document.body.appendChild(canvas);
 
