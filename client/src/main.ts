@@ -462,6 +462,16 @@ function showSkinsPanel(): void {
     { id: 'carbon',  name: 'CARBON',  accent: '#0085ff', preview: 'repeating-linear-gradient(45deg,#1a1c20,#1a1c20 4px,#252830 4px,#252830 8px)' },
     { id: 'gold',    name: 'GOLD',    accent: '#f6c545', preview: 'linear-gradient(135deg,#fff5b8,#f6c545 35%,#c08e1e 70%,#6e4910)' },
     { id: 'stealth', name: 'STEALTH', accent: '#3a4050', preview: 'radial-gradient(circle at 50% 50%,#1a1d23 0%,#0a0b0e 70%)' },
+    { id: 'urban',   name: 'URBAN',   accent: '#9aa0a8', preview: 'radial-gradient(circle at 30% 40%,#7c8087 25%,#3a3d44 60%),radial-gradient(circle at 70% 65%,#9aa0a8 18%,transparent 60%),#3a3d44' },
+    { id: 'desert',  name: 'DESERT',  accent: '#dac28b', preview: 'radial-gradient(circle at 35% 30%,#dac28b 22%,#7a5d3a 60%),radial-gradient(circle at 70% 70%,#9c7e4a 18%,transparent 55%),#7a5d3a' },
+    { id: 'forest',  name: 'FOREST',  accent: '#5a7242', preview: 'radial-gradient(circle at 30% 35%,#5a7242 22%,#1c2818 60%),radial-gradient(circle at 70% 70%,#3a5230 18%,transparent 55%),#1c2818' },
+    { id: 'digital', name: 'DIGITAL', accent: '#3a6a96', preview: 'repeating-conic-gradient(#1a3550 0 25%,#284d72 0 50%,#0f2238 0 75%,#06121e 0 100%)' },
+    { id: 'neon',    name: 'NEON',    accent: '#ff50b4', preview: 'linear-gradient(135deg,#0a0612 0%,rgba(255,80,180,0.4) 30%,#0a0612 50%,rgba(0,220,255,0.4) 70%,#0a0612 100%)' },
+    { id: 'frost',   name: 'FROST',   accent: '#a8d4e8', preview: 'linear-gradient(135deg,#a8d4e8 0%,#5a8ea8 40%,#2c4858 80%,#142028 100%)' },
+    { id: 'magma',   name: 'MAGMA',   accent: '#ff6010', preview: 'radial-gradient(circle at 50% 50%,#ffd040 0%,#ff6010 30%,#a02000 60%,#1c0a05 100%)' },
+    { id: 'chrome',  name: 'CHROME',  accent: '#d0d8e8', preview: 'linear-gradient(180deg,#f0f5ff 0%,#a8b0c0 30%,#d0d8e8 50%,#586070 70%,#101820 100%)' },
+    { id: 'toxic',   name: 'TOXIC',   accent: '#b4ff50', preview: 'radial-gradient(circle at 40% 40%,#b4ff50 8%,#3a6a14 35%,#1a3008 70%,#0a1404 100%)' },
+    { id: 'crimson', name: 'CRIMSON', accent: '#a02218', preview: 'radial-gradient(circle at 50% 50%,#a02218 0%,#5c1208 50%,#1c0604 100%)' },
   ];
 
   const renderTeamRow = (teamKey: 'blue' | 'red', accent: string, label: string) => {

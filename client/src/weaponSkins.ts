@@ -1,6 +1,10 @@
 import { Scene, DynamicTexture } from '@babylonjs/core';
 
-export const SKINS = ['default', 'camo', 'carbon', 'gold', 'stealth'] as const;
+export const SKINS = [
+  'default', 'camo', 'carbon', 'gold', 'stealth',
+  'urban', 'desert', 'forest', 'digital', 'neon',
+  'frost', 'magma', 'chrome', 'toxic', 'crimson',
+] as const;
 export type SkinName = typeof SKINS[number];
 
 /** Generate procedural weapon texture by skin name. 5 skins available. */
@@ -121,6 +125,294 @@ export function makeWeaponTexture(scene: Scene, team: number, skin: string = 'de
           }
         }
       }
+      break;
+    }
+    case 'urban': {
+      // Tactical urban camo: light/dark grey blotches
+      const palette = [['#5a5e66', '#3a3d44'], ['#7c8087', '#2a2d34'], ['#9aa0a8', '#1c1f24']];
+      ctx.fillStyle = '#3a3d44';
+      ctx.fillRect(0, 0, size, size);
+      for (const [light, dark] of palette) {
+        for (let i = 0; i < 60; i++) {
+          ctx.fillStyle = light;
+          const x = Math.random() * size, y = Math.random() * size, r = 8 + Math.random() * 22;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = dark;
+          ctx.beginPath(); ctx.arc(x + 2, y + 2, r * 0.45, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      // Stencil number
+      ctx.font = 'bold 36px sans-serif';
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillText('07', size * 0.65, size * 0.85);
+      break;
+    }
+    case 'desert': {
+      // Sand/khaki camo
+      const palette = [['#c9a86b', '#7a5d3a'], ['#9c7e4a', '#5d4525'], ['#dac28b', '#8e6f3c']];
+      ctx.fillStyle = '#7a5d3a';
+      ctx.fillRect(0, 0, size, size);
+      for (const [light, dark] of palette) {
+        for (let i = 0; i < 50; i++) {
+          ctx.fillStyle = light;
+          const x = Math.random() * size, y = Math.random() * size, r = 10 + Math.random() * 26;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = dark;
+          ctx.beginPath(); ctx.arc(x + 3, y + 3, r * 0.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      for (let i = 0; i < 2500; i++) {
+        ctx.fillStyle = `rgba(255,210,140,${Math.random() * 0.25})`;
+        ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
+      }
+      break;
+    }
+    case 'forest': {
+      // Forest woodland camo
+      const palette = [['#3a5230', '#1c2818'], ['#5a7242', '#2a3a22'], ['#283a1c', '#0f1808']];
+      ctx.fillStyle = '#1c2818';
+      ctx.fillRect(0, 0, size, size);
+      for (const [light, dark] of palette) {
+        for (let i = 0; i < 55; i++) {
+          ctx.fillStyle = light;
+          const x = Math.random() * size, y = Math.random() * size, r = 10 + Math.random() * 28;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = dark;
+          ctx.beginPath(); ctx.arc(x + 3, y + 3, r * 0.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      // Black tree-bark cracks
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 30; i++) {
+        ctx.beginPath();
+        const sx = Math.random() * size, sy = Math.random() * size;
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + (Math.random() - 0.5) * 40, sy + (Math.random() - 0.5) * 60);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'digital': {
+      // Pixelated 8-bit digital camo
+      const palette = teamWarm
+        ? ['#5a2a18', '#7d3920', '#3a1c12', '#2a1208', '#a04022']
+        : ['#1a3550', '#284d72', '#0f2238', '#06121e', '#3a6a96'];
+      const cell = 10;
+      for (let y = 0; y < size; y += cell) {
+        for (let x = 0; x < size; x += cell) {
+          ctx.fillStyle = palette[Math.floor(Math.random() * palette.length)];
+          ctx.fillRect(x, y, cell, cell);
+        }
+      }
+      // Sub-cell highlights
+      for (let i = 0; i < 800; i++) {
+        const x = Math.floor(Math.random() * (size / 5)) * 5;
+        const y = Math.floor(Math.random() * (size / 5)) * 5;
+        ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.12})`;
+        ctx.fillRect(x, y, 5, 5);
+      }
+      break;
+    }
+    case 'neon': {
+      // Cyberpunk neon: dark base + bright streaks
+      ctx.fillStyle = '#0a0612';
+      ctx.fillRect(0, 0, size, size);
+      const a = teamWarm ? '255,80,180' : '0,220,255';
+      const b = teamWarm ? '255,180,40' : '160,80,255';
+      // Wide diagonal stripes
+      ctx.save();
+      ctx.translate(size / 2, size / 2);
+      ctx.rotate(-Math.PI / 5);
+      for (let i = -size; i < size; i += 22) {
+        const grad = ctx.createLinearGradient(i, 0, i + 8, 0);
+        grad.addColorStop(0, `rgba(${a}, 0)`);
+        grad.addColorStop(0.5, `rgba(${a}, 0.85)`);
+        grad.addColorStop(1, `rgba(${a}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(i, -size, 8, size * 2);
+      }
+      for (let i = -size; i < size; i += 28) {
+        const grad = ctx.createLinearGradient(i, 0, i + 4, 0);
+        grad.addColorStop(0, `rgba(${b}, 0)`);
+        grad.addColorStop(0.5, `rgba(${b}, 0.6)`);
+        grad.addColorStop(1, `rgba(${b}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(i + 12, -size, 4, size * 2);
+      }
+      ctx.restore();
+      // Dot glow
+      for (let i = 0; i < 80; i++) {
+        ctx.fillStyle = `rgba(${i % 2 ? a : b}, ${0.3 + Math.random() * 0.5})`;
+        ctx.beginPath();
+        ctx.arc(Math.random() * size, Math.random() * size, 1 + Math.random() * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'frost': {
+      // Ice blue with crystalline cracks
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, '#a8d4e8');
+      grad.addColorStop(0.4, '#5a8ea8');
+      grad.addColorStop(0.8, '#2c4858');
+      grad.addColorStop(1, '#142028');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      // Crystalline white cracks
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 35; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const branches = 3 + Math.floor(Math.random() * 4);
+        for (let b = 0; b < branches; b++) {
+          const ang = Math.random() * Math.PI * 2;
+          const len = 8 + Math.random() * 22;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+          ctx.stroke();
+        }
+      }
+      // Sparkle dots
+      for (let i = 0; i < 200; i++) {
+        ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.7})`;
+        ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
+      }
+      break;
+    }
+    case 'magma': {
+      // Glowing lava/magma
+      const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.1, size / 2, size / 2, size * 0.9);
+      grad.addColorStop(0, '#ffd040');
+      grad.addColorStop(0.3, '#ff6010');
+      grad.addColorStop(0.6, '#a02000');
+      grad.addColorStop(1, '#1c0a05');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      // Crack veins (dark)
+      ctx.strokeStyle = 'rgba(20,5,0,0.85)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 40; i++) {
+        ctx.beginPath();
+        const sx = Math.random() * size;
+        const sy = Math.random() * size;
+        ctx.moveTo(sx, sy);
+        let x = sx, y = sy;
+        for (let s = 0; s < 5; s++) {
+          x += (Math.random() - 0.5) * 30;
+          y += (Math.random() - 0.5) * 30;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      // Glowing spots
+      for (let i = 0; i < 60; i++) {
+        const radial = ctx.createRadialGradient(0, 0, 0, 0, 0, 8);
+        radial.addColorStop(0, 'rgba(255,240,100,0.9)');
+        radial.addColorStop(1, 'rgba(255,100,0,0)');
+        ctx.fillStyle = radial;
+        ctx.save();
+        ctx.translate(Math.random() * size, Math.random() * size);
+        ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      break;
+    }
+    case 'chrome': {
+      // Mirror/chrome with rainbow sheen
+      const grad = ctx.createLinearGradient(0, 0, 0, size);
+      grad.addColorStop(0, '#f0f5ff');
+      grad.addColorStop(0.3, '#a8b0c0');
+      grad.addColorStop(0.5, '#d0d8e8');
+      grad.addColorStop(0.7, '#586070');
+      grad.addColorStop(1, '#101820');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      // Subtle rainbow shimmer
+      const sheen = ctx.createLinearGradient(0, size * 0.4, size, size * 0.6);
+      sheen.addColorStop(0, 'rgba(255,150,180,0)');
+      sheen.addColorStop(0.4, 'rgba(180,200,255,0.25)');
+      sheen.addColorStop(0.6, 'rgba(255,200,180,0.25)');
+      sheen.addColorStop(1, 'rgba(150,255,200,0)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(0, 0, size, size);
+      // Brushed lines
+      ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+      ctx.lineWidth = 0.5;
+      for (let i = 0; i < 80; i++) {
+        ctx.beginPath();
+        const y = Math.random() * size;
+        ctx.moveTo(0, y); ctx.lineTo(size, y + (Math.random() - 0.5) * 4);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'toxic': {
+      // Radioactive toxic green
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, '#1a3008');
+      grad.addColorStop(0.5, '#3a6a14');
+      grad.addColorStop(1, '#0a1404');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      // Glowing green spots
+      for (let i = 0; i < 30; i++) {
+        const radial = ctx.createRadialGradient(0, 0, 0, 0, 0, 14);
+        radial.addColorStop(0, 'rgba(180,255,80,0.8)');
+        radial.addColorStop(0.5, 'rgba(120,200,40,0.4)');
+        radial.addColorStop(1, 'rgba(60,140,20,0)');
+        ctx.fillStyle = radial;
+        ctx.save();
+        ctx.translate(Math.random() * size, Math.random() * size);
+        ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      // Drip streaks
+      ctx.strokeStyle = 'rgba(160,255,80,0.6)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 18; i++) {
+        ctx.beginPath();
+        const x = Math.random() * size;
+        const y = Math.random() * size * 0.5;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (Math.random() - 0.5) * 4, y + 30 + Math.random() * 50);
+        ctx.stroke();
+      }
+      // Radiation symbol stencil
+      ctx.fillStyle = 'rgba(220,255,150,0.5)';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText('☢', size * 0.78, size * 0.22);
+      break;
+    }
+    case 'crimson': {
+      // Deep blood red leather
+      const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.1, size / 2, size / 2, size * 0.8);
+      grad.addColorStop(0, '#a02218');
+      grad.addColorStop(0.5, '#5c1208');
+      grad.addColorStop(1, '#1c0604');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      // Leather texture: noise + curved lines
+      for (let i = 0; i < 4000; i++) {
+        const v = (Math.random() - 0.5) * 60;
+        ctx.fillStyle = `rgba(${100 + v},${20 + v / 3},${15 + v / 4},0.5)`;
+        ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
+      }
+      // Stitching pattern
+      ctx.strokeStyle = 'rgba(255,200,100,0.4)';
+      ctx.lineWidth = 0.8;
+      ctx.setLineDash([3, 5]);
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        const y = (size / 7) * (i + 1);
+        ctx.moveTo(0, y); ctx.lineTo(size, y);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      // Gold accent stripe
+      ctx.fillStyle = 'rgba(220,170,60,0.7)';
+      ctx.fillRect(0, size / 2 - 1, size, 2);
       break;
     }
     default: {
