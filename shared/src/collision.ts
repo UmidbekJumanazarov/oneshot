@@ -33,6 +33,12 @@ export function resolveCollisions(pos: Vec3, boxes: AABB[], height: number = PLA
   const feetY = pos.y - height;
   const headY = pos.y;
 
+  /** Step-assist threshold: if a box's top is no more than this above
+   *  the player's feet, skip horizontal pushout and let the landing
+   *  snap (in physics.ts) lift them up. Without this, low platforms
+   *  with their bottom below ground level would behave like walls. */
+  const STEP_ASSIST = 0.5;
+
   // Multiple passes - in tight corners pushing out of one box can poke into
   // another. 3 passes is enough for typical map geometry.
   for (let pass = 0; pass < 3; pass++) {
@@ -40,6 +46,11 @@ export function resolveCollisions(pos: Vec3, boxes: AABB[], height: number = PLA
     for (const box of boxes) {
       // Check Y overlap: player [feetY, headY] vs box [minY, maxY]
       if (feetY >= box.maxY || headY <= box.minY) continue;
+      // Step-assist: if box top is within STEP_ASSIST above feet, treat
+      // it as a step we can walk onto (no horizontal pushout — snap will
+      // pull us up next physics tick). Tall walls (top way above feet)
+      // still pushout normally.
+      if (box.maxY - feetY > 0 && box.maxY - feetY <= STEP_ASSIST) continue;
 
       // Closest point on box XZ to player
       const cx = Math.max(box.minX, Math.min(pos.x, box.maxX));
