@@ -511,21 +511,62 @@ function showSkinsPanel(): void {
     `;
   };
 
+  // Active team tab — persisted between renders + sessions
+  const activeTeam = (localStorage.getItem('skins_tab') as 'blue' | 'red') || 'blue';
+  const teamMeta = {
+    blue: { accent: '#6496c8', label: 'BLUE TEAM', weapon: 'M4A1' },
+    red:  { accent: '#ff571a', label: 'RED TEAM',  weapon: 'AK47'  },
+  } as const;
+
+  const teamTabBtn = (key: 'blue' | 'red') => {
+    const m = teamMeta[key];
+    const active = activeTeam === key;
+    return `
+      <button data-team-tab="${key}" style="
+        flex:1;padding:14px 16px;
+        background:${active ? `${m.accent}1f` : 'rgba(255,255,255,0.03)'};
+        border:1px solid ${active ? m.accent : 'rgba(255,255,255,0.08)'};
+        border-radius:6px;cursor:pointer;
+        font-family:'Anton',sans-serif;font-size:16px;letter-spacing:0.18em;
+        color:${active ? m.accent : '#888'};
+        display:flex;align-items:center;justify-content:center;gap:10px;
+        transition:all 0.15s;
+      ">
+        <span style="width:8px;height:8px;border-radius:50%;background:${m.accent};${active ? `box-shadow:0 0 12px ${m.accent};` : 'opacity:0.5;'}"></span>
+        ${m.label} · <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.15em;">${m.weapon}</span>
+      </button>
+    `;
+  };
+
   host.innerHTML = `
     <style>@keyframes loader-spin { to { transform: rotate(360deg); } }</style>
     <div style="max-width:900px;width:100%;margin:0 auto;">
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
         <span data-icon="zap" data-icon-size="22" data-icon-color="#c3f400"></span>
         <div>
           <div style="font-family:'Anton',sans-serif;font-size:26px;letter-spacing:0.18em;color:#fff;line-height:1;">WEAPON SKINS</div>
           <div style="font-size:10px;color:#666;letter-spacing:0.2em;margin-top:4px;">CHOOSE PER TEAM · APPLIED ON RESPAWN</div>
         </div>
       </div>
-      ${renderTeamRow('blue', '#6496c8', 'BLUE TEAM · M4A1')}
-      ${renderTeamRow('red',  '#ff571a', 'RED TEAM · AK47')}
+      <div style="display:flex;gap:10px;margin-bottom:22px;">
+        ${teamTabBtn('blue')}
+        ${teamTabBtn('red')}
+      </div>
+      ${renderTeamRow(activeTeam, teamMeta[activeTeam].accent, `${teamMeta[activeTeam].label} · ${teamMeta[activeTeam].weapon}`)}
     </div>
   `;
   fillIcons();
+
+  // Team tab clicks: persist + re-render
+  host.querySelectorAll<HTMLButtonElement>('[data-team-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const t = btn.dataset.teamTab as 'blue' | 'red';
+      if (t === activeTeam) return;
+      localStorage.setItem('skins_tab', t);
+      uiClick();
+      showSkinsPanel();
+    });
+  });
 
   host.querySelectorAll<HTMLButtonElement>('.skin-card').forEach(btn => {
     btn.addEventListener('click', () => {
