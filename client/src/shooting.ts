@@ -11,6 +11,11 @@ import { PlayerRenderer } from './players.js';
 export class ShootingManager {
   private canShoot = true;
   private armsRoot: TransformNode | null = null;
+  /** True while the arms+weapon GLBs are being loaded/instantiated.
+   *  tick() respects this flag so it doesn't prematurely show armsRoot
+   *  during a team switch (which would expose disembodied hands until
+   *  the weapon mesh finishes loading). */
+  private armsLoading = false;
   private muzzlePoint: TransformNode | null = null;
   private tracerSystem: ParticleSystem | null = null;
   public touch: { isFiring(): boolean; consumeReload(): boolean } | null = null;
@@ -82,16 +87,18 @@ export class ShootingManager {
   }
 
   private async loadArms(): Promise<void> {
-    // Load per-team weapon config (positioned in /weapon-editor.html)
-    let cfg: any = null;
+    this.armsLoading = true;
     try {
-      const res = await fetch('/models/weapons-config.json');
-      const all = await res.json();
-      const teamKey = (this.network.myTeam ?? 1) === 0 ? 'blue' : 'red';
-      cfg = all[teamKey];
-    } catch (e) {
-      console.warn('[shooting] no weapons-config.json, using defaults', e);
-    }
+      // Load per-team weapon config (positioned in /weapon-editor.html)
+      let cfg: any = null;
+      try {
+        const res = await fetch('/models/weapons-config.json');
+        const all = await res.json();
+        const teamKey = (this.network.myTeam ?? 1) === 0 ? 'blue' : 'red';
+        cfg = all[teamKey];
+      } catch (e) {
+        console.warn('[shooting] no weapons-config.json, using defaults', e);
+      }
 
     const armsPos = cfg?.armsPosition || [0.4, this.armsBaseY, this.armsBaseZ];
     const armsScale = cfg?.armsScale || 0.89;
@@ -106,6 +113,10 @@ export class ShootingManager {
     this.armsRoot.parent = this.camera;
     this.armsRoot.position = new Vector3(armsPos[0], armsPos[1], armsPos[2]);
     this.armsRoot.scaling.setAll(armsScale);
+    // Hide arms until the weapon GLB also finishes loading — otherwise on
+    // team switch the player briefly sees disembodied hands before the
+    // weapon mesh appears.
+    this.armsRoot.setEnabled(false);
 
     this.muzzlePoint = new TransformNode('muzzle', this.scene);
     this.muzzlePoint.parent = this.camera;
@@ -157,6 +168,13 @@ export class ShootingManager {
     // Load attached weapon model if configured
     if (cfg?.weaponModel) {
       await this.loadWeapon(cfg);
+    }
+    } finally {
+      // ALWAYS clear loading flag, even if anything threw above.
+      // tick() can resume gating arms visibility based on team.
+      this.armsLoading = false;
+      // Reveal the arms now that weapon GLB is in the scene
+      if (this.armsRoot && this.network.myTeam !== -1) this.armsRoot.setEnabled(true);
     }
   }
 
@@ -402,8 +420,10 @@ export class ShootingManager {
   }
 
   private tick(): void {
-    // Spectator: hide arms + weapon entirely (no FP rendering needed)
-    if (this.armsRoot) {
+    // Spectator: hide arms + weapon entirely (no FP rendering needed).
+    // While arms are still loading (e.g. team switch in progress),
+    // leave armsRoot disabled so we don't show hands without a weapon.
+    if (this.armsRoot && !this.armsLoading) {
       this.armsRoot.setEnabled(this.network.myTeam !== -1);
     }
     if (this.network.myTeam === -1) return;
