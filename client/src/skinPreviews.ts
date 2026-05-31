@@ -17,6 +17,16 @@ import { SKINS as SKIN_NAMES } from './weaponSkins.js';
 
 type Team = 'blue' | 'red';
 const WEAPON_BY_TEAM: Record<Team, string> = { blue: 'm4a1', red: 'ak47' };
+
+/** Manual orientation overrides applied AFTER auto-axis detection.
+ *  Each entry adds a rotation in local space (radians, around X/Y/Z).
+ *  Use this when an exporter's axis convention makes auto-detect flip
+ *  the model the wrong way. */
+const ORIENT_OVERRIDE: Record<string, [number, number, number]> = {
+  // M4A1 was rendering upside-down — flip 180° around its (now horizontal) X axis
+  m4a1: [Math.PI, 0, 0],
+};
+
 type PreviewMap = { [team: string]: { [skin: string]: string } };
 
 let cache: PreviewMap | null = null;
@@ -141,6 +151,12 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
           root.rotation.z = -Math.PI / 2;
         } else if (bb.size.z > bb.size.x) {
           root.rotation.y = Math.PI / 2;
+        }
+        // Per-weapon manual overrides for cases where the GLB exporter's
+        // axis convention makes auto-detect choose the wrong "up" face.
+        const override = ORIENT_OVERRIDE[weaponName];
+        if (override) {
+          root.addRotation(override[0], override[1], override[2]);
         }
         // Recompute after rotation
         bb = computeBbox();
