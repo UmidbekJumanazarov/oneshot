@@ -116,12 +116,15 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
         root.position = root.position.subtract(bb.center);
         bb = computeBbox();
 
+        // Now shift the whole model DOWN so the rifle sits in the bottom
+        // half of the frame (CS:GO inspect-screen feel). This is purely a
+        // model translation — camera angles stay identical so orientation
+        // never gets flipped.
+        root.position.y -= bb.size.y * 0.18;
+
         // Frame the camera based on the now-normalized bbox
         const longestDim = bb.size.x;
-        // Shift target slightly UP so the rifle sits a bit BELOW the frame
-        // center (matches CS:GO inspect feel — weapon weighted to the
-        // bottom-half of the panel).
-        camera.target = new Vector3(0, bb.size.y * 0.18, 0);
+        camera.target = Vector3.Zero();
         camera.alpha = -Math.PI / 2 - 0.15;  // ~ -π/2.4: slight 3/4 angle from pure +Z side
         const halfFov = camera.fov / 2;
         // Tighter padding: 1.0 = barely contained, 1.2 was too loose
