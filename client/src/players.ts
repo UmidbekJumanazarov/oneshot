@@ -305,6 +305,14 @@ export class PlayerRenderer {
       }
     } catch {}
     const wcontainer = await SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${weaponModel}.glb`, this.scene);
+
+    // Player got disposed during the await above (e.g. bot rebalanced out)?
+    // Bail without creating any meshes — otherwise we'd leave a giant
+    // orphan rifle floating on the map.
+    if (playerRoot.isDisposed()) {
+      return null;
+    }
+
     const winst = wcontainer.instantiateModelsToScene();
     // Use Mesh (not TransformNode) so we can use attachToBone API
     const weaponRoot = new Mesh(`tpWeapon_${weaponModel}`, this.scene);
@@ -642,6 +650,14 @@ export class PlayerRenderer {
 
         // Load model async
         this.instantiateModel(state.team, root, (state as any).skin || 'default').then(({ anims, bones, bodyMeshes, skeleton, mainMesh, feetLift, instNodes, baseInstX, baseInstZ, weaponMesh }) => {
+          // Race-condition defense: if the player was removed (e.g. bot
+          // got rebalanced out, server kicked them) WHILE instantiateModel
+          // was running, drop the orphan weapon mesh so it doesn't float
+          // in the scene as a giant rifle on the map.
+          if (!this.remotePlayers.has(id)) {
+            if (weaponMesh) { try { weaponMesh.dispose(false, true); } catch {} }
+            return;
+          }
           if (!remote) return;
           remote.anims = anims;
           remote.bones = bones;
