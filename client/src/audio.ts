@@ -1,14 +1,37 @@
-const ctx = new AudioContext();
+// Lazy AudioContext: don't construct until the first user gesture
+// (Chrome warns about pre-gesture AudioContext creation). The Proxy
+// forwards all property/method access to a real AudioContext that's
+// instantiated on demand. Function returns are bound to the real ctx
+// so internal `this` references work.
+let _ctx: AudioContext | null = null;
+function realCtx(): AudioContext {
+  if (!_ctx) _ctx = new AudioContext();
+  return _ctx;
+}
+const ctx = new Proxy({} as AudioContext, {
+  get(_, prop) {
+    const c = realCtx();
+    const v = (c as any)[prop];
+    return typeof v === 'function' ? v.bind(c) : v;
+  },
+  set(_, prop, value) {
+    (realCtx() as any)[prop] = value;
+    return true;
+  },
+});
 
 // Browsers suspend AudioContext until a user gesture. Resume on the first
 // pointer/key/touch interaction so all later sounds play without warnings.
 function unlockAudio() {
-  if (ctx.state === 'suspended') ctx.resume();
+  // Force-create + resume the real AudioContext now (we're inside a
+  // user gesture, so the construction won't trigger the Chrome warning).
+  const c = realCtx();
+  if (c.state === 'suspended') c.resume();
   // Play a near-silent blip to fully unlock on iOS Safari
   try {
-    const b = ctx.createBufferSource();
-    b.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
-    b.connect(ctx.destination);
+    const b = c.createBufferSource();
+    b.buffer = c.createBuffer(1, 1, c.sampleRate);
+    b.connect(c.destination);
     b.start(0);
   } catch {}
   window.removeEventListener('pointerdown', unlockAudio);
