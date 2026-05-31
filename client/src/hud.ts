@@ -986,7 +986,7 @@ export class HUD {
 
     if (this.gui) {
       if (this._lastHpText !== displayHp) {
-        this.gui.hpText.text = `+ ${displayHp}`;
+        this.gui.hpText.text = String(displayHp);
         this._lastHpText = displayHp;
       }
       const pct = Math.max(0, Math.min(100, this.displayedHp));

@@ -121,8 +121,8 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   hpHeart.stretch = Image.STRETCH_UNIFORM;
   hpWrap.addControl(hpHeart);
 
-  // Big "+ 100" HP number with leading green '+' sign (CS2 healing-stat vibe).
-  const hpText = new TextBlock('hpText', '+ 100');
+  // Big HP number.
+  const hpText = new TextBlock('hpText', '100');
   hpText.fontFamily = "'Anton', Impact, sans-serif";
   hpText.fontSize = M ? 26 : 32;
   hpText.color = '#fff';
