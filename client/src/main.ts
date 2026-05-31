@@ -1677,6 +1677,9 @@ async function startGameAfterJoin() {
     camera.rotation.y = Math.atan2(dx, dz);
     camera.rotation.x = 0;
     hud.hideDeath();
+    // Refill the local ammo state so HUD shows full magazine after spawn
+    // (server already restored ammo, but ShootingManager kept its old count).
+    shooting.resetAmmoForRespawn();
   };
   network.onMyDeath = (killerName) => {
     hud.showDeath(killerName);

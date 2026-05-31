@@ -609,6 +609,14 @@ export class ShootingManager {
   // Public getters for HUD
   getAmmo(): number { return this.ammo; }
   getMagazineSize(): number { return this.W().magazineSize; }
+
+  /** Refill the magazine and cancel any in-flight reload. Called on
+   *  respawn so the player starts fresh — server already restored
+   *  ammo on its side; this just keeps the client in sync. */
+  resetAmmoForRespawn(): void {
+    this.ammo = this.W().magazineSize;
+    this.reloading = false;
+  }
   isReloading(): boolean { return this.reloading; }
   getReloadProgress(): number {
     if (!this.reloading) return 0;
