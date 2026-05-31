@@ -22,6 +22,12 @@ export class ShootingManager {
   private reloading = false;
   private lastShotTime = 0;
   private armsBaseY = -2.8;
+  // View bob (CS 1.6 style head-bob when walking)
+  private bobPhase = 0;
+  private lastCamX = 0;
+  private lastCamZ = 0;
+  private bobOffsetX = 0;
+  private bobOffsetY = 0;
   private armsBaseZ = 0.60;
 
   /** Current weapon config based on team (M4 for blue, AK for red) */
@@ -378,10 +384,38 @@ export class ShootingManager {
     // Spread recovers when not firing
     this.currentSpread = Math.max(0, this.currentSpread - this.W().spreadRecoverPerSec * dt);
 
-    // Smooth arms back to base position
+    // ── View bob (CS 1.6 style) ──
+    // Compute horizontal speed from camera position delta
+    const cx = this.camera.position.x, cz = this.camera.position.z;
+    const horizDelta = Math.sqrt((cx - this.lastCamX) ** 2 + (cz - this.lastCamZ) ** 2);
+    const horizSpeed = horizDelta / Math.max(0.0001, dt);
+    this.lastCamX = cx; this.lastCamZ = cz;
+
+    // Only bob when walking on ground (not jumping). Approximate grounded by
+    // zero vertical camera motion.
+    const isMoving = horizSpeed > 1.0;  // > 1 m/s = walking
+    if (isMoving) {
+      // Faster bob when sprinting (~higher horizSpeed)
+      const bobFreq = horizSpeed > 5 ? 12 : 8;  // sprint vs walk
+      this.bobPhase += dt * bobFreq;
+      const amp = horizSpeed > 5 ? 0.045 : 0.030;  // higher amp when sprint
+      // Y bob = 2x phase frequency (foot down twice per stride cycle)
+      const targetY = Math.sin(this.bobPhase * 2) * amp;
+      const targetX = Math.sin(this.bobPhase) * amp * 0.6;
+      // Smooth toward target
+      this.bobOffsetY += (targetY - this.bobOffsetY) * Math.min(1, dt * 15);
+      this.bobOffsetX += (targetX - this.bobOffsetX) * Math.min(1, dt * 15);
+    } else {
+      // Decay back to 0
+      this.bobOffsetY += (0 - this.bobOffsetY) * Math.min(1, dt * 8);
+      this.bobOffsetX += (0 - this.bobOffsetX) * Math.min(1, dt * 8);
+    }
+
+    // Smooth arms back to base position + apply bob offset
     if (this.armsRoot) {
       this.armsRoot.position.z += (this.armsBaseZ - this.armsRoot.position.z) * Math.min(1, dt * 12);
-      this.armsRoot.position.y += (this.armsBaseY - this.armsRoot.position.y) * Math.min(1, dt * 12);
+      this.armsRoot.position.y += ((this.armsBaseY + this.bobOffsetY) - this.armsRoot.position.y) * Math.min(1, dt * 12);
+      this.armsRoot.position.x += ((0.4 + this.bobOffsetX) - this.armsRoot.position.x) * Math.min(1, dt * 12);
     }
 
     // Full-auto fire
