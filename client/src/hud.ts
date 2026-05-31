@@ -39,7 +39,6 @@ export class HUD {
   private _lastFps = '';
   private _lastPing = -1;
   private _lastAmmo = -1;
-  private _lastAmmoMax = -1;
   private _lastAmmoReloading = false;
   private _lastTickFilled = -1;
   private _lastBlueScore = -1;
@@ -949,7 +948,7 @@ export class HUD {
       this.gui.hpBarFill.isVisible = visibleForCombat;
       this.gui.armorBarFill.isVisible = visibleForCombat;
       this.gui.ammoText.isVisible = visibleForCombat;
-      this.gui.ammoMaxText.isVisible = visibleForCombat;
+      this.gui.weaponIcon.isVisible = visibleForCombat;
       for (const tick of this.gui.ammoTicks) tick.isVisible = visibleForCombat;
     }
     this.updateSpectatorBanner(isSpec);
@@ -1045,10 +1044,9 @@ export class HUD {
       const ammo = this.shooting.getAmmo();
       const max = this.shooting.getMagazineSize();
       const reloading = this.shooting.isReloading();
-      if (this._lastAmmoMax !== max) {
-        this.gui.ammoMaxText.text = `/ ${max}`;
-        this._lastAmmoMax = max;
-      }
+      // (Reserve-ammo "/30" display removed — magazine cap is constant
+      // and reserve never depletes, so the text added clutter without
+      // any signal value.)
 
       // Smooth lerp on ammo (only meaningful for reload jump from 0 to max)
       const ammoDelta = ammo - this.displayedAmmo;

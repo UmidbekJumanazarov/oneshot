@@ -3,8 +3,9 @@
 
 import type { Scene } from '@babylonjs/core';
 import {
-  AdvancedDynamicTexture, Rectangle, TextBlock, StackPanel, Control,
+  AdvancedDynamicTexture, Rectangle, TextBlock, StackPanel, Control, Image,
 } from '@babylonjs/gui';
+import { icon } from './icons.js';
 
 const G = '#c3f400';
 const O = '#ff571a';
@@ -22,8 +23,8 @@ export interface HudGuiHandles {
   hpWrap: Rectangle;
   // Ammo
   ammoText: TextBlock;
-  ammoMaxText: TextBlock;
   weaponNameText: TextBlock;
+  weaponIcon: Image;
   ammoTicks: Rectangle[];
   ammoWrap: Rectangle;
   // Top-left tags
@@ -92,9 +93,10 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
 
   // ===== HP / Armor block (CS2: no bg on desktop, text shadow for readability) =====
   const hpWrap = new Rectangle('hpWrap');
-  hpWrap.thickness = 0;
-  hpWrap.background = '';
-  hpWrap.cornerRadius = 0;
+  hpWrap.thickness = 1;
+  hpWrap.color = 'rgba(195,244,0,0.18)';
+  hpWrap.background = 'rgba(10,12,16,0.55)';
+  hpWrap.cornerRadius = 6;
   hpWrap.width = M ? '170px' : '220px';
   hpWrap.height = M ? '50px' : '56px';
   hpWrap.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
@@ -222,9 +224,10 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
 
   // ===== Ammo block =====
   const ammoWrap = new Rectangle('ammoWrap');
-  ammoWrap.thickness = 0;
-  ammoWrap.background = '';
-  ammoWrap.cornerRadius = 0;
+  ammoWrap.thickness = 1;
+  ammoWrap.color = 'rgba(195,244,0,0.18)';
+  ammoWrap.background = 'rgba(10,12,16,0.55)';
+  ammoWrap.cornerRadius = 6;
   ammoWrap.width = M ? '160px' : '200px';
   ammoWrap.height = M ? '50px' : '56px';
   ammoWrap.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
@@ -245,7 +248,7 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   weaponNameText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   weaponNameText.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   weaponNameText.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-  weaponNameText.left = '12px';
+  weaponNameText.left = M ? '28px' : '36px';
   weaponNameText.top = M ? '8px' : '10px';
   ammoWrap.addControl(weaponNameText);
 
@@ -273,20 +276,20 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   ammoWrap.addControl(ammoText);
 
   // /max under weapon name
-  const ammoMaxText = new TextBlock('ammoMaxText', '/ 30');
-  ammoMaxText.fontSize = M ? 14 : 16;
-  ammoMaxText.color = G;
-  ammoMaxText.alpha = 0.5;
-  ammoMaxText.fontFamily = "'JetBrains Mono', Consolas, monospace";
-  ammoMaxText.fontWeight = '700';
-  ammoMaxText.width = M ? '60px' : '74px';
-  ammoMaxText.height = '20px';
-  ammoMaxText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
-  ammoMaxText.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
-  ammoMaxText.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
-  ammoMaxText.left = M ? '-6px' : '-2px';
-  ammoMaxText.top = M ? '-4px' : '-6px';
-  ammoWrap.addControl(ammoMaxText);
+  // Weapon icon (left of weapon name) — built from a lucide SVG converted
+  // to a data URL. Replaces the now-removed reserve-ammo "/30" text since
+  // the magazine cap is constant and the reserve never depletes — that
+  // info added clutter without value.
+  const iconSvg = icon('crosshair', 16, '#c3f400');
+  const weaponIcon = new Image('weaponIcon', `data:image/svg+xml;charset=utf-8,${encodeURIComponent(iconSvg)}`);
+  weaponIcon.width = M ? '14px' : '18px';
+  weaponIcon.height = M ? '14px' : '18px';
+  weaponIcon.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+  weaponIcon.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+  weaponIcon.left = M ? '8px' : '12px';
+  weaponIcon.top = M ? '6px' : '8px';
+  weaponIcon.stretch = Image.STRETCH_UNIFORM;
+  ammoWrap.addControl(weaponIcon);
 
   // Ammo tick bar - removed from new compact design
   const ammoTicks: Rectangle[] = [];
@@ -982,7 +985,7 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   return {
     texture: tex,
     hpText, armorText, hpBarFill, armorBarFill, hpWrap,
-    ammoText, ammoMaxText, weaponNameText, ammoTicks, ammoWrap,
+    ammoText, weaponNameText, weaponIcon, ammoTicks, ammoWrap,
     pingText, fpsText,
     blueScoreText, redScoreText, totalScoreText, scoreBar,
     hitMarker, dmgIndicator,
