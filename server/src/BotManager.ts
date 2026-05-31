@@ -73,13 +73,26 @@ export class BotManager {
     }
   }
 
-  /** Adjust bot count to maintain target population. No bots if no humans. */
+  /** Adjust bot count to maintain target population.
+   *  Counts only ACTIVE humans (team 0/1) — spectators don't replace bots
+   *  because they're not playing. If only spectators are present, keep
+   *  bots playing (so the spectator has something to watch). */
   rebalance(): void {
-    const humans = Array.from(this.players.values()).filter(p => !p.isBot).length;
-    const bots = this.players.size - humans;
-    const desired = humans === 0
-      ? 0
-      : Math.max(0, Math.min(this.targetCount - humans, this.maxPlayers - humans));
+    const totalHumans = Array.from(this.players.values()).filter(p => !p.isBot).length;
+    const activeHumans = Array.from(this.players.values())
+      .filter(p => !p.isBot && p.team !== -1).length;
+    const bots = Array.from(this.players.values()).filter(p => p.isBot).length;
+
+    let desired: number;
+    if (totalHumans === 0) {
+      desired = 0;  // empty room — no need for bots
+    } else if (activeHumans === 0) {
+      // Only spectators present — keep full bot count playing for them to watch
+      desired = Math.min(this.targetCount, this.maxPlayers);
+    } else {
+      // Active humans take bot slots 1:1
+      desired = Math.max(0, Math.min(this.targetCount - activeHumans, this.maxPlayers - activeHumans));
+    }
     if (bots < desired) for (let i = 0; i < desired - bots; i++) this.add();
     else if (bots > desired) for (let i = 0; i < bots - desired; i++) this.remove();
   }
