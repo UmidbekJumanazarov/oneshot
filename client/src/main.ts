@@ -597,8 +597,7 @@ network.onRoomList = (rooms) => {
 function mapPreview(mapName: string): { bg: string; iconName: 'crosshair' | 'shield' | 'target' | 'flame' } {
   switch (mapName) {
     case 'dustfield': return { bg: 'linear-gradient(135deg,#c19a52,#7a5e2a)', iconName: 'flame' };
-    case 'bunker':    return { bg: 'linear-gradient(135deg,#2a1a20,#0f0808)', iconName: 'shield' };
-    case 'test_map':  return { bg: 'linear-gradient(135deg,#454858,#262830)', iconName: 'crosshair' };
+    case 'fy_iceworld': return { bg: 'linear-gradient(135deg,#1a3a4d,#0a1a25)', iconName: 'crosshair' };
     default:          return { bg: 'linear-gradient(135deg,#333,#111)', iconName: 'target' };
   }
 }
@@ -923,7 +922,7 @@ async function startGameAfterJoin() {
     pipeline.sharpenEnabled = false;
   }
   console.log('Loading map:', network.currentMap);
-  await loadMap(scene, network.currentMap || 'test_map');
+  await loadMap(scene, network.currentMap || 'dustfield');
 
   if (network.mySpawn) {
     camera.position.set(network.mySpawn.x, network.mySpawn.y, network.mySpawn.z);

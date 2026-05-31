@@ -25,7 +25,7 @@ export class NetworkClient {
   public onConnect: (() => void) | null = null;
   public onDisconnect: (() => void) | null = null;
   public connected: boolean = false;
-  public currentMap: string = 'test_map';
+  public currentMap: string = 'dustfield';
   public mySpawn: Vec3 | null = null;
   public onRespawn: ((pos: Vec3) => void) | null = null;
   public onMyDeath: ((killerName: string) => void) | null = null;

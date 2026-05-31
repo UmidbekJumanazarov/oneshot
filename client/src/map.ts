@@ -290,7 +290,7 @@ function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
 }
 
 export function createMap(scene: Scene): void {
-  loadMap(scene, 'test_map');
+  loadMap(scene, 'dustfield');
 }
 
 // ─── Procedural textures ──────────────────────────────────────────
