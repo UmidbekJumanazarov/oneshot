@@ -2,7 +2,7 @@ import {
   PacketType, PlayerInputPacket, Vec3,
   raycastWalls, AABB, PLAYER_HEIGHT,
 } from 'shared';
-import { Player } from './Room.js';
+import { Player } from './types.js';
 
 const BOT_NAMES = [
   'Phantom', 'Reaper', 'Wraith', 'Specter', 'Ghost',
