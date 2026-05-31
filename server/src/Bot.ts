@@ -31,13 +31,16 @@ const BOT_PROFILES = [
 const STATE_PATROL = 'patrol';
 const STATE_CHASE = 'chase';
 const STATE_ATTACK = 'attack';
+const STATE_INVESTIGATE = 'investigate';
 
-const LOSE_TARGET_MS = 2000;
+const LOSE_TARGET_MS = 1500;       // shorter — switch to investigate sooner
+const INVESTIGATE_MS = 4000;       // search for ~4s at last seen pos
+const INVESTIGATE_REACH = 1.5;     // close enough to "last seen" point
 const PATROL_REACH = 1.5;
 const PATROL_REPLAN_MS = 5000;
 const AIM_TOLERANCE = 0.10; // rad — must be within ~5.7° to fire
 
-export type BotMode = 'patrol' | 'chase' | 'attack';
+export type BotMode = 'patrol' | 'chase' | 'attack' | 'investigate';
 
 export interface BotState {
   profileIdx: number;
@@ -48,6 +51,9 @@ export interface BotState {
   patrolTarget: Vec3 | null;
   patrolPlannedAt: number;
   patrolOffset: number;
+  // Last known enemy position — bot investigates here when LOS is broken
+  lastSeenPos: Vec3 | null;
+  investigateUntil: number;
   aimYaw: number;
   shootCooldown: number;
   jumpCooldown: number;
@@ -76,6 +82,8 @@ export function newBotState(): BotState {
     patrolTarget: null,
     patrolPlannedAt: 0,
     patrolOffset: Math.random() * 5000,
+    lastSeenPos: null,
+    investigateUntil: 0,
     aimYaw: Math.random() * Math.PI * 2,
     shootCooldown: 0,
     jumpCooldown: 0,
@@ -195,9 +203,25 @@ export function updateBot(
     state.lastSeenAt = now;
     if (state.targetId !== target.id) state.engagedAt = now;
     state.targetId = target.id;
-  } else if (state.mode !== STATE_PATROL && now - state.lastSeenAt > LOSE_TARGET_MS) {
+    // Remember target position (snapshot) — used if we lose LOS later
+    state.lastSeenPos = { x: target.position.x, y: target.position.y, z: target.position.z };
+  } else if (state.mode !== STATE_PATROL && state.mode !== STATE_INVESTIGATE
+             && now - state.lastSeenAt > LOSE_TARGET_MS) {
+    // Just lost the enemy — go check their last known position before
+    // giving up (CS 1.6 style "investigate" behaviour). Bot walks to where
+    // it last saw the target and looks around for INVESTIGATE_MS.
+    if (state.lastSeenPos) {
+      state.mode = STATE_INVESTIGATE;
+      state.investigateUntil = now + INVESTIGATE_MS;
+    } else {
+      state.mode = STATE_PATROL;
+      state.targetId = null;
+    }
+  } else if (state.mode === STATE_INVESTIGATE && now > state.investigateUntil) {
+    // Investigation timed out — back to patrol
     state.mode = STATE_PATROL;
     state.targetId = null;
+    state.lastSeenPos = null;
     state.patrolTarget = null;
   }
 
@@ -245,6 +269,23 @@ export function updateBot(
       if (state.crouchUntil < now && Math.random() < crouchChance) {
         state.crouchUntil = now + 800 + Math.random() * 1500;
       }
+    }
+  } else if (state.mode === STATE_INVESTIGATE && state.lastSeenPos) {
+    // INVESTIGATE — go to last known enemy position. If reached, look around.
+    const lsp = state.lastSeenPos;
+    const dx = lsp.x - bot.position.x;
+    const dz = lsp.z - bot.position.z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (d > INVESTIGATE_REACH) {
+      // Still en route — head there
+      targetYaw = Math.atan2(dx, dz);
+      moveForward = true;
+    } else {
+      // Arrived — slowly sweep aim left/right looking for the enemy.
+      // Use a sin-based scan that completes ~one full back-and-forth per second.
+      const scanPhase = ((now - (state.investigateUntil - INVESTIGATE_MS)) / 1000) * Math.PI;
+      targetYaw = state.aimYaw + Math.sin(scanPhase) * 0.4;  // ±0.4 rad scan
+      moveForward = false;
     }
   } else {
     // PATROL
