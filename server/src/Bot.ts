@@ -10,22 +10,19 @@ const BOT_NAMES = [
   'Echo', 'Shadow', 'Vector', 'Saber', 'Pyro',
 ];
 
-// Bot personality profiles — all tuned to MEDIUM difficulty range.
-// Variety remains (different fire ranges + paces) but all are competent
-// vs an average human player. Boosted from previous easy-tier values:
-//   - aim noise 0.05-0.10  →  0.03-0.06  (less spray)
-//   - reaction 500-800ms   →  300-500ms  (faster engagement)
-//   - aim speed 1.0-2.0    →  1.8-2.6    (snappier turning)
-//   - fire rate 0.30-0.55s →  0.22-0.38s (more bullets/sec)
+// Bot personality profiles — HARD difficulty.
+// Reaction times are tight (200-350ms), aim is snappy (3.0-4.0 rad/s),
+// per-tick aim noise minimal (bullet spread still scales with distance,
+// so they miss appropriately at range without missing point-blank).
 const BOT_PROFILES = [
-  // Rusher: medium aim, fast pace, mid range
-  { aimSpeed: 2.2, aimNoise: 0.05, reaction: 400, fireRange: 18, senseRange: 26, fireRate: 0.28 },
-  // Sharp: tighter aim, slightly slower turn but very accurate
-  { aimSpeed: 2.4, aimNoise: 0.03, reaction: 350, fireRange: 22, senseRange: 28, fireRate: 0.24 },
-  // Balanced: between rusher and sharp
-  { aimSpeed: 2.0, aimNoise: 0.04, reaction: 380, fireRange: 20, senseRange: 27, fireRate: 0.30 },
-  // Long-range marksman: longer fire range, slightly slower fire rate
-  { aimSpeed: 1.8, aimNoise: 0.035, reaction: 450, fireRange: 28, senseRange: 32, fireRate: 0.38 },
+  // Aggressive rusher: fast pace, slightly noisier aim
+  { aimSpeed: 3.5, aimNoise: 0.025, reaction: 250, fireRange: 20, senseRange: 28, fireRate: 0.18 },
+  // Tracker: tightest aim, instant engagement, lethal at all ranges
+  { aimSpeed: 4.0, aimNoise: 0.018, reaction: 200, fireRange: 24, senseRange: 30, fireRate: 0.16 },
+  // Balanced: between rusher and tracker
+  { aimSpeed: 3.2, aimNoise: 0.022, reaction: 250, fireRange: 22, senseRange: 29, fireRate: 0.20 },
+  // Marksman: longer range, slightly slower turn — still deadly at distance
+  { aimSpeed: 2.8, aimNoise: 0.020, reaction: 300, fireRange: 30, senseRange: 34, fireRate: 0.26 },
 ];
 
 const STATE_PATROL = 'patrol';
@@ -56,6 +53,9 @@ export interface BotState {
   investigateUntil: number;
   aimYaw: number;
   shootCooldown: number;
+  /** performance.now()-style ms when this bot last fired. Used to tell
+   *  if we're in 'sustained fire' mode (looser tolerance for chained shots). */
+  lastFiredAt: number;
   jumpCooldown: number;
   // Wall avoidance + stuck detection
   lastPosition: Vec3;
@@ -86,6 +86,7 @@ export function newBotState(): BotState {
     investigateUntil: 0,
     aimYaw: Math.random() * Math.PI * 2,
     shootCooldown: 0,
+    lastFiredAt: 0,
     jumpCooldown: 0,
     lastPosition: { x: 0, y: 0, z: 0 },
     stuckTime: 0,
@@ -251,11 +252,11 @@ export function updateBot(
       //   started shooting, keep shooting through small aim drift).
       // - Tolerance scales with distance: very close = 0.20 rad (loose),
       //   medium = AIM_TOLERANCE, far = AIM_TOLERANCE * 0.7 (must be on point).
-      const sustainedFire = state.shootCooldown > 0;  // we just shot last tick
+      const sustainedFire = now - state.lastFiredAt < 1500;  // fired in last 1.5s
       let tolerance = AIM_TOLERANCE;
       if (d < 6) tolerance = 0.20;             // brrr at point blank
       else if (d > profile.fireRange * 0.7) tolerance = AIM_TOLERANCE * 0.7;
-      if (sustainedFire) tolerance *= 1.5;      // chain shots tolerantly
+      if (sustainedFire) tolerance *= 1.6;      // chain shots tolerantly
       canShoot = ready && aimErr < tolerance && state.shootCooldown <= 0;
 
       // Strafing pattern. At point-blank, less strafing — stand and shoot.
@@ -482,6 +483,7 @@ export function updateBot(
       const nl = Math.sqrt(dirX * dirX + dirY * dirY + dirZ * dirZ) || 1;
       onShoot(bot, { x: dirX / nl, y: dirY / nl, z: dirZ / nl });
       state.shootCooldown = profile.fireRate + Math.random() * 0.05;
+      state.lastFiredAt = now;
     }
   }
 
