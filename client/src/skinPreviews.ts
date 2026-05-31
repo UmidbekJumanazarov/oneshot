@@ -17,16 +17,17 @@ import { SKINS as SKIN_NAMES } from './weaponSkins.js';
 
 type Team = 'blue' | 'red';
 const WEAPON_BY_TEAM: Record<Team, string> = { blue: 'm4', red: 'ak' };
+type PreviewMap = { [team: string]: { [skin: string]: string } };
 
-let cache: { [team: string]: { [skin: string]: string } } | null = null;
-let inFlight: Promise<typeof cache> | null = null;
+let cache: PreviewMap | null = null;
+let inFlight: Promise<PreviewMap> | null = null;
 
-export async function getSkinPreviews(): Promise<{ [team: string]: { [skin: string]: string } }> {
+export async function getSkinPreviews(): Promise<PreviewMap> {
   if (cache) return cache;
-  if (inFlight) return inFlight as Promise<any>;
+  if (inFlight) return inFlight;
 
   inFlight = (async () => {
-    const result: { [team: string]: { [skin: string]: string } } = { blue: {}, red: {} };
+    const result: PreviewMap = { blue: {}, red: {} };
 
     // Hidden offscreen canvas for rendering. Smallish — these are thumbnails.
     const canvas = document.createElement('canvas');
@@ -104,5 +105,5 @@ export async function getSkinPreviews(): Promise<{ [team: string]: { [skin: stri
     return result;
   })();
 
-  return inFlight as Promise<any>;
+  return inFlight;
 }
