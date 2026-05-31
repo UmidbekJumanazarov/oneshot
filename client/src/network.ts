@@ -21,7 +21,7 @@ export class NetworkClient {
   public onRoundEnd: ((winnerTeam: number, blue: number, red: number) => void) | null = null;
   public onRoundStart: (() => void) | null = null;
   public onMapChange: ((mapName: string) => void) | null = null;
-  public onRoomList: ((rooms: RoomInfo[]) => void) | null = null;
+  public onRoomList: ((rooms: RoomInfo[], maps?: string[]) => void) | null = null;
   public onConnect: (() => void) | null = null;
   public onDisconnect: (() => void) | null = null;
   public connected: boolean = false;
@@ -186,7 +186,7 @@ export class NetworkClient {
         }
         break;
       case PacketType.RoomList:
-        this.onRoomList?.(packet.rooms);
+        this.onRoomList?.(packet.rooms, packet.maps);
         break;
       case PacketType.Streak:
         this.onStreak?.(packet.kind, packet.username, packet.playerId === this.myId);

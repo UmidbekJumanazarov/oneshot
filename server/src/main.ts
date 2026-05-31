@@ -1,6 +1,6 @@
 import uWS from 'uWebSockets.js';
 import { PacketType, ClientPacket, RoomInfo } from 'shared';
-import { Room, PlayerData } from './Room.js';
+import { Room, PlayerData, MAPS } from './Room.js';
 
 const rooms = new Map<string, Room>();
 let nextRoomId = 1;
@@ -8,11 +8,11 @@ const pendingClients = new Map<uWS.WebSocket<PlayerData>, { username: string; la
 
 const MAX_ROOMS = 32;
 
-// Default rooms for each map (with AI bots to keep them lively)
-const defaultRooms = [
-  new Room(String(nextRoomId++), 'Dustfield Server', 'dustfield', 4),
-  new Room(String(nextRoomId++), 'Iceworld Server', 'fy_iceworld', 5),
-];
+// Default rooms — one per discovered map (with AI bots)
+function prettyName(map: string): string {
+  return map.split(/[_-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+const defaultRooms = MAPS.map(map => new Room(String(nextRoomId++), `${prettyName(map)} Server`, map, 4));
 for (const r of defaultRooms) rooms.set(r.id, r);
 const defaultRoomIds = new Set(defaultRooms.map(r => r.id));
 
@@ -63,16 +63,16 @@ app.ws<PlayerData>('/*', {
       switch (packet.type) {
         case PacketType.Hello:
           if (pending) pending.username = sanitizeName(packet.username, 20) || 'Player';
-          ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms() }), false);
+          ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms(), maps: MAPS }), false);
           break;
         case PacketType.ListRooms:
-          ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms() }), false);
+          ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms(), maps: MAPS }), false);
           break;
         case PacketType.JoinRoom: {
           const targetRoom = rooms.get(packet.roomId);
           console.log(`[JoinRoom] roomId=${packet.roomId} team=${packet.team} room=${!!targetRoom} size=${targetRoom?.players.size}/${targetRoom?.maxPlayers} pending=${!!pending}`);
           if (!targetRoom || targetRoom.players.size >= targetRoom.maxPlayers) {
-            ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms() }), false);
+            ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms(), maps: MAPS }), false);
             break;
           }
           if (pending) {
@@ -92,8 +92,7 @@ app.ws<PlayerData>('/*', {
           if (rooms.size >= MAX_ROOMS) break;
 
           const roomName = sanitizeName(packet.name, 20) || `Room ${nextRoomId}`;
-          const allowedMaps = ['dustfield', 'fy_iceworld'];
-          const mapName = allowedMaps.includes(packet.mapName) ? packet.mapName : 'dustfield';
+          const mapName = MAPS.includes(packet.mapName) ? packet.mapName : MAPS[0];
           // Validate duration - allow 5/10/20 minutes
           const allowedDurations = [5, 10, 20];
           const durationMin = allowedDurations.includes(packet.durationMin || 0) ? packet.durationMin! : 10;
@@ -143,7 +142,7 @@ app.ws<PlayerData>('/*', {
         ws.send(JSON.stringify({ type: PacketType.Pong, t: packet.t }), false);
         break;
       case PacketType.ListRooms:
-        ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms() }), false);
+        ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms(), maps: MAPS }), false);
         break;
     }
   },

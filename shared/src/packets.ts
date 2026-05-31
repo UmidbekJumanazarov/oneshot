@@ -246,6 +246,7 @@ export interface MapData {
 export interface RoomListPacket {
   type: PacketType.RoomList;
   rooms: RoomInfo[];
+  maps?: string[];
 }
 
 export interface PongPacket {

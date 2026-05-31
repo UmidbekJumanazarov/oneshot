@@ -527,8 +527,24 @@ const statRooms = document.getElementById('stat-rooms')!;
 let lastRooms: RoomInfo[] = [];
 let lastRoomsHash = '';
 
-network.onRoomList = (rooms) => {
+network.onRoomList = (rooms, maps) => {
   lastRooms = rooms;
+  // Auto-populate maps dropdown when server sends fresh list
+  if (maps && maps.length > 0) {
+    const sel = document.getElementById('room-map') as HTMLSelectElement | null;
+    if (sel) {
+      const current = sel.value;
+      while (sel.options.length > 0) sel.remove(0);
+      for (const m of maps) {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m.replace(/[_-]/g, ' ').toUpperCase();
+        sel.appendChild(opt);
+      }
+      // Restore previous selection if still in list
+      if (maps.includes(current)) sel.value = current;
+    }
+  }
 
   // Update stats (always, cheap)
   const totalPlayers = rooms.reduce((s, r) => s + r.playerCount, 0);

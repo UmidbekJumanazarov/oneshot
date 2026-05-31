@@ -10,12 +10,22 @@ import {
   PLAYER_HEIGHT, PLAYER_RADIUS,
   simulateMovement, validateInput, MovementInput,
 } from 'shared';
-import { readFileSync } from 'fs';
+import { readFileSync, readdirSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname } from 'path';
 import { BotState, newBotState, pickBotName, updateBot } from './Bot.js';
 
 export interface PlayerData { id?: string; roomId?: string; }
 
-const MAPS = ['dustfield', 'fy_iceworld'];
+// Auto-discover all maps in /maps/ directory at startup
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const MAPS_DIR = new URL('../../maps/', import.meta.url);
+export const MAPS: string[] = readdirSync(MAPS_DIR)
+  .filter(f => f.endsWith('.json'))
+  .map(f => f.replace(/\.json$/, ''))
+  .sort();
+console.log(`[server] discovered maps: ${MAPS.join(', ')}`);
 
 // Pre-load all map data once at startup
 const MAP_DATA_CACHE = new Map<string, MapData>();
