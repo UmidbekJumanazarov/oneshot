@@ -240,7 +240,10 @@ export class Room {
       player: { id, position: spawn, rotationY: 0, hp: 0, team, anim: 'idle', kills: 0, deaths: 0, username },
       mapName: this.mapName,
     };
-    this.send(ws, joinPacket);
+    // Send the joining player a fattened packet with the full mapData
+    // inlined so they can render the map without a separate fetch.
+    this.send(ws, { ...joinPacket, mapData: this.mapData });
+    // Other players don't need mapData (they already loaded it on their join)
     for (const p of this.players.values()) {
       if (p.id !== id && p.ws) this.send(p.ws, joinPacket);
     }

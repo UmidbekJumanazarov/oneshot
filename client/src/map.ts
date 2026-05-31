@@ -47,7 +47,7 @@ export function toggleCollisionDebug(scene: Scene): void {
   for (const m of collisionDebugMeshes) m.isVisible = collisionDebugVisible;
 }
 
-export async function loadMap(scene: Scene, mapName: string): Promise<void> {
+export async function loadMap(scene: Scene, mapName: string, providedMapData?: MapData): Promise<void> {
   // Clear previous map
   // Dispose old map meshes + their materials (recurse to children).
   for (const m of mapMeshes) m.dispose(false, true);
@@ -59,9 +59,16 @@ export async function loadMap(scene: Scene, mapName: string): Promise<void> {
   }
   mapObservers.length = 0;
 
-  // Fetch map JSON
-  const res = await fetch(`/maps/${mapName}.json`);
-  const mapData = await res.json() as MapData;
+  // Map data: prefer one passed in (from the server's PlayerJoined packet)
+  // so we don't waste an HTTP round-trip to /maps/${name}.json. The fetch
+  // remains as fallback for legacy callers / standalone preview tools.
+  let mapData: MapData;
+  if (providedMapData) {
+    mapData = providedMapData;
+  } else {
+    const res = await fetch(`/maps/${mapName}.json`);
+    mapData = await res.json() as MapData;
+  }
 
   currentMapBoxes = loadBoxes(mapData);
   // Dispose old collision-debug wireframes (next F4 toggle rebuilds them)

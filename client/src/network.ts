@@ -1,4 +1,4 @@
-import { ClientPacket, ServerPacket, PacketType, PlayerState, Vec3, RoomInfo } from 'shared';
+import { ClientPacket, ServerPacket, PacketType, PlayerState, Vec3, RoomInfo, MapData } from 'shared';
 import { decode } from '@msgpack/msgpack';
 
 export type ReconcileCallback = (pos: Vec3) => void;
@@ -20,13 +20,16 @@ export class NetworkClient {
   public onDamaged: ((fromX: number, fromZ: number) => void) | null = null;
   public onRoundEnd: ((winnerTeam: number, blue: number, red: number) => void) | null = null;
   public onRoundStart: (() => void) | null = null;
-  public onMapChange: ((mapName: string) => void) | null = null;
+  public onMapChange: ((mapName: string, mapData?: MapData) => void) | null = null;
   public onTeamChange: ((team: number) => void) | null = null;
   public onRoomList: ((rooms: RoomInfo[], maps?: string[]) => void) | null = null;
   public onConnect: (() => void) | null = null;
   public onDisconnect: (() => void) | null = null;
   public connected: boolean = false;
   public currentMap: string = 'dustfield';
+  /** Cached MapData received with PlayerJoined / GameState. Used to render
+   *  the map without an HTTP fetch — server is the source of truth. */
+  public currentMapData: MapData | null = null;
   public mySpawn: Vec3 | null = null;
   public onRespawn: ((pos: Vec3) => void) | null = null;
   public onMyDeath: ((killerName: string) => void) | null = null;
@@ -165,7 +168,8 @@ export class NetworkClient {
         }
         if (packet.mapName && packet.mapName !== this.currentMap) {
           this.currentMap = packet.mapName;
-          this.onMapChange?.(packet.mapName);
+          if (packet.mapData) this.currentMapData = packet.mapData;
+          this.onMapChange?.(packet.mapName, packet.mapData);
         }
         break;
       case PacketType.PlayerSpawned:

@@ -1399,7 +1399,7 @@ async function startGameAfterJoin() {
     pipeline.sharpenEnabled = false;
   }
   console.log('Loading map:', network.currentMap);
-  await loadMap(scene, network.currentMap || 'dustfield');
+  await loadMap(scene, network.currentMap || 'dustfield', network.currentMapData ?? undefined);
 
   if (network.mySpawn) {
     camera.position.set(network.mySpawn.x, network.mySpawn.y, network.mySpawn.z);
@@ -1471,7 +1471,7 @@ async function startGameAfterJoin() {
   network.onRemoteShot = (pos, team) => playShootAt(pos.x, pos.y + 1, pos.z, team);
   network.onRemoteReload = (pos) => playReloadAt(pos.x, pos.y + 1, pos.z);
   network.onRoundStart = () => hud.hideRoundEnd();
-  network.onMapChange = (mapName) => loadMap(scene, mapName);
+  network.onMapChange = (mapName, mapData) => loadMap(scene, mapName, mapData);
   network.onRespawn = (pos) => {
     camera.position.set(pos.x, pos.y, pos.z);
     // Face map center

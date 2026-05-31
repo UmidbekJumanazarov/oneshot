@@ -84,6 +84,11 @@ export interface PlayerJoinedPacket {
   type: PacketType.PlayerJoined;
   player: PlayerState;
   mapName?: string;
+  /** Full MapData JSON inlined when this is the joining player's own
+   *  packet (not when notifying others about an existing player joining).
+   *  Lets clients render the map without a separate /maps/...json fetch.
+   *  Maps are tiny (~5 KB), so embedding is cheaper than CDN round-trip. */
+  mapData?: MapData;
 }
 
 export interface PlayerLeftPacket {
