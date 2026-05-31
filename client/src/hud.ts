@@ -1109,8 +1109,10 @@ export class HUD {
     this.prevHp = hp;
     // (renderScoreboard already called above, before the spec early-return)
 
-    // Update death overlay countdown
-    if (this.gui && this.gui.deathRoot.isVisible && this.deathRespawnAt > 0) {
+    // Update death overlay countdown — gated on the DOM element being
+    // visible (Babylon-GUI deathRoot is the legacy variant we no longer
+    // render; the active overlay is the DOM #death-banner).
+    if (this.deathEl && this.deathEl.style.display !== 'none' && this.deathRespawnAt > 0) {
       this.updateDeathOverlay();
     }
   }
