@@ -1118,7 +1118,7 @@ function renderMapPickerGrid(): void {
   const catalog = network.mapsCatalog || {};
   const names = Object.keys(catalog).sort();
   if (names.length === 0) {
-    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:#666;font-size:11px;letter-spacing:0.2em;padding:24px 0;">LOADING MAPS…</div>`;
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:#666;font-size:11px;letter-spacing:0.2em;padding:24px 0;">${t('loadingMaps')}</div>`;
     return;
   }
 
@@ -1158,7 +1158,7 @@ function renderMapPickerGrid(): void {
     const counter = card.querySelector('[data-objects-count]');
     if (counter) {
       const objs = catalog[name].objects?.filter(o => o.type === 'box').length ?? 0;
-      counter.textContent = `${objs} OBJ`;
+      counter.textContent = `${objs} ${t('objects')}`;
     }
   }
 
@@ -1327,21 +1327,21 @@ function showTeamSelect(roomId?: string): void {
   el.style.cssText = `position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;`;
   el.innerHTML = `
     <div style="background:#161922;border:1px solid #2a2f3d;padding:32px;width:min(560px, 92vw);text-align:center;">
-      <div style="font-family:'Anton',sans-serif;font-size:28px;color:#c3f400;letter-spacing:0.15em;margin-bottom:8px;">SELECT TEAM</div>
-      <div style="font-size:11px;color:#8e9379;margin-bottom:24px;">choose your side</div>
+      <div style="font-family:'Anton',sans-serif;font-size:28px;color:#c3f400;letter-spacing:0.15em;margin-bottom:8px;">${t('selectTeam')}</div>
+      <div style="font-size:11px;color:#8e9379;margin-bottom:24px;">${t('chooseSide')}</div>
       <div style="display:flex;gap:16px;">
         <button id="ts-blue" style="flex:1;padding:24px;background:rgba(100,150,200,0.15);border:2px solid ${myTeam === 0 ? '#c3f400' : '#6496c8'};color:#6496c8;font-family:'Anton',sans-serif;font-size:32px;letter-spacing:0.1em;cursor:pointer;">
-          BLUE
+          ${t('blue')}
           <div style="font-size:11px;color:#8e9379;font-family:'JetBrains Mono',monospace;letter-spacing:0;margin-top:6px;">${blueCount}/${maxPerTeam}</div>
         </button>
         <button id="ts-red" style="flex:1;padding:24px;background:rgba(200,90,40,0.15);border:2px solid ${myTeam === 1 ? '#c3f400' : '#ff571a'};color:#ff571a;font-family:'Anton',sans-serif;font-size:32px;letter-spacing:0.1em;cursor:pointer;">
-          RED
+          ${t('red')}
           <div style="font-size:11px;color:#8e9379;font-family:'JetBrains Mono',monospace;letter-spacing:0;margin-top:6px;">${redCount}/${maxPerTeam}</div>
         </button>
       </div>
-      ${onSpectate ? `<button id="ts-spec" style="margin-top:12px;background:transparent;border:1px solid #2a2f3d;color:#c4c9ac;padding:10px 20px;font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.1em;cursor:pointer;">SPECTATE</button>` : ''}
-      ${myTeam === -1 ? `<div style="margin-top:14px;font-size:10px;color:#888;letter-spacing:0.15em;">CURRENTLY: SPECTATING</div>` : ''}
-      <button id="ts-cancel" style="margin-top:8px;background:transparent;border:none;color:#8e9379;font-family:inherit;font-size:11px;cursor:pointer;display:block;margin:8px auto 0;">close [esc]</button>
+      ${onSpectate ? `<button id="ts-spec" style="margin-top:12px;background:transparent;border:1px solid #2a2f3d;color:#c4c9ac;padding:10px 20px;font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.1em;cursor:pointer;">${t('spectateBtn')}</button>` : ''}
+      ${myTeam === -1 ? `<div style="margin-top:14px;font-size:10px;color:#888;letter-spacing:0.15em;">${t('currentlySpectating')}</div>` : ''}
+      <button id="ts-cancel" style="margin-top:8px;background:transparent;border:none;color:#8e9379;font-family:inherit;font-size:11px;cursor:pointer;display:block;margin:8px auto 0;">${t('closeEsc')}</button>
     </div>
   `;
   document.body.appendChild(el);

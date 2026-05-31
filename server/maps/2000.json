@@ -1,0 +1,162 @@
+{
+  "name": "$2000",
+  "theme": {
+    "ground": [
+      0.95,
+      0.97,
+      0.99
+    ],
+    "wall": [
+      0.86,
+      0.91,
+      0.96
+    ],
+    "sky": [
+      0.55,
+      0.68,
+      0.82
+    ],
+    "ambient": [
+      0.88,
+      0.92,
+      0.96
+    ],
+    "groundTexture": "kenney/floor_stone_pattern.png",
+    "wallTextures": [
+      "kenney/wall_brick_sand_center.png"
+    ],
+    "crateTextures": [
+      "kenney/timber_square_frame.png"
+    ]
+  },
+  "spawnPoints": {
+    "blue": [
+      [
+        0,
+        1.8,
+        22
+      ]
+    ],
+    "red": [
+      [
+        0,
+        1.8,
+        -22
+      ]
+    ]
+  },
+  "pickups": [],
+  "objects": [
+    {
+      "type": "ground",
+      "size": [
+        60,
+        60
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        2.5,
+        28
+      ],
+      "size": [
+        56,
+        5,
+        1
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        2.5,
+        -28
+      ],
+      "size": [
+        56,
+        5,
+        1
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        28,
+        2.5,
+        0
+      ],
+      "size": [
+        1,
+        5,
+        56
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        -28,
+        2.5,
+        0
+      ],
+      "size": [
+        1,
+        5,
+        56
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        1,
+        13
+      ],
+      "size": [
+        27,
+        2,
+        8
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        1,
+        -13
+      ],
+      "size": [
+        27,
+        2,
+        8
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        -8,
+        1,
+        0
+      ],
+      "size": [
+        11,
+        2,
+        8
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        8,
+        1,
+        0
+      ],
+      "size": [
+        11,
+        2,
+        8
+      ]
+    }
+  ]
+}

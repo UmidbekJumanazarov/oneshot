@@ -747,26 +747,26 @@ export class HUD {
       <div style="width:100%;max-width:700px;padding:16px 20px;">
         <div id="sb-top" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
           <span id="sb-blue-score" style="font-family:'Anton',sans-serif;font-size:36px;color:#00bcd4;">0</span>
-          <span id="sb-timer" style="font-size:13px;color:#888;letter-spacing:0.2em;">SCOREBOARD</span>
+          <span id="sb-timer" style="font-size:13px;color:#888;letter-spacing:0.2em;">${t('scoreboard')}</span>
           <span id="sb-red-score" style="font-family:'Anton',sans-serif;font-size:36px;color:#ff571a;">0</span>
         </div>
         <div id="sb-blue-section">
-          <div style="background:rgba(0,188,212,0.1);padding:6px 14px;font-size:10px;color:#00bcd4;font-weight:700;letter-spacing:0.2em;">BLUE TEAM</div>
+          <div style="background:rgba(0,188,212,0.1);padding:6px 14px;font-size:10px;color:#00bcd4;font-weight:700;letter-spacing:0.2em;">${t('blueTeam')}</div>
           <div style="display:flex;padding:4px 14px;font-size:9px;color:#555;font-weight:700;letter-spacing:0.15em;">
-            <span style="flex:1;">PLAYER</span><span style="width:40px;text-align:center;">K</span><span style="width:40px;text-align:center;">D</span><span style="width:50px;text-align:center;">PING</span>
+            <span style="flex:1;">${t('player')}</span><span style="width:40px;text-align:center;">K</span><span style="width:40px;text-align:center;">D</span><span style="width:50px;text-align:center;">PING</span>
           </div>
           <div id="sb-blue-rows"></div>
         </div>
         <div style="height:8px;"></div>
         <div id="sb-red-section">
-          <div style="background:rgba(255,87,26,0.1);padding:6px 14px;font-size:10px;color:#ff571a;font-weight:700;letter-spacing:0.2em;">RED TEAM</div>
+          <div style="background:rgba(255,87,26,0.1);padding:6px 14px;font-size:10px;color:#ff571a;font-weight:700;letter-spacing:0.2em;">${t('redTeam')}</div>
           <div style="display:flex;padding:4px 14px;font-size:9px;color:#555;font-weight:700;letter-spacing:0.15em;">
-            <span style="flex:1;">PLAYER</span><span style="width:40px;text-align:center;">K</span><span style="width:40px;text-align:center;">D</span><span style="width:50px;text-align:center;">PING</span>
+            <span style="flex:1;">${t('player')}</span><span style="width:40px;text-align:center;">K</span><span style="width:40px;text-align:center;">D</span><span style="width:50px;text-align:center;">PING</span>
           </div>
           <div id="sb-red-rows"></div>
         </div>
         <div style="text-align:center;margin-top:14px;">
-          <button id="sb-close-btn" style="background:rgba(255,87,26,0.15);border:1px solid rgba(255,87,26,0.5);color:#ff571a;padding:8px 24px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.15em;cursor:pointer;border-radius:4px;">CLOSE</button>
+          <button id="sb-close-btn" style="background:rgba(255,87,26,0.15);border:1px solid rgba(255,87,26,0.5);color:#ff571a;padding:8px 24px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.15em;cursor:pointer;border-radius:4px;">${t('closeText')}</button>
         </div>
       </div>
     `;
@@ -788,13 +788,13 @@ export class HUD {
       `;
       el.innerHTML = `
         <div style="text-align:center;width:320px;">
-          <div style="font-size:10px;color:#c3f400;letter-spacing:0.4em;margin-bottom:6px;">— GAME PAUSED —</div>
-          <div style="font-family:'Anton',sans-serif;font-size:48px;color:#fff;letter-spacing:0.1em;margin-bottom:24px;">PAUSED</div>
-          <button id="pause-continue" style="width:100%;padding:14px;margin-bottom:10px;background:#c3f400;border:none;border-radius:4px;font-family:'Anton',sans-serif;font-size:16px;letter-spacing:0.1em;color:#161e00;cursor:pointer;">▶  CONTINUE</button>
-          <button id="pause-team" style="width:100%;padding:12px;margin-bottom:10px;background:transparent;border:1px solid rgba(195,244,0,0.4);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;letter-spacing:0.15em;color:#c3f400;cursor:pointer;">CHOOSE TEAM</button>
-          <button id="pause-settings" style="width:100%;padding:12px;margin-bottom:10px;background:transparent;border:1px solid rgba(255,255,255,0.15);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;letter-spacing:0.15em;color:#fff;cursor:pointer;">SETTINGS</button>
-          <button id="pause-leave" style="width:100%;padding:12px;background:transparent;border:1px solid rgba(255,87,26,0.5);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;letter-spacing:0.15em;color:#ff571a;cursor:pointer;">LEAVE ROOM</button>
-          <div style="margin-top:14px;font-size:9px;color:#555;letter-spacing:0.2em;">[ ESC TO CLOSE ]</div>
+          <div style="font-size:10px;color:#c3f400;letter-spacing:0.4em;margin-bottom:6px;">— ${t('gamePaused')} —</div>
+          <div style="font-family:'Anton',sans-serif;font-size:48px;color:#fff;letter-spacing:0.1em;margin-bottom:24px;">${t('paused')}</div>
+          <button id="pause-continue" style="width:100%;padding:14px;margin-bottom:10px;background:#c3f400;border:none;border-radius:4px;font-family:'Anton',sans-serif;font-size:16px;letter-spacing:0.1em;color:#161e00;cursor:pointer;">▶  ${t('continue')}</button>
+          <button id="pause-team" style="width:100%;padding:12px;margin-bottom:10px;background:transparent;border:1px solid rgba(195,244,0,0.4);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;letter-spacing:0.15em;color:#c3f400;cursor:pointer;">${t('chooseTeam')}</button>
+          <button id="pause-settings" style="width:100%;padding:12px;margin-bottom:10px;background:transparent;border:1px solid rgba(255,255,255,0.15);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;letter-spacing:0.15em;color:#fff;cursor:pointer;">${t('settings')}</button>
+          <button id="pause-leave" style="width:100%;padding:12px;background:transparent;border:1px solid rgba(255,87,26,0.5);border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;letter-spacing:0.15em;color:#ff571a;cursor:pointer;">${t('leaveRoom')}</button>
+          <div style="margin-top:14px;font-size:9px;color:#555;letter-spacing:0.2em;">${t('escClose')}</div>
         </div>
       `;
       document.body.appendChild(el);
@@ -827,8 +827,8 @@ export class HUD {
         backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
       `;
       el.innerHTML = `
-        <div style="font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.25em;color:#c3f400;text-align:center;">SPECTATING</div>
-        <div style="font-size:9px;letter-spacing:0.2em;color:#888;text-align:center;margin-top:3px;">PAUSE → <span style="color:#c3f400;">CHOOSE TEAM</span></div>
+        <div style="font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.25em;color:#c3f400;text-align:center;">${t('spectating')}</div>
+        <div style="font-size:9px;letter-spacing:0.2em;color:#888;text-align:center;margin-top:3px;">${t('chooseTeamHint')}</div>
       `;
       document.body.appendChild(el);
       this.specBannerEl = el;
