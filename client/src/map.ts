@@ -59,16 +59,13 @@ export async function loadMap(scene: Scene, mapName: string, providedMapData?: M
   }
   mapObservers.length = 0;
 
-  // Map data: prefer one passed in (from the server's PlayerJoined packet)
-  // so we don't waste an HTTP round-trip to /maps/${name}.json. The fetch
-  // remains as fallback for legacy callers / standalone preview tools.
-  let mapData: MapData;
-  if (providedMapData) {
-    mapData = providedMapData;
-  } else {
-    const res = await fetch(`/maps/${mapName}.json`);
-    mapData = await res.json() as MapData;
+  // Map data MUST come from the server's PlayerJoined packet.
+  // (We deleted /maps/ from the client bundle — single source of truth
+  // is now server/maps/, broadcast over WebSocket.)
+  if (!providedMapData) {
+    throw new Error(`loadMap('${mapName}') called without map data — server must inline it in PlayerJoined`);
   }
+  const mapData = providedMapData;
 
   currentMapBoxes = loadBoxes(mapData);
   // Dispose old collision-debug wireframes (next F4 toggle rebuilds them)
