@@ -727,7 +727,7 @@ export class PlayerRenderer {
         remote.snapshotY.push(remote.targetPos.y);
         remote.snapshotZ.push(remote.targetPos.z);
         remote.snapshotRotY.push(state.rotationY);
-        while (remote.snapshotTimes.length > 0 && now - remote.snapshotTimes[0] > 250) {
+        while (remote.snapshotTimes.length > 0 && now - remote.snapshotTimes[0] > 400) {
           remote.snapshotTimes.shift();
           remote.snapshotX.shift();
           remote.snapshotY.shift();
@@ -910,31 +910,61 @@ export class PlayerRenderer {
     // at 32m, exit at 28m; behind-camera enter at dot<-3, exit at dot>0.)
 
     for (const [id, remote] of this.remotePlayers) {
-      // Entity interpolation: render the player at where they were ~50ms ago,
+      // Entity interpolation: render the player at where they were ~100ms ago,
       // smoothly interpolated between two server snapshots. Eliminates the
       // "jitter" that a hard snap-per-tick produces when both players are
       // moving (server tick 25ms vs client frame ~16ms).
-      const renderTime = performance.now() - 50;
+      // 100ms delay = 4 server ticks of buffer — handles network jitter.
+      const renderTime = performance.now() - 100;
       const times = remote.snapshotTimes;
       let interpX = remote.targetPos.x, interpY = remote.targetPos.y, interpZ = remote.targetPos.z;
       let interpRotY = remote.targetRotY;
       if (times.length >= 2) {
-        // Find the two snapshots bracketing renderTime
-        let i = times.length - 1;
-        while (i > 0 && times[i] > renderTime) i--;
-        // i is the older snapshot; clamp so i+1 exists
-        if (i >= times.length - 1) i = times.length - 2;
-        const t0 = times[i], t1 = times[i + 1];
-        const dt = t1 - t0;
-        const a = dt > 0 ? Math.max(0, Math.min(1, (renderTime - t0) / dt)) : 1;
-        interpX = remote.snapshotX[i] + (remote.snapshotX[i + 1] - remote.snapshotX[i]) * a;
-        interpY = remote.snapshotY[i] + (remote.snapshotY[i + 1] - remote.snapshotY[i]) * a;
-        interpZ = remote.snapshotZ[i] + (remote.snapshotZ[i + 1] - remote.snapshotZ[i]) * a;
-        // Yaw with shortest-arc handling so it doesn't take the long way around π
-        let dy = remote.snapshotRotY[i + 1] - remote.snapshotRotY[i];
-        while (dy > Math.PI) dy -= Math.PI * 2;
-        while (dy < -Math.PI) dy += Math.PI * 2;
-        interpRotY = remote.snapshotRotY[i] + dy * a;
+        const latestIdx = times.length - 1;
+        if (renderTime <= times[0]) {
+          // renderTime is older than our oldest snapshot — use oldest
+          interpX = remote.snapshotX[0];
+          interpY = remote.snapshotY[0];
+          interpZ = remote.snapshotZ[0];
+          interpRotY = remote.snapshotRotY[0];
+        } else if (renderTime >= times[latestIdx]) {
+          // Beyond newest snapshot — extrapolate from last 2 to keep moving
+          // smoothly if a packet was delayed (cap extrapolation to 75ms so
+          // we don't fly off if the player stopped).
+          const prev = latestIdx - 1;
+          const dt = times[latestIdx] - times[prev];
+          if (dt > 0) {
+            const extrap = Math.min(75, renderTime - times[latestIdx]);
+            const a = (extrap + dt) / dt;  // a > 1 = extrapolate
+            interpX = remote.snapshotX[prev] + (remote.snapshotX[latestIdx] - remote.snapshotX[prev]) * a;
+            interpY = remote.snapshotY[prev] + (remote.snapshotY[latestIdx] - remote.snapshotY[prev]) * a;
+            interpZ = remote.snapshotZ[prev] + (remote.snapshotZ[latestIdx] - remote.snapshotZ[prev]) * a;
+            let dy = remote.snapshotRotY[latestIdx] - remote.snapshotRotY[prev];
+            while (dy > Math.PI) dy -= Math.PI * 2;
+            while (dy < -Math.PI) dy += Math.PI * 2;
+            interpRotY = remote.snapshotRotY[prev] + dy * a;
+          } else {
+            interpX = remote.snapshotX[latestIdx];
+            interpY = remote.snapshotY[latestIdx];
+            interpZ = remote.snapshotZ[latestIdx];
+            interpRotY = remote.snapshotRotY[latestIdx];
+          }
+        } else {
+          // Find the two snapshots bracketing renderTime
+          let i = latestIdx;
+          while (i > 0 && times[i] > renderTime) i--;
+          if (i >= latestIdx) i = latestIdx - 1;
+          const t0 = times[i], t1 = times[i + 1];
+          const dt = t1 - t0;
+          const a = dt > 0 ? (renderTime - t0) / dt : 1;
+          interpX = remote.snapshotX[i] + (remote.snapshotX[i + 1] - remote.snapshotX[i]) * a;
+          interpY = remote.snapshotY[i] + (remote.snapshotY[i + 1] - remote.snapshotY[i]) * a;
+          interpZ = remote.snapshotZ[i] + (remote.snapshotZ[i + 1] - remote.snapshotZ[i]) * a;
+          let dy = remote.snapshotRotY[i + 1] - remote.snapshotRotY[i];
+          while (dy > Math.PI) dy -= Math.PI * 2;
+          while (dy < -Math.PI) dy += Math.PI * 2;
+          interpRotY = remote.snapshotRotY[i] + dy * a;
+        }
       } else if (times.length === 1) {
         interpX = remote.snapshotX[0];
         interpY = remote.snapshotY[0];
