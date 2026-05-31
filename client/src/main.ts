@@ -879,19 +879,12 @@ function leaveRoomSoft(): void {
     try { cleanup(); } catch (e) { console.warn('[leave] cleanup failed', e); }
   }
 
-  // Close current WS — server's `close` handler removes us from the room.
-  // Network module schedules auto-reconnect after 2s.
-  const ws = (network as any).ws as WebSocket | undefined;
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    try { ws.close(); } catch {}
-  }
-
-  // Show lobby UI immediately. After reconnect, network.onConnect will
-  // re-trigger showScreen('rooms') so the lobby refreshes its room list.
-  showScreen('rooms');
-
-  // Reset the leaving flag once auto-reconnect should have completed.
-  setTimeout(() => { isLeavingRoom = false; }, 5000);
+  // Hard reload — soft-leave kept module-level state and disposed-engine
+  // texture references alive across sessions, which caused models in the
+  // NEXT room to render all-white (textures pointed at the dead GL ctx).
+  // Reloading guarantees a clean Babylon state. Lobby shows quickly because
+  // HTML + JS are served from cache, then user re-clicks their room.
+  setTimeout(() => location.reload(), 100);
 }
 
 // ─── LOBBY USERNAME (in sidebar) ───
