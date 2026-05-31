@@ -124,6 +124,12 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
 
         // Render once so world matrices are computed before we measure bbox.
         scene.render();
+        await new Promise(r => setTimeout(r, 50));
+        // Warm-up render — ensures all GLB textures + materials are uploaded
+        // to GPU before the first skin capture. Without this, the first one
+        // or two skins of each team often render blank because the material
+        // pipeline is still resolving.
+        scene.render();
 
         // Compute initial bbox to figure out which axis is longest.
         // Filter out meshes with zero/degenerate bbox (empty placeholders).
@@ -223,15 +229,24 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
               mat.emissiveColor.set(0.06, 0.06, 0.07);
             }
           }
-          // 3 render passes with frame breaks — gives async texture loaders
-          // (the procedural canvas-backed DynamicTexture) time to upload
-          scene.render();
-          await new Promise(r => requestAnimationFrame(() => r(null)));
-          scene.render();
-          await new Promise(r => requestAnimationFrame(() => r(null)));
-          scene.render();
-          // Capture + auto-center
-          result[teamKey][skin] = captureAndCenter(canvas, 0.06);
+          // Robust capture: 5 render passes with real time delays so the GPU
+          // can upload the new DynamicTexture and resolve material state.
+          // We then verify the capture isn't blank — if it is, do another
+          // pass before accepting.
+          const renderAndDelay = async () => {
+            scene.render();
+            await new Promise(r => setTimeout(r, 30));
+          };
+          for (let i = 0; i < 5; i++) await renderAndDelay();
+
+          let dataUrl = captureAndCenter(canvas, 0.06);
+          // Re-capture once if the result looks blank/all-bg (very rare,
+          // but happens on first skin sometimes when GPU isn't caught up)
+          if (looksBlank(canvas)) {
+            for (let i = 0; i < 3; i++) await renderAndDelay();
+            dataUrl = captureAndCenter(canvas, 0.06);
+          }
+          result[teamKey][skin] = dataUrl;
         }
         scene.dispose();
       }
@@ -246,6 +261,25 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
   })();
 
   return inFlight;
+}
+
+/** Quick heuristic: was the rendered canvas mostly empty? Used to detect
+ *  when a render pass missed (texture not uploaded, material not resolved)
+ *  so we can retry with more time. */
+function looksBlank(srcCanvas: HTMLCanvasElement): boolean {
+  const w = srcCanvas.width;
+  const h = srcCanvas.height;
+  const tmp = document.createElement('canvas');
+  tmp.width = w; tmp.height = h;
+  const tctx = tmp.getContext('2d')!;
+  tctx.drawImage(srcCanvas, 0, 0);
+  const data = tctx.getImageData(0, 0, w, h).data;
+  let opaque = 0;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] > 8) opaque++;
+  }
+  // If less than 0.5% of the canvas has any rendered pixels, it's blank.
+  return opaque < (w * h) * 0.005;
 }
 
 /**
