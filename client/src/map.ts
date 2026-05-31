@@ -14,6 +14,39 @@ export let currentMapBoxes: AABB[] = [];
 export function getMapBoxes(): AABB[] { return currentMapBoxes; }
 export const pickupMeshes = new Map<string, Mesh>();
 
+// ─── Collision-box debug visualization (F4 toggle) ──────────────────
+// Draws each AABB the SERVER uses for collision/raycast as a yellow
+// wireframe so map-makers can verify their geometry matches what
+// physics actually checks against.
+let collisionDebugMeshes: Mesh[] = [];
+let collisionDebugVisible = false;
+export function toggleCollisionDebug(scene: Scene): void {
+  collisionDebugVisible = !collisionDebugVisible;
+  if (collisionDebugMeshes.length === 0 && collisionDebugVisible) {
+    // Lazy-build wireframe boxes
+    const mat = new StandardMaterial('collisionDebugMat', scene);
+    mat.wireframe = true;
+    mat.emissiveColor = new Color3(1, 0.9, 0);
+    mat.disableLighting = true;
+    mat.backFaceCulling = false;
+    for (const box of currentMapBoxes) {
+      const sx = box.maxX - box.minX;
+      const sy = box.maxY - box.minY;
+      const sz = box.maxZ - box.minZ;
+      const cx = (box.minX + box.maxX) / 2;
+      const cy = (box.minY + box.maxY) / 2;
+      const cz = (box.minZ + box.maxZ) / 2;
+      const m = MeshBuilder.CreateBox(`collisionDebug_${cx.toFixed(1)}_${cy.toFixed(1)}_${cz.toFixed(1)}`,
+        { width: sx, height: sy, depth: sz }, scene);
+      m.position.set(cx, cy, cz);
+      m.material = mat;
+      m.isPickable = false;
+      collisionDebugMeshes.push(m);
+    }
+  }
+  for (const m of collisionDebugMeshes) m.isVisible = collisionDebugVisible;
+}
+
 export async function loadMap(scene: Scene, mapName: string): Promise<void> {
   // Clear previous map
   // Dispose old map meshes + their materials (recurse to children).
@@ -31,6 +64,10 @@ export async function loadMap(scene: Scene, mapName: string): Promise<void> {
   const mapData = await res.json() as MapData;
 
   currentMapBoxes = loadBoxes(mapData);
+  // Dispose old collision-debug wireframes (next F4 toggle rebuilds them)
+  for (const m of collisionDebugMeshes) m.dispose(false, true);
+  collisionDebugMeshes = [];
+  collisionDebugVisible = false;
   buildMap(scene, mapData);
 }
 

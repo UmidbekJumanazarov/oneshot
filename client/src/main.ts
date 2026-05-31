@@ -2,7 +2,7 @@ import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader
 import '@babylonjs/loaders/glTF';
 import { createFPSCamera, cameraSettings, applyCameraSettings } from './camera.js';
 import { SpectatorCamera } from './spectator.js';
-import { loadMap, pickupMeshes } from './map.js';
+import { loadMap, pickupMeshes, toggleCollisionDebug } from './map.js';
 import { NetworkClient } from './network.js';
 import { InputManager } from './input.js';
 import { PlayerRenderer } from './players.js';
@@ -1613,6 +1613,11 @@ async function startGameAfterJoin() {
         await import('@babylonjs/inspector');
         scene.debugLayer.show();
       }
+    }
+    if (e.key === 'F4') {
+      // Toggle collision-AABB wireframe debug overlay (yellow boxes)
+      e.preventDefault();
+      toggleCollisionDebug(scene);
     }
   });
 
