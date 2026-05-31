@@ -751,7 +751,7 @@ function showTeamSelect(roomId: string): void {
   el.id = 'team-select-overlay';
   el.style.cssText = `position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;`;
   el.innerHTML = `
-    <div style="background:#161922;border:1px solid #2a2f3d;padding:32px;min-width:520px;text-align:center;">
+    <div style="background:#161922;border:1px solid #2a2f3d;padding:32px;width:min(520px, 92vw);text-align:center;">
       <div style="font-family:'Anton',sans-serif;font-size:28px;color:#c3f400;letter-spacing:0.15em;margin-bottom:8px;">SELECT TEAM</div>
       <div style="font-size:11px;color:#8e9379;margin-bottom:24px;">choose your side</div>
       <div style="display:flex;gap:16px;">
