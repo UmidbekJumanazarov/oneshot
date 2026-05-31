@@ -26,7 +26,7 @@ const ORIENT_OVERRIDE: Record<string, [number, number, number]> = {
   // M4A1: flip 180° around X (was upside-down) + small Z tilt to lift the
   // barrel up so the nose is level with the stock (the M4 GLB has an
   // intrinsic downward angle that AK47 doesn't have).
-  m4a1: [Math.PI, 0, -0.15],
+  m4a1: [Math.PI, 0, -0.17],
 };
 
 type PreviewMap = { [team: string]: { [skin: string]: string } };
