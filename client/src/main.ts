@@ -576,8 +576,8 @@ function showSkinsPanel(): void {
   // Active team tab — persisted between renders + sessions
   const activeTeam = (localStorage.getItem('skins_tab') as 'blue' | 'red') || 'blue';
   const teamMeta = {
-    blue: { accent: '#6496c8', label: 'BLUE TEAM', weapon: 'M4A1' },
-    red:  { accent: '#ff571a', label: 'RED TEAM',  weapon: 'AK47'  },
+    blue: { accent: '#6496c8', label: t('blueTeam'), weapon: 'M4A1' },
+    red:  { accent: '#ff571a', label: t('redTeam'),  weapon: 'AK47'  },
   } as const;
 
   const teamTabBtn = (key: 'blue' | 'red') => {
@@ -606,8 +606,8 @@ function showSkinsPanel(): void {
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
         <span data-icon="zap" data-icon-size="22" data-icon-color="#c3f400"></span>
         <div>
-          <div style="font-family:'Anton',sans-serif;font-size:26px;letter-spacing:0.18em;color:#fff;line-height:1;">WEAPON SKINS</div>
-          <div style="font-size:10px;color:#666;letter-spacing:0.2em;margin-top:4px;">CHOOSE PER TEAM · APPLIED ON RESPAWN</div>
+          <div style="font-family:'Anton',sans-serif;font-size:26px;letter-spacing:0.18em;color:#fff;line-height:1;">${t('weaponSkins')}</div>
+          <div style="font-size:10px;color:#666;letter-spacing:0.2em;margin-top:4px;">${t('skinsHint')}</div>
         </div>
       </div>
       <div style="display:flex;gap:10px;margin-bottom:22px;">
