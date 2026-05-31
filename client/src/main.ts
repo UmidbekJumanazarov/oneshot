@@ -1683,7 +1683,10 @@ async function startGameAfterJoin() {
   };
   network.onMyDeath = (killerName) => {
     hud.showDeath(killerName);
-    document.exitPointerLock();
+    // Don't release pointer lock — death screen has no clickable
+    // controls, and forcing the cursor back means the player has to
+    // re-click after respawn to regain look-around. CS-style: lock
+    // stays during the entire death → respawn cycle.
   };
   network.onPickupState = (pickups) => {
     for (const p of pickups) {
