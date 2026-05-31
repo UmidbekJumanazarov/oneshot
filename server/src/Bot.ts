@@ -245,27 +245,43 @@ export function updateBot(
       // ATTACK mode
       const ready = (now - state.engagedAt) >= profile.reaction;
       const aimErr = angDist(state.aimYaw, Math.atan2(dx, dz));
-      canShoot = ready && aimErr < AIM_TOLERANCE && state.shootCooldown <= 0;
 
-      // Strafing pattern with random direction switches (less predictable than sin)
+      // CS 1.6 style: at close range, FIRE FIRST, ask questions later.
+      // - Tighter aim → relaxed tolerance for sustained fire (once we've
+      //   started shooting, keep shooting through small aim drift).
+      // - Tolerance scales with distance: very close = 0.20 rad (loose),
+      //   medium = AIM_TOLERANCE, far = AIM_TOLERANCE * 0.7 (must be on point).
+      const sustainedFire = state.shootCooldown > 0;  // we just shot last tick
+      let tolerance = AIM_TOLERANCE;
+      if (d < 6) tolerance = 0.20;             // brrr at point blank
+      else if (d > profile.fireRange * 0.7) tolerance = AIM_TOLERANCE * 0.7;
+      if (sustainedFire) tolerance *= 1.5;      // chain shots tolerantly
+      canShoot = ready && aimErr < tolerance && state.shootCooldown <= 0;
+
+      // Strafing pattern. At point-blank, less strafing — stand and shoot.
       const strafePeriod = 600 + (state.patrolOffset % 400);
-      moveStrafe = Math.sin((now + state.patrolOffset) / strafePeriod) > 0 ? 1 : -1;
+      const strafeIntensity = d < 5 ? 0.5 : 1.0;  // less strafe up close
+      moveStrafe = Math.sin((now + state.patrolOffset) / strafePeriod) * strafeIntensity > 0 ? 1 : -1;
 
+      // Movement: AGGRESSIVE — close in, don't back off. Stand and shoot at
+      // point-blank. Only the marksman (profile 3) keeps slight distance.
+      const isMarksman = state.profileIdx === 3;
       if (d > profile.fireRange * 0.85) {
-        // Far - close in
+        // Out of effective range — close in
         moveForward = true;
-      } else if (d < 3.5) {
-        // Too close - back off via reverse W (we use forward+rotate, so "back" = press backward key)
+        (state as any)._backOff = false;
+      } else if (isMarksman && d < 6) {
+        // Marksman backs off when target gets too close — needs space
         moveForward = false;
-        // override input with backward by setting a flag we'll consume below
         (state as any)._backOff = true;
       } else {
+        // All other profiles: stand ground at any range. Brrrrr.
         moveForward = false;
         (state as any)._backOff = false;
       }
 
       // Crouch occasionally for varied combat (sniper profile crouches more)
-      const crouchChance = state.profileIdx === 3 ? 0.012 : 0.004;
+      const crouchChance = isMarksman ? 0.012 : 0.004;
       if (state.crouchUntil < now && Math.random() < crouchChance) {
         state.crouchUntil = now + 800 + Math.random() * 1500;
       }
@@ -349,7 +365,19 @@ export function updateBot(
   }
 
   // Smoothly turn current aim toward target
-  const turnStep = profile.aimSpeed * dt;
+  // Smoothly turn current aim toward target.
+  // Aim speed boosted at close range — represents reflex-snap when enemy
+  // is right in your face. Linear scale: full speed at 6m+, 1.8x at 0m.
+  let effAimSpeed = profile.aimSpeed;
+  if (state.mode === STATE_ATTACK && target) {
+    const dx2 = target.position.x - bot.position.x;
+    const dz2 = target.position.z - bot.position.z;
+    const closeDist = Math.sqrt(dx2 * dx2 + dz2 * dz2);
+    if (closeDist < 6) {
+      effAimSpeed *= 1 + (1 - closeDist / 6) * 0.8;  // up to 1.8x at 0m
+    }
+  }
+  const turnStep = effAimSpeed * dt;
   state.aimYaw = stepAngle(state.aimYaw, targetYaw, turnStep);
 
   // ─── Stuck detection ───────────────────────────────────────────────────
@@ -421,7 +449,7 @@ export function updateBot(
     backward: isBackOff,
     left: moveStrafe < 0,
     right: moveStrafe > 0,
-    jump: forceJump || (state.jumpCooldown <= 0 && Math.random() < 0.003),
+    jump: forceJump || (state.jumpCooldown <= 0 && state.mode === STATE_PATROL && Math.random() < 0.001),
     sprint: panicMode || state.mode === STATE_CHASE,
     crouch: isCrouching,
     rotationY: newRotY,
