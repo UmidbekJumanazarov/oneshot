@@ -294,6 +294,11 @@ export class PlayerRenderer {
     const winst = wcontainer.instantiateModelsToScene();
     // Use Mesh (not TransformNode) so we can use attachToBone API
     const weaponRoot = new Mesh(`tpWeapon_${weaponModel}`, this.scene);
+    // CRITICAL: disable the weapon root until fully positioned + attached.
+    // Otherwise the freshly-instantiated weapon sits at world origin with
+    // default scale for a few frames — visible as a giant rifle outside
+    // the map for everyone in the room.
+    weaponRoot.setEnabled(false);
     const innerNode = new TransformNode(`tpWeaponInner_${weaponModel}`, this.scene);
     innerNode.parent = weaponRoot;
     for (const node of winst.rootNodes) node.parent = innerNode;
@@ -326,6 +331,8 @@ export class PlayerRenderer {
     weaponRoot.rotationQuaternion = null;
     weaponRoot.rotation.set(tpRot[0], tpRot[1], tpRot[2]);
     weaponRoot.scaling.setAll(tpScale);
+    // Now safe to render — fully positioned + scaled + attached to bone
+    weaponRoot.setEnabled(true);
   }
 
   private async instantiateModel(team: number, root: TransformNode, skin: string = 'default'): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null; feetLift: number; instNodes: TransformNode[]; baseInstX: number[]; baseInstZ: number[] }> {
