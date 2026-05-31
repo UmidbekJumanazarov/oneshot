@@ -402,6 +402,12 @@ export class ShootingManager {
   }
 
   private tick(): void {
+    // Spectator: hide arms + weapon entirely (no FP rendering needed)
+    if (this.armsRoot) {
+      this.armsRoot.setEnabled(this.network.myTeam !== -1);
+    }
+    if (this.network.myTeam === -1) return;
+
     const dt = this.scene.getEngine().getDeltaTime() / 1000;
     const now = performance.now();
 

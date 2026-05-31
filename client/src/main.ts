@@ -1579,6 +1579,28 @@ async function startGameAfterJoin() {
     };
     gearBtn.addEventListener('touchstart', onTap, { passive: false });
     gearBtn.addEventListener('click', onTap);
+
+    // Mobile team-select button (M-key equivalent). Top-right next to gear.
+    const teamBtn = document.createElement('div');
+    teamBtn.id = 'mobile-team-btn';
+    teamBtn.style.cssText = `
+      position:fixed;top:14px;right:66px;width:44px;height:44px;
+      border-radius:50%;background:rgba(0,0,0,0.5);border:1px solid rgba(195,244,0,0.4);
+      display:flex;align-items:center;justify-content:center;
+      z-index:60;pointer-events:auto;cursor:pointer;
+      backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+      user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+      font-family:'Anton',sans-serif;font-size:18px;letter-spacing:0.1em;color:#c3f400;
+    `;
+    teamBtn.textContent = 'M';
+    document.body.appendChild(teamBtn);
+    const onTeamTap = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      showTeamSelect();
+    };
+    teamBtn.addEventListener('touchstart', onTeamTap, { passive: false });
+    teamBtn.addEventListener('click', onTeamTap);
   }
 
   // M key opens team-select overlay (CS 1.6 style).
@@ -1633,8 +1655,11 @@ async function startGameAfterJoin() {
     try { hud.dispose(); } catch {}
     // Remove other DOM overlays added during game
     document.getElementById('mobile-menu-btn')?.remove();
+    document.getElementById('mobile-team-btn')?.remove();
     document.getElementById('connecting-overlay')?.remove();
     document.getElementById('team-select-overlay')?.remove();
+    document.getElementById('spectator-banner')?.remove();
+    if (spectator) { try { spectator.dispose(); } catch {} spectator = null; }
     delete (window as any).__cleanupGame;
   };
 }

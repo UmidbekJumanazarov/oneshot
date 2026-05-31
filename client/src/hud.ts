@@ -748,6 +748,34 @@ export class HUD {
     (this.pauseEl.querySelector('#pause-leave') as HTMLElement).onclick = () => { uiClick(); onLeave(); };
   }
 
+  /** Render a small overlay 'SPECTATING — press M to join a team' while
+   *  the player has no team. Hidden when on a real team. */
+  private specBannerEl: HTMLElement | null = null;
+  private updateSpectatorBanner(visible: boolean): void {
+    if (visible && !this.specBannerEl) {
+      const el = document.createElement('div');
+      el.id = 'spectator-banner';
+      el.style.cssText = `
+        position:fixed;top:18px;left:50%;transform:translateX(-50%);
+        z-index:60;pointer-events:none;
+        font-family:'JetBrains Mono',monospace;
+        background:rgba(15,17,21,0.85);
+        border:1px solid rgba(195,244,0,0.4);
+        padding:10px 22px;border-radius:6px;
+        backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+      `;
+      el.innerHTML = `
+        <div style="font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.25em;color:#c3f400;text-align:center;">SPECTATING</div>
+        <div style="font-size:9px;letter-spacing:0.2em;color:#888;text-align:center;margin-top:3px;">PRESS <span style="color:#c3f400;">M</span> TO JOIN A TEAM</div>
+      `;
+      document.body.appendChild(el);
+      this.specBannerEl = el;
+    } else if (!visible && this.specBannerEl) {
+      this.specBannerEl.remove();
+      this.specBannerEl = null;
+    }
+  }
+
   hidePause(): void {
     if (this.pauseEl) this.pauseEl.style.display = 'none';
     // Restore touch controls
@@ -841,6 +869,19 @@ export class HUD {
   }
 
   update(engine: Engine): void {
+    // Spectator UI: hide all combat HUD elements, show 'press M' indicator
+    const isSpec = this.network.myTeam === -1;
+    if (this.gui) {
+      this.gui.hpText.isVisible = !isSpec;
+      this.gui.hpBarFill.isVisible = !isSpec;
+      this.gui.crosshair.isVisible = !isSpec;
+      // ammoText might or might not exist in older builds
+      const ammoText = (this.gui as any).ammoText;
+      if (ammoText) ammoText.isVisible = !isSpec;
+    }
+    this.updateSpectatorBanner(isSpec);
+    if (isSpec) return;  // skip the rest of HUD updates for spectators
+
     const fps = engine.getFps().toFixed(0);
     const hp = this.network.myHp;
     const ping = this.network.ping;
@@ -996,6 +1037,7 @@ export class HUD {
     this.deathEl?.remove();
     this.scoreboardEl?.remove();
     this.pauseEl?.remove();
+    this.specBannerEl?.remove();
     for (const el of this.dmgPool) el.remove();
     this.dmgPool = [];
     document.getElementById('hud-mobile-style')?.remove();

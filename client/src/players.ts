@@ -587,6 +587,20 @@ export class PlayerRenderer {
     const lerpFactor = Math.min(1, dt * 25);
 
     for (const [id, state] of this.network.players) {
+      // Skip spectators (team=-1) — they have no visible body, just a free-cam.
+      // If they later switch teams, server will broadcast PlayerSpawned with
+      // a real team and this loop will instantiate them on the next tick.
+      if (state.team === -1) {
+        // If we previously rendered them on a team, dispose now
+        const existing = this.remotePlayers.get(id);
+        if (existing) {
+          if (existing.weaponMesh) { try { existing.weaponMesh.dispose(false, true); } catch {} }
+          existing.root.dispose(false, true);
+          existing.namePlane.dispose();
+          this.remotePlayers.delete(id);
+        }
+        continue;
+      }
       let remote = this.remotePlayers.get(id);
       if (!remote) {
         const root = new TransformNode(`playerRoot_${id}`, this.scene);
