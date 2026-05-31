@@ -6,6 +6,7 @@ import {
   AdvancedDynamicTexture, Rectangle, TextBlock, StackPanel, Control, Image,
 } from '@babylonjs/gui';
 import { icon } from './icons.js';
+import { t } from './i18n.js';
 
 const G = '#c3f400';
 const O = '#ff571a';
@@ -556,7 +557,7 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   scoreboardBlueScore.left = M ? '16px' : '24px';
   sbTopBar.addControl(scoreboardBlueScore);
 
-  const scoreboardTitle = new TextBlock('scoreboardTitle', 'SCOREBOARD');
+  const scoreboardTitle = new TextBlock('scoreboardTitle', t('scoreboard'));
   scoreboardTitle.fontSize = M ? 11 : 13;
   scoreboardTitle.color = '#666';
   scoreboardTitle.fontFamily = "'JetBrains Mono', Consolas, monospace";
@@ -929,15 +930,15 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   pauseContent.addControl(pauseSpacer);
 
   // CONTINUE button (primary green)
-  const pauseContinueBtn = makePauseButton('▶  CONTINUE', G, '#161e00', true);
+  const pauseContinueBtn = makePauseButton(`▶  ${t('continue')}`, G, '#161e00', true);
   pauseContent.addControl(pauseContinueBtn);
 
   // SETTINGS button (outline)
-  const pauseSettingsBtn = makePauseButton('SETTINGS', 'transparent', '#fff', false);
+  const pauseSettingsBtn = makePauseButton(t('settings'), 'transparent', '#fff', false);
   pauseContent.addControl(pauseSettingsBtn);
 
   // LEAVE ROOM button (red outline)
-  const pauseLeaveBtn = makePauseButton('LEAVE ROOM', 'transparent', O, false, true);
+  const pauseLeaveBtn = makePauseButton(t('leaveRoom'), 'transparent', O, false, true);
   pauseContent.addControl(pauseLeaveBtn);
 
   // Footer hint

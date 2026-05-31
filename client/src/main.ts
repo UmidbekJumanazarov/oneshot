@@ -169,7 +169,7 @@ function openLobbySettings(): void {
           <button data-ls-cs="${s}" style="flex:1;min-width:70px;padding:10px 6px;background:${cameraSettings.crosshairStyle === s ? 'rgba(195,244,0,0.12)' : 'rgba(255,255,255,0.03)'};border:1px solid ${cameraSettings.crosshairStyle === s ? '#c3f400' : 'rgba(255,255,255,0.05)'};border-radius:4px;color:${cameraSettings.crosshairStyle === s ? '#c3f400' : '#666'};font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;letter-spacing:0.1em;cursor:pointer;text-transform:uppercase;min-height:40px;transition:all 0.1s;">${s}</button>
         `).join('')}
       </div>
-      <div style="${labelStyle}margin-top:14px;">CROSSHAIR COLOR</div>
+      <div style="${labelStyle}margin-top:14px;">${t('crosshairColor')}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         ${[
           { id: 'green',  hex: '#c3f400' },
@@ -192,7 +192,7 @@ function openLobbySettings(): void {
         `).join('')}
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
           <input id="ls-cc-custom" type="color" value="${cameraSettings.crosshairColor}" style="width:36px;height:36px;border:2px solid rgba(255,255,255,0.1);border-radius:6px;cursor:pointer;background:none;padding:0;" />
-          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#666;letter-spacing:0.1em;">CUSTOM</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#666;letter-spacing:0.1em;">${t('custom')}</span>
         </label>
       </div>
     </div>
@@ -238,7 +238,7 @@ function openLobbySettings(): void {
   const audio = `
     <div style="${sectionStyle}">
       <div style="display:flex;justify-content:space-between;align-items:center;${labelStyle}">
-        <span>MASTER VOLUME</span>
+        <span>${t('masterVolume')}</span>
         <span id="ls-vol-val" style="${valStyle}">${masterVol}%</span>
       </div>
       <input id="ls-vol-slider" type="range" min="0" max="100" value="${masterVol}" style="width:100%;accent-color:#c3f400;height:36px;" />
@@ -247,7 +247,7 @@ function openLobbySettings(): void {
 
   const lang = `
     <div style="${sectionStyle}">
-      <div style="${labelStyle}">LANGUAGE</div>
+      <div style="${labelStyle}">${t('language')}</div>
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${(['en','ru','uz'] as const).map(l => `
           <button data-ls-lang="${l}" style="
@@ -277,10 +277,10 @@ function openLobbySettings(): void {
     <div style="display:flex;width:100%;max-width:1000px;min-height:440px;background:rgba(8,10,14,0.97);border-radius:8px;overflow:hidden;">
       <!-- Left tabs -->
       <div id="ls-tabs" style="width:200px;flex-shrink:0;border-right:1px solid rgba(255,255,255,0.04);padding:12px 0;display:flex;flex-direction:column;background:rgba(0,0,0,0.3);">
-        ${tabBtn('controls', 'CONTROLS', 'gamepad')}
-        ${tabBtn('game', 'GAMEPLAY', 'crosshair')}
-        ${tabBtn('audio', 'AUDIO', 'volume')}
-        ${tabBtn('lang', 'LANGUAGE', 'globe')}
+        ${tabBtn('controls', t('controls'), 'gamepad')}
+        ${tabBtn('game', t('gameplay'), 'crosshair')}
+        ${tabBtn('audio', t('audio'), 'volume')}
+        ${tabBtn('lang', t('language'), 'globe')}
       </div>
       <!-- Right content -->
       <div style="flex:1;padding:20px 24px;overflow-y:auto;">
