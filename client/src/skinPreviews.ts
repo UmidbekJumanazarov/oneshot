@@ -43,7 +43,18 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
         const scene = new Scene(engine);
         scene.clearColor = new Color4(0.04, 0.04, 0.06, 1);
 
-        const camera = new ArcRotateCamera('cam', -Math.PI / 2.5, Math.PI / 2.3, 1.6, Vector3.Zero(), scene);
+        // CS:GO weapon-inspect style framing: side profile, ~3/4 view,
+        // close enough that the rifle fills most of the card, narrow FOV
+        // so the perspective stays "flat" and elegant.
+        const camera = new ArcRotateCamera(
+          'cam',
+          -Math.PI / 2.4,   // alpha: slight 3/4 tilt from pure side
+          Math.PI / 2.05,   // beta: just below horizontal (gentle look-down)
+          1.0,              // initial radius (overridden below)
+          Vector3.Zero(),
+          scene,
+        );
+        camera.fov = 0.55;  // ~31° — narrower than default 0.8, less wide-angle distortion
         camera.minZ = 0.05;
 
         // Soft tri-light for nice metallic highlights
@@ -79,9 +90,14 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
         }
         const center = min.add(max).scale(0.5);
         const size = max.subtract(min);
-        const maxDim = Math.max(size.x, size.y, size.z);
+        // For a rifle the "long" dimension is what matters most; we want
+        // the weapon to span roughly 80% of the frame width.
+        const longestDim = Math.max(size.x, size.z);  // typically X or Z is along the barrel
         camera.target = center;
-        camera.radius = maxDim * 1.7;
+        // Distance derived from FOV: half the dim should subtend ~half the FOV
+        // radius = (half-dim) / tan(half-fov), with a small padding factor
+        const halfFov = camera.fov / 2;
+        camera.radius = (longestDim / 2) / Math.tan(halfFov) * 1.15;
 
         for (const skin of SKIN_NAMES) {
           // Apply skin to all meshes with materials
