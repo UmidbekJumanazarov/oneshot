@@ -450,8 +450,13 @@
     .room-area-anim .room-card:nth-child(4) { animation-delay: 0.20s; }
     .room-area-anim .room-card:nth-child(5) { animation-delay: 0.25s; }
 
-    /* ─── MOBILE / TABLET (≤ 900px) OR any touch device ─── */
-    @media (max-width: 900px) {
+    /* ─── MOBILE / TABLET — fires on:
+       - any viewport ≤ 900px wide (most phones in portrait)
+       - any touch device up to 1280px (landscape phones, tablets)
+       - any short landscape (max-height ≤ 500px) — catches wide phones in landscape ─── */
+    @media (max-width: 900px),
+           (pointer: coarse) and (max-width: 1280px),
+           (orientation: landscape) and (max-height: 500px) {
       .menu-screen { flex-direction: row; }
       .sidebar { display: none !important; }
       #mobile-icon-sidebar { display: flex !important; }
@@ -626,7 +631,9 @@
       </div>
     </div>
     <style>
-      @media (max-width: 900px) {
+      @media (max-width: 900px),
+             (pointer: coarse) and (max-width: 1280px),
+             (orientation: landscape) and (max-height: 500px) {
         #ls-tabs {
           width: 100% !important;
           flex-direction: row !important;

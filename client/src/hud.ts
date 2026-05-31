@@ -103,7 +103,10 @@ export class HUD {
       const style = document.createElement('style');
       style.id = 'hud-mobile-style';
       style.textContent = `
-        @media (max-width: 900px) and (orientation: landscape), (max-width: 700px) {
+        @media (max-width: 900px) and (orientation: landscape),
+               (max-width: 700px),
+               (pointer: coarse) and (max-width: 1280px),
+               (orientation: landscape) and (max-height: 500px) {
           /* === HP / Armor block - move from bottom-left to top-left === */
           body > div[style*="bottom:24px"][style*="left:24px"] {
             width: auto !important;
