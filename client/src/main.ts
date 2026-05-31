@@ -486,7 +486,7 @@ function showSkinsModal(): void {
 document.getElementById('mobile-lobby-settings')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
 
 // Mobile icon sidebar
-function setActiveMobileTab(tab: 'home' | 'create' | 'settings'): void {
+function setActiveMobileTab(tab: 'profile' | 'servers' | 'skins' | 'create' | 'settings'): void {
   document.querySelectorAll<HTMLElement>('.msb').forEach(b => {
     const isActive = b.dataset.mtab === tab;
     b.style.color = isActive ? '#c3f400' : '#888';
@@ -498,40 +498,67 @@ function setActiveMobileTab(tab: 'home' | 'create' | 'settings'): void {
   fillIcons();
 }
 
+/** Show/hide mobile profile panel (name input + stats). */
+function openMobileProfile(): void {
+  const host = document.getElementById('mobile-profile-host');
+  const roomArea = document.getElementById('room-area');
+  if (!host) return;
+  closeMobileSettings();  // ensure settings panel is closed
+  host.style.display = 'flex';
+  if (roomArea) roomArea.style.display = 'none';
+  // Sync the input value with current username
+  const input = document.getElementById('profile-username-input') as HTMLInputElement;
+  if (input) input.value = network.username || localStorage.getItem('username') || '';
+}
+function closeMobileProfile(): void {
+  const host = document.getElementById('mobile-profile-host');
+  const roomArea = document.getElementById('room-area');
+  if (host) host.style.display = 'none';
+  if (roomArea) roomArea.style.display = '';
+}
+
 /** Close the inline mobile settings panel (return to room list). */
 function closeMobileSettings(): void {
   const host = document.getElementById('mobile-settings-host');
   const roomArea = document.getElementById('room-area');
-  const mobileTop = document.getElementById('mobile-top');
   const settingsScreen = document.getElementById('menu-settings');
   const settingsContent = document.getElementById('settings-content');
   if (host && host.style.display !== 'none') {
-    // Move #settings-content back to its original location inside menu-settings
     if (settingsContent && settingsScreen && settingsContent.parentElement === host) {
       settingsScreen.appendChild(settingsContent);
     }
     host.style.display = 'none';
   }
   if (roomArea) roomArea.style.display = '';
-  if (mobileTop) mobileTop.style.display = '';
 }
 
 document.querySelectorAll<HTMLElement>('#mobile-icon-sidebar .msb').forEach(btn => {
   btn.addEventListener('click', () => {
     uiClick();
-    const tab = btn.dataset.mtab as 'home' | 'create' | 'settings';
-    if (tab === 'home') {
-      setActiveMobileTab('home');
+    const tab = btn.dataset.mtab as 'profile' | 'servers' | 'skins' | 'create' | 'settings';
+    if (tab === 'profile') {
+      setActiveMobileTab('profile');
       closeMobileSettings();
+      openMobileProfile();
+    } else if (tab === 'servers') {
+      setActiveMobileTab('servers');
+      closeMobileSettings();
+      closeMobileProfile();
       showScreen('rooms');
+    } else if (tab === 'skins') {
+      // Skins is a modal — keep current tab visually active until closed
+      setActiveMobileTab('skins');
+      showSkinsModal();
     } else if (tab === 'create') {
-      setActiveMobileTab('home');
+      setActiveMobileTab('create');
       closeMobileSettings();
+      closeMobileProfile();
       const cm = document.getElementById('create-modal') as HTMLElement;
       cm.style.display = 'flex';
       (document.getElementById('room-name') as HTMLInputElement)?.focus();
     } else if (tab === 'settings') {
       setActiveMobileTab('settings');
+      closeMobileProfile();
       settingsReturnTo = 'rooms';
       openLobbySettings();
     }
@@ -545,6 +572,13 @@ const screens = {
 const showScreen = (name: 'rooms' | 'settings' | 'none') => {
   screens.rooms.style.display = name === 'rooms' ? 'flex' : 'none';
   screens.settings.style.display = name === 'settings' ? 'flex' : 'none';
+  // When showing the rooms screen on mobile, default to the SERVERS tab
+  // (close any inline settings/profile panels left from a prior session).
+  if (name === 'rooms' && isMobile) {
+    closeMobileSettings();
+    closeMobileProfile();
+    setActiveMobileTab('servers');
+  }
 };
 
 // Loading screen
@@ -650,6 +684,11 @@ network.onRoomList = (rooms, maps) => {
   const totalPlayers = rooms.reduce((s, r) => s + r.playerCount, 0);
   statOnline.textContent = String(totalPlayers);
   statRooms.textContent = String(rooms.length);
+  // Mirror to mobile profile panel stats
+  const profOn = document.getElementById('profile-stat-online');
+  const profRm = document.getElementById('profile-stat-rooms');
+  if (profOn) profOn.textContent = String(totalPlayers);
+  if (profRm) profRm.textContent = String(rooms.length);
 
   // Skip full re-render if rooms list is identical to last update
   const hash = rooms.map(r => `${r.id}:${r.name}:${r.mapName}:${r.playerCount}/${r.maxPlayers}:${r.blueCount ?? 0}/${r.redCount ?? 0}`).join('|');
@@ -728,7 +767,7 @@ quickPlayBtn.addEventListener('mouseenter', () => uiHover());
 // Mobile hero buttons mirror the desktop sidebar buttons
 const mobileQuickPlay = document.getElementById('mobile-quick-play');
 const mobileCreateRoom = document.getElementById('mobile-create-room');
-const mobileUsernameInput = document.getElementById('mobile-username-input') as HTMLInputElement;
+const profileUsernameInput = document.getElementById('profile-username-input') as HTMLInputElement | null;
 
 mobileQuickPlay?.addEventListener('click', () => {
   uiClick();
@@ -736,15 +775,24 @@ mobileQuickPlay?.addEventListener('click', () => {
   if (room) joinRoom(room.id);
 });
 
-// Sync mobile username with main username field both ways
-if (mobileUsernameInput && lobbyUsernameInput) {
-  mobileUsernameInput.value = lobbyUsernameInput.value;
-  mobileUsernameInput.addEventListener('input', () => {
-    lobbyUsernameInput.value = mobileUsernameInput.value;
+// Sync the mobile profile name input with the main username field both ways.
+// The main #lobby-username-input lives in the desktop sidebar (hidden on mobile)
+// but it's the source of truth for username state.
+if (profileUsernameInput && lobbyUsernameInput) {
+  profileUsernameInput.value = lobbyUsernameInput.value;
+  profileUsernameInput.addEventListener('input', () => {
+    lobbyUsernameInput.value = profileUsernameInput.value;
     lobbyUsernameInput.dispatchEvent(new Event('input', { bubbles: true }));
   });
+  profileUsernameInput.addEventListener('change', () => {
+    const newName = profileUsernameInput.value.trim() || 'guest';
+    profileUsernameInput.value = newName;
+    lobbyUsernameInput.value = newName;
+    localStorage.setItem('username', newName);
+    network.username = newName;
+  });
   lobbyUsernameInput.addEventListener('input', () => {
-    mobileUsernameInput.value = lobbyUsernameInput.value;
+    profileUsernameInput.value = lobbyUsernameInput.value;
   });
 }
 

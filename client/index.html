@@ -524,7 +524,9 @@
       .menu-screen { flex-direction: row; }
       .sidebar { display: none !important; }
       #mobile-icon-sidebar { display: flex !important; }
-      #mobile-top { display: flex !important; }
+      /* mobile-top (name input bar) is no longer needed: name editing
+         now lives in the dedicated PROFILE tab in the sidebar. */
+      #mobile-top { display: none !important; }
       .main { margin-left: 60px; flex: 1; min-width: 0; }
       .header { height: auto; padding: 12px 16px; min-height: 56px; }
       .header-title { font-size: 16px; }
@@ -549,7 +551,7 @@
     .is-mobile .menu-screen { flex-direction: row; }
     .is-mobile .sidebar { display: none !important; }
     .is-mobile #mobile-icon-sidebar { display: flex !important; }
-    .is-mobile #mobile-top { display: flex !important; }
+    .is-mobile #mobile-top { display: none !important; }
     .is-mobile .main { margin-left: 60px; flex: 1; min-width: 0; }
     .is-mobile .header { height: auto; padding: 12px 16px; min-height: 56px; }
     .is-mobile .header-title { font-size: 16px; }
@@ -660,6 +662,40 @@
 
       <div id="room-area" class="room-area"></div>
 
+      <!-- Mobile-only profile panel (rendered when user taps PROFILE in sidebar). -->
+      <div id="mobile-profile-host" style="display:none;flex:1;overflow-y:auto;padding:24px 20px;font-family:'JetBrains Mono',monospace;color:#fff;flex-direction:column;gap:18px;">
+        <div style="text-align:center;">
+          <div style="width:96px;height:96px;border-radius:50%;background:linear-gradient(135deg,#1c1f28,#0a0c10);border:2px solid #c3f400;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 32px rgba(195,244,0,0.2);">
+            <span data-icon="user" data-icon-size="40" data-icon-color="#c3f400"></span>
+          </div>
+          <div style="font-family:'Anton','Impact',sans-serif;font-size:24px;letter-spacing:0.15em;color:#fff;">PROFILE</div>
+          <div style="font-size:10px;letter-spacing:0.2em;color:#666;margin-top:4px;">PLAYER IDENTITY</div>
+        </div>
+
+        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:18px;">
+          <div style="font-size:10px;font-weight:700;color:#c3f400;letter-spacing:0.2em;margin-bottom:10px;">DISPLAY NAME</div>
+          <div style="display:flex;align-items:center;gap:10px;background:rgba(0,0,0,0.4);border:1px solid rgba(195,244,0,0.2);border-radius:6px;padding:12px 14px;">
+            <span data-icon="user" data-icon-size="16" data-icon-color="#c3f400"></span>
+            <input id="profile-username-input" maxlength="16" placeholder="YOUR NAME" style="flex:1;background:none;border:none;outline:none;color:#fff;font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;letter-spacing:0.05em;" />
+          </div>
+          <div style="font-size:9px;letter-spacing:0.15em;color:#666;margin-top:8px;">max 16 characters</div>
+        </div>
+
+        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:18px;">
+          <div style="font-size:10px;font-weight:700;color:#888;letter-spacing:0.2em;margin-bottom:10px;">SESSION STATS</div>
+          <div style="display:flex;gap:10px;">
+            <div style="flex:1;text-align:center;background:rgba(0,0,0,0.3);padding:10px;border-radius:6px;">
+              <div style="font-family:'Anton',sans-serif;font-size:22px;color:#c3f400;line-height:1;" id="profile-stat-online">0</div>
+              <div style="font-size:8px;letter-spacing:0.2em;color:#666;margin-top:4px;">ONLINE</div>
+            </div>
+            <div style="flex:1;text-align:center;background:rgba(0,0,0,0.3);padding:10px;border-radius:6px;">
+              <div style="font-family:'Anton',sans-serif;font-size:22px;color:#c3f400;line-height:1;" id="profile-stat-rooms">0</div>
+              <div style="font-size:8px;letter-spacing:0.2em;color:#666;margin-top:4px;">ROOMS</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Mobile-only inline settings host. Rendered into when user taps
            the settings icon in the mobile sidebar — keeps the icon sidebar
            visible (no full-screen settings overlay on mobile). -->
@@ -671,8 +707,14 @@
           <div data-icon="target" data-icon-size="22" data-icon-color="#ff571a"></div>
           <div style="font-size:7px;color:#888;letter-spacing:0.2em;margin-top:2px;">FPS</div>
         </div>
-        <button data-mtab="home" class="msb active" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#c3f400;border-left:3px solid #c3f400;margin-left:-3px;">
-          <span data-icon="home" data-icon-size="22" data-icon-color="#c3f400"></span>
+        <button data-mtab="profile" class="msb" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#888;">
+          <span data-icon="user" data-icon-size="22" data-icon-color="#888"></span>
+        </button>
+        <button data-mtab="servers" class="msb active" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#c3f400;border-left:3px solid #c3f400;margin-left:-3px;">
+          <span data-icon="server" data-icon-size="22" data-icon-color="#c3f400"></span>
+        </button>
+        <button data-mtab="skins" class="msb" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#888;">
+          <span data-icon="zap" data-icon-size="22" data-icon-color="#888"></span>
         </button>
         <button data-mtab="create" class="msb" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#888;">
           <span data-icon="plus" data-icon-size="22" data-icon-color="#888"></span>
