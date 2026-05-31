@@ -7,6 +7,7 @@ import { isMobile } from './touch.js';
 import { buildHudGui, type HudGuiHandles } from './hud_gui.js';
 import { Rectangle as GuiRectangle, TextBlock as GuiTextBlock } from '@babylonjs/gui';
 import { WEAPONS, getTeamWeapon } from 'shared';
+import { cameraSettings } from './camera.js';
 
 // Color palette (from old hitshot tactical HUD)
 const G = '#c3f400';   // primary green accent
@@ -202,7 +203,7 @@ export class HUD {
     crosshair.clearControls();
     const style = (window.localStorage.getItem('crosshair_style') || 'plus') as 'plus' | 'dot' | 'cross' | 'circle' | 'none';
     if (style === 'none') return;
-    const barColor = G;
+    const barColor = cameraSettings.crosshairColor || G;
     const addBar = (left: number, top: number, w: number, h: number) => {
       const r = new GuiRectangle();
       r.width = `${w}px`;
@@ -218,22 +219,23 @@ export class HUD {
       crosshair.addControl(r);
     };
     if (style === 'plus') {
-      const t = 2, l = 8, gap = 4;
+      // Smaller, tighter plus — more like CS standard crosshair
+      const t = 1.5, l = 5, gap = 3;
       addBar(0, -gap - l / 2 - l / 2, t, l); // top
       addBar(0, gap + l / 2, t, l);          // bottom
       addBar(-gap - l / 2 - l / 2, 0, l, t); // left
       addBar(gap + l / 2, 0, l, t);          // right
     } else if (style === 'cross') {
-      const t = 2, l = 12;
+      const t = 2, l = 10;
       addBar(0, 0, t, l * 2);
       addBar(0, 0, l * 2, t);
     } else if (style === 'circle') {
       const r = new GuiRectangle();
-      r.width = '14px';
-      r.height = '14px';
+      r.width = '12px';
+      r.height = '12px';
       r.thickness = 2;
       r.color = barColor;
-      r.cornerRadius = 7;
+      r.cornerRadius = 6;
       r.background = '';
       r.shadowColor = 'rgba(0,0,0,0.8)';
       r.shadowBlur = 3;
@@ -243,9 +245,9 @@ export class HUD {
     } else {
       // dot
       const r = new GuiRectangle();
-      r.width = '4px';
-      r.height = '4px';
-      r.cornerRadius = 2;
+      r.width = '3px';
+      r.height = '3px';
+      r.cornerRadius = 1.5;
       r.background = barColor;
       r.thickness = 0;
       r.shadowColor = barColor;

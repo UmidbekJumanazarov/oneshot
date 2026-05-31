@@ -167,6 +167,32 @@ function openLobbySettings(): void {
           <button data-ls-cs="${s}" style="flex:1;min-width:70px;padding:10px 6px;background:${cameraSettings.crosshairStyle === s ? 'rgba(195,244,0,0.12)' : 'rgba(255,255,255,0.03)'};border:1px solid ${cameraSettings.crosshairStyle === s ? '#c3f400' : 'rgba(255,255,255,0.05)'};border-radius:4px;color:${cameraSettings.crosshairStyle === s ? '#c3f400' : '#666'};font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;letter-spacing:0.1em;cursor:pointer;text-transform:uppercase;min-height:40px;transition:all 0.1s;">${s}</button>
         `).join('')}
       </div>
+      <div style="${labelStyle}margin-top:14px;">CROSSHAIR COLOR</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        ${[
+          { id: 'green',  hex: '#c3f400' },
+          { id: 'red',    hex: '#ff3030' },
+          { id: 'orange', hex: '#ff9000' },
+          { id: 'cyan',   hex: '#00e5ff' },
+          { id: 'pink',   hex: '#ff44b4' },
+          { id: 'yellow', hex: '#ffe040' },
+          { id: 'white',  hex: '#ffffff' },
+          { id: 'black',  hex: '#000000' },
+        ].map(c => `
+          <button data-ls-cc="${c.hex}" title="${c.id}" style="
+            width:36px;height:36px;
+            background:${c.hex};
+            border:2px solid ${cameraSettings.crosshairColor.toLowerCase() === c.hex.toLowerCase() ? '#c3f400' : 'rgba(255,255,255,0.1)'};
+            border-radius:6px;cursor:pointer;
+            box-shadow:${cameraSettings.crosshairColor.toLowerCase() === c.hex.toLowerCase() ? `0 0 12px ${c.hex}80` : 'none'};
+            transition:all 0.15s;
+          "></button>
+        `).join('')}
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input id="ls-cc-custom" type="color" value="${cameraSettings.crosshairColor}" style="width:36px;height:36px;border:2px solid rgba(255,255,255,0.1);border-radius:6px;cursor:pointer;background:none;padding:0;" />
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#666;letter-spacing:0.1em;">CUSTOM</span>
+        </label>
+      </div>
     </div>
   `;
 
@@ -354,6 +380,25 @@ function openLobbySettings(): void {
         (window as any).__hud?.rebuildCrosshair?.();
         openLobbySettings();
       });
+    });
+    // Crosshair color: preset swatches
+    container.querySelectorAll<HTMLElement>('[data-ls-cc]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        uiClick();
+        const color = btn.dataset.lsCc!;
+        cameraSettings.crosshairColor = color;
+        localStorage.setItem('crosshair_color', color);
+        (window as any).__hud?.rebuildCrosshair?.();
+        openLobbySettings();
+      });
+    });
+    // Crosshair color: custom HTML5 picker
+    const customInput = container.querySelector('#ls-cc-custom') as HTMLInputElement | null;
+    customInput?.addEventListener('input', () => {
+      const color = customInput.value;
+      cameraSettings.crosshairColor = color;
+      localStorage.setItem('crosshair_color', color);
+      (window as any).__hud?.rebuildCrosshair?.();
     });
   }
 
