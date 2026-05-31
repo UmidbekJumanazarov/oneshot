@@ -22,6 +22,27 @@ const network = new NetworkClient();
 let gameStarted = false;
 let isLeavingRoom = false;
 
+// ─── ASSET PRELOAD ────────────────────────────────────────────────
+// Kick off background fetches of all heavy game assets as soon as the
+// app loads. Files land in browser HTTP cache, so when the actual
+// SceneLoader.LoadAssetContainerAsync runs later (after user picks a
+// room), the response is instant. Without this, every game entry has
+// to download multiple MB of GLBs sequentially.
+const PRELOAD_ASSETS = [
+  '/models/player.glb',
+  '/models/arms.glb',
+  '/models/weapons/ak.glb',
+  '/models/weapons/m4.glb',
+  '/models/weapons-config.json',
+  '/models/Textures/cyborgFemaleA.png',
+];
+function preloadAssets() {
+  for (const url of PRELOAD_ASSETS) {
+    fetch(url, { cache: 'force-cache' }).catch(() => {});
+  }
+}
+preloadAssets();
+
 // Replace data-icon placeholders in HTML with SVG
 fillIcons();
 fillTranslations();
@@ -843,34 +864,81 @@ async function startGameAfterJoin() {
   (window as any).__gameStarted = true;
   showScreen('none');
 
-  // Loading overlay until first GameState arrives
+  // Polished loading overlay — stays visible until ALL assets (player +
+  // arms + weapon GLBs, textures, server state) are fully loaded.
+  // Replaces the old "hide when myTeam arrives" path that caused the
+  // weapon to pop in late.
   let loadingEl = document.getElementById('connecting-overlay');
   if (!loadingEl) {
     loadingEl = document.createElement('div');
     loadingEl.id = 'connecting-overlay';
-    loadingEl.style.cssText = `position:fixed;inset:0;z-index:300;background:#0a0c10;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Anton',sans-serif;color:#c3f400;`;
+    loadingEl.style.cssText = `
+      position:fixed;inset:0;z-index:300;background:#0a0c10;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      font-family:'JetBrains Mono',monospace;color:#fff;gap:18px;
+    `;
     loadingEl.innerHTML = `
-      <div style="font-size:42px;letter-spacing:0.2em;margin-bottom:16px;">CONNECTING</div>
-      <div style="font-size:12px;color:#8e9379;font-family:'JetBrains Mono',monospace;letter-spacing:0.05em;">syncing with server...</div>
+      <style>
+        @keyframes loader-pulse {
+          0%, 100% { opacity: 0.4; transform: scale(1); }
+          50% { opacity: 1; transform: scale(1.08); }
+        }
+        @keyframes loader-spin { to { transform: rotate(360deg); } }
+        @keyframes loader-fade-in { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes loader-bar {
+          0% { transform: translateX(-100%); }
+          100% { transform: translateX(100%); }
+        }
+        #connecting-overlay { animation: loader-fade-in 0.3s ease-out; }
+        #connecting-overlay .ld-logo {
+          font-family:'Anton','Impact',sans-serif;
+          font-size:64px;letter-spacing:0.18em;
+          color:#ff571a;text-shadow:0 0 32px rgba(255,87,26,0.5);
+          animation: loader-pulse 1.6s ease-in-out infinite;
+          line-height:1;
+        }
+        #connecting-overlay .ld-spinner {
+          width:42px;height:42px;
+          border:3px solid rgba(195,244,0,0.15);
+          border-top-color:#c3f400;border-radius:50%;
+          animation: loader-spin 0.8s linear infinite;
+          box-shadow:0 0 24px rgba(195,244,0,0.2);
+        }
+        #connecting-overlay .ld-text {
+          font-size:11px;letter-spacing:0.4em;color:#c3f400;
+          font-weight:700;
+        }
+        #connecting-overlay .ld-sub {
+          font-size:10px;letter-spacing:0.2em;color:#666;
+        }
+        #connecting-overlay .ld-progress {
+          width:200px;height:2px;background:rgba(255,255,255,0.06);
+          border-radius:2px;overflow:hidden;position:relative;
+        }
+        #connecting-overlay .ld-progress::before {
+          content:'';position:absolute;inset:0;
+          background:linear-gradient(90deg, transparent, #c3f400, transparent);
+          animation: loader-bar 1.4s ease-in-out infinite;
+        }
+      </style>
+      <div class="ld-logo">ONESHOT</div>
+      <div class="ld-spinner"></div>
+      <div class="ld-text" id="ld-text">CONNECTING</div>
+      <div class="ld-progress"></div>
+      <div class="ld-sub" id="ld-sub">establishing session</div>
     `;
     document.body.appendChild(loadingEl);
   } else {
     loadingEl.style.display = 'flex';
   }
-  // Hide once server sends our team + first GameState
+  const setLoaderText = (main: string, sub?: string) => {
+    const t = document.getElementById('ld-text'); if (t) t.textContent = main;
+    const s = document.getElementById('ld-sub'); if (s && sub !== undefined) s.textContent = sub;
+  };
   const hideLoader = () => {
     const el = document.getElementById('connecting-overlay');
     if (el) el.style.display = 'none';
   };
-  // Watch for myTeam being set (means PlayerJoined arrived from server)
-  const checkInterval = window.setInterval(() => {
-    if (network.myTeam !== null && network.myTeam !== undefined) {
-      hideLoader();
-      clearInterval(checkInterval);
-    }
-  }, 100);
-  // Safety timeout: after 8s, hide anyway (server might not respond)
-  window.setTimeout(() => { hideLoader(); clearInterval(checkInterval); }, 8000);
 
   // Try lock orientation to landscape on mobile
   if (isMobile) {
@@ -895,7 +963,7 @@ async function startGameAfterJoin() {
   canvas.focus();
 
   loadingEl.style.display = 'flex';
-  loadingTextEl.textContent = t('waitingServer');
+  setLoaderText('SYNCING', 'waiting for server...');
 
   // Wait for server to send PlayerJoined with mapName (max 2s)
   const waitForMap = async () => {
@@ -906,7 +974,7 @@ async function startGameAfterJoin() {
   };
   await waitForMap();
 
-  loadingTextEl.textContent = t('buildingWorld');
+  setLoaderText('BUILDING WORLD', 'loading map...');
 
   const engine = new Engine(canvas, true);
   // Use device pixel ratio for crisp rendering on high-DPI displays.
@@ -993,7 +1061,7 @@ async function startGameAfterJoin() {
     console.log('Spawned at:', network.mySpawn, 'team:', network.myTeam);
   }
 
-  loadingTextEl.textContent = t('loadingAssets');
+  setLoaderText('LOADING ASSETS', 'character model...');
   const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
   // Apply character texture (cyborgFemaleA palette) to all materials.
   // invertY=false to match glTF's UV convention (V=0 at bottom-left).
@@ -1004,11 +1072,17 @@ async function startGameAfterJoin() {
     if ('diffuseTexture' in m) m.diffuseTexture = charTex;
   }
   const models = [playerModel, playerModel];
-  loadingEl.style.display = 'none';
 
   const input = new InputManager(camera, network);
   const playerRenderer = new PlayerRenderer(scene, network, models);
   const shooting = new ShootingManager(scene, camera, network, playerRenderer);
+  // Wait until arms + weapon GLBs are in the scene before hiding the loading
+  // overlay. Without this the user briefly sees the world WITHOUT a weapon,
+  // then the weapon "pops in" a moment later — bad UX.
+  setLoaderText('PREPARING WEAPONS', 'arms + sights...');
+  await shooting.ready;
+  hideLoader();
+
   const hud = new HUD(network);
   hud.setScene(scene);
   hud.shooting = shooting;

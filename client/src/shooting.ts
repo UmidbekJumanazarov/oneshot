@@ -30,6 +30,11 @@ export class ShootingManager {
   private bobOffsetY = 0;
   private armsBaseZ = 0.60;
 
+  /** Resolves once arms + weapon GLBs are loaded into the scene.
+   *  main.ts awaits this so the loading screen stays up until the
+   *  weapon mesh is visible — no more "weapon pops in late" bug. */
+  public ready: Promise<void>;
+
   /** Current weapon config based on team (M4 for blue, AK for red) */
   private W() {
     return WEAPONS[getTeamWeapon(this.network.myTeam ?? 1)];
@@ -47,7 +52,7 @@ export class ShootingManager {
       if (e.code === 'KeyR' && !this.reloading && this.ammo < this.W().magazineSize) this.startReload();
     });
 
-    this.loadArms();
+    this.ready = this.loadArms();
 
     // Reload arms+weapon when team becomes known (or changes between matches)
     let lastTeam = this.network.myTeam;
