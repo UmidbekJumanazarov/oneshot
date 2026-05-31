@@ -2,7 +2,7 @@ import {
   Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, DirectionalLight,
   Color3, Color4, SceneLoader, TransformNode,
 } from '@babylonjs/core';
-import { applyWeaponSkin } from './weaponSkins.js';
+import { applyWeaponSkin, makeWeaponTexture } from './weaponSkins.js';
 import { SKINS as SKIN_NAMES } from './weaponSkins.js';
 
 /**
@@ -180,19 +180,36 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
         for (const skin of SKIN_NAMES) {
           // Apply skin to all meshes with materials
           applyWeaponSkin(scene, meshes, teamId, skin);
-          // Re-force opacity since some materials may reset on texture swap.
-          // Also override metallic/roughness for preview rendering: the
-          // in-game game value (metallic 0.8, roughness 0.45) needs an
-          // environment map to look right, but we don't have one here.
-          // Lower metallic + higher roughness means more direct-light
-          // diffuse, so even dark skins (steel, stealth) read clearly.
+          // Generate skin texture once, then force-apply to ALL textures
+          // properties Babylon materials might use. This catches materials
+          // applyWeaponSkin doesn't recognize (e.g. some PBR variations).
+          const skinTex = makeWeaponTexture(scene, teamId, skin);
           for (const m of meshes) {
             const mat = m.material as any;
-            if (mat) {
-              if ('alpha' in mat) mat.alpha = 1;
-              if ('transparencyMode' in mat) mat.transparencyMode = 0;
-              if ('metallic' in mat) mat.metallic = 0.15;
-              if ('roughness' in mat) mat.roughness = 0.7;
+            if (!mat) continue;
+            // Texture slots
+            for (const prop of ['albedoTexture', 'diffuseTexture', 'baseTexture', 'emissiveTexture']) {
+              if (prop in mat && (prop !== 'emissiveTexture' || !mat[prop])) {
+                if (prop !== 'emissiveTexture') mat[prop] = skinTex;
+              }
+            }
+            // Reset base/diffuse color to white so the texture isn't tinted to black
+            for (const colorProp of ['albedoColor', 'diffuseColor', 'baseColor']) {
+              if (colorProp in mat && mat[colorProp]?.set) mat[colorProp].set(1, 1, 1);
+            }
+            // Visibility / opacity
+            if ('alpha' in mat) mat.alpha = 1;
+            if ('transparencyMode' in mat) mat.transparencyMode = 0;
+            // Lighting response — direct-light friendly (no IBL in preview)
+            if ('metallic' in mat) mat.metallic = 0.15;
+            if ('roughness' in mat) mat.roughness = 0.7;
+            if ('specularPower' in mat) mat.specularPower = 32;
+            // Increase max lights so all 4 directionals + hemi affect the mesh
+            if ('maxSimultaneousLights' in mat) mat.maxSimultaneousLights = 8;
+            // Tiny emissive lift — guarantees mesh is never pitch-black even
+            // if PBR resolves to zero (some skins are very dark)
+            if ('emissiveColor' in mat && mat.emissiveColor?.set) {
+              mat.emissiveColor.set(0.06, 0.06, 0.07);
             }
           }
           // 3 render passes with frame breaks — gives async texture loaders
