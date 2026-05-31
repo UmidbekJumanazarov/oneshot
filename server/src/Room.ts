@@ -279,7 +279,7 @@ export class Room {
     for (const p of this.players.values()) {
       playersArr[i++] = {
         id: p.id,
-        position: { x: round2(p.position.x), y: round2(p.position.y), z: round2(p.position.z) },
+        position: { x: round3(p.position.x), y: round3(p.position.y), z: round3(p.position.z) },
         rotationY: round3(p.rotationY),
         hp: Math.round(p.hp), armor: Math.round(p.armor),
         team: p.team,
