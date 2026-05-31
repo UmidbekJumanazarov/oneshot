@@ -1,6 +1,7 @@
 import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline, Matrix, Color3, MeshBuilder, StandardMaterial, DynamicTexture, Texture } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { createFPSCamera, cameraSettings, applyCameraSettings } from './camera.js';
+import { SpectatorCamera } from './spectator.js';
 import { loadMap, pickupMeshes } from './map.js';
 import { NetworkClient } from './network.js';
 import { InputManager } from './input.js';
@@ -917,7 +918,9 @@ network.onRoomList = (rooms, maps) => {
       const id = (card as HTMLElement).dataset.roomId!;
       console.log('[lobby] card clicked, room id =', id);
       uiClick();
-      showTeamSelect(id);
+      // Join as spectator. The team-select overlay auto-shows after spawn
+      // (when myTeam=-1 from server's PlayerJoined response).
+      joinRoom(id);
     });
     card.addEventListener('mouseenter', () => uiHover());
   });
@@ -1084,37 +1087,58 @@ async function joinRoom(roomId: string, team?: number) {
   startGameAfterJoin();
 }
 
-/** Show CS2-style team-select modal. Calls joinRoom(roomId, team) on choice. */
-function showTeamSelect(roomId: string): void {
-  console.log('[lobby] showTeamSelect for', roomId);
+/**
+ * Show CS 1.6-style team-select modal. Sends ChooseTeam packet to server
+ * with the selected team. Server validates + respawns. Used both:
+ *   - automatically when player first joins a room (myTeam = -1)
+ *   - when player presses M during a match to switch teams
+ * roomId is optional — only used to look up team counts in the lobby cache.
+ */
+function showTeamSelect(roomId?: string): void {
+  console.log('[team-select] show', roomId);
   const existing = document.getElementById('team-select-overlay');
   if (existing) existing.remove();
 
-  // Find current team counts from cached room list
-  const room = lastRooms.find(r => r.id === roomId);
-  const blueCount = room?.blueCount ?? 0;
-  const redCount = room?.redCount ?? 0;
-  const maxPerTeam = Math.ceil((room?.maxPlayers ?? 10) / 2);
+  // Find current team counts: prefer live from network.players (in-game),
+  // fall back to lobby room cache.
+  let blueCount = 0, redCount = 0, maxPerTeam = 5;
+  if (gameStarted) {
+    for (const p of network.players.values()) {
+      if (p.team === 0) blueCount++;
+      else if (p.team === 1) redCount++;
+    }
+    if (network.myTeam === 0) blueCount++;
+    else if (network.myTeam === 1) redCount++;
+  } else if (roomId) {
+    const room = lastRooms.find(r => r.id === roomId);
+    blueCount = room?.blueCount ?? 0;
+    redCount = room?.redCount ?? 0;
+    maxPerTeam = Math.ceil((room?.maxPlayers ?? 10) / 2);
+  }
+
+  const myTeam = network.myTeam;
+  const onSpectate = myTeam !== -1 && myTeam !== null;  // already in match — show "stay spectator" only if not already spectator
 
   const el = document.createElement('div');
   el.id = 'team-select-overlay';
   el.style.cssText = `position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;`;
   el.innerHTML = `
-    <div style="background:#161922;border:1px solid #2a2f3d;padding:32px;width:min(520px, 92vw);text-align:center;">
+    <div style="background:#161922;border:1px solid #2a2f3d;padding:32px;width:min(560px, 92vw);text-align:center;">
       <div style="font-family:'Anton',sans-serif;font-size:28px;color:#c3f400;letter-spacing:0.15em;margin-bottom:8px;">SELECT TEAM</div>
       <div style="font-size:11px;color:#8e9379;margin-bottom:24px;">choose your side</div>
       <div style="display:flex;gap:16px;">
-        <button id="ts-blue" style="flex:1;padding:24px;background:rgba(100,150,200,0.15);border:2px solid #6496c8;color:#6496c8;font-family:'Anton',sans-serif;font-size:32px;letter-spacing:0.1em;cursor:pointer;">
+        <button id="ts-blue" style="flex:1;padding:24px;background:rgba(100,150,200,0.15);border:2px solid ${myTeam === 0 ? '#c3f400' : '#6496c8'};color:#6496c8;font-family:'Anton',sans-serif;font-size:32px;letter-spacing:0.1em;cursor:pointer;">
           BLUE
           <div style="font-size:11px;color:#8e9379;font-family:'JetBrains Mono',monospace;letter-spacing:0;margin-top:6px;">${blueCount}/${maxPerTeam}</div>
         </button>
-        <button id="ts-red" style="flex:1;padding:24px;background:rgba(200,90,40,0.15);border:2px solid #ff571a;color:#ff571a;font-family:'Anton',sans-serif;font-size:32px;letter-spacing:0.1em;cursor:pointer;">
+        <button id="ts-red" style="flex:1;padding:24px;background:rgba(200,90,40,0.15);border:2px solid ${myTeam === 1 ? '#c3f400' : '#ff571a'};color:#ff571a;font-family:'Anton',sans-serif;font-size:32px;letter-spacing:0.1em;cursor:pointer;">
           RED
           <div style="font-size:11px;color:#8e9379;font-family:'JetBrains Mono',monospace;letter-spacing:0;margin-top:6px;">${redCount}/${maxPerTeam}</div>
         </button>
       </div>
-      <button id="ts-auto" style="margin-top:16px;background:transparent;border:1px solid #2a2f3d;color:#c4c9ac;padding:10px 20px;font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.1em;cursor:pointer;">AUTO-BALANCE</button>
-      <button id="ts-cancel" style="margin-top:8px;background:transparent;border:none;color:#8e9379;font-family:inherit;font-size:11px;cursor:pointer;display:block;margin:8px auto 0;">cancel</button>
+      ${onSpectate ? `<button id="ts-spec" style="margin-top:12px;background:transparent;border:1px solid #2a2f3d;color:#c4c9ac;padding:10px 20px;font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.1em;cursor:pointer;">SPECTATE</button>` : ''}
+      ${myTeam === -1 ? `<div style="margin-top:14px;font-size:10px;color:#888;letter-spacing:0.15em;">CURRENTLY: SPECTATING</div>` : ''}
+      <button id="ts-cancel" style="margin-top:8px;background:transparent;border:none;color:#8e9379;font-family:inherit;font-size:11px;cursor:pointer;display:block;margin:8px auto 0;">close [esc]</button>
     </div>
   `;
   document.body.appendChild(el);
@@ -1122,14 +1146,28 @@ function showTeamSelect(roomId: string): void {
   const close = () => el.remove();
   const blueBtn = el.querySelector<HTMLButtonElement>('#ts-blue')!;
   const redBtn = el.querySelector<HTMLButtonElement>('#ts-red')!;
-  // Disable team if it's full
-  if (blueCount >= maxPerTeam) { blueBtn.disabled = true; blueBtn.style.opacity = '0.4'; blueBtn.style.cursor = 'not-allowed'; }
-  if (redCount >= maxPerTeam) { redBtn.disabled = true; redBtn.style.opacity = '0.4'; redBtn.style.cursor = 'not-allowed'; }
-  blueBtn.addEventListener('click', () => { console.log('[lobby] join blue', roomId); close(); joinRoom(roomId, 0); });
-  redBtn.addEventListener('click', () => { console.log('[lobby] join red', roomId); close(); joinRoom(roomId, 1); });
-  el.querySelector('#ts-auto')!.addEventListener('click', () => { console.log('[lobby] join auto', roomId); close(); joinRoom(roomId); });
+  if (blueCount >= maxPerTeam && myTeam !== 0) { blueBtn.disabled = true; blueBtn.style.opacity = '0.4'; blueBtn.style.cursor = 'not-allowed'; }
+  if (redCount >= maxPerTeam && myTeam !== 1) { redBtn.disabled = true; redBtn.style.opacity = '0.4'; redBtn.style.cursor = 'not-allowed'; }
+  blueBtn.addEventListener('click', () => {
+    uiClick();
+    network.send({ type: PacketType.ChooseTeam, team: 0 });
+    close();
+  });
+  redBtn.addEventListener('click', () => {
+    uiClick();
+    network.send({ type: PacketType.ChooseTeam, team: 1 });
+    close();
+  });
+  el.querySelector('#ts-spec')?.addEventListener('click', () => {
+    uiClick();
+    network.send({ type: PacketType.ChooseTeam, team: -1 });
+    close();
+  });
   el.querySelector('#ts-cancel')!.addEventListener('click', close);
 }
+
+// Expose to in-game M-key handler (set in startGameAfterJoin)
+(window as any).__showTeamSelect = showTeamSelect;
 
 // Auto-refresh room list every 2 seconds while in lobby
 let lobbyRefreshInterval: number = window.setInterval(() => {
@@ -1321,6 +1359,32 @@ async function startGameAfterJoin() {
 
   const camera = createFPSCamera(scene, canvas);
 
+  // Spectator: if joined as team=-1, create + activate the free-cam.
+  // Switching between cameras (FPS ↔ spectator) happens via team change events.
+  let spectator: SpectatorCamera | null = null;
+  const updateActiveCamera = () => {
+    if (network.myTeam === -1) {
+      if (!spectator) {
+        const startPos = network.mySpawn
+          ? new Vector3(network.mySpawn.x, network.mySpawn.y, network.mySpawn.z)
+          : new Vector3(0, 12, 0);
+        spectator = new SpectatorCamera(scene, canvas, startPos);
+      }
+      scene.activeCamera = spectator.camera;
+    } else {
+      if (spectator) {
+        spectator.dispose();
+        spectator = null;
+      }
+      scene.activeCamera = camera;
+    }
+  };
+  updateActiveCamera();
+  network.onTeamChange = (newTeam) => {
+    console.log('[client] team changed to', newTeam);
+    updateActiveCamera();
+  };
+
   // DefaultRenderingPipeline: lighter setup. FXAA disabled when MSAA is on
   // (redundant), reduced bloom kernel, kept image-processing tone.
   if (!isMobile) {
@@ -1436,6 +1500,15 @@ async function startGameAfterJoin() {
 
   engine.runRenderLoop(() => {
     if (!gameStarted) return;  // soft-leave will set gameStarted=false; render loop exits cleanly
+    // In spectator mode, don't run player-input/shoot logic — just update
+    // the free-cam and let the renderer do its thing.
+    if (network.myTeam === -1) {
+      if (spectator) spectator.update(engine);
+      hud.update(engine);
+      playerRenderer.update();
+      scene.render();
+      return;
+    }
     input.update();
     playerRenderer.update();
     hud.update(engine);
@@ -1506,6 +1579,23 @@ async function startGameAfterJoin() {
     };
     gearBtn.addEventListener('touchstart', onTap, { passive: false });
     gearBtn.addEventListener('click', onTap);
+  }
+
+  // M key opens team-select overlay (CS 1.6 style).
+  // Auto-show on first entry as spectator below in setTimeout.
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'm' || e.key === 'M') {
+      e.preventDefault();
+      showTeamSelect();
+    }
+  });
+
+  // Auto-open team-select 500ms after entering as spectator
+  // (gives time for camera + scene to be ready).
+  if (network.myTeam === -1) {
+    setTimeout(() => {
+      if (network.myTeam === -1) showTeamSelect();
+    }, 500);
   }
 
   window.addEventListener('keydown', async (e) => {
