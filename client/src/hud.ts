@@ -913,8 +913,6 @@ export class HUD {
 
     const hp = this.network.myHp;
     const dt = 1 / Math.max(30, engine.getFps());
-    const hp = this.network.myHp;
-    const dt = 1 / Math.max(30, engine.getFps());
 
     // Smoothly lerp displayedHp toward target hp
     // Faster for damage (drop), slower for heal/regen (rise)
