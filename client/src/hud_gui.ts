@@ -150,15 +150,6 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   hpBarFill.top = '-6px';
   hpWrap.addControl(hpBarFill);
 
-  // ---- Vertical divider ----
-  const sep1 = new Rectangle('sep1');
-  sep1.width = '1px';
-  sep1.height = '60%';
-  sep1.background = 'rgba(255,255,255,0.12)';
-  sep1.thickness = 0;
-  sep1.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
-  hpWrap.addControl(sep1);
-
   // ---- Armor column (right half) ----
   const arShield = new Image('arShield',
     `data:image/svg+xml;charset=utf-8,${encodeURIComponent(icon('shield', 18, CYAN))}`);
