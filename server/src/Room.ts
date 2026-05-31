@@ -135,22 +135,31 @@ export class Room {
     if (requestedTeam !== -1 && requestedTeam !== 0 && requestedTeam !== 1) return false;
     if (player.team === requestedTeam) return true;  // already on this team
 
-    // Anti-flood: minimum 2s between team switches
+    // Anti-flood: minimum 500ms between team switches
     const lastSwitchAt = (player as any).lastTeamSwitchAt || 0;
-    if (Date.now() - lastSwitchAt < 2000) return false;
+    if (Date.now() - lastSwitchAt < 500) {
+      console.log(`[Room ${this.id}] chooseTeam rejected (cooldown): ${player.username} → ${requestedTeam}`);
+      return false;
+    }
     (player as any).lastTeamSwitchAt = Date.now();
 
     if (requestedTeam !== SPECTATOR_TEAM) {
-      // Team-balance check: don't let team get more than +1 vs the other
-      let blue = 0, red = 0;
+      // Capacity check: can't pick a team that's at max human slots.
+      // Bots will be auto-rebalanced after, so we ignore them in the count.
+      let humanBlue = 0, humanRed = 0;
       for (const p of this.players.values()) {
-        if (p.id === playerId) continue;  // exclude self from current count
-        if (p.team === 0) blue++; else if (p.team === 1) red++;
+        if (p.id === playerId || p.isBot) continue;
+        if (p.team === 0) humanBlue++; else if (p.team === 1) humanRed++;
       }
-      const otherCount = requestedTeam === 0 ? red : blue;
-      const reqCount = requestedTeam === 0 ? blue : red;
-      if (reqCount > otherCount + 0) return false;  // +0 strict: can't overload
+      const maxPerTeam = Math.ceil(this.maxPlayers / 2);
+      const targetHumanCount = requestedTeam === 0 ? humanBlue : humanRed;
+      if (targetHumanCount >= maxPerTeam) {
+        console.log(`[Room ${this.id}] chooseTeam rejected (capacity): ${player.username} → ${requestedTeam} (humans on ${requestedTeam}: ${targetHumanCount}/${maxPerTeam})`);
+        return false;
+      }
     }
+
+    console.log(`[Room ${this.id}] chooseTeam accepted: ${player.username} (team ${player.team} → ${requestedTeam})`);
 
     // Apply team change
     player.team = requestedTeam;
