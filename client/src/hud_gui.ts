@@ -97,7 +97,7 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   hpWrap.color = 'rgba(195,244,0,0.18)';
   hpWrap.background = 'rgba(10,12,16,0.55)';
   hpWrap.cornerRadius = 6;
-  hpWrap.width = M ? '170px' : '220px';
+  hpWrap.width = M ? '190px' : '250px';
   hpWrap.height = M ? '50px' : '56px';
   hpWrap.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   hpWrap.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
@@ -166,7 +166,7 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   arShield.height = M ? '16px' : '20px';
   arShield.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   arShield.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
-  arShield.left = `${colW + (M ? 8 : 12)}px`;
+  arShield.left = `${colW + (M ? 22 : 28)}px`;
   arShield.stretch = Image.STRETCH_UNIFORM;
   hpWrap.addControl(arShield);
 
@@ -182,7 +182,7 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   armorText.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   armorText.textVerticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
   armorText.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-  armorText.left = `${colW + (M ? 30 : 38)}px`;
+  armorText.left = `${colW + (M ? 44 : 54)}px`;
   hpWrap.addControl(armorText);
 
   // Accent bar under armor number.
@@ -194,7 +194,7 @@ export function buildHudGui(scene: Scene, isMobile: boolean = false): HudGuiHand
   armorBarFill.cornerRadius = 1;
   armorBarFill.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
   armorBarFill.verticalAlignment = Control.VERTICAL_ALIGNMENT_BOTTOM;
-  armorBarFill.left = `${colW + (M ? 8 : 12)}px`;
+  armorBarFill.left = `${colW + (M ? 22 : 28)}px`;
   armorBarFill.top = '-6px';
   hpWrap.addControl(armorBarFill);
 
