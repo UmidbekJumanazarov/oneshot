@@ -26,6 +26,7 @@ export enum PacketType {
   Streak = 'streak',
   ShotFired = 'shot_fired',
   ReloadStarted = 'reload_started',
+  MapsCatalog = 'maps_catalog',
 }
 
 export interface Vec3 {
@@ -261,10 +262,18 @@ export interface RoomListPacket {
   maps?: string[];
 }
 
+/** Sent once when the client connects: full MapData for every map the
+ *  server knows about. Lets the client render visual top-down previews
+ *  in the map-picker without per-map fetches. ~5 KB per map × N maps. */
+export interface MapsCatalogPacket {
+  type: PacketType.MapsCatalog;
+  maps: { [name: string]: MapData };
+}
+
 export interface PongPacket {
   type: PacketType.Pong;
   t: number;
 }
 
 export type ClientPacket = PlayerInputPacket | ShootPacket | PingPacket | HelloPacket | ListRoomsPacket | JoinRoomPacket | CreateRoomPacket | ReloadPacket | SetSkinPacket | ChooseTeamPacket;
-export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket | RoundEndPacket | RoundStartPacket | RoomListPacket | StreakPacket | ShotFiredPacket | ReloadStartedPacket;
+export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket | RoundEndPacket | RoundStartPacket | RoomListPacket | StreakPacket | ShotFiredPacket | ReloadStartedPacket | MapsCatalogPacket;

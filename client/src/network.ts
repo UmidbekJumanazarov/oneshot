@@ -23,6 +23,10 @@ export class NetworkClient {
   public onMapChange: ((mapName: string, mapData?: MapData) => void) | null = null;
   public onTeamChange: ((team: number) => void) | null = null;
   public onRoomList: ((rooms: RoomInfo[], maps?: string[]) => void) | null = null;
+  /** Full catalog of all known maps (sent by server on connect).
+   *  Used by the map-picker to render visual top-down previews. */
+  public mapsCatalog: { [name: string]: MapData } = {};
+  public onMapsCatalog: ((maps: { [name: string]: MapData }) => void) | null = null;
   public onConnect: (() => void) | null = null;
   public onDisconnect: (() => void) | null = null;
   public connected: boolean = false;
@@ -232,6 +236,10 @@ export class NetworkClient {
         break;
       case PacketType.RoomList:
         this.onRoomList?.(packet.rooms, packet.maps);
+        break;
+      case PacketType.MapsCatalog:
+        this.mapsCatalog = packet.maps;
+        this.onMapsCatalog?.(packet.maps);
         break;
       case PacketType.Streak:
         this.onStreak?.(packet.kind, packet.username, packet.playerId === this.myId);

@@ -20,3 +20,12 @@ for (const m of MAPS) {
 export function getMapData(mapName: string): MapData | undefined {
   return MAP_DATA_CACHE.get(mapName);
 }
+
+/** Returns the full catalog of all known maps, keyed by map name.
+ *  Used to send the maps_catalog packet to clients on connect so they
+ *  can render top-down previews in the map picker. */
+export function getMapsCatalog(): { [name: string]: MapData } {
+  const out: { [name: string]: MapData } = {};
+  for (const [name, data] of MAP_DATA_CACHE) out[name] = data;
+  return out;
+}

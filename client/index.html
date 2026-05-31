@@ -717,10 +717,13 @@
 
           <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:18px;">
             <div style="font-size:10px;font-weight:700;color:#c3f400;letter-spacing:0.2em;margin-bottom:10px;" data-t="map"></div>
-            <select id="room-map" class="map-select" style="width:100%;">
-              <option value="dustfield">DUSTFIELD (4V4)</option>
-              <option value="fy_iceworld">FY ICEWORLD</option>
+            <!-- Hidden <select> stays as the source of the chosen value
+                 (so existing logic that reads roomMapSelect.value works
+                 unchanged). The visual card grid below mutates its value. -->
+            <select id="room-map" class="map-select" style="display:none;">
+              <option value="dustfield">DUSTFIELD</option>
             </select>
+            <div id="map-picker-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;"></div>
           </div>
 
           <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:18px;">

@@ -3,6 +3,7 @@ import '@babylonjs/loaders/glTF';
 import { createFPSCamera, cameraSettings, applyCameraSettings } from './camera.js';
 import { SpectatorCamera } from './spectator.js';
 import { loadMap, pickupMeshes, toggleCollisionDebug } from './map.js';
+import { drawMapPreview } from './mapPreview.js';
 import { NetworkClient } from './network.js';
 import { InputManager } from './input.js';
 import { PlayerRenderer } from './players.js';
@@ -1028,8 +1029,102 @@ function showCreatePanel(): void {
   closeSkinsPanel();
   host.style.display = 'flex';
   if (roomArea) roomArea.style.display = 'none';
+  renderMapPickerGrid();
   setTimeout(() => roomNameInput?.focus(), 50);
 }
+
+/**
+ * Build the visual map-picker grid inside #map-picker-grid. Each card
+ * contains a top-down 2D preview rendered via drawMapPreview() from
+ * server-supplied MapData. The clicked card sets the hidden
+ * <select id="room-map"> value (so existing CreateRoom logic keeps
+ * working) and applies an active-state highlight.
+ *
+ * Re-runs on every showCreatePanel() — handles the case where the
+ * MapsCatalog packet arrives after the user already opened the panel.
+ */
+function renderMapPickerGrid(): void {
+  const grid = document.getElementById('map-picker-grid');
+  const sel = document.getElementById('room-map') as HTMLSelectElement | null;
+  if (!grid || !sel) return;
+
+  const catalog = network.mapsCatalog || {};
+  const names = Object.keys(catalog).sort();
+  if (names.length === 0) {
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:#666;font-size:11px;letter-spacing:0.2em;padding:24px 0;">LOADING MAPS…</div>`;
+    return;
+  }
+
+  // Sync hidden <select> options with available maps so reading
+  // sel.value later resolves to a real map name.
+  while (sel.firstChild) sel.removeChild(sel.firstChild);
+  for (const n of names) {
+    const opt = document.createElement('option');
+    opt.value = n;
+    opt.textContent = n.toUpperCase();
+    sel.appendChild(opt);
+  }
+
+  // Choose initial selection: keep prior selection if still present,
+  // otherwise first available map.
+  if (!names.includes(sel.value)) sel.value = names[0];
+
+  // Build cards.
+  grid.innerHTML = names.map(name => `
+    <button type="button" data-map-name="${name}"
+      style="position:relative;padding:0;border:1.5px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.4);border-radius:8px;cursor:pointer;overflow:hidden;font-family:'JetBrains Mono',monospace;text-align:left;transition:border-color 0.15s,transform 0.15s;">
+      <canvas data-map-canvas="${name}" style="display:block;width:100%;height:120px;background:#0a0c10;"></canvas>
+      <div style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,0.6);">
+        <span style="color:#fff;font-size:12px;letter-spacing:0.15em;font-weight:700;">${name.toUpperCase()}</span>
+        <span style="color:#666;font-size:9px;letter-spacing:0.2em;" data-objects-count></span>
+      </div>
+    </button>
+  `).join('');
+
+  // Render previews + wire object counters.
+  for (const name of names) {
+    const canvas = grid.querySelector<HTMLCanvasElement>(`canvas[data-map-canvas="${CSS.escape(name)}"]`);
+    if (!canvas) continue;
+    // Defer so canvas has its layout dimensions before we draw.
+    requestAnimationFrame(() => drawMapPreview(canvas, catalog[name]));
+    const card = canvas.closest('button')!;
+    const counter = card.querySelector('[data-objects-count]');
+    if (counter) {
+      const objs = catalog[name].objects?.filter(o => o.type === 'box').length ?? 0;
+      counter.textContent = `${objs} OBJ`;
+    }
+  }
+
+  // Apply highlight to a card without firing a real click event
+  // (avoids UI sound + double-handlers on initial render).
+  const setActive = (name: string) => {
+    sel.value = name;
+    grid.querySelectorAll<HTMLButtonElement>('button[data-map-name]').forEach(b => {
+      const active = b.dataset.mapName === name;
+      b.style.borderColor = active ? '#c3f400' : 'rgba(255,255,255,0.08)';
+      b.style.transform = active ? 'translateY(-1px)' : 'translateY(0)';
+      b.style.boxShadow = active ? '0 6px 24px rgba(195,244,0,0.18)' : 'none';
+    });
+  };
+
+  // Wire clicks.
+  grid.querySelectorAll<HTMLButtonElement>('button[data-map-name]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      uiClick();
+      setActive(btn.dataset.mapName!);
+    });
+    btn.addEventListener('mouseenter', () => uiHover());
+  });
+
+  // Initial active state (silent).
+  setActive(sel.value);
+}
+
+// Refresh the picker if MapsCatalog arrives after the panel is already open.
+network.onMapsCatalog = () => {
+  const host = document.getElementById('lobby-create-host');
+  if (host && host.style.display !== 'none') renderMapPickerGrid();
+};
 function closeCreatePanel(): void {
   const host = document.getElementById('lobby-create-host');
   const roomArea = document.getElementById('room-area');

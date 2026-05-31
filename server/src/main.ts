@@ -1,6 +1,6 @@
 import uWS from 'uWebSockets.js';
 import { PacketType, ClientPacket, RoomInfo } from 'shared';
-import { Room, type PlayerData, MAPS } from './Room.js';
+import { Room, type PlayerData, MAPS, getMapsCatalog } from './Room.js';
 
 const rooms = new Map<string, Room>();
 let nextRoomId = 1;
@@ -60,6 +60,17 @@ app.ws<PlayerData>('/*', {
   },
   open: (ws) => {
     pendingClients.set(ws, { username: 'Player', lastCreate: 0 });
+    // On connect, push the full maps catalog so the client can render
+    // visual top-down previews in the create-room map picker without
+    // per-map fetches. ~5 KB × N maps, sent once.
+    try {
+      ws.send(JSON.stringify({
+        type: PacketType.MapsCatalog,
+        maps: getMapsCatalog(),
+      }), false);
+    } catch (e) {
+      console.warn('[server] failed to send MapsCatalog on open:', e);
+    }
   },
 
   message: (ws, message, isBinary) => {

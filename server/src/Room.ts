@@ -20,6 +20,7 @@ import { CombatContext, handleShoot, handleReload } from './Combat.js';
 
 // Re-export for server's main.ts to use
 export { MAPS } from './maps.js';
+export { getMapsCatalog } from './maps.js';
 export type { PlayerData };
 
 export class Room {
