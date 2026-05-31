@@ -127,7 +127,9 @@ app.ws<PlayerData>('/*', {
           // Validate duration - allow 5/10/20 minutes
           const allowedDurations = [5, 10, 20];
           const durationMin = allowedDurations.includes(packet.durationMin || 0) ? packet.durationMin! : 10;
-          const newRoom = new Room(String(nextRoomId++), roomName, mapName, 0, durationMin * 60 * 1000);
+          // hpRegen defaults to true if not specified (modern feel).
+          const hpRegen = packet.hpRegen !== false;
+          const newRoom = new Room(String(nextRoomId++), roomName, mapName, 0, durationMin * 60 * 1000, hpRegen);
           rooms.set(newRoom.id, newRoom);
           newRoom.addPlayer(ws, pending.username);
           pendingClients.delete(ws);

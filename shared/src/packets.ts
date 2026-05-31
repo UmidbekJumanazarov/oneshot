@@ -210,6 +210,9 @@ export interface CreateRoomPacket {
   name: string;
   mapName: string;
   durationMin?: number;
+  /** Whether HP regenerates after a delay since last damage. Default
+   *  true (modern feel). Set false for a "classic CS" experience. */
+  hpRegen?: boolean;
 }
 
 export interface RoomInfo {

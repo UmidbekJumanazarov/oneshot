@@ -1017,7 +1017,6 @@ const roomNameInput = document.getElementById('room-name') as HTMLInputElement;
 const roomMapSelect = document.getElementById('room-map') as HTMLSelectElement;
 const createBtn = document.getElementById('create-btn') as HTMLButtonElement;
 const openCreateBtn = document.getElementById('open-create-btn') as HTMLButtonElement;
-const createCancelBtn = document.getElementById('create-cancel-btn') as HTMLButtonElement;
 
 /** Show the inline create-room panel (mirrors profile/skins pattern). */
 function showCreatePanel(): void {
@@ -1144,18 +1143,13 @@ mobileCreateRoom?.addEventListener('click', () => {
   showCreatePanel();
 });
 
-createCancelBtn.addEventListener('click', () => {
-  uiClick();
-  closeCreatePanel();
-  setActiveDesktopTab('servers');
-});
-
 createBtn.addEventListener('click', () => {
   uiClick();
   const name = roomNameInput.value.trim() || `Protocol ${Math.floor(Math.random() * 999)}`;
   const mapName = roomMapSelect.value;
   const durationMin = selectedDuration;
-  network.send({ type: PacketType.CreateRoom, name, mapName, durationMin });
+  const hpRegen = selectedHpRegen;
+  network.send({ type: PacketType.CreateRoom, name, mapName, durationMin, hpRegen });
   closeCreatePanel();
   startGameAfterJoin();
 });
@@ -1182,6 +1176,23 @@ durationButtons.forEach(btn => {
       b.style.color = isActive ? '#c3f400' : '#aab';
     });
   });
+});
+
+// HP regen picker — Modern (regen ON) vs Classic (regen OFF, like CS 1.6).
+let selectedHpRegen = true;
+const hpregenButtons = document.querySelectorAll<HTMLButtonElement>('#hpregen-picker button');
+hpregenButtons.forEach(btn => {
+  btn.addEventListener('click', () => {
+    uiClick();
+    selectedHpRegen = btn.dataset.hpregen === '1';
+    hpregenButtons.forEach(b => {
+      const isActive = b === btn;
+      b.style.background = isActive ? 'rgba(195,244,0,0.18)' : 'rgba(0,0,0,0.3)';
+      b.style.borderColor = isActive ? 'var(--green)' : 'var(--border)';
+      b.style.color = isActive ? 'var(--green)' : 'var(--muted)';
+    });
+  });
+  btn.addEventListener('mouseenter', () => uiHover());
 });
 
 async function joinRoom(roomId: string, team?: number) {

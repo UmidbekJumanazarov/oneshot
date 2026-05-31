@@ -735,10 +735,22 @@
             </div>
           </div>
 
-          <div style="display:flex;gap:10px;">
-            <button id="create-cancel-btn" style="flex:1;padding:14px 0;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-family:'Anton','Impact',sans-serif;font-size:16px;letter-spacing:0.1em;cursor:pointer;" data-t="cancel"></button>
-            <button id="create-btn" class="create-btn" style="flex:2;padding:14px 0;" data-t="create"></button>
+          <!-- Game mode toggle: HP regen ON (modern) vs OFF (classic CS). -->
+          <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:18px;">
+            <div style="font-size:10px;font-weight:700;color:#c3f400;letter-spacing:0.2em;margin-bottom:10px;" data-t="gameMode"></div>
+            <div id="hpregen-picker" style="display:flex;gap:6px;">
+              <button data-hpregen="1" style="flex:1;padding:12px 8px;background:rgba(195,244,0,0.18);border:1px solid var(--green);border-radius:6px;color:var(--green);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.12em;cursor:pointer;line-height:1.4;">
+                <div data-t="modeModern"></div>
+                <div style="font-size:9px;color:#888;font-weight:400;letter-spacing:0.1em;margin-top:2px;" data-t="modeModernHint"></div>
+              </button>
+              <button data-hpregen="0" style="flex:1;padding:12px 8px;background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.12em;cursor:pointer;line-height:1.4;">
+                <div data-t="modeClassic"></div>
+                <div style="font-size:9px;color:#666;font-weight:400;letter-spacing:0.1em;margin-top:2px;" data-t="modeClassicHint"></div>
+              </button>
+            </div>
           </div>
+
+          <button id="create-btn" class="create-btn" style="width:100%;padding:14px 0;" data-t="create"></button>
         </div>
       </div>
 

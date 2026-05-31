@@ -49,6 +49,9 @@ export class Room {
     mapName: string,
     botCount: number = 0,
     durationMs: number = ROUND_DURATION_MS,
+    /** When false, HP does not regenerate over time (classic CS feel).
+     *  Default true. */
+    public hpRegen: boolean = true,
   ) {
     this.mapName = mapName;
     this.mapData = getMapData(mapName)!;
@@ -343,7 +346,7 @@ export class Room {
         player.velocityY = 0;
       }
 
-      if (player.hp > 0 && player.hp < MAX_HP && now - player.lastDamageTime > REGEN_DELAY_MS) {
+      if (this.hpRegen && player.hp > 0 && player.hp < MAX_HP && now - player.lastDamageTime > REGEN_DELAY_MS) {
         player.hp = Math.min(MAX_HP, player.hp + REGEN_PER_SEC * dt);
       }
     }
