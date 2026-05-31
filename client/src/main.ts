@@ -261,7 +261,31 @@ function openLobbySettings(): void {
 
   // Re-fill icons after innerHTML
   fillIcons();
-  showScreen('settings');
+
+  if (isMobile && settingsReturnTo === 'rooms') {
+    // Mobile lobby: render settings INSIDE the lobby's main area so the
+    // icon sidebar stays visible. Don't switch to a full-screen overlay.
+    // (Settings opened from pause menu still uses the regular full-screen
+    //  flow because the lobby isn't visible during a match.)
+    const host = document.getElementById('mobile-settings-host');
+    const settingsContent = document.getElementById('settings-content');
+    const roomArea = document.getElementById('room-area');
+    const mobileTop = document.getElementById('mobile-top');
+    if (host && settingsContent) {
+      if (settingsContent.parentElement !== host) {
+        host.appendChild(settingsContent);
+      }
+      host.style.display = 'flex';
+      host.style.flexDirection = 'column';
+      host.style.padding = '0';
+      if (roomArea) roomArea.style.display = 'none';
+      if (mobileTop) mobileTop.style.display = 'none';
+    }
+  } else {
+    // Desktop or in-game pause: show as separate full-screen overlay
+    closeMobileSettings();  // ensure inline panel is closed if it was open
+    showScreen('settings');
+  }
 
   // Tab clicks
   container.querySelectorAll<HTMLElement>('[data-tab]').forEach(btn => {
@@ -474,15 +498,35 @@ function setActiveMobileTab(tab: 'home' | 'create' | 'settings'): void {
   fillIcons();
 }
 
+/** Close the inline mobile settings panel (return to room list). */
+function closeMobileSettings(): void {
+  const host = document.getElementById('mobile-settings-host');
+  const roomArea = document.getElementById('room-area');
+  const mobileTop = document.getElementById('mobile-top');
+  const settingsScreen = document.getElementById('menu-settings');
+  const settingsContent = document.getElementById('settings-content');
+  if (host && host.style.display !== 'none') {
+    // Move #settings-content back to its original location inside menu-settings
+    if (settingsContent && settingsScreen && settingsContent.parentElement === host) {
+      settingsScreen.appendChild(settingsContent);
+    }
+    host.style.display = 'none';
+  }
+  if (roomArea) roomArea.style.display = '';
+  if (mobileTop) mobileTop.style.display = '';
+}
+
 document.querySelectorAll<HTMLElement>('#mobile-icon-sidebar .msb').forEach(btn => {
   btn.addEventListener('click', () => {
     uiClick();
     const tab = btn.dataset.mtab as 'home' | 'create' | 'settings';
     if (tab === 'home') {
       setActiveMobileTab('home');
+      closeMobileSettings();
       showScreen('rooms');
     } else if (tab === 'create') {
       setActiveMobileTab('home');
+      closeMobileSettings();
       const cm = document.getElementById('create-modal') as HTMLElement;
       cm.style.display = 'flex';
       (document.getElementById('room-name') as HTMLInputElement)?.focus();
