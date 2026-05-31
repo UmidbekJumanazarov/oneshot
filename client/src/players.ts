@@ -1180,14 +1180,15 @@ export class PlayerRenderer {
 
       // Server hit capsule visualization: use the server's actual position
       // (from network state) so the debug shapes match exactly what the server
-      // uses for hit detection. No offset, no rotation - server uses pos directly.
+      // Server-hitbox debug visualization: bind to the interpolated render
+      // position so the hitbox visually overlays the model. (Server's
+      // hit-detection runs lag-compensated against the same ~render time
+      // anyway, so this matches what actually gets shot.)
+      // root.position is at FEET; server pos.y = player TOP, so add PLAYER_HEIGHT.
       if (remote.serverCapsule) {
         const node = remote.serverCapsule as unknown as TransformNode;
-        const sp = this.network.players.get(id)?.position;
-        if (sp) {
-          // Server uses sp.x/y/z directly with no offset. F3 shows the same.
-          node.position.set(sp.x, sp.y, sp.z);
-        }
+        const rp = remote.root.position;
+        node.position.set(rp.x, rp.y + PLAYER_HEIGHT, rp.z);
       }
 
       const hpPct = Math.max(0, remote.hp / MAX_HP);
