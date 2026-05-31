@@ -42,7 +42,9 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
     try {
       for (const teamKey of ['blue', 'red'] as Team[]) {
         const scene = new Scene(engine);
-        scene.clearColor = new Color4(0.04, 0.04, 0.06, 1);
+        // Transparent background — we'll re-composite each rendered frame
+        // onto a final canvas with content-aware centering.
+        scene.clearColor = new Color4(0, 0, 0, 0);
 
         // CS:GO weapon-inspect style framing: side profile, ~3/4 view,
         // close enough that the rifle fills most of the card, narrow FOV
@@ -113,23 +115,19 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
         // Recompute after rotation
         bb = computeBbox();
 
-        // Center the model at world origin so the camera target = origin
+        // Center the model at world origin so the camera target = origin.
+        // Visual bottom-half offset is now applied in 2D post-processing
+        // (captureAndCenter), not in 3D — keeps the orientation untouched.
         root.position = root.position.subtract(bb.center);
         bb = computeBbox();
-
-        // Now shift the whole model DOWN so the rifle sits in the bottom
-        // half of the frame (CS:GO inspect-screen feel). This is purely a
-        // model translation — camera angles stay identical so orientation
-        // never gets flipped.
-        root.position.y -= bb.size.y * 0.18;
 
         // Frame the camera based on the now-normalized bbox
         const longestDim = bb.size.x;
         camera.target = Vector3.Zero();
         camera.alpha = -Math.PI / 2 - 0.15;  // ~ -π/2.4: slight 3/4 angle from pure +Z side
         const halfFov = camera.fov / 2;
-        // Tighter padding: 1.0 = barely contained, 1.2 was too loose
-        camera.radius = (longestDim / 2) / Math.tan(halfFov) * 1.0;
+        // Slightly looser padding here — captureAndCenter will tighten it
+        camera.radius = (longestDim / 2) / Math.tan(halfFov) * 1.4;
 
         for (const skin of SKIN_NAMES) {
           // Apply skin to all meshes with materials
@@ -138,8 +136,9 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
           scene.render();
           await new Promise(r => requestAnimationFrame(() => r(null)));
           scene.render();
-          // Capture
-          result[teamKey][skin] = canvas.toDataURL('image/png');
+          // Capture + auto-center: find content bbox by scanning alpha,
+          // then re-draw centered with padding into a final canvas.
+          result[teamKey][skin] = captureAndCenter(canvas, 0.06);
         }
         scene.dispose();
       }
@@ -154,4 +153,72 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
   })();
 
   return inFlight;
+}
+
+/**
+ * Read alpha pixels from the rendered canvas, find the bounding box of
+ * visible (non-transparent) pixels, and re-draw the weapon centered in
+ * a fresh canvas with consistent padding.
+ *
+ * This makes centering deterministic: the rifle will always sit exactly
+ * in the visual middle regardless of 3D bbox quirks or asymmetric model
+ * geometry. Returns dataURL.
+ */
+function captureAndCenter(srcCanvas: HTMLCanvasElement, padFrac = 0.06): string {
+  const w = srcCanvas.width;
+  const h = srcCanvas.height;
+
+  // WebGL canvas can't expose a 2d context. Copy into a 2D scratch canvas
+  // first so we can read the alpha channel via getImageData.
+  const scratch = document.createElement('canvas');
+  scratch.width = w;
+  scratch.height = h;
+  const sctx = scratch.getContext('2d')!;
+  sctx.drawImage(srcCanvas, 0, 0);
+  const data = sctx.getImageData(0, 0, w, h).data;
+
+  // Find bounding box of non-transparent pixels
+  let minX = w, minY = h, maxX = -1, maxY = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const a = data[(y * w + x) * 4 + 3];
+      if (a > 8) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  // No content? Fall back to original canvas.
+  if (maxX < 0) return srcCanvas.toDataURL('image/png');
+
+  const contentW = maxX - minX + 1;
+  const contentH = maxY - minY + 1;
+
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const oc = out.getContext('2d')!;
+
+  // Fill with the dark scene background that the cards expect
+  oc.fillStyle = '#0a0c10';
+  oc.fillRect(0, 0, w, h);
+
+  // Compute scale to fit content with padding on all sides
+  const padW = w * padFrac;
+  const padH = h * padFrac;
+  const availW = w - padW * 2;
+  const availH = h - padH * 2;
+  const scale = Math.min(availW / contentW, availH / contentH);
+
+  const drawW = contentW * scale;
+  const drawH = contentH * scale;
+  // Center horizontally; bias slightly downward so the rifle sits in the
+  // bottom-half of the frame (CS:GO inspect feel).
+  const drawX = (w - drawW) / 2;
+  const drawY = (h - drawH) / 2 + h * 0.08;
+
+  oc.drawImage(scratch, minX, minY, contentW, contentH, drawX, drawY, drawW, drawH);
+  return out.toDataURL('image/png');
 }
