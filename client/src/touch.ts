@@ -239,6 +239,21 @@ export async function ensureFullscreenLandscape(): Promise<void> {
 export function setupMobileOrientation(): void {
   if (!isMobile) return;
 
+  // If user already accepted landscape (set flag in localStorage), the very
+  // first tap anywhere on the page re-acquires fullscreen + landscape lock.
+  // This makes lobby ↔ game reload transitions seamless: page reload drops
+  // fullscreen, then the user's next tap (room tile, button, anywhere)
+  // silently restores it. No rotate prompt, no manual intervention.
+  if (isLandscapeAccepted()) {
+    const restore = () => {
+      if (!document.fullscreenElement) {
+        ensureFullscreenLandscape();
+      }
+    };
+    document.addEventListener('touchstart', restore, { once: true, passive: true });
+    document.addEventListener('mousedown', restore, { once: true });
+  }
+
   const overlay = document.createElement('div');
   overlay.id = 'rotate-overlay';
   overlay.style.cssText = `position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;align-items:center;justify-content:center;background:#0a0a0d;color:#c3f400;font-family:'Anton','Impact',sans-serif;text-align:center;padding:16px;gap:12px;box-sizing:border-box;overflow-y:auto;`;

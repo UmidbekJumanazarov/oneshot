@@ -729,11 +729,17 @@ durationButtons.forEach(btn => {
   });
 });
 
-function joinRoom(roomId: string, team?: number) {
+async function joinRoom(roomId: string, team?: number) {
   console.log('[lobby] joinRoom send', { roomId, team, connected: network.connected });
   // On mobile: silently re-acquire fullscreen + landscape lock (this call is
   // inside a user gesture handler so the browser will allow it).
-  ensureFullscreenLandscape();
+  // Wait for it to settle before creating Babylon engine so the canvas
+  // is sized for landscape from the start (avoids blurry / squished render).
+  if (isMobile) {
+    await ensureFullscreenLandscape();
+    // Give browser a frame to actually apply the new dimensions
+    await new Promise(r => setTimeout(r, 150));
+  }
   network.send({ type: PacketType.JoinRoom, roomId, team });
   startGameAfterJoin();
 }
@@ -1052,7 +1058,16 @@ async function startGameAfterJoin() {
     scene.render();
   });
 
-  window.addEventListener('resize', () => engine.resize());
+  // Resize on viewport changes. Fire on a slight delay too — orientation
+  // changes can fire 'resize' before the new dimensions are settled, so we
+  // re-resize 200ms later to catch the final size.
+  const triggerResize = () => {
+    engine.resize();
+    setTimeout(() => engine.resize(), 200);
+  };
+  window.addEventListener('resize', triggerResize);
+  window.addEventListener('orientationchange', triggerResize);
+  document.addEventListener('fullscreenchange', triggerResize);
   canvas.addEventListener('click', () => {
     if (!pauseVisible && !isMobile) canvas.requestPointerLock();
   });
