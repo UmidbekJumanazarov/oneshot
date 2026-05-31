@@ -124,6 +124,25 @@ export class ShootingManager {
       if (mesh.material) mesh.material.needDepthPrePass = true;
     }
 
+    // Apply team-specific texture so player's own arms match their team's
+    // colors (blue uses cyborgFemaleA.png, red uses skaterFemaleA.png).
+    // Without this both teams saw identical default arms.
+    const teamIdx = this.network.myTeam ?? 1;
+    const armsTexPath = teamIdx === 0
+      ? '/models/Textures/cyborgFemaleA.png'
+      : '/models/Textures/skaterFemaleA.png';
+    const armsTex = new Texture(armsTexPath, this.scene, false, false);
+    armsTex.anisotropicFilteringLevel = 8;
+    for (const mesh of armMeshes) {
+      const mat = mesh.material as any;
+      if (!mat) continue;
+      // Skip the gun mesh — it gets the weapon-skin texture, not character one.
+      // Heuristic: arm/glove/hand meshes have body-shaped materials with
+      // albedo-or-diffuse texture; gun meshes get hidden via hiddenMeshes anyway.
+      if ('albedoTexture' in mat) mat.albedoTexture = armsTex;
+      else if ('diffuseTexture' in mat) mat.diffuseTexture = armsTex;
+    }
+
     // Hide built-in gun meshes per team config (so external weapon model takes over)
     if (cfg?.hiddenMeshes && cfg.hiddenMeshes.length > 0) {
       const hiddenSet = new Set<string>(cfg.hiddenMeshes);

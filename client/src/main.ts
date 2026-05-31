@@ -36,6 +36,7 @@ const PRELOAD_ASSETS = [
   '/models/weapons/m4a1.glb',
   '/models/weapons-config.json',
   '/models/Textures/cyborgFemaleA.png',
+  '/models/Textures/skaterFemaleA.png',
 ];
 function preloadAssets() {
   for (const url of PRELOAD_ASSETS) {
