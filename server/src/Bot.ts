@@ -4,10 +4,17 @@ import {
 } from 'shared';
 import type { Player } from './types.js';
 
+// Uzbek bot names. Mix of common male first names + a handful of
+// historical / cultural references — chosen for variety and pleasant
+// short forms (each ≤10 chars to fit in scoreboard cells).
 const BOT_NAMES = [
-  'Phantom', 'Reaper', 'Wraith', 'Specter', 'Ghost',
-  'Vandal', 'Nomad', 'Vortex', 'Cipher', 'Riot',
-  'Echo', 'Shadow', 'Vector', 'Saber', 'Pyro',
+  // Classic male first names
+  'Akmal', 'Bekzod', 'Dilshod', 'Doniyor', 'Eldor',
+  'Farrux', 'Jasur', 'Javlon', 'Kamron', 'Mirzo',
+  'Nodir', 'Otabek', 'Rustam', 'Sardor', 'Sherzod',
+  'Shoxruh', 'Sirojiddin', 'Temur', 'Ulugbek', 'Zafar',
+  // Cultural / heroic references
+  'Alpomish', 'Manas', 'Botir', 'Yigit', 'Sokol',
 ];
 
 // Bot personality profiles — HARD difficulty.
