@@ -11,6 +11,7 @@ import { updateListener, uiHover, uiClick, playTakeDamage, playShootAt, playRelo
 import { icon, fillIcons } from './icons.js';
 import { fillTranslations, setLocale, getLocale, t } from './i18n.js';
 import { TouchManager, isMobile, touchSettings, setButtonScale, setupMobileOrientation, toggleButtonEditMode, ensureFullscreenLandscape } from './touch.js';
+import { getSkinPreviews } from './skinPreviews.js';
 import { applyTouchAim } from './camera.js';
 import { PacketType, RoomInfo } from 'shared';
 
@@ -440,9 +441,11 @@ function closeSkinsPanel(): void {
 /**
  * Render skins picker INLINE in the lobby's main area (mirrors
  * Profile/Settings panels — no modal overlay). Each skin is shown as a
- * weapon-themed preview card with the skin gradient + a rifle silhouette
- * overlay so the user can see the skin "applied to a weapon" at a glance.
+ * 3D-rendered preview of the team's actual weapon model wearing that
+ * skin. Previews are generated once via a hidden Babylon engine and
+ * cached.
  */
+let skinPreviewsCache: { [team: string]: { [skin: string]: string } } | null = null;
 function showSkinsPanel(): void {
   const host = document.getElementById('lobby-skins-host');
   const roomArea = document.getElementById('room-area');
@@ -461,24 +464,6 @@ function showSkinsPanel(): void {
     { id: 'stealth', name: 'STEALTH', accent: '#3a4050', preview: 'radial-gradient(circle at 50% 50%,#1a1d23 0%,#0a0b0e 70%)' },
   ];
 
-  // Stylized rifle silhouette — sits over the skin gradient. mix-blend-mode
-  // makes light skins darken the silhouette and dark skins keep contrast.
-  const rifleSvg = `
-    <svg viewBox="0 0 240 80" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:overlay;opacity:0.85;pointer-events:none;">
-      <defs>
-        <linearGradient id="rifleShade" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#000" stop-opacity="0.25"/>
-          <stop offset="0.5" stop-color="#000" stop-opacity="0.6"/>
-          <stop offset="1" stop-color="#000" stop-opacity="0.4"/>
-        </linearGradient>
-      </defs>
-      <path d="M5,42 L130,42 L130,30 L165,30 L165,34 L195,34 L195,42 L220,42 L220,52 L165,52 L165,48 L130,48 L130,55 L100,55 L100,62 L40,62 L40,55 L18,55 L5,52 Z"
-            fill="url(#rifleShade)" stroke="rgba(0,0,0,0.7)" stroke-width="0.8"/>
-      <rect x="160" y="22" width="4" height="10" fill="rgba(0,0,0,0.5)"/>
-      <circle cx="158" cy="42" r="3" fill="rgba(0,0,0,0.4)"/>
-    </svg>
-  `;
-
   const renderTeamRow = (teamKey: 'blue' | 'red', accent: string, label: string) => {
     const current = localStorage.getItem(`skin_${teamKey}`) || 'default';
     return `
@@ -488,9 +473,15 @@ function showSkinsPanel(): void {
           <div style="font-family:'Anton',sans-serif;font-size:22px;letter-spacing:0.2em;color:${accent};">${label}</div>
           <div style="flex:1;height:1px;background:linear-gradient(90deg,${accent}66,transparent);"></div>
         </div>
-        <div class="skins-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+        <div class="skins-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
           ${SKINS.map(s => {
             const selected = current === s.id;
+            const preview = skinPreviewsCache?.[teamKey]?.[s.id];
+            const visualHtml = preview
+              ? `<img src="${preview}" alt="${s.name}" style="width:100%;height:140px;object-fit:cover;display:block;background:#0a0c10;" />`
+              : `<div style="width:100%;height:140px;background:${s.preview};display:flex;align-items:center;justify-content:center;">
+                   <div style="width:18px;height:18px;border:2px solid rgba(255,255,255,0.15);border-top-color:#c3f400;border-radius:50%;animation:loader-spin 0.8s linear infinite;"></div>
+                 </div>`;
             return `
               <button class="skin-card" data-team="${teamKey}" data-skin="${s.id}" style="
                 position:relative;
@@ -504,15 +495,11 @@ function showSkinsPanel(): void {
                 transition:transform 0.15s, box-shadow 0.15s;
                 font-family:inherit;
               ">
-                <!-- Weapon canvas: skin gradient + rifle silhouette overlay -->
-                <div style="position:relative;width:100%;height:90px;background:${s.preview};">
-                  ${rifleSvg}
-                  <!-- subtle vignette -->
-                  <div style="position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,0.4) 100%);"></div>
+                <div style="position:relative;">
+                  ${visualHtml}
                   ${selected ? `<div style="position:absolute;top:6px;right:6px;background:#c3f400;color:#161e00;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Anton',sans-serif;font-size:14px;font-weight:700;">✓</div>` : ''}
                 </div>
-                <!-- Label -->
-                <div style="padding:10px 12px;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:space-between;">
+                <div style="padding:10px 12px;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:space-between;">
                   <div style="font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.15em;color:${selected ? '#c3f400' : '#fff'};">${s.name}</div>
                   <div style="width:8px;height:8px;border-radius:50%;background:${s.accent};box-shadow:0 0 8px ${s.accent};"></div>
                 </div>
@@ -525,6 +512,7 @@ function showSkinsPanel(): void {
   };
 
   host.innerHTML = `
+    <style>@keyframes loader-spin { to { transform: rotate(360deg); } }</style>
     <div style="max-width:900px;width:100%;margin:0 auto;">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
         <span data-icon="zap" data-icon-size="22" data-icon-color="#c3f400"></span>
@@ -546,13 +534,21 @@ function showSkinsPanel(): void {
       localStorage.setItem(`skin_${t}`, s);
       uiClick();
       window.dispatchEvent(new CustomEvent('skin-changed', { detail: { team: t, skin: s } }));
-      // Re-render to update selection state
       showSkinsPanel();
     });
-    // Subtle hover feedback
     btn.addEventListener('mouseenter', () => { btn.style.transform = 'translateY(-2px)'; });
     btn.addEventListener('mouseleave', () => { btn.style.transform = ''; });
   });
+
+  // If previews aren't cached yet, kick off the render and re-render the
+  // panel when ready. The panel shows spinners in the meantime.
+  if (!skinPreviewsCache) {
+    getSkinPreviews().then(previews => {
+      skinPreviewsCache = previews;
+      // Re-render only if user is still on the skins panel
+      if (host.style.display !== 'none') showSkinsPanel();
+    }).catch(err => console.warn('[skin previews] failed', err));
+  }
 }
 document.getElementById('mobile-lobby-settings')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
 
