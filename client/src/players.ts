@@ -1184,11 +1184,13 @@ export class PlayerRenderer {
       // position so the hitbox visually overlays the model. (Server's
       // hit-detection runs lag-compensated against the same ~render time
       // anyway, so this matches what actually gets shot.)
-      // root.position is at FEET; server pos.y = player TOP, so add PLAYER_HEIGHT.
+      // root.position.y = feet + feetLift (model bind-pose anchor offset).
+      // Server's player.position.y is the player TOP. So undo feetLift, add
+      // PLAYER_HEIGHT to get the equivalent top-of-player Y.
       if (remote.serverCapsule) {
         const node = remote.serverCapsule as unknown as TransformNode;
         const rp = remote.root.position;
-        node.position.set(rp.x, rp.y + PLAYER_HEIGHT, rp.z);
+        node.position.set(rp.x, rp.y - remote.feetLift + PLAYER_HEIGHT, rp.z);
       }
 
       const hpPct = Math.max(0, remote.hp / MAX_HP);
