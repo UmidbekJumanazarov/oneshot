@@ -875,12 +875,25 @@ export class HUD {
     // Spectator UI: hide all combat HUD elements, show 'press M' indicator
     const isSpec = this.network.myTeam === -1;
     if (this.gui) {
-      this.gui.hpText.isVisible = !isSpec;
-      this.gui.hpBarFill.isVisible = !isSpec;
-      this.gui.crosshair.isVisible = !isSpec;
-      // ammoText might or might not exist in older builds
-      const ammoText = (this.gui as any).ammoText;
-      if (ammoText) ammoText.isVisible = !isSpec;
+      // Hide combat HUD chrome (HP/armor block, ammo block, weapon name,
+      // crosshair, reload ring) when spectating. Kill-feed + scoreboard
+      // stay visible so the spectator can still follow the match.
+      const visibleForCombat = !isSpec;
+      this.gui.hpWrap.isVisible = visibleForCombat;
+      this.gui.ammoWrap.isVisible = visibleForCombat;
+      this.gui.weaponNameText.isVisible = visibleForCombat;
+      this.gui.crosshair.isVisible = visibleForCombat;
+      this.gui.reloadRing.isVisible = visibleForCombat;
+      // hpText / hpBarFill / armorText / armorBarFill are inside hpWrap so
+      // they're already covered, but set explicitly in case the container's
+      // hide doesn't propagate in some Babylon GUI builds:
+      this.gui.hpText.isVisible = visibleForCombat;
+      this.gui.armorText.isVisible = visibleForCombat;
+      this.gui.hpBarFill.isVisible = visibleForCombat;
+      this.gui.armorBarFill.isVisible = visibleForCombat;
+      this.gui.ammoText.isVisible = visibleForCombat;
+      this.gui.ammoMaxText.isVisible = visibleForCombat;
+      for (const tick of this.gui.ammoTicks) tick.isVisible = visibleForCombat;
     }
     this.updateSpectatorBanner(isSpec);
     if (isSpec) return;  // skip the rest of HUD updates for spectators
