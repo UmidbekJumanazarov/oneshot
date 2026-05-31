@@ -60,18 +60,26 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
         camera.fov = 0.55;  // ~31° — narrower than default 0.8, less wide-angle distortion
         camera.minZ = 0.05;
 
-        // Soft tri-light for nice metallic highlights
+        // Brighter tri-light for nice metallic highlights — stealth/steel
+        // skins are very dark, so we need strong specular contribution
+        // to make their silhouettes legible.
         const hemi = new HemisphericLight('hemi', new Vector3(0, 1, 0), scene);
-        hemi.intensity = 0.55;
+        hemi.intensity = 0.9;
         hemi.diffuse = new Color3(1, 0.96, 0.88);
+        hemi.groundColor = new Color3(0.3, 0.32, 0.4);
 
         const key = new DirectionalLight('key', new Vector3(-0.5, -0.8, -0.4), scene);
-        key.intensity = 0.85;
+        key.intensity = 1.4;
         key.diffuse = new Color3(1, 1, 1);
 
         const fill = new DirectionalLight('fill', new Vector3(0.7, -0.2, 0.5), scene);
-        fill.intensity = 0.35;
+        fill.intensity = 0.6;
         fill.diffuse = new Color3(0.7, 0.85, 1);
+
+        // Rim light from below/back to outline the weapon against the bg
+        const rim = new DirectionalLight('rim', new Vector3(0.3, 0.6, 0.7), scene);
+        rim.intensity = 0.5;
+        rim.diffuse = new Color3(1, 1, 1);
 
         // Load weapon once per team
         const teamId = teamKey === 'blue' ? 0 : 1;
@@ -82,24 +90,46 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
         container.addAllToScene();
         const meshes = container.meshes;
 
+        // Force-restore visibility + opacity on every mesh. Some GLBs ship
+        // materials with alpha=0 or transparencyMode!=OPAQUE which would
+        // make parts (or all) of the model invisible in our preview scene.
+        for (const m of meshes) {
+          (m as any).isVisible = true;
+          (m as any).visibility = 1;
+          const mat = m.material as any;
+          if (mat) {
+            if ('alpha' in mat) mat.alpha = 1;
+            if ('transparencyMode' in mat) mat.transparencyMode = 0;  // OPAQUE
+            if ('alphaMode' in mat) mat.alphaMode = 0;  // ALPHA_DISABLE
+          }
+        }
+
         // Reparent everything under a single root so we can normalize orientation.
-        // Different GLBs have different internal axes — we rotate to make sure
-        // the rifle's long axis always ends up horizontal along world X.
         const root = new TransformNode('previewRoot', scene);
         for (const n of container.rootNodes) {
           if (!n.parent) n.parent = root;
         }
 
-        // Compute initial bbox to figure out which axis is longest
+        // Render once so world matrices are computed before we measure bbox.
+        scene.render();
+
+        // Compute initial bbox to figure out which axis is longest.
+        // Filter out meshes with zero/degenerate bbox (empty placeholders).
         const computeBbox = () => {
           let min = new Vector3(Infinity, Infinity, Infinity);
           let max = new Vector3(-Infinity, -Infinity, -Infinity);
           for (const m of meshes) {
             if (!m.getBoundingInfo) continue;
-            m.computeWorldMatrix(true);  // refresh after parent rotation
+            m.computeWorldMatrix(true);
             const bb = m.getBoundingInfo().boundingBox;
+            const ext = bb.maximumWorld.subtract(bb.minimumWorld);
+            // Skip degenerate (point/line) meshes — they break framing
+            if (ext.lengthSquared() < 1e-6) continue;
             min = Vector3.Minimize(min, bb.minimumWorld);
             max = Vector3.Maximize(max, bb.maximumWorld);
+          }
+          if (!isFinite(min.x)) {
+            return { min: Vector3.Zero(), max: Vector3.Zero(), size: Vector3.Zero(), center: Vector3.Zero() };
           }
           return { min, max, size: max.subtract(min), center: min.add(max).scale(0.5) };
         };
@@ -132,12 +162,22 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
         for (const skin of SKIN_NAMES) {
           // Apply skin to all meshes with materials
           applyWeaponSkin(scene, meshes, teamId, skin);
-          // Render two frames (some skin textures load async)
+          // Re-force opacity since some materials may reset on texture swap
+          for (const m of meshes) {
+            const mat = m.material as any;
+            if (mat) {
+              if ('alpha' in mat) mat.alpha = 1;
+              if ('transparencyMode' in mat) mat.transparencyMode = 0;
+            }
+          }
+          // 3 render passes with frame breaks — gives async texture loaders
+          // (the procedural canvas-backed DynamicTexture) time to upload
           scene.render();
           await new Promise(r => requestAnimationFrame(() => r(null)));
           scene.render();
-          // Capture + auto-center: find content bbox by scanning alpha,
-          // then re-draw centered with padding into a final canvas.
+          await new Promise(r => requestAnimationFrame(() => r(null)));
+          scene.render();
+          // Capture + auto-center
           result[teamKey][skin] = captureAndCenter(canvas, 0.06);
         }
         scene.dispose();
@@ -201,8 +241,13 @@ function captureAndCenter(srcCanvas: HTMLCanvasElement, padFrac = 0.06): string 
   out.height = h;
   const oc = out.getContext('2d')!;
 
-  // Fill with the dark scene background that the cards expect
-  oc.fillStyle = '#0a0c10';
+  // Subtle radial gradient bg: medium gray center fading to very dark
+  // edges — gives contrast for both bright (gold) and dark (stealth) skins
+  // while still feeling like a unified card.
+  const grad = oc.createRadialGradient(w / 2, h / 2, w * 0.1, w / 2, h / 2, w * 0.7);
+  grad.addColorStop(0, '#2a2f38');
+  grad.addColorStop(1, '#0f1116');
+  oc.fillStyle = grad;
   oc.fillRect(0, 0, w, h);
 
   // Compute scale to fit content with padding on all sides
