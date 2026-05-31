@@ -112,7 +112,7 @@ export class NetworkClient {
         this.pingInterval = 0;
       }
       this.onDisconnect?.();
-      setTimeout(() => this.connect(), 2000);
+      setTimeout(() => this.connect(), 500);
     };
 
     this.ws.onerror = () => { /* errors trigger close */ };

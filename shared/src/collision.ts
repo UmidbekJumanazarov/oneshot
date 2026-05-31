@@ -27,10 +27,10 @@ export function loadBoxes(mapData: { objects: { type: string; position?: number[
   return boxes;
 }
 
-export function resolveCollisions(pos: Vec3, boxes: AABB[]): void {
+export function resolveCollisions(pos: Vec3, boxes: AABB[], height: number = PLAYER_HEIGHT): void {
   const r = PLAYER_RADIUS;
-  // Player vertical range: feet = pos.y - PLAYER_HEIGHT, head = pos.y
-  const feetY = pos.y - PLAYER_HEIGHT;
+  // Player vertical range: feet = pos.y - height, head = pos.y
+  const feetY = pos.y - height;
   const headY = pos.y;
 
   // Multiple passes - in tight corners pushing out of one box can poke into

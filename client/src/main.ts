@@ -1068,6 +1068,18 @@ async function joinRoom(roomId: string, team?: number) {
     // Give browser a frame to actually apply the new dimensions
     await new Promise(r => setTimeout(r, 150));
   }
+  // If the WebSocket is mid-reconnect (e.g. we just left another room <2s
+  // ago), wait for it to come back before sending JoinRoom. Without this,
+  // the JoinRoom packet gets queued and the server adds us to the room
+  // AFTER startGameAfterJoin has already finished its waitForMap timeout
+  // and built the scene with no map loaded.
+  if (!network.connected) {
+    console.log('[lobby] joinRoom: waiting for WS reconnect…');
+    const start = Date.now();
+    while (!network.connected && Date.now() - start < 5000) {
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
   network.send({ type: PacketType.JoinRoom, roomId, team });
   startGameAfterJoin();
 }

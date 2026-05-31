@@ -134,7 +134,7 @@ export function simulateMovement(
     state.position.z += state.velocityZ * stepDt;
   }
   // Single resolve pass after all substeps (multi-pass inside resolveCollisions handles corners)
-  resolveCollisions(state.position, boxes);
+  resolveCollisions(state.position, boxes, currentHeight);
 
   // Soft cap on horizontal speed to prevent infinite bhop air-strafe gain.
   // Allows up to 1.5x sprint speed for skilled bhop, then clamps.
@@ -187,7 +187,7 @@ export function simulateMovement(
   // Resolve horizontal collisions after vertical step (prevents clipping
   // when falling into a wall corner). Now that we've already snapped to box
   // tops, any remaining vertical overlap is genuine wall contact.
-  resolveCollisions(state.position, boxes);
+  resolveCollisions(state.position, boxes, currentHeight);
 }
 
 /** Validate that an input packet is safe (no NaN, all bools). */
