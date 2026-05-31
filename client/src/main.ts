@@ -879,12 +879,25 @@ function leaveRoomSoft(): void {
     try { cleanup(); } catch (e) { console.warn('[leave] cleanup failed', e); }
   }
 
-  // Hard reload — soft-leave kept module-level state and disposed-engine
-  // texture references alive across sessions, which caused models in the
-  // NEXT room to render all-white (textures pointed at the dead GL ctx).
-  // Reloading guarantees a clean Babylon state. Lobby shows quickly because
-  // HTML + JS are served from cache, then user re-clicks their room.
-  setTimeout(() => location.reload(), 100);
+  // Bump session counter — startGameAfterJoin appends ?v=N to GLB / texture
+  // URLs so Babylon's GLTF loader cannot re-use Texture instances bound to
+  // the disposed engine. (Without this, the next room rendered all-white
+  // because materials sampled dead-context textures.)
+  (window as any).__gameSessionN = ((window as any).__gameSessionN || 1) + 1;
+
+  // Close current WS — server's `close` handler removes us from the room.
+  // Network module schedules auto-reconnect after 2s.
+  const ws = (network as any).ws as WebSocket | undefined;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    try { ws.close(); } catch {}
+  }
+
+  // Show lobby UI immediately. After reconnect, network.onConnect will
+  // re-trigger showScreen('rooms') so the lobby refreshes its room list.
+  showScreen('rooms');
+
+  // Reset the leaving flag once auto-reconnect should have completed.
+  setTimeout(() => { isLeavingRoom = false; }, 5000);
 }
 
 // ─── LOBBY USERNAME (in sidebar) ───
@@ -1822,7 +1835,20 @@ async function startGameAfterJoin() {
   // to lobby without reload — fullscreen + landscape lock stay intact.
   (window as any).__cleanupGame = () => {
     try { engine.stopRenderLoop(); } catch {}
-    // engine.dispose() also disposes scene + GUI textures + lights + meshes
+    // Explicitly tear down every scene, material, and texture before
+    // disposing the engine. engine.dispose() alone sometimes left textures
+    // cached internally — when the next session loaded the same player.glb
+    // / arms.glb, the GLTF loader handed back stale Texture instances bound
+    // to the dead GL context, so all models rendered white.
+    try {
+      for (const s of engine.scenes.slice()) {
+        // Walk in reverse so disposing a parent doesn't invalidate the array
+        // mid-iteration.
+        for (const tex of s.textures.slice().reverse()) { try { tex.dispose(); } catch {} }
+        for (const mat of s.materials.slice().reverse()) { try { mat.dispose(true, true); } catch {} }
+        try { s.dispose(); } catch {}
+      }
+    } catch {}
     try { engine.dispose(); } catch {}
     // Remove all HUD-owned DOM elements (pause overlay, scoreboard, death banner, etc).
     // CRITICAL: pause overlay must be removed — if user clicked LEAVE ROOM from inside
