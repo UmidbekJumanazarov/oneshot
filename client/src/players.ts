@@ -40,6 +40,9 @@ export interface RemotePlayer {
   deathTime: number; // performance.now() when died, 0 if alive
   feetLift: number; // y offset to make feet touch ground
   nextStepAt: number; // performance.now() of next allowed footstep
+  // Bone-attached weapon mesh. Stored separately because attachToBone
+  // overrides parent → won't be cleaned up by root.dispose(true).
+  weaponMesh: Mesh | null;
 }
 
 let DEBUG_SERVER_CAPSULE = false;
@@ -266,7 +269,13 @@ export class PlayerRenderer {
   }
 
   /** Load weapon GLB and attach to character's right-hand bone for 3rd-person view. */
-  private async attachWeaponToBone(skeleton: any, playerRoot: TransformNode, weaponModel: string, skinnedMesh: Mesh | null, team: number, skin: string = 'default'): Promise<void> {
+  /**
+   * Attaches the team's weapon GLB to the player's right-hand bone.
+   * Returns the weaponRoot Mesh so the caller can track it for disposal
+   * (Babylon's attachToBone overrides parent → playerRoot.dispose(true)
+   * would NOT cascade-dispose this weapon. Caller must dispose it).
+   */
+  private async attachWeaponToBone(skeleton: any, playerRoot: TransformNode, weaponModel: string, skinnedMesh: Mesh | null, team: number, skin: string = 'default'): Promise<Mesh | null> {
     // Find right-hand bone STRICTLY (must contain both 'right' and 'hand', not 'finger/thumb/index')
     const handBone = skeleton.bones.find((b: any) => {
       const n = (b.name || '').toLowerCase();
@@ -275,7 +284,7 @@ export class PlayerRenderer {
     });
     if (!handBone) {
       console.warn('[players] no right-hand bone found, skipping weapon attach');
-      return;
+      return null;
     }
     // Read 3p offset from weapons-config.json
     let tpPos = [0, 0, 0], tpRot = [0, 0, 0], tpScale = 0.5;
@@ -320,7 +329,10 @@ export class PlayerRenderer {
     }
     // Apply skin texture (server-synced - whatever the player chose for themselves)
     applyWeaponSkin(this.scene, allMeshes, team, skin);
-    // Attach to bone via Babylon's API (mesh follows bone with skinning)
+    // Attach to bone via Babylon's API (mesh follows bone with skinning).
+    // Note: attachToBone reassigns weaponRoot.parent to the bone — this means
+    // playerRoot.dispose(true) won't cascade-dispose this weapon. Instead,
+    // we return the weaponRoot from this fn so the caller can track + dispose.
     if (skinnedMesh) {
       weaponRoot.attachToBone(handBone, skinnedMesh);
     } else {
@@ -333,9 +345,10 @@ export class PlayerRenderer {
     weaponRoot.scaling.setAll(tpScale);
     // Now safe to render — fully positioned + scaled + attached to bone
     weaponRoot.setEnabled(true);
+    return weaponRoot;
   }
 
-  private async instantiateModel(team: number, root: TransformNode, skin: string = 'default'): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null; feetLift: number; instNodes: TransformNode[]; baseInstX: number[]; baseInstZ: number[] }> {
+  private async instantiateModel(team: number, root: TransformNode, skin: string = 'default'): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null; feetLift: number; instNodes: TransformNode[]; baseInstX: number[]; baseInstZ: number[]; weaponMesh: Mesh | null }> {
     // Use shared AssetContainer (loaded once in main.ts) - clones meshes/skeletons/animations
     const container = this.models[0]; // single model for both teams for now
     const inst = container.instantiateModelsToScene(name => name, false, { doNotInstantiate: false });
@@ -377,14 +390,20 @@ export class PlayerRenderer {
       console.log('[players] bones in skeleton:', bones.map(b => b.name));
     }
 
-    // Attach external weapon model to right-hand bone (per team)
+    // Attach external weapon model to right-hand bone (per team).
+    // We await this so callers receive the weaponMesh ref → can dispose it
+    // when the player disconnects (attachToBone overrides parent so the
+    // dispose-cascade from playerRoot won't reach this mesh).
+    let weaponMesh: Mesh | null = null;
     if (inst.skeletons.length > 0) {
       const weaponModel = team === 0 ? 'm4a1' : 'ak47';
       const sk = inst.skeletons[0];
       const skinned = bodyMeshes.find(m => m.skeleton === sk) || null;
-      this.attachWeaponToBone(sk, root, weaponModel, skinned, team, skin).catch(err => {
+      try {
+        weaponMesh = await this.attachWeaponToBone(sk, root, weaponModel, skinned, team, skin);
+      } catch (err) {
         console.warn('[players] failed to attach weapon:', err);
-      });
+      }
     }
     // Scale: width 0.52 matches PLAYER_RADIUS=0.43 on server,
     // height 0.58 makes the character look proper height (not stunted).
@@ -538,7 +557,7 @@ export class PlayerRenderer {
       baseInstZ.push((node as any).position.z);
     }
 
-    return { anims, bones, bodyMeshes, skeleton, mainMesh, feetLift, instNodes, baseInstX, baseInstZ };
+    return { anims, bones, bodyMeshes, skeleton, mainMesh, feetLift, instNodes, baseInstX, baseInstZ, weaponMesh };
   }
 
   update(): void {
@@ -610,16 +629,18 @@ export class PlayerRenderer {
           deathTime: 0,
           feetLift: 0,
           nextStepAt: 0,
+          weaponMesh: null,
         };
         this.remotePlayers.set(id, remote);
 
         // Load model async
-        this.instantiateModel(state.team, root, (state as any).skin || 'default').then(({ anims, bones, bodyMeshes, skeleton, mainMesh, feetLift, instNodes, baseInstX, baseInstZ }) => {
+        this.instantiateModel(state.team, root, (state as any).skin || 'default').then(({ anims, bones, bodyMeshes, skeleton, mainMesh, feetLift, instNodes, baseInstX, baseInstZ, weaponMesh }) => {
           if (!remote) return;
           remote.anims = anims;
           remote.bones = bones;
           remote.bodyMeshes = bodyMeshes;
           remote.skeleton = skeleton;
+          remote.weaponMesh = weaponMesh;
           remote.instNodes = instNodes;
           remote.baseInstX = baseInstX;
           remote.baseInstZ = baseInstZ;
@@ -777,6 +798,17 @@ export class PlayerRenderer {
         if (remote.anims) {
           for (const ag of remote.anims.values()) { try { ag.dispose(); } catch {} }
           remote.anims.clear();
+        }
+        // CRITICAL: explicitly dispose the bone-attached weapon mesh.
+        // attachToBone reparents it to the bone (not the playerRoot), so
+        // root.dispose(true) below would NOT cascade-dispose it. Without
+        // this, the weapon stays in scene as an orphan with stale matrices
+        // and renders as a giant rifle floating outside the map.
+        if (remote.weaponMesh) {
+          try {
+            remote.weaponMesh.dispose(false, true);  // dispose hierarchy + materials
+          } catch {}
+          remote.weaponMesh = null;
         }
         remote.root.dispose(false, true);
         remote.namePlane.dispose();
