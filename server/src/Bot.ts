@@ -360,6 +360,13 @@ export function updateBot(
     // Also mark avoidance so stuck detection doesn't fight us
     state.avoidanceUntil = now + 600;
     state.avoidanceBias = best.angle < 0 ? -1 : 1;
+    // CRITICAL: if wall is right in front (< 1.2m), STOP pressing forward
+    // until we've turned. Otherwise we keep ramming the wall while the
+    // turn slowly unwinds. Use strafe in the turn direction to slide along.
+    if (fwdHit < 1.2) {
+      moveForward = false;
+      moveStrafe = state.avoidanceBias;
+    }
   } else if (state.avoidanceUntil > now) {
     // Continuing avoidance from previous frame
     targetYaw = state.aimYaw + state.avoidanceBias * 0.4;
@@ -450,12 +457,21 @@ export function updateBot(
     backward: isBackOff,
     left: moveStrafe < 0,
     right: moveStrafe > 0,
-    jump: forceJump || (state.jumpCooldown <= 0 && state.mode === STATE_PATROL && Math.random() < 0.001),
+    // Jump cooldown ALWAYS gates — even forceJump. Without this, a bot
+    // stuck against a wall would keep jumping every single tick.
+    jump: state.jumpCooldown <= 0 && (
+      forceJump ||
+      (state.mode === STATE_PATROL && Math.random() < 0.001)
+    ),
     sprint: panicMode || state.mode === STATE_CHASE,
     crouch: isCrouching,
     rotationY: newRotY,
   };
-  if (input.jump) state.jumpCooldown = 0.7;
+  if (input.jump) {
+    // Force-jumps (stuck recovery) need a long cooldown so we don't
+    // spam-jump in place against a wall. Random patrol jumps stay short.
+    state.jumpCooldown = forceJump ? 1.5 : 0.7;
+  }
 
   // Fire
   if (canShoot && target) {
