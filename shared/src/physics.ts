@@ -160,15 +160,22 @@ export function simulateMovement(
   {
     const feetY = state.position.y - currentHeight;
     let groundY = 0;
-    const r = 0.4;
+    // Landing footprint slightly wider than horizontal collision radius
+    // (PLAYER_RADIUS = 0.22). Anything where the player CENTER is even
+    // partially over a box should count as 'on top'. Without this, edge
+    // landings often missed the snap and the bot/player slid off.
+    const r = 0.55;
     for (const box of boxes) {
       if (state.position.x + r < box.minX || state.position.x - r > box.maxX) continue;
       if (state.position.z + r < box.minZ || state.position.z - r > box.maxZ) continue;
-      // Allow snap-up if feet have descended into the box top by up to 0.5m
-      // (covers a fast fall in one tick) AND the player is moving down (or
-      // already below box top). Without the larger tolerance, fast falls
-      // would skip every box and land on the floor.
-      if (box.maxY > groundY && box.maxY - feetY <= 0.5 && box.maxY - feetY >= -0.05) {
+      // Snap window:
+      //   feet up to 0.7m BELOW box top → still snap (fast falls)
+      //   feet up to 0.3m ABOVE box top → still snap (jumping ON TO box)
+      // Together this means: jump up to a 2m box → during descent feet
+      // dip into the snap window → grounded. Step assist for low boxes
+      // is also generous: 0.7m means feet 70cm under top still considered
+      // landing-eligible.
+      if (box.maxY > groundY && box.maxY - feetY <= 0.7 && box.maxY - feetY >= -0.3) {
         groundY = box.maxY;
       }
     }

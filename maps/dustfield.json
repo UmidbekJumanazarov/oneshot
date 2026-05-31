@@ -195,27 +195,13 @@
     {
       "type": "box",
       "position": [
-        0,
-        0.35,
-        0
-      ],
-      "size": [
-        8,
-        0.7,
-        5
-      ],
-      "texture": "kenney/floor_tiles_blue_large.png"
-    },
-    {
-      "type": "box",
-      "position": [
         10,
         1,
         6
       ],
       "size": [
         2,
-        2,
+        2.5,
         3
       ],
       "texture": "kenney/timber_square_planks.png"
@@ -229,7 +215,7 @@
       ],
       "size": [
         2,
-        2,
+        2.5,
         3
       ],
       "texture": "kenney/timber_square_planks.png"
@@ -243,7 +229,7 @@
       ],
       "size": [
         2,
-        2,
+        2.5,
         3
       ],
       "texture": "kenney/timber_square_planks.png"
@@ -257,7 +243,7 @@
       ],
       "size": [
         2,
-        2,
+        2.5,
         3
       ],
       "texture": "kenney/timber_square_planks.png"
@@ -266,7 +252,7 @@
       "type": "box",
       "position": [
         14,
-        0.75,
+        1,
         17
       ],
       "size": [
@@ -280,7 +266,7 @@
       "type": "box",
       "position": [
         -14,
-        0.75,
+        1,
         17
       ],
       "size": [
@@ -294,7 +280,7 @@
       "type": "box",
       "position": [
         15,
-        0.75,
+        1,
         -17
       ],
       "size": [
@@ -308,7 +294,7 @@
       "type": "box",
       "position": [
         -14,
-        0.75,
+        1,
         -17
       ],
       "size": [
@@ -322,7 +308,7 @@
       "type": "box",
       "position": [
         4,
-        0.7,
+        1,
         10
       ],
       "size": [
@@ -330,13 +316,13 @@
         2,
         1.5
       ],
-      "texture": "kenney/timber_square_frame.png"
+      "texture": "kenney/timber_square_planks_cross.png"
     },
     {
       "type": "box",
       "position": [
         -4,
-        0.7,
+        1,
         -10
       ],
       "size": [
@@ -344,7 +330,7 @@
         2,
         1.5
       ],
-      "texture": "kenney/timber_square_frame.png"
+      "texture": "kenney/timber_square_planks_cross.png"
     },
     {
       "type": "box",
@@ -355,7 +341,7 @@
       ],
       "size": [
         4,
-        8,
+        10,
         4
       ],
       "texture": "kenney/wall_timber.png",
@@ -370,7 +356,7 @@
       ],
       "size": [
         4,
-        8,
+        10,
         4
       ],
       "texture": "kenney/wall_timber.png",
@@ -385,7 +371,7 @@
       ],
       "size": [
         4,
-        8,
+        10,
         4
       ],
       "texture": "kenney/wall_timber.png",
@@ -400,7 +386,7 @@
       ],
       "size": [
         4,
-        8,
+        10,
         4
       ],
       "texture": "kenney/wall_timber.png",
@@ -433,6 +419,20 @@
         1
       ],
       "texture": "kenney/wall_timber.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        0.5,
+        0
+      ],
+      "size": [
+        9,
+        0.5,
+        5
+      ],
+      "texture": "kenney/floor_stone.png"
     }
   ]
 }
