@@ -4,7 +4,7 @@ import {
   PacketType, GameStatePacket, PlayerJoinedPacket,
   PlayerInputPacket, ShootPacket, MapData,
   Vec3, TICK_MS, MAX_HP, MAX_ARMOR, WEAPONS, getTeamWeapon,
-  ROUND_DURATION_MS,
+  ROUND_DURATION_MS, SPECTATOR_TEAM,
   loadBoxes, AABB,
   simulateMovement, validateInput,
 } from 'shared';
@@ -111,12 +111,80 @@ export class Room {
     return { x: sp[0], y: sp[1], z: sp[2] };
   }
 
+  /** Spectator spawn: high above the map center, looking around freely. */
+  spectatorSpawn(): Vec3 {
+    return { x: 0, y: 12, z: 0 };
+  }
+
   assignTeam(): number {
     let blue = 0, red = 0;
     for (const p of this.players.values()) {
-      if (p.team === 0) blue++; else red++;
+      if (p.team === 0) blue++; else if (p.team === 1) red++;
     }
     return blue <= red ? 0 : 1;
+  }
+
+  /**
+   * Player wants to switch team (or enter spectator). Validates balance,
+   * applies team change, respawns, and broadcasts updated state.
+   * Returns true if accepted.
+   */
+  chooseTeam(playerId: string, requestedTeam: number): boolean {
+    const player = this.players.get(playerId);
+    if (!player || player.isBot) return false;
+    if (requestedTeam !== -1 && requestedTeam !== 0 && requestedTeam !== 1) return false;
+    if (player.team === requestedTeam) return true;  // already on this team
+
+    // Anti-flood: minimum 2s between team switches
+    const lastSwitchAt = (player as any).lastTeamSwitchAt || 0;
+    if (Date.now() - lastSwitchAt < 2000) return false;
+    (player as any).lastTeamSwitchAt = Date.now();
+
+    if (requestedTeam !== SPECTATOR_TEAM) {
+      // Team-balance check: don't let team get more than +1 vs the other
+      let blue = 0, red = 0;
+      for (const p of this.players.values()) {
+        if (p.id === playerId) continue;  // exclude self from current count
+        if (p.team === 0) blue++; else if (p.team === 1) red++;
+      }
+      const otherCount = requestedTeam === 0 ? red : blue;
+      const reqCount = requestedTeam === 0 ? blue : red;
+      if (reqCount > otherCount + 0) return false;  // +0 strict: can't overload
+    }
+
+    // Apply team change
+    player.team = requestedTeam;
+    player.kills = 0;  // reset score on team swap (CS-style)
+    player.deaths = 0;
+    player.currentStreak = 0;
+    player.multiKillCount = 0;
+
+    if (requestedTeam === SPECTATOR_TEAM) {
+      // Becoming spectator: hide body, no HP
+      player.hp = 0;
+      player.armor = 0;
+      player.position = this.spectatorSpawn();
+    } else {
+      // Becoming an active team member: spawn fresh
+      player.hp = MAX_HP;
+      player.armor = MAX_ARMOR;
+      player.position = this.randomSpawn(requestedTeam);
+      player.spawnProtectedUntil = Date.now() + SPAWN_PROTECTION_MS;
+      player.ammo = WEAPONS[getTeamWeapon(requestedTeam)].magazineSize;
+      player.reloadingUntil = 0;
+      // Broadcast spawn so other clients respawn this player visually
+      this.broadcast({
+        type: PacketType.PlayerSpawned,
+        player: {
+          id: player.id, position: player.position, rotationY: player.rotationY,
+          hp: player.hp, team: player.team, anim: 'idle',
+          kills: player.kills, deaths: player.deaths, username: player.username,
+        },
+      });
+    }
+    // Re-balance bots after team change
+    this.bots.rebalance();
+    return true;
   }
 
   // ── Networking ────────────────────────────────────────────────────
@@ -148,32 +216,26 @@ export class Room {
     ws.getUserData().id = id;
     ws.getUserData().roomId = this.id;
 
-    let team: number;
-    if (requestedTeam === 0 || requestedTeam === 1) {
-      let blue = 0, red = 0;
-      for (const p of this.players.values()) {
-        if (p.team === 0) blue++; else red++;
-      }
-      const otherCount = requestedTeam === 0 ? red : blue;
-      const reqCount = requestedTeam === 0 ? blue : red;
-      team = (reqCount <= otherCount) ? requestedTeam : this.assignTeam();
-    } else {
-      team = this.assignTeam();
-    }
-    const spawn = this.randomSpawn(team);
+    // CS 1.6 style: every new player joins as SPECTATOR (-1). They pick a
+    // real team via the ChooseTeam packet (auto-shown on first connect or
+    // via M key in-game). requestedTeam from JoinRoom is ignored — kept
+    // in the signature for backward compat with older clients but no
+    // longer used to assign team.
+    const team = SPECTATOR_TEAM;
+    const spawn = this.spectatorSpawn();
     const player = createPlayer({ id, username, team, spawn, ws, isBot: false });
     this.players.set(id, player);
 
     const joinPacket: PlayerJoinedPacket = {
       type: PacketType.PlayerJoined,
-      player: { id, position: spawn, rotationY: 0, hp: MAX_HP, team, anim: 'idle', kills: 0, deaths: 0, username },
+      player: { id, position: spawn, rotationY: 0, hp: 0, team, anim: 'idle', kills: 0, deaths: 0, username },
       mapName: this.mapName,
     };
     this.send(ws, joinPacket);
     for (const p of this.players.values()) {
       if (p.id !== id && p.ws) this.send(p.ws, joinPacket);
     }
-    console.log(`[Room ${this.id}] Player ${id} (${username}) joined (${this.players.size}/${this.maxPlayers})`);
+    console.log(`[Room ${this.id}] Player ${id} (${username}) joined as SPECTATOR (${this.players.size}/${this.maxPlayers})`);
 
     // If first human joins, reset round + scores
     const humansBefore = Array.from(this.players.values()).filter(p => !p.isBot && p.id !== id).length;
@@ -243,6 +305,11 @@ export class Room {
 
     // Movement + boundary clamp + HP regen
     for (const player of this.players.values()) {
+      // Spectators: skip server-side simulation entirely. They control
+      // their own camera client-side (free-cam) and don't interact with
+      // the world. Position is kept at the spectator spawn for stability.
+      if (player.team === -1) continue;
+
       if (player.hp <= 0) {
         player.input.forward = false; player.input.backward = false;
         player.input.left = false; player.input.right = false;

@@ -155,6 +155,19 @@ app.ws<PlayerData>('/*', {
           player.skin = packet.skin;
         }
         break;
+      case PacketType.ChooseTeam: {
+        if (typeof packet.team === 'number' && room) {
+          const ok = room.chooseTeam(player.id, packet.team);
+          if (!ok) {
+            // Reject — tell client current team so UI stays in sync
+            ws.send(JSON.stringify({
+              type: PacketType.ChooseTeam,
+              team: player.team,
+            }), false);
+          }
+        }
+        break;
+      }
       case PacketType.Ping:
         if (typeof packet.t === 'number' && isFinite(packet.t)) {
           player.lastPingTime = Math.max(50, now - packet.t);

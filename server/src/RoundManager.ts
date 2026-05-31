@@ -39,7 +39,9 @@ export class RoundManager {
   private getTeamScores(): { blue: number; red: number } {
     let blue = 0, red = 0;
     for (const p of this.players.values()) {
-      if (p.team === 0) blue += p.kills; else red += p.kills;
+      if (p.team === 0) blue += p.kills;
+      else if (p.team === 1) red += p.kills;
+      // team -1 (spectators) are skipped
     }
     return { blue, red };
   }
@@ -76,12 +78,14 @@ export class RoundManager {
       const now = Date.now();
       for (const p of this.players.values()) {
         p.kills = 0; p.deaths = 0;
-        p.hp = MAX_HP; p.armor = MAX_ARMOR;
-        p.position = this.randomSpawn(p.team);
-        p.spawnProtectedUntil = now + SPAWN_PROTECTION_MS;
         p.currentStreak = 0;
         p.multiKillCount = 0;
         p.lastKillTime = 0;
+        // Spectators stay as spectators — no respawn, no HP, no ammo refresh
+        if (p.team === -1) continue;
+        p.hp = MAX_HP; p.armor = MAX_ARMOR;
+        p.position = this.randomSpawn(p.team);
+        p.spawnProtectedUntil = now + SPAWN_PROTECTION_MS;
         p.ammo = WEAPONS[getTeamWeapon(p.team)].magazineSize;
         p.reloadingUntil = 0;
       }

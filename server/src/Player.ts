@@ -1,8 +1,11 @@
 import uWS from 'uWebSockets.js';
-import { Vec3, MAX_HP, MAX_ARMOR, WEAPONS, getTeamWeapon } from 'shared';
+import { Vec3, MAX_HP, MAX_ARMOR, WEAPONS, getTeamWeapon, SPECTATOR_TEAM } from 'shared';
 import { type Player, type PlayerData, SPAWN_PROTECTION_MS } from './types.js';
 
-/** Creates a fresh Player struct with default values. */
+/** Creates a fresh Player struct with default values.
+ *  team === -1 (SPECTATOR_TEAM) creates a spectator: no HP, no armor,
+ *  positioned at the given spawn point, no respawn timer when "killed"
+ *  (they aren't damageable in the first place). */
 export function createPlayer(opts: {
   id: string;
   username: string;
@@ -12,14 +15,15 @@ export function createPlayer(opts: {
   isBot: boolean;
 }): Player {
   const now = Date.now();
+  const isSpectator = opts.team === SPECTATOR_TEAM;
   return {
     id: opts.id,
     ws: opts.ws,
     isBot: opts.isBot,
     position: opts.spawn,
     rotationY: 0,
-    hp: MAX_HP,
-    armor: MAX_ARMOR,
+    hp: isSpectator ? 0 : MAX_HP,
+    armor: isSpectator ? 0 : MAX_ARMOR,
     team: opts.team,
     kills: 0, deaths: 0,
     username: opts.username,
@@ -40,7 +44,7 @@ export function createPlayer(opts: {
     shotsFired: 0, shotsHit: 0, headshotsHit: 0,
     lastRotationY: 0, lastRotationAt: 0, aimSnapCount: 0, lastCheatLogAt: 0,
     cheatFlagCount: 0,
-    ammo: WEAPONS[getTeamWeapon(opts.team)].magazineSize,
+    ammo: isSpectator ? 0 : WEAPONS[getTeamWeapon(opts.team)].magazineSize,
     reloadingUntil: 0,
   };
 }

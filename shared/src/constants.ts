@@ -1,4 +1,10 @@
 export const TICK_RATE = 40;
+
+/** Special team id meaning "spectator" — observing the match without
+ *  participating. Such players have no body, no collision, no HP, and
+ *  are not counted in scores. They can switch to a real team via
+ *  ChooseTeam packet (key M in-game). */
+export const SPECTATOR_TEAM = -1;
 export const TICK_MS = 1000 / TICK_RATE;
 export const PLAYER_SPEED = 6.0;
 export const PLAYER_SPRINT_SPEED = 6.5;

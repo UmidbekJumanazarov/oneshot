@@ -36,6 +36,7 @@ export const Anticheat = {
   /** Check player stats; log warnings + auto-kick after 3 flags. */
   checkStats(player: Player, roomId: string): void {
     if (player.isBot) return;
+    if (player.team === -1) return;  // spectators don't shoot
     const now = Date.now();
     if (now - player.lastCheatLogAt < 30000) return;
 

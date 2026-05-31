@@ -38,6 +38,8 @@ export function handleReload(player: Player, broadcast: (d: object) => void): vo
 
 export function handleShoot(ctx: CombatContext, shooter: Player, packet: ShootPacket): void {
   if (shooter.hp <= 0) return;
+  // Spectators cannot fire (no HP, no body, just observing)
+  if (shooter.team === -1) return;
   const now = Date.now();
   // Reload checks
   if (shooter.reloadingUntil > now) return;
@@ -107,6 +109,7 @@ function serverRaycastHit(ctx: CombatContext, shooter: Player, origin: Vec3, dir
 
   for (const target of ctx.players.values()) {
     if (target.id === shooter.id || target.hp <= 0) continue;
+    if (target.team === -1) continue;  // spectators are not targetable
     if (target.team === shooter.team) continue;
     if (Date.now() < target.spawnProtectedUntil) continue;
 

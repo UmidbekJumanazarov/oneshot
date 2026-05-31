@@ -21,6 +21,7 @@ export class NetworkClient {
   public onRoundEnd: ((winnerTeam: number, blue: number, red: number) => void) | null = null;
   public onRoundStart: (() => void) | null = null;
   public onMapChange: ((mapName: string) => void) | null = null;
+  public onTeamChange: ((team: number) => void) | null = null;
   public onRoomList: ((rooms: RoomInfo[], maps?: string[]) => void) | null = null;
   public onConnect: (() => void) | null = null;
   public onDisconnect: (() => void) | null = null;
@@ -128,6 +129,11 @@ export class NetworkClient {
             this.myArmor = (p as any).armor ?? 0;
             this.myKills = p.kills || 0;
             this.myDeaths = p.deaths || 0;
+            // Detect team change (e.g. server-side ChooseTeam ack)
+            if (this.myTeam !== p.team) {
+              this.myTeam = p.team;
+              this.onTeamChange?.(p.team);
+            }
             this.onReconcile?.(p.position);
           } else {
             this.players.set(p.id, p);
@@ -149,10 +155,13 @@ export class NetworkClient {
           this.myId = packet.player.id;
           this.myTeam = packet.player.team;
           this.mySpawn = packet.player.position;
-          // Now we know our team - send selected skin to server
-          const teamKey = this.myTeam === 0 ? 'blue' : 'red';
-          const skin = localStorage.getItem(`skin_${teamKey}`) || 'default';
-          this.send({ type: PacketType.SetSkin, skin });
+          // SetSkin is sent later, when the player picks a real team
+          // (skipped if they joined as spectator team -1).
+          if (this.myTeam === 0 || this.myTeam === 1) {
+            const teamKey = this.myTeam === 0 ? 'blue' : 'red';
+            const skin = localStorage.getItem(`skin_${teamKey}`) || 'default';
+            this.send({ type: PacketType.SetSkin, skin });
+          }
         }
         if (packet.mapName && packet.mapName !== this.currentMap) {
           this.currentMap = packet.mapName;
@@ -161,6 +170,17 @@ export class NetworkClient {
         break;
       case PacketType.PlayerSpawned:
         if (packet.player.id === this.myId) {
+          // If we just transitioned from spectator (or a different team)
+          // to a real team, update myTeam + send our skin choice.
+          if (this.myTeam !== packet.player.team) {
+            this.myTeam = packet.player.team;
+            if (this.myTeam === 0 || this.myTeam === 1) {
+              const teamKey = this.myTeam === 0 ? 'blue' : 'red';
+              const skin = localStorage.getItem(`skin_${teamKey}`) || 'default';
+              this.send({ type: PacketType.SetSkin, skin });
+            }
+          }
+          this.mySpawn = packet.player.position;
           this.onRespawn?.(packet.player.position);
         }
         break;
