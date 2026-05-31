@@ -2,7 +2,7 @@ import {
   PacketType, MAX_HP, MAX_ARMOR, WEAPONS, getTeamWeapon,
   ROUND_DURATION_MS, ROUND_END_DELAY_MS, Vec3,
 } from 'shared';
-import { Player, SPAWN_PROTECTION_MS } from './types.js';
+import { type Player, SPAWN_PROTECTION_MS } from './types.js';
 
 export class RoundManager {
   public endsAt: number;

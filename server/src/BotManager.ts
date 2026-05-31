@@ -3,7 +3,7 @@ import {
   Vec3, MAX_HP, AABB,
   ShootPacket,
 } from 'shared';
-import { Player } from './types.js';
+import { type Player } from './types.js';
 import { BotState, newBotState, pickBotName, updateBot } from './Bot.js';
 import { createPlayer } from './Player.js';
 

@@ -1,5 +1,5 @@
 import { MapData, MAX_HP } from 'shared';
-import { Player, PickupRuntime, PICKUP_DEFAULTS, MAX_HP_MEGA } from './types.js';
+import { type Player, type PickupRuntime, PICKUP_DEFAULTS, MAX_HP_MEGA } from './types.js';
 
 /** Manages health / mega pickups: respawn timers + collection by players. */
 export class PickupManager {

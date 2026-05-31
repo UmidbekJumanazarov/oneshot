@@ -3,7 +3,7 @@ import {
   Vec3, MAX_HP, MAX_ARMOR, ARMOR_ABSORB, WEAPONS, getTeamWeapon,
   raycastWalls, rayVsPlayerHitbox, AABB,
 } from 'shared';
-import { Player, SPAWN_PROTECTION_MS } from './types.js';
+import { type Player, SPAWN_PROTECTION_MS } from './types.js';
 import { Anticheat } from './Anticheat.js';
 import { LagComp } from './LagComp.js';
 

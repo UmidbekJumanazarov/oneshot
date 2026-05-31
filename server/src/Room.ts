@@ -8,7 +8,7 @@ import {
   loadBoxes, AABB,
   simulateMovement, validateInput,
 } from 'shared';
-import { Player, PlayerData, SPAWN_PROTECTION_MS, round2, round3 } from './types.js';
+import { type Player, type PlayerData, SPAWN_PROTECTION_MS, round2, round3 } from './types.js';
 import { getMapData } from './maps.js';
 import { createPlayer } from './Player.js';
 import { Anticheat } from './Anticheat.js';
@@ -20,7 +20,7 @@ import { CombatContext, handleShoot, handleReload } from './Combat.js';
 
 // Re-export for server's main.ts to use
 export { MAPS } from './maps.js';
-export { PlayerData };
+export type { PlayerData };
 
 export class Room {
   public players = new Map<string, Player>();

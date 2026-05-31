@@ -1,6 +1,6 @@
 import uWS from 'uWebSockets.js';
 import { PacketType, ClientPacket, RoomInfo } from 'shared';
-import { Room, PlayerData, MAPS } from './Room.js';
+import { Room, type PlayerData, MAPS } from './Room.js';
 
 const rooms = new Map<string, Room>();
 let nextRoomId = 1;

@@ -1,5 +1,5 @@
 import { Vec3 } from 'shared';
-import { Player, PositionSnapshot } from './types.js';
+import type { Player, PositionSnapshot } from './types.js';
 
 /** Stores recent player positions for shot lag compensation (rewinding). */
 export class LagComp {

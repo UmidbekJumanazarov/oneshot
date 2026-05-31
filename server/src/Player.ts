@@ -1,6 +1,6 @@
 import uWS from 'uWebSockets.js';
 import { Vec3, MAX_HP, MAX_ARMOR, WEAPONS, getTeamWeapon } from 'shared';
-import { Player, PlayerData, SPAWN_PROTECTION_MS } from './types.js';
+import { type Player, type PlayerData, SPAWN_PROTECTION_MS } from './types.js';
 
 /** Creates a fresh Player struct with default values. */
 export function createPlayer(opts: {

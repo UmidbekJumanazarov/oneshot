@@ -1,4 +1,4 @@
-import { Player } from './types.js';
+import type { Player } from './types.js';
 
 /** Heuristic anti-cheat. Flags suspicious accuracy/headshot/aim-snap patterns,
  *  auto-kicks after N flags. Logs warnings to console (no DB persistence yet). */
