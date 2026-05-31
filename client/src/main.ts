@@ -32,8 +32,8 @@ let isLeavingRoom = false;
 const PRELOAD_ASSETS = [
   '/models/player.glb',
   '/models/arms.glb',
-  '/models/weapons/ak.glb',
-  '/models/weapons/m4.glb',
+  '/models/weapons/ak47.glb',
+  '/models/weapons/m4a1.glb',
   '/models/weapons-config.json',
   '/models/Textures/cyborgFemaleA.png',
 ];

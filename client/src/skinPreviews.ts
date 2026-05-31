@@ -16,7 +16,7 @@ import { SKINS as SKIN_NAMES } from './weaponSkins.js';
  */
 
 type Team = 'blue' | 'red';
-const WEAPON_BY_TEAM: Record<Team, string> = { blue: 'm4', red: 'ak' };
+const WEAPON_BY_TEAM: Record<Team, string> = { blue: 'm4a1', red: 'ak47' };
 type PreviewMap = { [team: string]: { [skin: string]: string } };
 
 let cache: PreviewMap | null = null;
