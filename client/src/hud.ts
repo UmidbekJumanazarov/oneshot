@@ -759,7 +759,7 @@ export class HUD {
       const el = document.createElement('div');
       el.id = 'spectator-banner';
       el.style.cssText = `
-        position:fixed;top:18px;left:50%;transform:translateX(-50%);
+        position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
         z-index:60;pointer-events:none;
         font-family:'JetBrains Mono',monospace;
         background:rgba(15,17,21,0.85);
