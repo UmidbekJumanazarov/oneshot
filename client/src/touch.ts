@@ -201,21 +201,16 @@ function bindDrag(el: HTMLElement, key: string): void {
 }
 
 /**
- * Show orientation warning overlay if portrait, hide when landscape.
- * Auto-attempt fullscreen + landscape lock on tap.
+ * Show "rotate your device" overlay when phone is in portrait.
+ * Hide when landscape. The button enters fullscreen + locks orientation.
  *
- * Once the user has tapped "Enter fullscreen" once, we remember it in
- * localStorage and never show the overlay again on this device.
- * Lobby ↔ game transitions stay in landscape without re-prompting.
+ * No persistent suppression: if the device IS in portrait, we always
+ * prompt — accidentally rotating mid-session shouldn't strand the user
+ * in a broken layout. With soft leaveRoom() the fullscreen + landscape
+ * lock persists across lobby ↔ game transitions, so this overlay only
+ * actually appears on the very first visit (and any subsequent visit
+ * where the user hasn't entered fullscreen yet).
  */
-const LANDSCAPE_ACCEPTED_KEY = '__landscape_accepted';
-
-function isLandscapeAccepted(): boolean {
-  try { return localStorage.getItem(LANDSCAPE_ACCEPTED_KEY) === '1'; } catch { return false; }
-}
-function setLandscapeAccepted(): void {
-  try { localStorage.setItem(LANDSCAPE_ACCEPTED_KEY, '1'); } catch {}
-}
 
 /**
  * Silently re-acquire fullscreen + landscape lock. Must be called from
@@ -232,27 +227,11 @@ export async function ensureFullscreenLandscape(): Promise<void> {
     if ((screen.orientation as any)?.lock) {
       await (screen.orientation as any).lock('landscape').catch(() => {});
     }
-    setLandscapeAccepted();
   } catch {}
 }
 
 export function setupMobileOrientation(): void {
   if (!isMobile) return;
-
-  // If user already accepted landscape (set flag in localStorage), the very
-  // first tap anywhere on the page re-acquires fullscreen + landscape lock.
-  // This makes lobby ↔ game reload transitions seamless: page reload drops
-  // fullscreen, then the user's next tap (room tile, button, anywhere)
-  // silently restores it. No rotate prompt, no manual intervention.
-  if (isLandscapeAccepted()) {
-    const restore = () => {
-      if (!document.fullscreenElement) {
-        ensureFullscreenLandscape();
-      }
-    };
-    document.addEventListener('touchstart', restore, { once: true, passive: true });
-    document.addEventListener('mousedown', restore, { once: true });
-  }
 
   const overlay = document.createElement('div');
   overlay.id = 'rotate-overlay';
@@ -278,13 +257,6 @@ export function setupMobileOrientation(): void {
   };
 
   const update = () => {
-    // If user accepted landscape once, never show this overlay again.
-    // Phone rotated mid-session? They'll see canvas in current orientation —
-    // that's better UX than reloading & forcing them back through the prompt.
-    if (isLandscapeAccepted()) {
-      overlay.style.display = 'none';
-      return;
-    }
     const isPortrait = window.innerHeight > window.innerWidth;
     overlay.style.display = isPortrait ? 'flex' : 'none';
   };

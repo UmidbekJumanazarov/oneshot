@@ -73,6 +73,9 @@
       if (isTouch) {
         document.documentElement.classList.add('is-mobile');
       }
+      // Clear the old persistent landscape-accepted flag (was used in a
+      // previous version, no longer needed since soft-leave keeps FS active)
+      try { localStorage.removeItem('__landscape_accepted'); } catch {}
     })();
   </script>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;700&display=swap" rel="stylesheet"/>
