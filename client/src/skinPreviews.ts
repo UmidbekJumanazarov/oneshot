@@ -26,7 +26,7 @@ const ORIENT_OVERRIDE: Record<string, [number, number, number]> = {
   // M4A1: flip 180° around X (was upside-down) + small Z tilt to lift the
   // barrel up so the nose is level with the stock (the M4 GLB has an
   // intrinsic downward angle that AK47 doesn't have).
-  m4a1: [Math.PI, 0, -0.20],
+  m4a1: [Math.PI, 0, -0.22],
 };
 
 type PreviewMap = { [team: string]: { [skin: string]: string } };
@@ -180,12 +180,19 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
         for (const skin of SKIN_NAMES) {
           // Apply skin to all meshes with materials
           applyWeaponSkin(scene, meshes, teamId, skin);
-          // Re-force opacity since some materials may reset on texture swap
+          // Re-force opacity since some materials may reset on texture swap.
+          // Also override metallic/roughness for preview rendering: the
+          // in-game game value (metallic 0.8, roughness 0.45) needs an
+          // environment map to look right, but we don't have one here.
+          // Lower metallic + higher roughness means more direct-light
+          // diffuse, so even dark skins (steel, stealth) read clearly.
           for (const m of meshes) {
             const mat = m.material as any;
             if (mat) {
               if ('alpha' in mat) mat.alpha = 1;
               if ('transparencyMode' in mat) mat.transparencyMode = 0;
+              if ('metallic' in mat) mat.metallic = 0.15;
+              if ('roughness' in mat) mat.roughness = 0.7;
             }
           }
           // 3 render passes with frame breaks — gives async texture loaders
