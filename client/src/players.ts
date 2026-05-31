@@ -190,6 +190,13 @@ export class PlayerRenderer {
     if (!this.guiTexture) {
       this.guiTexture = AdvancedDynamicTexture.CreateFullscreenUI('nameLabelsUI', true, this.scene);
       this.guiTexture.idealWidth = 1280; // logical resolution for control sizes
+      // Disable Babylon's invalidate-rect optimisation: it caused the
+      // "ghost line / square" artefact when nameplates toggled visibility
+      // rapidly behind cover. The optimisation only redraws the bounding
+      // rect of changed controls — residual pixels from a hidden control
+      // sometimes survived. Forcing a full canvas redraw on every dirty
+      // pass is cheap (we have <16 controls per scene) and clean.
+      (this.guiTexture as any).useInvalidateRectOptimization = false;
     }
 
     // Invisible anchor mesh attached at the label position - GUI control links to it
