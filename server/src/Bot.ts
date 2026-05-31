@@ -257,22 +257,30 @@ export function updateBot(
     moveForward = true;
   }
 
-  // ─── Wall avoidance feeler rays ────────────────────────────────────────
-  // Cast 5 rays: forward, ±30°, ±60°. If forward is blocked, override
-  // targetYaw to the clearest direction. This runs BEFORE stepAngle so
-  // the avoidance actually wins against the patrol/chase target direction.
+  // ─── Wall feelers (forward arc + sides) ──────────────────────────────
+  // Cast 7 rays: forward, ±30°, ±60°, ±90° (sides). Forward arc detects
+  // walls in the path of travel; side rays prevent strafing INTO walls
+  // (which used to be a common stuck cause in attack mode).
   const FEEL_DIST = 3.0;
+  const SIDE_DIST = 1.6;  // sides only need short range
   const eye = { x: bot.position.x, y: bot.position.y - 0.4, z: bot.position.z };
-  function feeler(angleOffset: number): number {
+  function feeler(angleOffset: number, maxDist = FEEL_DIST): number {
     const a = state.aimYaw + angleOffset;
     const dir: Vec3 = { x: Math.sin(a), y: 0, z: Math.cos(a) };
-    return raycastWalls(eye, dir, FEEL_DIST, boxes);
+    return raycastWalls(eye, dir, maxDist, boxes);
   }
   const fwdHit   = feeler(0);
   const l30Hit   = feeler(-0.52);
   const r30Hit   = feeler(0.52);
   const l60Hit   = feeler(-1.05);
   const r60Hit   = feeler(1.05);
+  const l90Hit   = feeler(-Math.PI / 2, SIDE_DIST);
+  const r90Hit   = feeler(Math.PI / 2, SIDE_DIST);
+
+  // Strafe correction: don't try to move sideways into a wall. Used in
+  // attack mode where moveStrafe is set non-zero.
+  if (moveStrafe < 0 && l90Hit < SIDE_DIST * 0.7) moveStrafe = 1;
+  else if (moveStrafe > 0 && r90Hit < SIDE_DIST * 0.7) moveStrafe = -1;
 
   if (fwdHit < FEEL_DIST * 0.85) {
     // Forward blocked - steer toward clearest direction
@@ -298,27 +306,44 @@ export function updateBot(
   state.aimYaw = stepAngle(state.aimYaw, targetYaw, turnStep);
 
   // ─── Stuck detection ───────────────────────────────────────────────────
-  const moved = dist3D(bot.position, state.lastPosition);
-  if (moved < 0.04 * dt * 60) {
+  const dxStuck = bot.position.x - state.lastPosition.x;
+  const dzStuck = bot.position.z - state.lastPosition.z;
+  const movedXZ = Math.sqrt(dxStuck * dxStuck + dzStuck * dzStuck);
+  // Only count as "stuck" if bot is TRYING to move but isn't.
+  // (Idle bot standing still shouldn't trigger panic recovery.)
+  const tryingToMove = moveForward || moveStrafe !== 0 || (state as any)._backOff;
+  if (tryingToMove && movedXZ < 0.05 * dt * 60) {
     state.stuckTime += dt;
   } else {
-    state.stuckTime = 0;
+    state.stuckTime = Math.max(0, state.stuckTime - dt * 2);  // decay faster when moving
   }
   state.lastPosition = { x: bot.position.x, y: bot.position.y, z: bot.position.z };
+
   let forceJump = false;
-  if (state.stuckTime > 0.5) {
+  let panicMode = false;
+  if (state.stuckTime > 0.4) {
+    // Tier 1: jump + bias avoidance away
     forceJump = true;
-    // Immediately pick a new patrol target in a different direction
-    if (state.stuckTime > 0.5 && state.avoidanceUntil < now) {
+    if (state.avoidanceUntil < now) {
       state.avoidanceBias = Math.random() < 0.5 ? -1 : 1;
       state.avoidanceUntil = now + 1000;
     }
-    if (state.stuckTime > 1.5) {
-      // Hard unstick: teleport aim 90-180° away and replan
-      state.aimYaw += (Math.random() < 0.5 ? 1 : -1) * (Math.PI * 0.5 + Math.random() * Math.PI * 0.5);
-      state.patrolTarget = null;
-      state.stuckTime = 0;
-    }
+  }
+  if (state.stuckTime > 1.0) {
+    // Tier 2: panic — sharp random turn 30-90°, sprint, clear patrol target.
+    // Drop ATTACK→CHASE so wall avoidance can override aim direction.
+    panicMode = true;
+    state.aimYaw += (Math.random() < 0.5 ? 1 : -1) * (Math.PI * 0.6 + Math.random() * 0.8);
+    state.patrolTarget = null;
+    if (state.mode === STATE_ATTACK) state.mode = STATE_CHASE;
+  }
+  if (state.stuckTime > 2.0) {
+    // Tier 3: full reset — random aim + drop target completely
+    state.aimYaw = Math.random() * Math.PI * 2;
+    state.patrolTarget = null;
+    state.mode = STATE_PATROL;
+    state.targetId = null;
+    state.stuckTime = 0;
   }
 
   const newRotY = state.aimYaw;
@@ -345,7 +370,7 @@ export function updateBot(
     left: moveStrafe < 0,
     right: moveStrafe > 0,
     jump: forceJump || (state.jumpCooldown <= 0 && Math.random() < 0.003),
-    sprint: false,
+    sprint: panicMode || state.mode === STATE_CHASE,
     crouch: isCrouching,
     rotationY: newRotY,
   };
