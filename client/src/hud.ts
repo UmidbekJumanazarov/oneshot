@@ -884,9 +884,6 @@ export class HUD {
       this.gui.weaponNameText.isVisible = visibleForCombat;
       this.gui.crosshair.isVisible = visibleForCombat;
       this.gui.reloadRing.isVisible = visibleForCombat;
-      // hpText / hpBarFill / armorText / armorBarFill are inside hpWrap so
-      // they're already covered, but set explicitly in case the container's
-      // hide doesn't propagate in some Babylon GUI builds:
       this.gui.hpText.isVisible = visibleForCombat;
       this.gui.armorText.isVisible = visibleForCombat;
       this.gui.hpBarFill.isVisible = visibleForCombat;
@@ -896,11 +893,27 @@ export class HUD {
       for (const tick of this.gui.ammoTicks) tick.isVisible = visibleForCombat;
     }
     this.updateSpectatorBanner(isSpec);
-    if (isSpec) return;  // skip the rest of HUD updates for spectators
 
+    // FPS / ping always update (useful in spec mode too)
     const fps = engine.getFps().toFixed(0);
-    const hp = this.network.myHp;
     const ping = this.network.ping;
+    if (this.gui) {
+      if (this._lastFps !== fps) { this.gui.fpsText.text = String(fps); this._lastFps = fps; }
+      this.smoothedPing = this.smoothedPing * 0.95 + ping * 0.05;
+      const displayPing = Math.round(this.smoothedPing);
+      if (this._lastPing !== displayPing) {
+        this.gui.pingText.text = `${displayPing} ms`;
+        this.gui.pingText.color = displayPing < 80 ? G : displayPing < 150 ? '#ffd166' : O;
+        this._lastPing = displayPing;
+      }
+    }
+
+    // Spectator: skip HP/armor/ammo/score-related updates
+    if (isSpec) return;
+
+    const hp = this.network.myHp;
+    const dt = 1 / Math.max(30, engine.getFps());
+    const hp = this.network.myHp;
     const dt = 1 / Math.max(30, engine.getFps());
 
     // Smoothly lerp displayedHp toward target hp
@@ -963,14 +976,8 @@ export class HUD {
         this._lastArmorW = aWpx;
       }
     }
-    // Strong smoothing - low-pass filter to hide jitter from packet queue
-    this.smoothedPing = this.smoothedPing * 0.95 + ping * 0.05;
-    const displayPing = Math.round(this.smoothedPing);
-    if (this.gui && this._lastPing !== displayPing) {
-      this.gui.pingText.text = `${displayPing} ms`;
-      this.gui.pingText.color = displayPing < 80 ? G : displayPing < 150 ? '#ffd166' : O;
-      this._lastPing = displayPing;
-    }
+    // (ping/fps update moved above the spectator early-return so stats
+    //  display correctly in spec mode too)
 
     // Ammo with smooth count
     if (this.shooting && this.gui) {
