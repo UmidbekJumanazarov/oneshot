@@ -34,6 +34,15 @@ export interface RemotePlayer {
   baseInstZ: number[];
   targetPos: Vector3;
   targetRotY: number;
+  // Interpolation buffer: recent server snapshots with timestamps, used to
+  // smoothly interpolate between server ticks (eliminates "jitter" perception
+  // when both players are moving). Held as plain numbers to avoid Vector3
+  // allocations every state update. Trimmed to last ~200ms.
+  snapshotTimes: number[];
+  snapshotX: number[];
+  snapshotY: number[];
+  snapshotZ: number[];
+  snapshotRotY: number[];
   hp: number;
   anims: Map<string, AnimationGroup>;
   currentAnim: string;
@@ -636,6 +645,11 @@ export class PlayerRenderer {
           skeleton: null,
           targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z),
           targetRotY: state.rotationY,
+          snapshotTimes: [],
+          snapshotX: [],
+          snapshotY: [],
+          snapshotZ: [],
+          snapshotRotY: [],
           hp: state.hp,
           anims: new Map(),
           currentAnim: '',
@@ -705,6 +719,21 @@ export class PlayerRenderer {
         const isDead = state.hp <= 0;
         remote.targetPos.set(state.position.x, groundY + (isDead ? 0 : remote.feetLift), state.position.z);
         remote.targetRotY = state.rotationY;
+
+        // Push snapshot to interpolation buffer + trim entries older than 250ms
+        const now = performance.now();
+        remote.snapshotTimes.push(now);
+        remote.snapshotX.push(remote.targetPos.x);
+        remote.snapshotY.push(remote.targetPos.y);
+        remote.snapshotZ.push(remote.targetPos.z);
+        remote.snapshotRotY.push(state.rotationY);
+        while (remote.snapshotTimes.length > 0 && now - remote.snapshotTimes[0] > 250) {
+          remote.snapshotTimes.shift();
+          remote.snapshotX.shift();
+          remote.snapshotY.shift();
+          remote.snapshotZ.shift();
+          remote.snapshotRotY.shift();
+        }
 
         // Skin live-update: if the server says this player is now using a
         // different skin than what's painted on their weapon, re-apply.
@@ -881,11 +910,39 @@ export class PlayerRenderer {
     // at 32m, exit at 28m; behind-camera enter at dot<-3, exit at dot>0.)
 
     for (const [id, remote] of this.remotePlayers) {
-      // Snap to server position - no interpolation. Mesh visual may not match
-      // exactly (animation moves bones), but server hit detection uses a wide
-      // capsule that covers the body silhouette regardless.
-      remote.root.position.copyFrom(remote.targetPos);
-      remote.root.rotation.y = remote.targetRotY;
+      // Entity interpolation: render the player at where they were ~50ms ago,
+      // smoothly interpolated between two server snapshots. Eliminates the
+      // "jitter" that a hard snap-per-tick produces when both players are
+      // moving (server tick 25ms vs client frame ~16ms).
+      const renderTime = performance.now() - 50;
+      const times = remote.snapshotTimes;
+      let interpX = remote.targetPos.x, interpY = remote.targetPos.y, interpZ = remote.targetPos.z;
+      let interpRotY = remote.targetRotY;
+      if (times.length >= 2) {
+        // Find the two snapshots bracketing renderTime
+        let i = times.length - 1;
+        while (i > 0 && times[i] > renderTime) i--;
+        // i is the older snapshot; clamp so i+1 exists
+        if (i >= times.length - 1) i = times.length - 2;
+        const t0 = times[i], t1 = times[i + 1];
+        const dt = t1 - t0;
+        const a = dt > 0 ? Math.max(0, Math.min(1, (renderTime - t0) / dt)) : 1;
+        interpX = remote.snapshotX[i] + (remote.snapshotX[i + 1] - remote.snapshotX[i]) * a;
+        interpY = remote.snapshotY[i] + (remote.snapshotY[i + 1] - remote.snapshotY[i]) * a;
+        interpZ = remote.snapshotZ[i] + (remote.snapshotZ[i + 1] - remote.snapshotZ[i]) * a;
+        // Yaw with shortest-arc handling so it doesn't take the long way around π
+        let dy = remote.snapshotRotY[i + 1] - remote.snapshotRotY[i];
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        interpRotY = remote.snapshotRotY[i] + dy * a;
+      } else if (times.length === 1) {
+        interpX = remote.snapshotX[0];
+        interpY = remote.snapshotY[0];
+        interpZ = remote.snapshotZ[0];
+        interpRotY = remote.snapshotRotY[0];
+      }
+      remote.root.position.set(interpX, interpY, interpZ);
+      remote.root.rotation.y = interpRotY;
 
       // Death fade computed FIRST so it runs even for far/behind dead players.
       // Without this, killed bots out of view would never fade -> name/body
