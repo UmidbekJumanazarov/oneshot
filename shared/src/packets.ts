@@ -163,6 +163,9 @@ export interface PlayerDiedPacket {
   type: PacketType.PlayerDied;
   id: string;
   killerId: string;
+  /** True if the killing blow was a headshot. Used by the killfeed
+   *  on the client to show a special HEADSHOT indicator. */
+  isHeadshot?: boolean;
 }
 
 export interface PlayerSpawnedPacket {

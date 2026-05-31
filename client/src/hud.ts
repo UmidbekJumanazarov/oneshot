@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 import { t } from './i18n.js';
 import { isMobile } from './touch.js';
 import { buildHudGui, type HudGuiHandles } from './hud_gui.js';
-import { Rectangle as GuiRectangle, TextBlock as GuiTextBlock } from '@babylonjs/gui';
+import { Rectangle as GuiRectangle, TextBlock as GuiTextBlock, StackPanel as GuiStackPanel, Control as GuiControl } from '@babylonjs/gui';
 import { WEAPONS, getTeamWeapon } from 'shared';
 import { cameraSettings } from './camera.js';
 
@@ -617,37 +617,97 @@ export class HUD {
     }
   }
 
-  addKill(killerId: string, victimId: string): void {
+  addKill(killerId: string, victimId: string, isHeadshot: boolean = false): void {
     if (!this.gui) return;
     const myId = this.network.myId;
-    const isMe = killerId === myId || victimId === myId;
-    const killer = this.network.players.get(killerId)?.username || (killerId === myId ? 'YOU' : `P${killerId}`);
-    const victim = this.network.players.get(victimId)?.username || (victimId === myId ? 'YOU' : `P${victimId}`);
+    const isMyKill = killerId === myId;
+    const isMyDeath = victimId === myId;
+    const involvesMe = isMyKill || isMyDeath;
 
-    // Build a Rectangle row with text inside
+    // Resolve names (truncate so long Uzbek names don't break layout).
+    const truncate = (s: string, max: number) => s.length > max ? s.slice(0, max - 1) + '…' : s;
+    const maxLen = isMobile ? 9 : 12;
+    const killer = truncate(
+      this.network.players.get(killerId)?.username || (killerId === myId ? 'YOU' : `P${killerId}`),
+      maxLen,
+    );
+    const victim = truncate(
+      this.network.players.get(victimId)?.username || (victimId === myId ? 'YOU' : `P${victimId}`),
+      maxLen,
+    );
+
+    // Team colours for name tinting.
+    const killerTeam = this.network.players.get(killerId)?.team;
+    const victimTeam = this.network.players.get(victimId)?.team;
+    const teamColour = (t: number | undefined) =>
+      t === 0 ? '#3a8eff' /* blue */ :
+      t === 1 ? '#ff571a' /* red */ :
+                '#aab';
+    const killerColour = isMyKill ? G : teamColour(killerTeam);
+    const victimColour = isMyDeath ? G : teamColour(victimTeam);
+
+    // Sizes — mobile fits inside the 200 px panel; desktop fits in 280 px.
+    const fontSize = isMobile ? 10 : 12;
+    const rowH = isMobile ? 22 : 26;
+    const padH = isMobile ? 6 : 10;
+
+    // Outer row: hugs the right edge of the panel, dynamically wide.
     const row = new GuiRectangle();
-    row.width = '300px';
-    row.height = '24px';
-    row.background = 'rgba(19,19,24,0.85)';
+    row.height = `${rowH}px`;
+    row.background = isHeadshot
+      ? 'rgba(60,12,8,0.92)'      // dark red bg for headshots
+      : 'rgba(15,15,20,0.85)';
     row.thickness = 1;
-    row.color = isMe ? G : 'rgba(255,255,255,0.12)';
-    row.cornerRadius = 2;
-    row.horizontalAlignment = 1; // right
+    row.color = involvesMe ? G
+      : isHeadshot ? 'rgba(255,87,26,0.5)'
+      : 'rgba(255,255,255,0.10)';
+    row.cornerRadius = 4;
+    row.horizontalAlignment = GuiControl.HORIZONTAL_ALIGNMENT_RIGHT;
+    row.adaptWidthToChildren = true;
     row.isPointerBlocker = false;
 
-    const txt = new GuiTextBlock();
-    txt.text = `${killer}   ✕   ${victim}`;
-    txt.fontSize = 11;
-    txt.fontFamily = "'JetBrains Mono', Consolas, monospace";
-    txt.color = isMe ? G : '#c4c9ac';
-    txt.fontWeight = '700';
-    txt.textHorizontalAlignment = 2; // center
-    txt.paddingLeft = '10px';
-    txt.paddingRight = '10px';
-    row.addControl(txt);
+    // Inner horizontal stack: [killer]  [✕|☠]  [victim]  [HS?]
+    const stack = new GuiStackPanel();
+    stack.isVertical = false;
+    stack.spacing = isMobile ? 5 : 7;
+    stack.height = `${rowH}px`;
+    stack.adaptWidthToChildren = true;
+    stack.paddingLeft = `${padH}px`;
+    stack.paddingRight = `${padH}px`;
+    row.addControl(stack);
+
+    const mkText = (text: string, color: string, opts: Partial<{ size: number; bold: boolean }> = {}) => {
+      const t = new GuiTextBlock();
+      t.text = text;
+      t.color = color;
+      t.fontSize = opts.size ?? fontSize;
+      t.fontFamily = "'JetBrains Mono', Consolas, monospace";
+      t.fontWeight = opts.bold === false ? '400' : '700';
+      t.resizeToFit = true;
+      t.height = `${rowH}px`;
+      return t;
+    };
+
+    stack.addControl(mkText(killer, killerColour));
+
+    // Separator: skull for headshots, crosshair X otherwise.
+    const sep = mkText(isHeadshot ? '☠' : '✕',
+      isHeadshot ? '#ff571a' : '#888',
+      { size: isHeadshot ? fontSize + 4 : fontSize + 1 });
+    stack.addControl(sep);
+
+    stack.addControl(mkText(victim, victimColour));
+
+    if (isHeadshot) {
+      // Small badge after victim name.
+      const badge = mkText('HS', '#ff571a', { size: fontSize - 2 });
+      badge.fontStyle = '';
+      stack.addControl(badge);
+    }
 
     this.gui.killFeedPanel.addControl(row);
-    // Trim to last 5 entries
+
+    // Trim to last 5 entries.
     while (this.gui.killFeedPanel.children.length > 5) {
       const oldest = this.gui.killFeedPanel.children[0];
       this.gui.killFeedPanel.removeControl(oldest);

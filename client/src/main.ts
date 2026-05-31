@@ -1656,7 +1656,7 @@ async function startGameAfterJoin() {
     hud.showHitMarker();
     hud.showDamageNumber(damage, bodyPart === 'head');
   };
-  network.onKill = (killerId, victimId) => hud.addKill(killerId, victimId);
+  network.onKill = (killerId, victimId, isHeadshot) => hud.addKill(killerId, victimId, isHeadshot);
   network.onDamaged = (fromX, fromZ) => {
     hud.showDamageIndicator(fromX, fromZ);
     playTakeDamage();

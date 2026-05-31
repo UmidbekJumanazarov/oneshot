@@ -182,7 +182,7 @@ function applyDamage(
     shooter.currentStreak++;
 
     broadcastStreaks(ctx, shooter, multiplier === 4.0);
-    ctx.broadcast({ type: PacketType.PlayerDied, id: target.id, killerId: shooter.id } as PlayerDiedPacket);
+    ctx.broadcast({ type: PacketType.PlayerDied, id: target.id, killerId: shooter.id, isHeadshot: multiplier === 4.0 } as PlayerDiedPacket);
 
     const targetId = target.id;
     const respawnTimer = setTimeout(() => {
