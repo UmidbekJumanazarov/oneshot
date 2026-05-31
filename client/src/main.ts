@@ -20,6 +20,7 @@ const _FWD = Vector3.Forward();
 
 const network = new NetworkClient();
 let gameStarted = false;
+let isLeavingRoom = false;
 
 // Replace data-icon placeholders in HTML with SVG
 fillIcons();
@@ -501,12 +502,46 @@ network.onConnect = () => {
   showScreen('rooms');
 };
 
-// On disconnect mid-game - reload page to start fresh (avoid stale identity/state)
+// On disconnect mid-game - reload page to start fresh (avoid stale identity/state).
+// Skipped when we're intentionally leaving the room (soft-leave path).
 network.onDisconnect = () => {
-  if (gameStarted) {
+  if (gameStarted && !isLeavingRoom) {
     setTimeout(() => location.reload(), 500);
   }
 };
+
+/**
+ * Soft leave-room: dispose game engine, close WS, return to lobby —
+ * WITHOUT page reload. This preserves fullscreen + landscape orientation
+ * lock across the lobby ↔ game transition. Server cleans up player on
+ * WS close. Network auto-reconnects (2s) and lands in lobby.
+ */
+function leaveRoomSoft(): void {
+  if (!gameStarted) return;
+  isLeavingRoom = true;
+  gameStarted = false;
+  (window as any).__gameStarted = false;
+
+  // Dispose Babylon engine + scene + HUD via the registered cleanup
+  const cleanup = (window as any).__cleanupGame as (() => void) | undefined;
+  if (cleanup) {
+    try { cleanup(); } catch (e) { console.warn('[leave] cleanup failed', e); }
+  }
+
+  // Close current WS — server's `close` handler removes us from the room.
+  // Network module schedules auto-reconnect after 2s.
+  const ws = (network as any).ws as WebSocket | undefined;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    try { ws.close(); } catch {}
+  }
+
+  // Show lobby UI immediately. After reconnect, network.onConnect will
+  // re-trigger showScreen('rooms') so the lobby refreshes its room list.
+  showScreen('rooms');
+
+  // Reset the leaving flag once auto-reconnect should have completed.
+  setTimeout(() => { isLeavingRoom = false; }, 5000);
+}
 
 // ─── LOBBY USERNAME (in sidebar) ───
 const lobbyUsernameInput = document.getElementById('lobby-username-input') as HTMLInputElement;
@@ -1042,6 +1077,7 @@ async function startGameAfterJoin() {
   });
 
   engine.runRenderLoop(() => {
+    if (!gameStarted) return;  // soft-leave will set gameStarted=false; render loop exits cleanly
     input.update();
     playerRenderer.update();
     hud.update(engine);
@@ -1080,7 +1116,7 @@ async function startGameAfterJoin() {
       hud.showPause(
         () => { setPauseVisible(false); if (!isMobile) canvas.requestPointerLock(); },
         () => { setPauseVisible(false); settingsReturnTo = 'pause'; openLobbySettings(); },
-        () => { location.reload(); },
+        () => { leaveRoomSoft(); },
       );
     } else {
       hud.hidePause();
@@ -1135,6 +1171,20 @@ async function startGameAfterJoin() {
       }
     }
   });
+
+  // Soft-leave hook: leaveRoomSoft() calls this to dispose Babylon and
+  // tear down the game's DOM overlays. After this runs, page can return
+  // to lobby without reload — fullscreen + landscape lock stay intact.
+  (window as any).__cleanupGame = () => {
+    try { engine.stopRenderLoop(); } catch {}
+    // engine.dispose() also disposes scene + GUI textures + lights + meshes
+    try { engine.dispose(); } catch {}
+    // Remove any DOM overlays added during game
+    document.getElementById('mobile-menu-btn')?.remove();
+    document.getElementById('connecting-overlay')?.remove();
+    document.getElementById('team-select-overlay')?.remove();
+    delete (window as any).__cleanupGame;
+  };
 }
 
 // (createPauseMenu removed - pause menu is now built via Babylon GUI in HUD)
