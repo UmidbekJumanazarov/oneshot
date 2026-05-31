@@ -908,6 +908,9 @@ export class HUD {
       }
     }
 
+    // Score-bar + timer + scoreboard always update (spectators need them too)
+    this.renderScoreboard();
+
     // Spectator: skip HP/armor/ammo/score-related updates
     if (isSpec) return;
 
@@ -1040,7 +1043,7 @@ export class HUD {
     }
 
     this.prevHp = hp;
-    this.renderScoreboard();
+    // (renderScoreboard already called above, before the spec early-return)
 
     // Update death overlay countdown
     if (this.gui && this.gui.deathRoot.isVisible && this.deathRespawnAt > 0) {
