@@ -52,7 +52,8 @@ export class BotManager {
   remove(): void {
     let blue = 0, red = 0;
     for (const p of this.players.values()) {
-      if (p.team === 0) blue++; else red++;
+      if (p.team === 0) blue++;
+      else if (p.team === 1) red++;
     }
     const removeFromTeam = blue >= red ? 0 : 1;
     for (const p of this.players.values()) {
@@ -95,6 +96,28 @@ export class BotManager {
     }
     if (bots < desired) for (let i = 0; i < desired - bots; i++) this.add();
     else if (bots > desired) for (let i = 0; i < bots - desired; i++) this.remove();
+
+    // Per-team balance: after the total bot count is correct, ensure
+    // blue and red are within 1 of each other. Imbalance happens when
+    // a human switches teams — total count stays right but distribution
+    // skews. Fix by removing a bot from the larger team and adding a
+    // new one on the smaller team (net zero change to count).
+    let safety = 6;  // cap iterations against any pathological loop
+    while (safety-- > 0) {
+      let blue = 0, red = 0;
+      for (const p of this.players.values()) {
+        if (p.team === 0) blue++; else if (p.team === 1) red++;
+      }
+      if (Math.abs(blue - red) <= 1) break;
+      // Find a bot on the LARGER team to remove; add() will place new on smaller
+      const fromTeam = blue > red ? 0 : 1;
+      const botToRemove = Array.from(this.players.values()).find(p => p.isBot && p.team === fromTeam);
+      if (!botToRemove) break;  // can't fix (e.g. only humans on imbalanced team)
+      this.players.delete(botToRemove.id);
+      this.states.delete(botToRemove.id);
+      this.broadcast({ type: PacketType.PlayerLeft, id: botToRemove.id });
+      this.add();
+    }
   }
 
   /** Per-tick: run AI for each bot, update their input + rotation. */
