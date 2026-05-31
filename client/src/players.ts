@@ -219,7 +219,7 @@ export class PlayerRenderer {
 
     this.guiTexture.addControl(wrap);
     wrap.linkWithMesh(anchor);
-    wrap.linkOffsetY = -14; // name center sits 14px above anchor
+    wrap.linkOffsetY = -8; // name center 8px above anchor (closer to head)
 
     this.nameControls.set(id, wrap);
 
@@ -244,7 +244,7 @@ export class PlayerRenderer {
 
     this.guiTexture.addControl(hpBg);
     hpBg.linkWithMesh(anchor);
-    hpBg.linkOffsetY = -3; // bar top edge meets name bottom edge (no gap)
+    hpBg.linkOffsetY = 3; // bar sits just below name (now closer to head)
 
     this.hpBarControls.set(id, { bg: hpBg, fill: hpFill });
 
@@ -1126,7 +1126,7 @@ export class PlayerRenderer {
         ctrl.scaleX = scale;
         ctrl.scaleY = scale;
         // Scale link offsets too so the gap above the head shrinks with distance
-        ctrl.linkOffsetY = -14 * scale;
+        ctrl.linkOffsetY = -8 * scale;
 
         // Occlusion: hide name when the player's body is fully blocked.
         // Sample 7 points spanning head/torso/feet AND left/right shoulder
@@ -1204,7 +1204,7 @@ export class PlayerRenderer {
           hpUI.bg.scaleX = ctrl.scaleX;
           hpUI.bg.scaleY = ctrl.scaleY;
           hpUI.bg.isVisible = ctrl.isVisible;
-          hpUI.bg.linkOffsetY = -3 * ctrl.scaleX; // shrink gap below name with distance
+          hpUI.bg.linkOffsetY = 3 * ctrl.scaleX; // bar just below name, shrinks with distance
         }
       }
 
