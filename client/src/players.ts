@@ -1145,14 +1145,17 @@ export class PlayerRenderer {
         tp[5].x = bodyX - rightX * SHOULDER; tp[5].y = bodyY - 0.9; tp[5].z = bodyZ - rightZ * SHOULDER;
         tp[6].x = bodyX;           tp[6].y = bodyY - 1.4; tp[6].z = bodyZ;
         let anyVisible = false;
-        // Throttle the expensive ray occlusion test to ~6x/sec per player.
-        // Between checks the previous ctrl.isVisible is kept.
+        // Throttle the expensive ray occlusion test. Was 160 ms (≈6 Hz)
+        // which produced a visible "name lingers behind a wall" artefact
+        // for up to 10 frames. Tightened to 60 ms (~16 Hz) — still cheap
+        // (7 ray-vs-AABB tests per player × 16 = 112 / s) and snappy enough
+        // that the label vanishes within ~3-4 frames of going into cover.
         const nowMs = performance.now();
         const nextAt = this.nameOccludeNext.get(id) || 0;
         if (nowMs < nextAt) {
           // skip heavy test this frame
         } else {
-          this.nameOccludeNext.set(id, nowMs + 160);
+          this.nameOccludeNext.set(id, nowMs + 60);
           const boxes = getMapBoxes();
           for (const p of tp) {
             const ddx = p.x - cam.x, ddy = p.y - cam.y, ddz = p.z - cam.z;
