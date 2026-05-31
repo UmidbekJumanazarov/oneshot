@@ -10,7 +10,7 @@ import { HUD } from './hud.js';
 import { updateListener, uiHover, uiClick, playTakeDamage, playShootAt, playReloadAt } from './audio.js';
 import { icon, fillIcons } from './icons.js';
 import { fillTranslations, setLocale, getLocale, t } from './i18n.js';
-import { TouchManager, isMobile, touchSettings, setButtonScale, setupMobileOrientation, toggleButtonEditMode } from './touch.js';
+import { TouchManager, isMobile, touchSettings, setButtonScale, setupMobileOrientation, toggleButtonEditMode, ensureFullscreenLandscape } from './touch.js';
 import { applyTouchAim } from './camera.js';
 import { PacketType, RoomInfo } from 'shared';
 
@@ -731,6 +731,9 @@ durationButtons.forEach(btn => {
 
 function joinRoom(roomId: string, team?: number) {
   console.log('[lobby] joinRoom send', { roomId, team, connected: network.connected });
+  // On mobile: silently re-acquire fullscreen + landscape lock (this call is
+  // inside a user gesture handler so the browser will allow it).
+  ensureFullscreenLandscape();
   network.send({ type: PacketType.JoinRoom, roomId, team });
   startGameAfterJoin();
 }

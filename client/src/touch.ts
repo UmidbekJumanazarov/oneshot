@@ -203,7 +203,39 @@ function bindDrag(el: HTMLElement, key: string): void {
 /**
  * Show orientation warning overlay if portrait, hide when landscape.
  * Auto-attempt fullscreen + landscape lock on tap.
+ *
+ * Once the user has tapped "Enter fullscreen" once, we remember it in
+ * localStorage and never show the overlay again on this device.
+ * Lobby ↔ game transitions stay in landscape without re-prompting.
  */
+const LANDSCAPE_ACCEPTED_KEY = '__landscape_accepted';
+
+function isLandscapeAccepted(): boolean {
+  try { return localStorage.getItem(LANDSCAPE_ACCEPTED_KEY) === '1'; } catch { return false; }
+}
+function setLandscapeAccepted(): void {
+  try { localStorage.setItem(LANDSCAPE_ACCEPTED_KEY, '1'); } catch {}
+}
+
+/**
+ * Silently re-acquire fullscreen + landscape lock. Must be called from
+ * a user gesture handler (tap), or browsers will reject it.
+ * Use this on first room-join click after a reload to seamlessly
+ * restore the immersive landscape state.
+ */
+export async function ensureFullscreenLandscape(): Promise<void> {
+  if (!isMobile) return;
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    }
+    if ((screen.orientation as any)?.lock) {
+      await (screen.orientation as any).lock('landscape').catch(() => {});
+    }
+    setLandscapeAccepted();
+  } catch {}
+}
+
 export function setupMobileOrientation(): void {
   if (!isMobile) return;
 
@@ -231,38 +263,27 @@ export function setupMobileOrientation(): void {
   };
 
   const update = () => {
-    const isPortrait = window.innerHeight > window.innerWidth;
-    // If user rotates to portrait while in-game, return to lobby
-    // instead of showing the rotate overlay over the broken game.
-    const inGame = !!(window as any).__gameStarted;
-    if (isPortrait && inGame) {
-      try { (screen.orientation as any)?.unlock?.(); } catch {}
-      location.reload();
+    // If user accepted landscape once, never show this overlay again.
+    // Phone rotated mid-session? They'll see canvas in current orientation —
+    // that's better UX than reloading & forcing them back through the prompt.
+    if (isLandscapeAccepted()) {
+      overlay.style.display = 'none';
       return;
     }
+    const isPortrait = window.innerHeight > window.innerWidth;
     overlay.style.display = isPortrait ? 'flex' : 'none';
   };
 
   update();
   window.addEventListener('resize', update);
   window.addEventListener('orientationchange', update);
-  // Browser fullscreen exit: only redirect if we're actually playing
-  document.addEventListener('fullscreenchange', () => {
-    const inGame = !!(window as any).__gameStarted;
-    if (!document.fullscreenElement && inGame) {
-      location.reload();
-    }
-  });
+  // NOTE: removed `fullscreenchange → location.reload()` listener.
+  // It caused the rotate overlay to re-appear every time the user
+  // exited fullscreen (e.g. swipe to lobby, browser UI shown, etc).
+  // Now the session continues normally even if fullscreen is lost.
 
   fsBtn.addEventListener('click', async () => {
-    try {
-      if (document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen();
-      }
-      if ((screen.orientation as any)?.lock) {
-        await (screen.orientation as any).lock('landscape').catch(() => {});
-      }
-    } catch {}
+    await ensureFullscreenLandscape();
     update();
   });
 }
