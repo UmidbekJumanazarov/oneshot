@@ -8,6 +8,33 @@ const pendingClients = new Map<uWS.WebSocket<PlayerData>, { username: string; la
 
 const MAX_ROOMS = 32;
 
+// ─── DDoS / FLOOD PROTECTION ─────────────────────────────────────────
+// Goal: stop a single IP from spamming connect/disconnect or holding too
+// many sockets open. Also cap CreateRoom rate so a malicious client can't
+// fill the rooms map (the per-room MAX_ROOMS already exists, this is the
+// faster pre-check).
+const MAX_CONNECTIONS_PER_IP = 5;       // simultaneous open sockets
+const CONNECT_BURST_LIMIT    = 8;       // connects allowed per window
+const CONNECT_BURST_WINDOW_MS = 10_000; // …in 10 seconds
+const TEMP_BAN_MS            = 60_000;  // 1-minute ban after burst trip
+const PACKETS_PER_SEC_LOBBY  = 30;      // pre-room WS message rate cap
+
+/** Live connection count per IP. Incremented in upgrade, decremented in
+ *  close. */
+const connsByIp = new Map<string, number>();
+/** Sliding-window connect timestamps (ms) per IP, trimmed each upgrade. */
+const connectTimes = new Map<string, number[]>();
+/** Banned IPs and their unban-at timestamps. */
+const tempBans = new Map<string, number>();
+
+function ipFromRes(res: uWS.HttpResponse): string {
+  // uWS gives the address as binary; the helper returns "ip:port" (or just
+  // "ip" for IPv4). Strip the port for stable keying.
+  const addr = Buffer.from(res.getRemoteAddressAsText()).toString();
+  const colon = addr.lastIndexOf(':');
+  return colon >= 0 ? addr.slice(0, colon) : addr;
+}
+
 // Default rooms — one per discovered map (with AI bots)
 function prettyName(map: string): string {
   return map.split(/[_-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
@@ -72,8 +99,48 @@ app.ws<PlayerData>('/*', {
       res.writeStatus('403').end();
       return;
     }
+
+    // ── Per-IP flood protection ───────────────────────────────────
+    const ip = ipFromRes(res);
+    const now = Date.now();
+
+    // Clear expired bans first.
+    const bannedUntil = tempBans.get(ip);
+    if (bannedUntil) {
+      if (now < bannedUntil) {
+        console.warn(`[server] banned IP ${ip} tried to connect (${Math.ceil((bannedUntil - now) / 1000)}s left)`);
+        res.writeStatus('429').end();
+        return;
+      }
+      tempBans.delete(ip);
+    }
+
+    // Concurrent-connections cap.
+    const activeNow = connsByIp.get(ip) || 0;
+    if (activeNow >= MAX_CONNECTIONS_PER_IP) {
+      console.warn(`[server] IP ${ip} hit MAX_CONNECTIONS_PER_IP=${MAX_CONNECTIONS_PER_IP}`);
+      res.writeStatus('429').end();
+      return;
+    }
+
+    // Burst detection: count connects in the last window.
+    let times = connectTimes.get(ip);
+    if (!times) { times = []; connectTimes.set(ip, times); }
+    // Trim entries older than the window.
+    while (times.length && now - times[0] > CONNECT_BURST_WINDOW_MS) times.shift();
+    if (times.length >= CONNECT_BURST_LIMIT) {
+      // Trip the temp-ban.
+      tempBans.set(ip, now + TEMP_BAN_MS);
+      console.warn(`[server] IP ${ip} burst-banned for ${TEMP_BAN_MS / 1000}s ` +
+                   `(${times.length} connects in ${CONNECT_BURST_WINDOW_MS / 1000}s)`);
+      res.writeStatus('429').end();
+      return;
+    }
+    times.push(now);
+    connsByIp.set(ip, activeNow + 1);
+
     res.upgrade<PlayerData>(
-      {},
+      { ip } as PlayerData & { ip: string },
       req.getHeader('sec-websocket-key'),
       req.getHeader('sec-websocket-protocol'),
       req.getHeader('sec-websocket-extensions'),
@@ -114,6 +181,24 @@ app.ws<PlayerData>('/*', {
     // Pre-game packets
     if (!player) {
       const pending = pendingClients.get(ws);
+      // Lobby packet rate limit: cap at PACKETS_PER_SEC_LOBBY per second.
+      // Without this a malicious client could spam ListRooms / JoinRoom.
+      // Counts kept on the pending entry so they reset when the client
+      // upgrades into a room (in-game has its own per-Player rate limit).
+      if (pending) {
+        const p = pending as { username: string; lastCreate: number; pktCount?: number; pktResetAt?: number };
+        const nowMs = Date.now();
+        if (!p.pktResetAt || nowMs - p.pktResetAt > 1000) {
+          p.pktCount = 0;
+          p.pktResetAt = nowMs;
+        }
+        p.pktCount = (p.pktCount || 0) + 1;
+        if (p.pktCount > PACKETS_PER_SEC_LOBBY) {
+          // Silently drop — client misbehaving. After enough drops they'll
+          // give up; persistent abusers get cut by the connect-burst ban.
+          return;
+        }
+      }
       switch (packet.type) {
         case PacketType.Hello:
           if (pending) pending.username = sanitizeName(packet.username, 20) || 'Player';
@@ -230,10 +315,27 @@ app.ws<PlayerData>('/*', {
       broadcastRoomList();
     }
     pendingClients.delete(ws);
+    // Release the per-IP connection slot so the same client can reconnect.
+    if (userData.ip) {
+      const left = (connsByIp.get(userData.ip) || 1) - 1;
+      if (left <= 0) connsByIp.delete(userData.ip);
+      else connsByIp.set(userData.ip, left);
+    }
   },
 });
 
 const PORT = parseInt(process.env.PORT || '9001', 10);
+// Periodically prune stale entries from the rate-limit maps so they
+// don't grow without bound. Once per minute is plenty.
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, until] of tempBans) if (now >= until) tempBans.delete(ip);
+  for (const [ip, times] of connectTimes) {
+    while (times.length && now - times[0] > CONNECT_BURST_WINDOW_MS) times.shift();
+    if (times.length === 0 && !connsByIp.has(ip)) connectTimes.delete(ip);
+  }
+}, 60_000);
+
 app.listen('0.0.0.0', PORT, (token) => {
   if (token) {
     console.log(`Server running on ws://0.0.0.0:${PORT}`);

@@ -5,6 +5,9 @@ import { Vec3, MovementInput } from 'shared';
 export interface PlayerData {
   id?: string;
   roomId?: string;
+  /** Remote address recorded in upgrade(); used to decrement the
+   *  per-IP connection counter on close. */
+  ip?: string;
 }
 
 /** All player state (humans + bots) tracked on the server. */
