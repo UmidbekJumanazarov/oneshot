@@ -741,32 +741,46 @@ export class HUD {
     el.id = 'scoreboard-overlay';
     el.style.cssText = `
       position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
-      background:rgba(8,10,14,0.95);font-family:'JetBrains Mono',monospace;color:#e4e1e9;
+      background:rgba(8,10,14,0.42);
+      backdrop-filter:blur(14px) saturate(140%);
+      -webkit-backdrop-filter:blur(14px) saturate(140%);
+      font-family:'JetBrains Mono',monospace;color:#e4e1e9;
     `;
     el.innerHTML = `
-      <div style="width:100%;max-width:700px;padding:16px 20px;">
-        <div id="sb-top" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-          <span id="sb-blue-score" style="font-family:'Anton',sans-serif;font-size:36px;color:#00bcd4;">0</span>
-          <span id="sb-timer" style="font-size:13px;color:#888;letter-spacing:0.2em;">${t('scoreboard')}</span>
-          <span id="sb-red-score" style="font-family:'Anton',sans-serif;font-size:36px;color:#ff571a;">0</span>
+      <div style="
+        width:100%;max-width:760px;padding:22px 24px;
+        background:linear-gradient(180deg,rgba(15,18,24,0.78) 0%,rgba(10,12,16,0.72) 100%);
+        border:1px solid rgba(195,244,0,0.18);
+        border-radius:10px;
+        box-shadow:0 24px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.04) inset;
+        position:relative;
+      ">
+        <!-- Top accent line -->
+        <div style="position:absolute;top:0;left:18px;right:18px;height:2px;background:linear-gradient(90deg,transparent,#c3f400,transparent);"></div>
+
+        <div id="sb-top" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+          <span id="sb-blue-score" style="font-family:'Anton',sans-serif;font-size:42px;color:#00bcd4;text-shadow:0 0 18px rgba(0,188,212,0.45);">0</span>
+          <span id="sb-timer" style="font-size:12px;color:#aab;letter-spacing:0.3em;font-weight:700;">${t('scoreboard')}</span>
+          <span id="sb-red-score" style="font-family:'Anton',sans-serif;font-size:42px;color:#ff571a;text-shadow:0 0 18px rgba(255,87,26,0.45);">0</span>
         </div>
-        <div id="sb-blue-section">
-          <div style="background:rgba(0,188,212,0.1);padding:6px 14px;font-size:10px;color:#00bcd4;font-weight:700;letter-spacing:0.2em;">${t('blueTeam')}</div>
-          <div style="display:flex;padding:4px 14px;font-size:9px;color:#555;font-weight:700;letter-spacing:0.15em;">
+
+        <div id="sb-blue-section" style="background:rgba(0,188,212,0.04);border:1px solid rgba(0,188,212,0.18);border-radius:6px;overflow:hidden;">
+          <div style="background:linear-gradient(90deg,rgba(0,188,212,0.18),rgba(0,188,212,0.02));padding:8px 14px;font-size:10px;color:#00bcd4;font-weight:700;letter-spacing:0.25em;">${t('blueTeam')}</div>
+          <div style="display:flex;padding:4px 14px;font-size:9px;color:#555;font-weight:700;letter-spacing:0.18em;">
             <span style="flex:1;">${t('player')}</span><span style="width:40px;text-align:center;">K</span><span style="width:40px;text-align:center;">D</span><span style="width:50px;text-align:center;">PING</span>
           </div>
           <div id="sb-blue-rows"></div>
         </div>
-        <div style="height:8px;"></div>
-        <div id="sb-red-section">
-          <div style="background:rgba(255,87,26,0.1);padding:6px 14px;font-size:10px;color:#ff571a;font-weight:700;letter-spacing:0.2em;">${t('redTeam')}</div>
-          <div style="display:flex;padding:4px 14px;font-size:9px;color:#555;font-weight:700;letter-spacing:0.15em;">
+        <div style="height:10px;"></div>
+        <div id="sb-red-section" style="background:rgba(255,87,26,0.04);border:1px solid rgba(255,87,26,0.18);border-radius:6px;overflow:hidden;">
+          <div style="background:linear-gradient(90deg,rgba(255,87,26,0.18),rgba(255,87,26,0.02));padding:8px 14px;font-size:10px;color:#ff571a;font-weight:700;letter-spacing:0.25em;">${t('redTeam')}</div>
+          <div style="display:flex;padding:4px 14px;font-size:9px;color:#555;font-weight:700;letter-spacing:0.18em;">
             <span style="flex:1;">${t('player')}</span><span style="width:40px;text-align:center;">K</span><span style="width:40px;text-align:center;">D</span><span style="width:50px;text-align:center;">PING</span>
           </div>
           <div id="sb-red-rows"></div>
         </div>
-        <div style="text-align:center;margin-top:14px;">
-          <button id="sb-close-btn" style="background:rgba(255,87,26,0.15);border:1px solid rgba(255,87,26,0.5);color:#ff571a;padding:8px 24px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.15em;cursor:pointer;border-radius:4px;">${t('closeText')}</button>
+        <div style="text-align:center;margin-top:16px;">
+          <button id="sb-close-btn" style="background:rgba(255,87,26,0.12);border:1px solid rgba(255,87,26,0.45);color:#ff571a;padding:9px 28px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.18em;cursor:pointer;border-radius:5px;transition:all 0.15s;">${t('closeText')}</button>
         </div>
       </div>
     `;
