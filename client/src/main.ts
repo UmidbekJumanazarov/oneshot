@@ -1633,6 +1633,12 @@ async function startGameAfterJoin() {
   // then the weapon "pops in" a moment later — bad UX.
   setLoaderText('PREPARING WEAPONS', 'arms + sights...');
   await shooting.ready;
+  // Force at least one full render BEFORE hiding the loader. Without this
+  // the canvas is still empty (the render loop starts further down) and
+  // the user briefly sees a black screen between hideLoader() and the
+  // first runRenderLoop tick. scene.render() flushes the populated scene
+  // synchronously, so the next frame paints visible geometry.
+  scene.render();
   hideLoader();
 
   const hud = new HUD(network);
