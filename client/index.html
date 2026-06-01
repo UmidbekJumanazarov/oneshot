@@ -455,24 +455,80 @@
     /* ─── LOADING ─── */
     #loading {
       position: fixed; inset: 0;
-      background: var(--bg);
+      background: radial-gradient(ellipse at center, #0e1320 0%, #050709 100%);
       display: none; flex-direction: column;
       align-items: center; justify-content: center;
-      z-index: 999; gap: 24px;
+      z-index: 999; gap: 0;
+      overflow: hidden;
+      font-family: var(--mono);
     }
-    #loading::after {
-      content: ''; width: 56px; height: 56px;
-      border: 3px solid rgba(195,244,0,0.1);
-      border-top-color: var(--green);
+    /* Tactical grid background */
+    #loading .ld-grid {
+      position: absolute; inset: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(195,244,0,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(195,244,0,0.04) 1px, transparent 1px);
+      background-size: 80px 80px;
+      animation: ld-grid-shift 16s linear infinite;
+      mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
+    }
+    /* Scanline sweep */
+    #loading .ld-scan {
+      position: absolute; left: 0; right: 0; height: 120px;
+      background: linear-gradient(180deg, transparent, rgba(195,244,0,0.04), transparent);
+      animation: ld-scan-sweep 3.6s linear infinite;
+      pointer-events: none;
+    }
+    /* Vignette */
+    #loading .ld-vignette {
+      position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.65));
+    }
+    #loading .ld-card {
+      position: relative; display: flex; flex-direction: column;
+      align-items: center; gap: 18px; padding: 28px 56px;
+      animation: ld-fade 0.35s ease-out;
+    }
+    #loading .ld-logo {
+      font-family: 'Anton', 'Impact', sans-serif;
+      font-size: 78px; letter-spacing: 0.22em;
+      color: #ff571a; line-height: 1; margin-bottom: 4px;
+      animation: ld-logo-pulse 2.0s ease-in-out infinite;
+    }
+    #loading .ld-tag {
+      font-size: 9px; letter-spacing: 0.6em; color: #c3f400;
+      opacity: 0.7; margin-top: -12px;
+    }
+    #loading .ld-spinner {
+      width: 46px; height: 46px;
+      border: 3px solid rgba(195,244,0,0.12);
+      border-top-color: #c3f400;
       border-radius: 50%;
       animation: spin 0.9s linear infinite;
       box-shadow: 0 0 24px rgba(195,244,0,0.2);
     }
     #loading-text {
-      font-family: var(--mono); font-size: 11px; font-weight: 700;
+      font-family: var(--mono); font-size: 13px; font-weight: 700;
       letter-spacing: 0.4em; color: var(--green);
+      text-transform: uppercase;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes ld-grid-shift {
+      0% { background-position: 0 0; }
+      100% { background-position: 80px 80px; }
+    }
+    @keyframes ld-scan-sweep {
+      0% { transform: translateY(-100%); }
+      100% { transform: translateY(100vh); }
+    }
+    @keyframes ld-fade {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes ld-logo-pulse {
+      0%, 100% { opacity: 0.85; text-shadow: 0 0 28px rgba(255,87,26,0.55), 0 0 48px rgba(255,87,26,0.3); }
+      50% { opacity: 1; text-shadow: 0 0 36px rgba(255,87,26,0.8), 0 0 64px rgba(255,87,26,0.5); }
+    }
 
     /* version */
     .version {
@@ -840,7 +896,15 @@
 
   <!-- ─── LOADING ─── -->
   <div id="loading">
-    <div id="loading-text" data-t="connecting"></div>
+    <div class="ld-grid"></div>
+    <div class="ld-scan"></div>
+    <div class="ld-vignette"></div>
+    <div class="ld-card">
+      <div class="ld-logo">ONESHOT</div>
+      <div class="ld-tag">TACTICAL · MULTIPLAYER · FPS</div>
+      <div class="ld-spinner"></div>
+      <div id="loading-text" data-t="connecting"></div>
+    </div>
   </div>
 
   <canvas id="canvas"></canvas>
