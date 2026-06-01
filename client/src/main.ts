@@ -1387,7 +1387,11 @@ async function startGameAfterJoin() {
   if (gameStarted) return;
   gameStarted = true;
   (window as any).__gameStarted = true;
-  showScreen('none');
+
+  // CRITICAL ordering: build + append the loading overlay BEFORE we hide
+  // the lobby. Otherwise there's a brief frame where the lobby is gone but
+  // the overlay isn't in the DOM yet, exposing the empty Babylon canvas
+  // (black) and giving the user a "black flash" before the loader fades in.
 
   // Polished loading overlay — stays visible until ALL assets (player +
   // arms + weapon GLBs, textures, server state) are fully loaded.
@@ -1540,6 +1544,9 @@ async function startGameAfterJoin() {
   } else {
     loadingEl.style.display = 'flex';
   }
+
+  // Now safe to hide the lobby — overlay is already covering the page.
+  showScreen('none');
 
   /** Update loader text + progress percentage. stage 1-4 controls dot indicator. */
   const setLoaderText = (main: string, sub?: string, stage?: number) => {
