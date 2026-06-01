@@ -10,6 +10,7 @@ export enum PacketType {
   ListRooms = 'list_rooms',
   JoinRoom = 'join_room',
   CreateRoom = 'create_room',
+  LeaveRoom = 'leave_room',
 
   // Server -> Client
   GameState = 'game_state',
@@ -27,6 +28,12 @@ export enum PacketType {
   ShotFired = 'shot_fired',
   ReloadStarted = 'reload_started',
   MapsCatalog = 'maps_catalog',
+  /** Sent by server when a reconnecting client's token matches a player in an
+   *  active room. Client shows a modal asking the user to rejoin or leave. */
+  ReconnectOffer = 'reconnect_offer',
+
+  // Client -> Server (sent after ReconnectOffer)
+  ReconnectAccept = 'reconnect_accept',
 }
 
 export interface Vec3 {
@@ -196,6 +203,7 @@ export interface ChooseTeamPacket {
 export interface HelloPacket {
   type: PacketType.Hello;
   username: string;
+  token?: string;
 }
 
 export interface ListRoomsPacket {
@@ -285,5 +293,27 @@ export interface PongPacket {
   t: number;
 }
 
-export type ClientPacket = PlayerInputPacket | ShootPacket | PingPacket | HelloPacket | ListRoomsPacket | JoinRoomPacket | CreateRoomPacket | ReloadPacket | SetSkinPacket | ChooseTeamPacket;
-export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket | RoundEndPacket | RoundStartPacket | RoomListPacket | StreakPacket | ShotFiredPacket | ReloadStartedPacket | MapsCatalogPacket;
+/** Sent by the client when the player intentionally exits the room (clicks Leave).
+ *  The server immediately removes the player instead of starting a 30s reconnect window. */
+export interface LeaveRoomPacket {
+  type: PacketType.LeaveRoom;
+}
+
+/** Sent by the server when the client's token matches a disconnected player in a room.
+ *  The client shows a modal: "Reconnect to game?" / "Leave room".
+ *  The server keeps the reconnect-timeout running until the client responds. */
+export interface ReconnectOfferPacket {
+  type: PacketType.ReconnectOffer;
+  roomId: string;
+  roomName: string;
+  mapName: string;
+}
+
+/** Sent by the client when the user clicks "Reconnect" in the reconnect modal.
+ *  The server resumes the player in their room and sends PlayerJoined. */
+export interface ReconnectAcceptPacket {
+  type: PacketType.ReconnectAccept;
+}
+
+export type ClientPacket = PlayerInputPacket | ShootPacket | PingPacket | HelloPacket | ListRoomsPacket | JoinRoomPacket | CreateRoomPacket | ReloadPacket | SetSkinPacket | ChooseTeamPacket | LeaveRoomPacket | ReconnectAcceptPacket;
+export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket | RoundEndPacket | RoundStartPacket | RoomListPacket | StreakPacket | ShotFiredPacket | ReloadStartedPacket | MapsCatalogPacket | ReconnectOfferPacket;

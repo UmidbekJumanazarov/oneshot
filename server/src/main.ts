@@ -1,6 +1,10 @@
+import './env.js';
 import uWS from 'uWebSockets.js';
-import { PacketType, ClientPacket, RoomInfo } from 'shared';
+import jwt from 'jsonwebtoken';
+import { OAuth2Client } from 'google-auth-library';
+import { PacketType, ClientPacket, RoomInfo, SPECTATOR_TEAM } from 'shared';
 import { Room, type PlayerData, MAPS, getMapsCatalog } from './Room.js';
+import { User, initDb } from './db.js';
 
 const rooms = new Map<string, Room>();
 let nextRoomId = 1;
@@ -85,6 +89,211 @@ function broadcastRoomList(): void {
 }
 
 const app = uWS.App();
+
+const JWT_SECRET = process.env.JWT_SECRET || 'oneshot-secret-key-12345';
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const googleAuthClient = new OAuth2Client(GOOGLE_CLIENT_ID);
+
+initDb().then(() => {
+  console.log('[db] Database initialized successfully');
+}).catch(err => {
+  console.error('[db] Database initialization failed:', err);
+});
+
+function readJsonBody(res: uWS.HttpResponse, cb: (body: any) => void, errCb: () => void) {
+  let buffer: Buffer | null = null;
+  res.onData((ab, isLast) => {
+    const chunk = Buffer.from(ab);
+    if (buffer) {
+      buffer = Buffer.concat([buffer, chunk]);
+    } else {
+      buffer = chunk;
+    }
+    if (isLast) {
+      try {
+        const json = JSON.parse(buffer.toString());
+        cb(json);
+      } catch {
+        errCb();
+      }
+    }
+  });
+  res.onAborted(errCb);
+}
+
+app.post('/api/auth/google', (res, req) => {
+  res.writeHeader('Content-Type', 'application/json');
+  res.writeHeader('Access-Control-Allow-Origin', '*');
+  readJsonBody(res, async (body) => {
+    const googleToken = body.credential;
+    if (!googleToken) {
+      res.cork(() => {
+        res.writeStatus('400 Bad Request').end(JSON.stringify({ error: 'Missing credential token' }));
+      });
+      return;
+    }
+    try {
+      const ticket = await googleAuthClient.verifyIdToken({
+        idToken: googleToken,
+        audience: GOOGLE_CLIENT_ID,
+      });
+      const payload = ticket.getPayload();
+      if (!payload || !payload.sub || !payload.email) {
+        res.cork(() => {
+          res.writeStatus('400 Bad Request').end(JSON.stringify({ error: 'Invalid token payload' }));
+        });
+        return;
+      }
+
+      const googleId = payload.sub;
+      const email = payload.email;
+      let username = payload.name || email.split('@')[0];
+
+      // Find or create user
+      let user = await User.findOne({ googleId });
+      if (!user) {
+        // Enforce unique username
+        let finalUsername = username;
+        let count = 1;
+        while (await User.findOne({ username: finalUsername })) {
+          finalUsername = `${username}${count++}`;
+        }
+        user = await User.create({
+          googleId,
+          email,
+          username: finalUsername,
+        });
+        console.log(`[auth] Registered new Google user: ${finalUsername} (${email})`);
+      }
+
+      const token = jwt.sign({ username: user.username }, JWT_SECRET, { expiresIn: '7d' });
+      res.cork(() => {
+        res.writeStatus('200 OK').end(JSON.stringify({ token, username: user.username }));
+      });
+    } catch (err) {
+      console.error('[auth] Google auth error:', err);
+      res.cork(() => {
+        res.writeStatus('401').end(JSON.stringify({ error: 'Invalid Google token' }));
+      });
+    }
+  }, () => {
+    res.cork(() => {
+      res.writeStatus('400').end(JSON.stringify({ error: 'Invalid request body' }));
+    });
+  });
+});
+
+app.get('/api/me', (res, req) => {
+  res.writeHeader('Content-Type', 'application/json');
+  res.writeHeader('Access-Control-Allow-Origin', '*');
+  const auth = req.getHeader('authorization');
+  if (!auth || !auth.startsWith('Bearer ')) {
+    res.writeStatus('401 Unauthorized').end(JSON.stringify({ error: 'Missing or malformed authorization token' }));
+    return;
+  }
+  const token = auth.slice(7);
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as { username: string };
+    res.onAborted(() => {});
+    User.findOne({ username: decoded.username })
+      .then(user => {
+        if (!user) {
+          res.cork(() => {
+            res.writeStatus('404').end(JSON.stringify({ error: 'User not found' }));
+          });
+        } else {
+          const stats = user.stats || {};
+          res.cork(() => {
+            res.writeStatus('200 OK').end(JSON.stringify({
+              username: user.username,
+              kills: stats.kills || 0,
+              deaths: stats.deaths || 0,
+              wins: stats.wins || 0,
+              losses: stats.losses || 0,
+              playtime_seconds: stats.playtimeSeconds || 0,
+              shots_fired: stats.shotsFired || 0,
+              shots_hit: stats.shotsHit || 0,
+              headshots: stats.headshots || 0
+            }));
+          });
+        }
+      })
+      .catch(err => {
+        console.error('[db] get me failed:', err);
+        res.cork(() => {
+          res.writeStatus('500').end(JSON.stringify({ error: 'Database query failed' }));
+        });
+      });
+  } catch {
+    res.writeStatus('401').end(JSON.stringify({ error: 'Invalid token' }));
+  }
+});
+
+app.post('/api/user/update-username', (res, req) => {
+  res.writeHeader('Content-Type', 'application/json');
+  res.writeHeader('Access-Control-Allow-Origin', '*');
+  const auth = req.getHeader('authorization');
+  if (!auth || !auth.startsWith('Bearer ')) {
+    res.writeStatus('401 Unauthorized').end(JSON.stringify({ error: 'Missing or malformed authorization token' }));
+    return;
+  }
+  const token = auth.slice(7);
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as { username: string };
+    res.onAborted(() => {});
+    readJsonBody(res, async (body) => {
+      let newUsername = sanitizeName(body.username, 16).trim();
+      if (!newUsername || newUsername.length < 3) {
+        res.cork(() => {
+          res.writeStatus('400').end(JSON.stringify({ error: 'Username must be at least 3 characters' }));
+        });
+        return;
+      }
+      try {
+        const existing = await User.findOne({ username: { $regex: new RegExp(`^${newUsername}$`, 'i') } });
+        if (existing) {
+          res.cork(() => {
+            res.writeStatus('400').end(JSON.stringify({ error: 'Username is already taken' }));
+          });
+          return;
+        }
+        const user = await User.findOneAndUpdate(
+          { username: decoded.username },
+          { username: newUsername },
+          { new: true }
+        );
+        if (!user) {
+          res.cork(() => {
+            res.writeStatus('404').end(JSON.stringify({ error: 'User not found' }));
+          });
+          return;
+        }
+        const newToken = jwt.sign({ username: user.username }, JWT_SECRET, { expiresIn: '7d' });
+        res.cork(() => {
+          res.writeStatus('200 OK').end(JSON.stringify({ token: newToken, username: user.username }));
+        });
+      } catch (err) {
+        console.error('[db] Update username failed:', err);
+        res.cork(() => {
+          res.writeStatus('500').end(JSON.stringify({ error: 'Database update failed' }));
+        });
+      }
+    }, () => {
+      res.cork(() => {
+        res.writeStatus('400').end(JSON.stringify({ error: 'Invalid request body' }));
+      });
+    });
+  } catch {
+    res.writeStatus('401').end(JSON.stringify({ error: 'Invalid token' }));
+  }
+});
+
+app.options('/*', (res, req) => {
+  res.writeHeader('Access-Control-Allow-Origin', '*');
+  res.writeHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.writeHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.end();
+});
 
 // Allowed client origins (set via env var, comma-separated)
 // Empty = allow all (dev mode)
@@ -200,13 +409,116 @@ app.ws<PlayerData>('/*', {
         }
       }
       switch (packet.type) {
-        case PacketType.Hello:
-          if (pending) pending.username = sanitizeName(packet.username, 20) || 'Player';
-          ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms(), maps: MAPS }), false);
+        case PacketType.Hello: {
+          const rawToken = packet.token;
+          let verifiedUsername = sanitizeName(packet.username, 20) || 'Player';
+          if (verifiedUsername === 'undefined' || verifiedUsername === 'null') {
+            verifiedUsername = 'Player';
+          }
+          
+          if (rawToken) {
+            ws.getUserData().token = rawToken;
+            if (!rawToken.startsWith('guest_')) {
+              try {
+                const decoded = jwt.verify(rawToken, JWT_SECRET) as { username: string };
+                if (decoded && decoded.username && decoded.username !== 'undefined' && decoded.username !== 'null') {
+                  verifiedUsername = decoded.username;
+                }
+              } catch (e) {
+                console.warn('[auth] invalid JWT token in Hello, treating as guest');
+              }
+            }
+          }
+          
+          if (pending) pending.username = verifiedUsername;
+
+          // Check if there is an existing disconnected player in any room with this token.
+          // If found, send a ReconnectOffer and let the client decide:
+          //   ReconnectAccept → resume in room
+          //   LeaveRoom       → remove player, stay in lobby
+          let offerSent = false;
+          if (rawToken) {
+            let foundPlayer: any = null;
+            let foundRoom: Room | null = null;
+            for (const r of rooms.values()) {
+              for (const p of r.players.values()) {
+                if (p.ws === null && p.token === rawToken) {
+                  foundPlayer = p;
+                  foundRoom = r;
+                  break;
+                }
+              }
+              if (foundPlayer) break;
+            }
+
+            if (foundPlayer && foundRoom) {
+              console.log(`[reconnect] Offering reconnect to ${foundPlayer.username} for Room ${foundRoom.id}`);
+              // Store the pending player + room on userData so ReconnectAccept can find them
+              userData.pendingReconnectPlayerId = foundPlayer.id;
+              userData.pendingReconnectRoomId = foundRoom.id;
+              ws.send(JSON.stringify({
+                type: PacketType.ReconnectOffer,
+                roomId: foundRoom.id,
+                roomName: foundRoom.name,
+                mapName: foundRoom.mapName,
+              }), false);
+              // Always also send the room list so the lobby is populated
+              ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms(), maps: MAPS }), false);
+              offerSent = true;
+            }
+          }
+
+          if (!offerSent) {
+            ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms(), maps: MAPS }), false);
+          }
           break;
+        }
         case PacketType.ListRooms:
           ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms(), maps: MAPS }), false);
           break;
+        case PacketType.ReconnectAccept: {
+          // Client accepted reconnect offer — resume the player in their room
+          const pendingRoomId = (userData as any).pendingReconnectRoomId as string | undefined;
+          const pendingPlayerId = (userData as any).pendingReconnectPlayerId as string | undefined;
+          const pendingRoom = pendingRoomId ? rooms.get(pendingRoomId) : undefined;
+          const pendingPlayer = pendingRoom && pendingPlayerId ? pendingRoom.players.get(pendingPlayerId) : undefined;
+          if (pendingPlayer && pendingRoom) {
+            console.log(`[reconnect] Player ${pendingPlayer.username} (ID: ${pendingPlayer.id}) accepted reconnect to Room ${pendingRoom.id}`);
+            // Cancel the 30s removal timeout
+            if (pendingPlayer.reconnectTimeout) {
+              clearTimeout(pendingPlayer.reconnectTimeout);
+              pendingPlayer.reconnectTimeout = undefined;
+            }
+            pendingPlayer.ws = ws;
+            ws.getUserData().id = pendingPlayer.id;
+            ws.getUserData().roomId = pendingRoom.id;
+            delete (userData as any).pendingReconnectPlayerId;
+            delete (userData as any).pendingReconnectRoomId;
+            pendingClients.delete(ws);
+            const joinPacket = {
+              type: PacketType.PlayerJoined,
+              player: {
+                id: pendingPlayer.id,
+                position: pendingPlayer.position,
+                rotationY: pendingPlayer.rotationY,
+                hp: pendingPlayer.hp,
+                team: pendingPlayer.team,
+                anim: 'idle',
+                kills: pendingPlayer.kills,
+                deaths: pendingPlayer.deaths,
+                username: pendingPlayer.username,
+              },
+              mapName: pendingRoom.mapName,
+              mapData: pendingRoom.mapData,
+            };
+            ws.send(JSON.stringify(joinPacket), false);
+            broadcastRoomList();
+          } else {
+            // Room or player gone (timeout expired) — fall back to lobby
+            ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms(), maps: MAPS }), false);
+          }
+          break;
+        }
         case PacketType.JoinRoom: {
           const targetRoom = rooms.get(packet.roomId);
           console.log(`[JoinRoom] roomId=${packet.roomId} team=${packet.team} room=${!!targetRoom} size=${targetRoom?.players.size}/${targetRoom?.maxPlayers} pending=${!!pending}`);
@@ -248,6 +560,32 @@ app.ws<PlayerData>('/*', {
         case PacketType.Ping:
           ws.send(JSON.stringify({ type: PacketType.Pong, t: packet.t }), false);
           break;
+        case PacketType.LeaveRoom: {
+          // User clicked "Leave Room" in the reconnect modal.
+          // Remove the pending reconnect player immediately.
+          const prRoomId = userData.pendingReconnectRoomId;
+          const prPlayerId = userData.pendingReconnectPlayerId;
+          const prRoom = prRoomId ? rooms.get(prRoomId) : undefined;
+          const prPlayer = prRoom && prPlayerId ? prRoom.players.get(prPlayerId) : undefined;
+          if (prPlayer && prRoom) {
+            console.log(`[reconnect] Player ${prPlayer.username} declined reconnect. Removing from Room ${prRoom.id}.`);
+            if ((prPlayer as any).reconnectTimeout) {
+              clearTimeout((prPlayer as any).reconnectTimeout);
+              (prPlayer as any).reconnectTimeout = undefined;
+            }
+            prRoom.removePlayer(prPlayer.id);
+            if (prRoom.players.size === 0 && !defaultRoomIds.has(prRoom.id)) {
+              prRoom.destroy();
+              rooms.delete(prRoom.id);
+            }
+            broadcastRoomList();
+          }
+          userData.pendingReconnectPlayerId = undefined;
+          userData.pendingReconnectRoomId = undefined;
+          // Send updated room list so lobby shows all rooms
+          ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms(), maps: MAPS }), false);
+          break;
+        }
       }
       return;
     }
@@ -300,19 +638,51 @@ app.ws<PlayerData>('/*', {
       case PacketType.ListRooms:
         ws.send(JSON.stringify({ type: PacketType.RoomList, rooms: listRooms(), maps: MAPS }), false);
         break;
+      case PacketType.LeaveRoom: {
+        // Player intentionally left — remove immediately, no reconnect window.
+        console.log(`[server] Player ${player.username} (ID: ${player.id}) intentionally left Room ${room.id}.`);
+        // Cancel any stale reconnect timeout that might have been set
+        if ((player as any).reconnectTimeout) {
+          clearTimeout((player as any).reconnectTimeout);
+          (player as any).reconnectTimeout = undefined;
+        }
+        room.removePlayer(player.id);
+        if (room.players.size === 0 && !defaultRoomIds.has(room.id)) {
+          room.destroy();
+          rooms.delete(room.id);
+        }
+        // Mark the WS connection as a clean leave so the close handler won't restart a reconnect window
+        userData.intentionalLeave = true;
+        userData.roomId = undefined;
+        userData.id = undefined;
+        broadcastRoomList();
+        break;
+      }
     }
   },
 
   close: (ws) => {
     const userData = ws.getUserData();
-    const room = userData.roomId ? rooms.get(userData.roomId) : undefined;
-    if (room && userData.id) {
-      room.removePlayer(userData.id);
-      if (room.players.size === 0 && !defaultRoomIds.has(room.id)) {
-        room.destroy();
-        rooms.delete(room.id);
+    // If the player sent LeaveRoom before closing, they are already removed
+    // (userData.roomId and userData.id are cleared), so skip reconnect logic.
+    if (!userData.intentionalLeave) {
+      const room = userData.roomId ? rooms.get(userData.roomId) : undefined;
+      if (room && userData.id) {
+        const player = room.players.get(userData.id);
+        if (player) {
+          player.ws = null;
+          console.log(`[server] Player ${player.username} (ID: ${player.id}) disconnected. Starting 30s reconnect window...`);
+          (player as any).reconnectTimeout = setTimeout(() => {
+            console.log(`[server] Reconnect window expired for player ${player.username} (ID: ${player.id}). Removing...`);
+            room.removePlayer(player.id);
+            if (room.players.size === 0 && !defaultRoomIds.has(room.id)) {
+              room.destroy();
+              rooms.delete(room.id);
+            }
+            broadcastRoomList();
+          }, 30000);
+        }
       }
-      broadcastRoomList();
     }
     pendingClients.delete(ws);
     // Release the per-IP connection slot so the same client can reconnect.

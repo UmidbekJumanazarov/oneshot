@@ -8,6 +8,13 @@ export interface PlayerData {
   /** Remote address recorded in upgrade(); used to decrement the
    *  per-IP connection counter on close. */
   ip?: string;
+  token?: string;
+  /** Set to true when the client sends PacketType.LeaveRoom (intentional exit).
+   *  The close handler checks this to skip the 30s reconnect window. */
+  intentionalLeave?: boolean;
+  /** Set when server sends ReconnectOffer. Cleared on ReconnectAccept / LeaveRoom. */
+  pendingReconnectPlayerId?: string;
+  pendingReconnectRoomId?: string;
 }
 
 /** All player state (humans + bots) tracked on the server. */
@@ -49,6 +56,8 @@ export interface Player {
   // Ammo (server-side)
   ammo: number;
   reloadingUntil: number;
+  // Token for authentication & reconnection matching
+  token?: string;
 }
 
 /** Health / mega pickup runtime state. */

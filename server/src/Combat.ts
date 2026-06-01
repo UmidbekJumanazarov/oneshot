@@ -6,6 +6,7 @@ import {
 import { type Player, SPAWN_PROTECTION_MS } from './types.js';
 import { Anticheat } from './Anticheat.js';
 import { LagComp } from './LagComp.js';
+import { incrementPlayerStat } from './db.js';
 
 /** Context passed to combat functions (decouples from Room class). */
 export interface CombatContext {
@@ -55,6 +56,9 @@ export function handleShoot(ctx: CombatContext, shooter: Player, packet: ShootPa
   if (now - shooter.lastShootTime < minInterval) return;
   shooter.lastShootTime = now;
   shooter.shotsFired++;
+  if (!shooter.isBot) {
+    incrementPlayerStat(shooter.username, 'shots_fired');
+  }
   shooter.ammo--;
   if (shooter.ammo <= 0) {
     shooter.reloadingUntil = now + WEAPONS[getTeamWeapon(shooter.team)].reloadTimeMs;
@@ -160,7 +164,15 @@ function applyDamage(
   target.hp = Math.max(0, target.hp - dmg);
   target.lastDamageTime = Date.now();
   shooter.shotsHit++;
-  if (bodyPart === 'head') shooter.headshotsHit++;
+  if (!shooter.isBot) {
+    incrementPlayerStat(shooter.username, 'shots_hit');
+  }
+  if (bodyPart === 'head') {
+    shooter.headshotsHit++;
+    if (!shooter.isBot) {
+      incrementPlayerStat(shooter.username, 'headshots');
+    }
+  }
   Anticheat.checkStats(shooter, ctx.id);
 
   if (shooter.ws) ctx.send(shooter.ws, {
@@ -172,6 +184,12 @@ function applyDamage(
   if (target.hp <= 0) {
     target.deaths++;
     shooter.kills++;
+    if (!target.isBot) {
+      incrementPlayerStat(target.username, 'deaths');
+    }
+    if (!shooter.isBot) {
+      incrementPlayerStat(shooter.username, 'kills');
+    }
     target.currentStreak = 0;
     target.multiKillCount = 0;
 

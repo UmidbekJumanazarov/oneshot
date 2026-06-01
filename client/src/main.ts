@@ -103,6 +103,250 @@ function setupGlobalUiSounds(): void {
 }
 setupGlobalUiSounds();
 
+function updateProfileTab(): void {
+  const loggedInView = document.getElementById('profile-logged-in-view');
+  const loggedOutView = document.getElementById('profile-logged-out-view');
+  const token = localStorage.getItem('jwt_token');
+
+  if (token) {
+    if (loggedInView) loggedInView.style.display = 'flex';
+    if (loggedOutView) loggedOutView.style.display = 'none';
+
+    const envUrl = (import.meta.env.VITE_SERVER_URL as string | undefined);
+    const lsUrl = localStorage.getItem('server_url') || undefined;
+    const fallback = `${location.protocol}//${location.hostname}:9001`;
+    const serverBase = envUrl || lsUrl || fallback;
+    const httpUrl = serverBase.replace(/^ws/, 'http');
+
+    fetch(`${httpUrl}/api/me`, {
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    })
+      .then(res => {
+        if (res.status === 401 || res.status === 403) {
+          localStorage.removeItem('jwt_token');
+          updateProfileTab();
+          throw new Error('Session expired');
+        }
+        if (!res.ok) throw new Error('Server error');
+        return res.json();
+      })
+      .then(data => {
+        const titleEl = document.getElementById('profile-logged-in-title');
+        if (titleEl) titleEl.textContent = data.username.toUpperCase();
+
+        const editInput = document.getElementById('profile-edit-username-input') as HTMLInputElement;
+        if (editInput && document.activeElement !== editInput) {
+          editInput.value = data.username;
+        }
+
+        const kills = data.kills || 0;
+        const deaths = data.deaths || 0;
+        const wins = data.wins || 0;
+        const losses = data.losses || 0;
+        const fired = data.shots_fired || 0;
+        const hit = data.shots_hit || 0;
+        const headshots = data.headshots || 0;
+        const playtimeSeconds = data.playtime_seconds || 0;
+
+        const kd = deaths > 0 ? (kills / deaths).toFixed(2) : kills.toFixed(2);
+        const accuracy = fired > 0 ? ((hit / fired) * 100).toFixed(1) + '%' : '0.0%';
+        const playtimeStr = playtimeSeconds >= 3600 
+          ? `${Math.floor(playtimeSeconds / 3600)}h ${Math.floor((playtimeSeconds % 3600) / 60)}m`
+          : `${Math.floor(playtimeSeconds / 60)}m`;
+
+        const elKills = document.getElementById('global-stat-kills');
+        const elDeaths = document.getElementById('global-stat-deaths');
+        const elKd = document.getElementById('global-stat-kd');
+        const elWins = document.getElementById('global-stat-wins');
+        const elLosses = document.getElementById('global-stat-losses');
+        const elAccuracy = document.getElementById('global-stat-accuracy');
+        const elHeadshots = document.getElementById('global-stat-headshots');
+        const elFired = document.getElementById('global-stat-fired');
+        const elPlaytime = document.getElementById('global-stat-playtime');
+
+        if (elKills) elKills.textContent = String(kills);
+        if (elDeaths) elDeaths.textContent = String(deaths);
+        if (elKd) elKd.textContent = String(kd);
+        if (elWins) elWins.textContent = String(wins);
+        if (elLosses) elLosses.textContent = String(losses);
+        if (elAccuracy) elAccuracy.textContent = accuracy;
+        if (elHeadshots) elHeadshots.textContent = String(headshots);
+        if (elFired) elFired.textContent = String(fired);
+        if (elPlaytime) elPlaytime.textContent = playtimeStr;
+      })
+      .catch(err => {
+        console.warn('[profile] failed to fetch profile stats:', err);
+      });
+  } else {
+    if (loggedInView) loggedInView.style.display = 'none';
+    if (loggedOutView) loggedOutView.style.display = 'flex';
+    const initGoogle = (window as any).initGoogleSignIn;
+    if (initGoogle) {
+      try { initGoogle(); } catch (e) { console.warn('[auth] init google failed', e); }
+    }
+  }
+}
+
+function setupProfileAuthEvents(): void {
+  const logoutBtn = document.getElementById('auth-logout-btn');
+  const errorMsg = document.getElementById('auth-error-msg');
+
+  const envUrl = (import.meta.env.VITE_SERVER_URL as string | undefined);
+  const lsUrl = localStorage.getItem('server_url') || undefined;
+  const fallback = `${location.protocol}//${location.hostname}:9001`;
+  const serverBase = envUrl || lsUrl || fallback;
+  const httpUrl = serverBase.replace(/^ws/, 'http');
+
+  const setAuthError = (msg: string) => {
+    if (errorMsg) {
+      errorMsg.textContent = msg;
+      errorMsg.style.display = 'block';
+    }
+  };
+
+  const clearAuthError = () => {
+    if (errorMsg) {
+      errorMsg.textContent = '';
+      errorMsg.style.display = 'none';
+    }
+  };
+
+  logoutBtn?.addEventListener('click', () => {
+    uiClick();
+    localStorage.removeItem('jwt_token');
+    // Generate new guest name on logout
+    const defaultName = 'guest_' + Math.floor(Math.random() * 9000 + 1000);
+    localStorage.setItem('username', defaultName);
+    network.username = defaultName;
+    const lobbyInput = document.getElementById('lobby-username-input') as HTMLInputElement;
+    if (lobbyInput) lobbyInput.value = defaultName;
+    network.forceReconnect();
+    updateProfileTab();
+  });
+
+  const saveUsernameBtn = document.getElementById('profile-save-username-btn');
+  const editUsernameInput = document.getElementById('profile-edit-username-input') as HTMLInputElement;
+  const usernameMsg = document.getElementById('profile-username-msg');
+
+  saveUsernameBtn?.addEventListener('click', () => {
+    uiClick();
+    if (!usernameMsg || !editUsernameInput) return;
+    const newName = editUsernameInput.value.trim();
+    if (!newName || newName.length < 3) {
+      usernameMsg.textContent = 'Min 3 characters';
+      usernameMsg.style.color = '#ff6060';
+      usernameMsg.style.display = 'block';
+      return;
+    }
+    const token = localStorage.getItem('jwt_token');
+    if (!token) return;
+
+    fetch(`${httpUrl}/api/user/update-username`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({ username: newName })
+    })
+      .then(async res => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to update username');
+        return data;
+      })
+      .then(data => {
+        localStorage.setItem('jwt_token', data.token);
+        localStorage.setItem('username', data.username);
+        network.username = data.username;
+        const lobbyInput = document.getElementById('lobby-username-input') as HTMLInputElement;
+        if (lobbyInput) lobbyInput.value = data.username;
+        usernameMsg.textContent = 'Username updated successfully!';
+        usernameMsg.style.color = '#5acb6e';
+        usernameMsg.style.display = 'block';
+        network.forceReconnect();
+        updateProfileTab();
+        setTimeout(() => { usernameMsg.style.display = 'none'; }, 3000);
+      })
+      .catch(err => {
+        usernameMsg.textContent = err.message || 'Error occurred';
+        usernameMsg.style.color = '#ff6060';
+        usernameMsg.style.display = 'block';
+      });
+  });
+
+  // Google SDK credential callback
+  (window as any).handleGoogleCredentialResponse = (response: any) => {
+    const token = response.credential;
+    if (!token) return;
+    clearAuthError();
+
+    fetch(`${httpUrl}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: token })
+    })
+      .then(async res => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Google login failed');
+        return data;
+      })
+      .then(data => {
+        localStorage.setItem('jwt_token', data.token);
+        localStorage.setItem('username', data.username);
+        network.username = data.username;
+        const lobbyInput = document.getElementById('lobby-username-input') as HTMLInputElement;
+        if (lobbyInput) lobbyInput.value = data.username;
+        network.forceReconnect();
+        updateProfileTab();
+      })
+      .catch(err => {
+        setAuthError(err.message || 'Connection error');
+      });
+  };
+
+  function initGoogleSignIn() {
+    const google = (window as any).google;
+    if (!google) {
+      setTimeout(initGoogleSignIn, 200);
+      return;
+    }
+
+    const googleClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) || '';
+    if (!googleClientId) {
+      console.warn('[auth] VITE_GOOGLE_CLIENT_ID is not set in environment.');
+      setAuthError('Auth Config Missing: Set VITE_GOOGLE_CLIENT_ID');
+      return;
+    }
+
+    try {
+      google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: (window as any).handleGoogleCredentialResponse
+      });
+
+      const btnContainer = document.getElementById('google-signin-btn');
+      if (btnContainer) {
+        btnContainer.innerHTML = '';
+        google.accounts.id.renderButton(
+          btnContainer,
+          { theme: 'filled_blue', size: 'large', shape: 'pill', width: 240 }
+        );
+      }
+    } catch (e) {
+      console.warn('[auth] Google Sign-in initialization failed', e);
+    }
+  }
+
+  // Initialize on startup
+  initGoogleSignIn();
+
+  // Expose function globally so updateProfileTab can call it on view toggle
+  (window as any).initGoogleSignIn = initGoogleSignIn;
+}
+setupProfileAuthEvents();
+
 // Locale switcher (UZ/EN/RU)
 function updateLocaleButtons() {
   document.querySelectorAll<HTMLButtonElement>('#locale-switcher button').forEach(b => {
@@ -662,10 +906,12 @@ function setActiveMobileTab(tab: 'profile' | 'servers' | 'skins' | 'create' | 's
     b.style.color = isActive ? '#c3f400' : '#888';
     b.style.borderLeft = isActive ? '3px solid #c3f400' : '3px solid transparent';
     b.style.marginLeft = '-3px';
-    const ic = b.querySelector('[data-icon]') as HTMLElement;
-    if (ic) ic.dataset.iconColor = isActive ? '#c3f400' : '#888';
+    if (isActive) {
+      b.classList.add('active');
+    } else {
+      b.classList.remove('active');
+    }
   });
-  fillIcons();
   setMainHeader(tab);
 }
 
@@ -682,6 +928,7 @@ function openMobileProfile(): void {
   // Sync the input value with current username
   const input = document.getElementById('profile-username-input') as HTMLInputElement;
   if (input) input.value = network.username || localStorage.getItem('username') || '';
+  updateProfileTab();
 }
 function closeMobileProfile(): void {
   const host = document.getElementById('mobile-profile-host');
@@ -845,13 +1092,94 @@ network.onConnect = () => {
   loadingEl.style.display = 'none';
   if (gameStarted) return;
   // Always go straight to lobby - name is editable in sidebar
-  const savedName = localStorage.getItem('username') || 'guest_' + Math.floor(Math.random() * 9000 + 1000);
+  let savedName = localStorage.getItem('username');
+  if (!savedName || savedName === 'undefined' || savedName === 'null') {
+    savedName = 'guest_' + Math.floor(Math.random() * 9000 + 1000);
+  }
   network.username = savedName;
   localStorage.setItem('username', savedName);
   lobbyUsernameInput.value = savedName;
   network.send({ type: PacketType.Hello, username: savedName });
   showScreen('rooms');
 };
+
+// ─── RECONNECT OFFER MODAL ─────────────────────────────────────────────────
+const reconnectModal    = document.getElementById('reconnect-modal')!;
+const reconnectRoomName = document.getElementById('reconnect-room-name')!;
+const reconnectMapName  = document.getElementById('reconnect-map-name')!;
+const reconnectTimer    = document.getElementById('reconnect-timer')!;
+const reconnectTimerBar = document.getElementById('reconnect-timer-bar')!;
+const reconnectAcceptBtn = document.getElementById('reconnect-accept-btn')!;
+const reconnectLeaveBtn  = document.getElementById('reconnect-leave-btn')!;
+
+let _reconnectCountdownId: number | null = null;
+let _pendingReconnectRoomId: string | null = null;
+
+function closeReconnectModal() {
+  reconnectModal.style.display = 'none';
+  if (_reconnectCountdownId !== null) {
+    clearInterval(_reconnectCountdownId);
+    _reconnectCountdownId = null;
+  }
+  _pendingReconnectRoomId = null;
+}
+
+function showReconnectModal(roomId: string, roomName: string, mapName: string) {
+  _pendingReconnectRoomId = roomId;
+  reconnectRoomName.textContent = roomName;
+  reconnectMapName.textContent  = `${t('map')}: ${mapName.toUpperCase()}`;
+  reconnectModal.style.display  = 'flex';
+  // Apply locale-specific strings for title, session label, button texts
+  fillTranslations(reconnectModal);
+
+  // Reset timer state
+  reconnectTimer.style.color = '#c3f400';
+
+  // 30-second countdown matching server's reconnect window
+  let secsLeft = 30;
+  reconnectTimer.textContent = `${secsLeft}s`;
+
+  // Reset bar to 100% instantly (no transition), then let 30s transition drain it to 0%
+  reconnectTimerBar.style.transition = 'none';
+  reconnectTimerBar.style.width = '100%';
+  // Force a reflow so the browser registers the 100% before enabling transition
+  void reconnectTimerBar.offsetWidth;
+  reconnectTimerBar.style.transition = 'width 30s linear';
+  reconnectTimerBar.style.width = '0%';
+
+  if (_reconnectCountdownId !== null) clearInterval(_reconnectCountdownId);
+  _reconnectCountdownId = window.setInterval(() => {
+    secsLeft--;
+    reconnectTimer.textContent = `${secsLeft}s`;
+    // Last 10 seconds — change text color to red (do NOT touch bar style, it would reset the animation)
+    if (secsLeft <= 10) {
+      reconnectTimer.style.color = '#ff4d4d';
+    }
+    if (secsLeft <= 0) {
+      closeReconnectModal();
+    }
+  }, 1000);
+}
+
+network.onReconnectOffer = (roomId, roomName, mapName) => {
+  showReconnectModal(roomId, roomName, mapName);
+};
+
+reconnectAcceptBtn.addEventListener('click', () => {
+  closeReconnectModal();
+  // Tell server we're rejoining
+  network.send({ type: PacketType.ReconnectAccept });
+  // Start game as if we just joined — server will send PlayerJoined
+  startGameAfterJoin();
+});
+
+reconnectLeaveBtn.addEventListener('click', () => {
+  // Tell server to remove us from the room immediately
+  network.send({ type: PacketType.LeaveRoom });
+  closeReconnectModal();
+  // Stay in lobby — server sends RoomList after LeaveRoom
+  showScreen('rooms');
+});
 
 // On disconnect mid-game - reload page to start fresh (avoid stale identity/state).
 // Skipped when we're intentionally leaving the room (soft-leave path).
@@ -862,10 +1190,14 @@ network.onDisconnect = () => {
 };
 
 /**
- * Soft leave-room: dispose game engine, close WS, return to lobby —
- * WITHOUT page reload. This preserves fullscreen + landscape orientation
- * lock across the lobby ↔ game transition. Server cleans up player on
- * WS close. Network auto-reconnects (2s) and lands in lobby.
+ * Soft leave-room: dispose game engine, send LeaveRoom to server, return
+ * to lobby — WITHOUT page reload. This preserves fullscreen + landscape
+ * orientation lock across the lobby ↔ game transition.
+ *
+ * Sending PacketType.LeaveRoom before closing the WS tells the server this
+ * is an intentional exit so it skips the 30s reconnect window and removes
+ * the player immediately. The network module still reconnects (500ms) but
+ * the server treats the new connection as a fresh lobby session.
  */
 function leaveRoomSoft(): void {
   if (!gameStarted) return;
@@ -873,7 +1205,28 @@ function leaveRoomSoft(): void {
   gameStarted = false;
   (window as any).__gameStarted = false;
 
-  // Dispose Babylon engine + scene + HUD via the registered cleanup
+  // ── Step 1: silence all game audio callbacks immediately ──────────────────
+  // These callbacks are set up by startGameAfterJoin. While in the lobby the
+  // WS is still live for a moment (before close), packets like ShotFired keep
+  // arriving from the room. Nulling callbacks prevents playShootAt / playReloadAt
+  // from firing sounds in the background.
+  network.onRemoteShot = null;
+  network.onRemoteReload = null;
+  network.onRoundEnd = null;
+  network.onRoundStart = null;
+  network.onRoundEndDetail = null;
+  network.onStreak = null;
+  network.onDamaged = null;
+  network.onHit = null;
+  network.onKill = null;
+  network.onMyDeath = null;
+  network.onRespawn = null;
+  network.onPickupState = null;
+  network.onReconcile = null;
+  network.onMapChange = null;
+  network.onTeamChange = null;
+
+  // ── Step 2: dispose Babylon engine + scene + HUD ──────────────────────────
   const cleanup = (window as any).__cleanupGame as (() => void) | undefined;
   if (cleanup) {
     try { cleanup(); } catch (e) { console.warn('[leave] cleanup failed', e); }
@@ -885,11 +1238,18 @@ function leaveRoomSoft(): void {
   // because materials sampled dead-context textures.)
   (window as any).__gameSessionN = ((window as any).__gameSessionN || 1) + 1;
 
-  // Close current WS — server's `close` handler removes us from the room.
-  // Network module schedules auto-reconnect after 2s.
+  // ── Step 3: send LeaveRoom packet, then close WS ──────────────────────────
+  // The server handles LeaveRoom by removing us immediately (no 30s window).
+  // We close the WS right after — network module auto-reconnects in 500ms.
   const ws = (network as any).ws as WebSocket | undefined;
   if (ws && ws.readyState === WebSocket.OPEN) {
-    try { ws.close(); } catch {}
+    try {
+      ws.send(JSON.stringify({ type: 'leave_room' }));
+    } catch {}
+    // Give the frame 50ms to flush before closing
+    setTimeout(() => {
+      try { ws.close(); } catch {}
+    }, 50);
   }
 
   // Show lobby UI immediately. After reconnect, network.onConnect will
@@ -897,7 +1257,7 @@ function leaveRoomSoft(): void {
   showScreen('rooms');
 
   // Reset the leaving flag once auto-reconnect should have completed.
-  setTimeout(() => { isLeavingRoom = false; }, 5000);
+  setTimeout(() => { isLeavingRoom = false; }, 3000);
 }
 
 // ─── LOBBY USERNAME (in sidebar) ───

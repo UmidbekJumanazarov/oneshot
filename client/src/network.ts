@@ -46,6 +46,9 @@ export class NetworkClient {
   public onRemoteShot: ((pos: { x: number; y: number; z: number }, team: number) => void) | null = null;
   public onRemoteReload: ((pos: { x: number; y: number; z: number }) => void) | null = null;
   public onRoundEndDetail: ((winnerTeam: number, blue: number, red: number, topPlayers?: any[], mvpId?: string) => void) | null = null;
+  /** Called when server offers a reconnect to a previous game session.
+   *  The client should show a modal asking the user to Reconnect or Leave. */
+  public onReconnectOffer: ((roomId: string, roomName: string, mapName: string) => void) | null = null;
   public myHp: number = 100;
   public myArmor: number = 100;
   public myKills: number = 0;
@@ -84,7 +87,12 @@ export class NetworkClient {
       this.players.clear();
       this.myId = '';
       this.myTeam = null;
-      this.send({ type: PacketType.Hello, username: this.username });
+      let token = localStorage.getItem('jwt_token') || localStorage.getItem('guest_token') || undefined;
+      if (!token) {
+        token = 'guest_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+        localStorage.setItem('guest_token', token);
+      }
+      this.send({ type: PacketType.Hello, username: this.username, token });
       this.flushPending();
       // Always clear any prior interval before setting a new one
       if (this.pingInterval) clearInterval(this.pingInterval);
@@ -262,6 +270,15 @@ export class NetworkClient {
           this.onRemoteReload?.(packet.pos);
         }
         break;
+      case PacketType.ReconnectOffer:
+        this.onReconnectOffer?.(packet.roomId, packet.roomName, packet.mapName);
+        break;
+    }
+  }
+
+  forceReconnect(): void {
+    if (this.ws) {
+      this.ws.close();
     }
   }
 

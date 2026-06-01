@@ -3,6 +3,7 @@ import {
   ROUND_DURATION_MS, ROUND_END_DELAY_MS, Vec3,
 } from 'shared';
 import { type Player, SPAWN_PROTECTION_MS } from './types.js';
+import { incrementPlayerStat } from './db.js';
 
 export class RoundManager {
   public endsAt: number;
@@ -54,6 +55,17 @@ export class RoundManager {
     this.active = false;
     const { blue, red } = this.getTeamScores();
     const winnerTeam = blue >= red ? 0 : 1;
+
+    // Record wins/losses in DB for active human players
+    for (const p of this.players.values()) {
+      if (!p.isBot && p.team !== -1) {
+        if (p.team === winnerTeam) {
+          incrementPlayerStat(p.username, 'wins');
+        } else {
+          incrementPlayerStat(p.username, 'losses');
+        }
+      }
+    }
 
     const allPlayers = Array.from(this.players.values()).sort((a, b) => {
       if (b.kills !== a.kills) return b.kills - a.kills;

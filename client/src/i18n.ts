@@ -121,6 +121,11 @@ const TRANSLATIONS = {
     waitingServer: 'WAITING FOR SERVER...',
     buildingWorld: 'BUILDING WORLD...',
     loadingAssets: 'LOADING ASSETS...',
+    // Reconnect modal
+    reconnectTitle: 'You were in a game',
+    reconnectSessionExpires: 'SESSION EXPIRES IN',
+    reconnectBtn: 'Reconnect',
+    reconnectLeaveBtn: 'Leave Room',
   },
   ru: {
     yourName: 'ВАШЕ ИМЯ',
@@ -230,6 +235,11 @@ const TRANSLATIONS = {
     waitingServer: 'ОЖИДАНИЕ СЕРВЕРА...',
     buildingWorld: 'СОЗДАНИЕ МИРА...',
     loadingAssets: 'ЗАГРУЗКА...',
+    // Reconnect modal
+    reconnectTitle: 'Вы были в игре',
+    reconnectSessionExpires: 'СЕССИЯ ИСТЕКАЕТ ЧЕРЕЗ',
+    reconnectBtn: 'Переподключиться',
+    reconnectLeaveBtn: 'Выйти из комнаты',
   },
   uz: {
     yourName: 'ISMINGIZ',
@@ -339,6 +349,11 @@ const TRANSLATIONS = {
     waitingServer: 'SERVER KUTILMOQDA...',
     buildingWorld: 'DUNYO YARATILMOQDA...',
     loadingAssets: 'YUKLANMOQDA...',
+    // Reconnect modal
+    reconnectTitle: 'Siz o\'yinda edingiz',
+    reconnectSessionExpires: 'SESSIYA TUGASHI',
+    reconnectBtn: 'Qayta ulanish',
+    reconnectLeaveBtn: 'Xonadan chiqish',
   },
 } as const;
 

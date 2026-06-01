@@ -79,28 +79,31 @@
     })();
   </script>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;700&display=swap" rel="stylesheet"/>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       --green: #c3f400;
       --orange: #ff571a;
       --blue: #00bcd4;
-      --bg: #0c0e12;
-      --surface: #14161a;
-      --surface-high: #1c1e23;
-      --glass: rgba(15,17,21,0.78);
-      --glass-strong: rgba(15,17,21,0.92);
-      --text: #e4e1e9;
-      --muted: #8e9379;
-      --border: rgba(255,255,255,0.07);
-      --border-strong: rgba(255,255,255,0.12);
-      --shadow-card: 0 4px 16px rgba(0,0,0,0.4);
-      --shadow-glow-green: 0 0 24px rgba(195,244,0,0.25);
-      --shadow-glow-orange: 0 0 24px rgba(255,87,26,0.25);
+      --bg: #07090e;
+      --surface: rgba(14, 17, 24, 0.7);
+      --surface-high: rgba(22, 27, 38, 0.8);
+      --glass: rgba(12, 14, 20, 0.65);
+      --glass-strong: rgba(8, 10, 15, 0.88);
+      --text: #e4e6eb;
+      --muted: #8892b0;
+      --border: rgba(255, 255, 255, 0.05);
+      --border-strong: rgba(255, 255, 255, 0.12);
+      --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.4);
+      --shadow-glow-green: 0 0 20px rgba(195, 244, 0, 0.25);
+      --shadow-glow-orange: 0 0 20px rgba(255, 87, 26, 0.25);
       --mono: 'JetBrains Mono', monospace;
       --anton: 'Anton', sans-serif;
       --inter: 'Inter', sans-serif;
     }
+
     * { margin: 0; padding: 0; box-sizing: border-box; }
+
     html, body {
       width: 100%; height: 100%;
       overflow: hidden; overflow-x: hidden; max-width: 100vw;
@@ -109,15 +112,14 @@
       -webkit-tap-highlight-color: transparent;
       -webkit-text-size-adjust: 100%;
       overscroll-behavior: none;
-      /* Block pinch-zoom + double-tap zoom site-wide */
       touch-action: pan-x pan-y;
-      /* Block text selection + iOS long-press context menu */
       -webkit-user-select: none;
       -moz-user-select: none;
       -ms-user-select: none;
       user-select: none;
       -webkit-touch-callout: none;
     }
+
     /* Inputs stay selectable + editable */
     input, textarea, [contenteditable="true"] {
       -webkit-user-select: text;
@@ -133,58 +135,101 @@
     .menu-screen {
       position: fixed; inset: 0; z-index: 1000;
       display: flex;
-      background: var(--bg);
+      background: radial-gradient(circle at 50% 50%, #0d111a 0%, #050608 100%);
       color: var(--text);
       overflow: hidden;
     }
-    /* Subtle radial gradient overlay */
+    
+    /* Cyber grid overlay */
     .menu-screen::before {
       content: '';
       position: absolute; inset: 0; pointer-events: none;
-      background:
-        radial-gradient(ellipse at 0% 0%, rgba(195,244,0,0.04), transparent 50%),
-        radial-gradient(ellipse at 100% 100%, rgba(255,87,26,0.04), transparent 50%);
+      background-image: 
+        linear-gradient(rgba(255, 255, 255, 0.012) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.012) 1px, transparent 1px);
+      background-size: 50px 50px;
+      mask-image: radial-gradient(circle at center, black 40%, transparent 90%);
+      -webkit-mask-image: radial-gradient(circle at center, black 40%, transparent 90%);
       z-index: 0;
+      opacity: 0.85;
     }
+
     .scanlines {
       position: absolute; inset: 0; z-index: 50; pointer-events: none;
-      background: linear-gradient(rgba(0,0,0,0) 50%, rgba(0,0,0,0.2) 50%);
-      background-size: 100% 3px; opacity: 0.08;
+      background: linear-gradient(rgba(0,0,0,0) 50%, rgba(0,0,0,0.18) 50%);
+      background-size: 100% 4px; opacity: 0.12;
     }
-    .ambient-glow { display: none; }
+
+    /* Floating glowing elements */
+    .ambient-glow {
+      position: absolute;
+      width: 700px;
+      height: 700px;
+      background: radial-gradient(circle, rgba(195, 244, 0, 0.04) 0%, transparent 70%);
+      border-radius: 50%;
+      pointer-events: none;
+      filter: blur(90px);
+      z-index: 0;
+      animation: floatGlow1 30s infinite alternate ease-in-out;
+      display: block !important;
+    }
+    .ambient-glow.orange {
+      display: block !important;
+      background: radial-gradient(circle, rgba(255, 87, 26, 0.035) 0%, transparent 70%);
+      animation: floatGlow2 35s infinite alternate ease-in-out;
+    }
+
+    @keyframes floatGlow1 {
+      0% { transform: translate(-20%, -20%) scale(1); }
+      100% { transform: translate(40%, 30%) scale(1.3); }
+    }
+    @keyframes floatGlow2 {
+      0% { transform: translate(60%, 50%) scale(1.3); }
+      100% { transform: translate(-10%, -10%) scale(0.9); }
+    }
 
     /* ─── SIDEBAR ─── */
     .sidebar {
-      width: 280px; height: 100vh;
-      background: var(--surface);
-      border-right: 1px solid var(--border);
+      width: 290px; height: 100vh;
+      background: rgba(10, 12, 18, 0.82);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-right: 1px solid rgba(255, 255, 255, 0.05);
       display: flex; flex-direction: column; justify-content: space-between;
-      padding: 18px 0; flex-shrink: 0;
-      z-index: 1;
+      padding: 24px 0; flex-shrink: 0;
+      z-index: 10;
       position: relative;
     }
-    /* Top green accent stripe */
+    /* Top neon accent stripe */
     .sidebar::before {
       content: '';
       position: absolute; top: 0; left: 0; right: 0;
-      height: 2px; background: var(--green);
-      opacity: 0.6;
+      height: 3px; background: linear-gradient(90deg, var(--orange), var(--green));
+      opacity: 0.8;
     }
+    
     .brand {
-      text-align: center; padding: 0 20px 16px;
-      border-bottom: 1px solid var(--border); margin-bottom: 14px;
+      text-align: center; padding: 0 24px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05); margin-bottom: 18px;
     }
-    .brand-icon { margin-bottom: 4px; }
+    .brand-icon { margin-bottom: 6px; }
     .brand-name {
-      font-family: var(--anton); font-size: 28px;
-      letter-spacing: 0.18em; color: var(--orange);
-      text-shadow: 0 0 24px rgba(255,87,26,0.4);
+      font-family: var(--anton); font-size: 34px;
+      letter-spacing: 0.15em; color: var(--orange);
+      text-shadow: 0 0 25px rgba(255,87,26,0.6);
       line-height: 1;
+      animation: logoPulse 4s infinite ease-in-out;
     }
     .brand-sub {
       font-family: var(--mono); font-size: 8px;
-      letter-spacing: 0.4em; color: var(--muted);
-      margin-top: 4px;
+      letter-spacing: 0.42em; color: var(--muted);
+      margin-top: 6px;
+      text-transform: uppercase;
+    }
+
+    @keyframes logoPulse {
+      0%, 100% { transform: scale(1); text-shadow: 0 0 20px rgba(255,87,26,0.5); }
+      50% { transform: scale(1.02); text-shadow: 0 0 35px rgba(255,87,26,0.8); }
     }
 
     .section { padding: 0 20px; margin-bottom: 14px; }
@@ -192,16 +237,21 @@
       font-family: var(--mono); font-size: 9px; font-weight: 700;
       letter-spacing: 0.2em; color: var(--muted);
       display: block; margin-bottom: 8px;
+      text-transform: uppercase;
     }
+    
     .input-wrap {
       display: flex; align-items: center; gap: 10px;
-      background: rgba(0,0,0,0.3);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 10px 12px;
-      transition: border-color 0.15s;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      padding: 11px 14px;
+      transition: all 0.25s;
     }
-    .input-wrap:focus-within { border-color: rgba(195,244,0,0.5); }
+    .input-wrap:focus-within {
+      border-color: var(--green);
+      box-shadow: 0 0 12px rgba(195, 244, 0, 0.15);
+    }
     .input-icon { opacity: 0.5; }
     .name-input {
       flex: 1; background: none; border: none; outline: none;
@@ -209,66 +259,123 @@
       color: var(--text);
     }
 
+    /* Tactical Gaming Buttons */
     .quick-btn {
-      width: 100%; padding: 13px 20px;
-      background: var(--orange); border: none;
+      width: 100%; padding: 14px 20px;
+      background: linear-gradient(135deg, var(--orange) 0%, #d83d00 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 6px;
-      font-family: var(--anton); font-size: 16px;
-      letter-spacing: 0.08em; color: #fff;
+      font-family: var(--anton); font-size: 15px;
+      letter-spacing: 0.12em; color: #fff;
       cursor: pointer;
-      box-shadow: var(--shadow-glow-orange);
-      transition: all 0.15s;
+      box-shadow: 0 4px 15px rgba(255, 87, 26, 0.3);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      text-transform: uppercase;
+      position: relative;
+      overflow: hidden;
     }
-    .quick-btn:hover { filter: brightness(1.12); transform: translateY(-1px); box-shadow: 0 4px 28px rgba(255,87,26,0.45); }
+    .quick-btn::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.15), transparent);
+      transition: all 0.6s;
+    }
+    .quick-btn:hover::before {
+      left: 100%;
+    }
+    .quick-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 25px rgba(255, 87, 26, 0.5), 0 0 10px rgba(255, 87, 26, 0.3);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    .quick-btn:active {
+      transform: translateY(0);
+    }
 
     .nav-item {
       display: flex; align-items: center; gap: 14px;
-      padding: 11px 24px; cursor: pointer;
-      border-left: 3px solid transparent;
-      color: var(--muted);
-      font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.15em;
-      transition: all 0.15s;
+      padding: 13px 28px; cursor: pointer;
+      border-left: 4px solid transparent;
+      color: #6d7580;
+      font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.18em;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      position: relative;
+      text-transform: uppercase;
     }
-    .nav-item:hover, .nav-item.active {
+    .nav-item:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.015);
+      padding-left: 32px;
+    }
+    .nav-item.active {
       border-left-color: var(--green);
-      background: rgba(195,244,0,0.06);
+      background: linear-gradient(95deg, rgba(195, 244, 0, 0.06) 0%, transparent 100%);
       color: var(--green);
+      text-shadow: 0 0 10px rgba(195,244,0,0.3);
+    }
+    .nav-item.active::after {
+      content: '';
+      position: absolute; right: 24px; top: 50%; transform: translateY(-50%);
+      width: 5px; height: 5px; background: var(--green); border-radius: 50%;
+      box-shadow: 0 0 8px var(--green);
+      animation: pulseGlow 1.5s infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 1; }
     }
     .nav-icon { display: inline-flex; }
 
     .stats-box {
-      margin: 0 16px;
-      padding: 14px 16px;
-      background: var(--glass);
-      border: 1px solid var(--border);
+      margin: 0 20px;
+      padding: 16px;
+      background: rgba(18, 22, 30, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.04);
       border-radius: 8px;
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
     }
     .stats-title {
       font-family: var(--mono); font-size: 9px; font-weight: 700;
-      letter-spacing: 0.2em; color: var(--muted); margin-bottom: 10px;
+      letter-spacing: 0.2em; color: var(--muted); margin-bottom: 12px;
+      text-transform: uppercase; text-align: center;
     }
     .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .stat-item { text-align: center; padding: 6px; background: rgba(0,0,0,0.2); border-radius: 4px; }
+    .stat-item {
+      text-align: center; padding: 10px 6px;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.01);
+      border-radius: 6px;
+      transition: all 0.25s;
+    }
+    .stat-item:hover {
+      border-color: rgba(195, 244, 0, 0.15);
+      background: rgba(0, 0, 0, 0.4);
+      transform: translateY(-1px);
+    }
     .stat-num {
-      font-family: var(--anton); font-size: 22px; color: var(--text);
-      line-height: 1; margin-top: 2px;
+      font-family: var(--anton); font-size: 24px; color: var(--text);
+      line-height: 1; margin-top: 3px;
+      text-shadow: 0 0 10px rgba(255, 255, 255, 0.05);
     }
     .stat-lbl {
       font-family: var(--mono); font-size: 8px; font-weight: 700;
       letter-spacing: 0.15em; color: var(--muted);
-      margin-top: 2px;
+      margin-top: 3px;
+      text-transform: uppercase;
     }
 
     .how-btn {
-      width: 100%; padding: 12px;
+      width: 100%; padding: 14px;
       background: none; border: none;
-      border-top: 1px solid var(--border);
+      border-top: 1px solid rgba(255, 255, 255, 0.04);
       font-family: var(--mono); font-size: 11px; font-weight: 700;
       letter-spacing: 0.15em; color: var(--muted); cursor: pointer;
+      transition: all 0.2s;
     }
-    .how-btn:hover { color: var(--green); }
+    .how-btn:hover { color: var(--green); background: rgba(255,255,255,0.01); }
 
     /* ─── MAIN ─── */
     .main {
@@ -276,86 +383,137 @@
       overflow: hidden; z-index: 1;
       position: relative;
     }
-    /* Top green accent stripe matching sidebar */
+    /* Top neon accent stripe matching sidebar */
     .main::before {
       content: '';
       position: absolute; top: 0; left: 0; right: 0;
-      height: 2px; background: var(--green);
+      height: 3px; background: linear-gradient(90deg, var(--green), var(--orange));
       opacity: 0.6;
     }
+    
     .header {
-      height: 72px; padding: 0 32px; flex-shrink: 0;
+      height: 76px; padding: 0 32px; flex-shrink: 0;
       display: flex; align-items: center; justify-content: space-between;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      background: rgba(10, 12, 18, 0.3);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
     }
     .header-left { display: flex; align-items: center; gap: 12px; }
     .header-title {
-      font-family: var(--anton); font-size: 22px; letter-spacing: 0.08em;
+      font-family: var(--anton); font-size: 24px; letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fff;
+      text-shadow: 0 0 15px rgba(255,255,255,0.05);
     }
-    .header-right { display: flex; align-items: center; gap: 20px; }
-    .server-badge {
-      font-family: var(--mono); font-size: 10px; font-weight: 700;
-      letter-spacing: 0.15em; color: var(--green);
+    .header-right { display: flex; align-items: center; gap: 16px; }
+    
+    #header-ping, #header-region {
+      background: rgba(0, 0, 0, 0.45);
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      transition: border-color 0.25s;
     }
-    .header-hint {
-      font-family: var(--mono); font-size: 10px; font-weight: 700;
-      color: var(--muted); letter-spacing: 0.1em;
+    #header-ping:hover, #header-region:hover {
+      border-color: rgba(255, 255, 255, 0.1);
     }
 
-    .room-area { flex: 1; padding: 20px 32px; overflow-y: auto; }
+    .room-area { flex: 1; padding: 24px 32px; overflow-y: auto; }
 
+    /* Tactical dossier cards for rooms */
     .room-card {
-      display: flex; align-items: center; gap: 16px;
-      padding: 14px 18px; margin-bottom: 8px;
-      background: var(--glass);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--green);
-      border-radius: 6px;
+      display: flex; align-items: center; gap: 20px;
+      padding: 16px 24px; margin-bottom: 12px;
+      background: rgba(18, 22, 30, 0.45);
+      backdrop-filter: blur(15px);
+      -webkit-backdrop-filter: blur(15px);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      border-left: 4px solid var(--green);
+      border-radius: 8px;
       cursor: pointer;
-      transition: all 0.15s;
-      box-shadow: var(--shadow-card);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+      position: relative;
+      overflow: hidden;
+    }
+    .room-card::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.01), transparent);
+      pointer-events: none;
     }
     .room-card:hover {
-      background: rgba(195,244,0,0.06);
-      transform: translateX(3px);
-      border-color: rgba(195,244,0,0.3);
+      background: rgba(24, 30, 42, 0.55);
+      transform: translateY(-2px) scale(1.005);
+      border-color: rgba(195, 244, 0, 0.25);
+      border-left-color: var(--green);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), 0 0 15px rgba(195, 244, 0, 0.1);
     }
     .room-card.full {
-      border-left-color: rgba(255,255,255,0.1);
-      cursor: not-allowed; opacity: 0.4;
+      border-left-color: rgba(255, 255, 255, 0.15);
+      opacity: 0.5;
+    }
+    .room-card.full:hover {
+      transform: none;
+      box-shadow: none;
+      background: rgba(18, 22, 30, 0.45);
+      border-color: rgba(255, 255, 255, 0.04);
     }
     .room-icon { font-size: 18px; }
     .room-info { flex: 1; min-width: 0; }
+    
+    .map-preview {
+      width: 50px !important; height: 50px !important;
+      border-radius: 6px !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.08) !important;
+      transition: all 0.25s;
+    }
+    .room-card:hover .map-preview {
+      border-color: var(--green) !important;
+      transform: scale(1.05);
+    }
+
     .room-name {
-      font-family: var(--anton); font-size: 17px; letter-spacing: 0.06em;
+      font-family: var(--anton); font-size: 19px; letter-spacing: 0.06em;
       color: var(--text);
     }
     .room-meta {
       font-family: var(--mono); font-size: 10px; font-weight: 700;
-      color: var(--muted); margin-top: 3px; letter-spacing: 0.1em;
+      color: var(--muted); margin-top: 4px; letter-spacing: 0.1em;
     }
+    
     .room-count {
-      font-family: var(--anton); font-size: 24px;
+      font-family: var(--anton); font-size: 26px;
       color: var(--green); line-height: 1;
+      text-shadow: 0 0 10px rgba(195, 244, 0, 0.2);
     }
     .room-count-lbl {
       font-family: var(--mono); font-size: 9px; font-weight: 700;
       color: var(--muted); letter-spacing: 0.15em;
-      margin-top: 2px;
+      margin-top: 3px;
+      text-transform: uppercase;
     }
     .room-join-btn {
       font-family: var(--mono); font-size: 10px; font-weight: 700;
-      color: var(--green); padding: 6px 12px;
-      border: 1px solid rgba(195,244,0,0.4); border-radius: 4px;
+      color: var(--green); padding: 8px 16px;
+      border: 1px solid rgba(195,244,0,0.3); border-radius: 6px;
       letter-spacing: 0.15em;
+      background: rgba(195, 244, 0, 0.03);
+      transition: all 0.25s;
+      text-transform: uppercase;
+    }
+    .room-card:hover .room-join-btn {
+      background: var(--green);
+      color: #161e00;
+      box-shadow: 0 0 12px rgba(195, 244, 0, 0.3);
+      border-color: var(--green);
     }
 
     .empty-state { text-align: center; padding: 80px 20px; }
     .empty-icon {
       margin-bottom: 18px;
-      filter: drop-shadow(0 0 24px rgba(195,244,0,0.3));
+      filter: drop-shadow(0 0 24px rgba(195, 244, 0, 0.3));
     }
     .empty-title {
       font-family: var(--anton); font-size: 22px; letter-spacing: 0.08em;
@@ -366,7 +524,41 @@
       margin: 0 auto; line-height: 1.6;
     }
 
-    /* ─── CREATE BAR ─── */
+    /* ─── CREATE ROOM & PROFILE PANEL STYLING ─── */
+    #lobby-create-host {
+      background: transparent !important;
+    }
+    #lobby-create-host > div {
+      background: rgba(14, 17, 24, 0.7) !important;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      padding: 32px !important;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 3px solid var(--green);
+    }
+    
+    #mobile-profile-host {
+      background: transparent !important;
+    }
+    #mobile-profile-host > div {
+      background: rgba(14, 17, 24, 0.6) !important;
+      border: 1px solid rgba(255, 255, 255, 0.05) !important;
+      border-radius: 10px !important;
+      padding: 22px !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3) !important;
+      backdrop-filter: blur(15px);
+      -webkit-backdrop-filter: blur(15px);
+      max-width: 500px;
+      width: 100%;
+      margin: 0 auto 12px;
+    }
+    #mobile-profile-host > div:first-child {
+      border-top: 3px solid var(--green) !important;
+      text-align: center;
+    }
+
     .create-bar {
       flex-shrink: 0; padding: 18px 32px;
       border-top: 1px solid var(--border);
@@ -380,34 +572,89 @@
       margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
     }
     .create-row { display: flex; gap: 12px; align-items: center; }
+    
     .create-input-wrap {
       flex: 1; display: flex; align-items: center; gap: 10px;
-      background: rgba(0,0,0,0.3); border: 1px solid var(--border);
-      border-radius: 6px; padding: 0 14px;
-      transition: border-color 0.15s;
+      background: rgba(0, 0, 0, 0.45); 
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px; padding: 0 14px;
+      transition: all 0.25s;
     }
-    .create-input-wrap:focus-within { border-color: rgba(195,244,0,0.4); }
+    .create-input-wrap:focus-within {
+      border-color: var(--green);
+      box-shadow: 0 0 12px rgba(195, 244, 0, 0.15);
+    }
     .create-input {
       flex: 1; background: none; border: none; outline: none;
       font-family: var(--mono); font-size: 14px; font-weight: 700;
       color: var(--text); padding: 12px 0;
     }
+    
     .map-select {
-      background: rgba(0,0,0,0.3); border: 1px solid var(--border);
-      border-radius: 6px; padding: 12px 16px; color: var(--text);
+      background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px; padding: 12px 16px; color: var(--text);
       font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
       outline: none; cursor: pointer; min-width: 200px;
-      transition: border-color 0.15s;
+      transition: all 0.25s;
     }
-    .map-select:focus { border-color: rgba(195,244,0,0.4); }
+    .map-select:focus {
+      border-color: var(--green);
+    }
+    
     .create-btn {
       padding: 12px 28px; background: var(--green); border: none;
       border-radius: 6px; font-family: var(--anton); font-size: 16px;
       letter-spacing: 0.08em; color: #161e00; cursor: pointer;
       box-shadow: var(--shadow-glow-green);
-      transition: all 0.15s;
+      transition: all 0.25s;
     }
     .create-btn:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 4px 28px rgba(195,244,0,0.4); }
+
+    /* Map selection grid button overrides */
+    #map-picker-grid button {
+      position: relative;
+      border-radius: 8px;
+      overflow: hidden;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+    #map-picker-grid button:hover {
+      border-color: rgba(195, 244, 0, 0.4) !important;
+      transform: translateY(-2px) !important;
+    }
+    #map-picker-grid button canvas {
+      transition: filter 0.3s;
+    }
+    #map-picker-grid button:hover canvas {
+      filter: brightness(1.1);
+    }
+    
+    #duration-picker button, #hpregen-picker button {
+      border-radius: 8px !important;
+      transition: all 0.2s;
+    }
+    #duration-picker button:hover, #hpregen-picker button:hover {
+      border-color: rgba(195, 244, 0, 0.4) !important;
+      background: rgba(195, 244, 0, 0.05) !important;
+      color: #fff !important;
+    }
+
+    /* Skins panel inventory card overrides */
+    .skin-card {
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+      background: rgba(20, 24, 33, 0.4) !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.05) !important;
+    }
+    .skin-card:hover {
+      transform: translateY(-3px) scale(1.02) !important;
+      border-color: rgba(195, 244, 0, 0.3) !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4) !important;
+    }
+    .skin-card img {
+      transition: transform 0.3s;
+    }
+    .skin-card:hover img {
+      transform: scale(1.04);
+    }
 
     /* ─── INTRO ─── */
     .intro-wrap {
@@ -512,6 +759,7 @@
       letter-spacing: 0.4em; color: var(--green);
       text-transform: uppercase;
     }
+    
     @keyframes spin { to { transform: rotate(360deg); } }
     @keyframes ld-grid-shift {
       0% { background-position: 0 0; }
@@ -561,8 +809,6 @@
     #create-modal > div { animation: scale-up 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
     #menu-rooms .sidebar { animation: slide-down 0.3s ease-out; }
     #menu-rooms .main { animation: fade-in 0.4s ease-out; }
-    /* Cards animate only on initial render: removed re-trigger via diff in main.ts.
-       The first batch still slides in via .room-area-anim modifier. */
     .room-area-anim .room-card { animation: slide-down 0.25s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
     .room-area-anim .room-card:nth-child(1) { animation-delay: 0.05s; }
     .room-area-anim .room-card:nth-child(2) { animation-delay: 0.10s; }
@@ -570,30 +816,39 @@
     .room-area-anim .room-card:nth-child(4) { animation-delay: 0.20s; }
     .room-area-anim .room-card:nth-child(5) { animation-delay: 0.25s; }
 
-    /* ─── MOBILE / TABLET — fires on:
-       - any viewport ≤ 900px wide (most phones in portrait)
-       - any touch device up to 1280px (landscape phones, tablets)
-       - any short landscape (max-height ≤ 500px) — catches wide phones in landscape ─── */
+    /* ─── MOBILE / TABLET OVERRIDES ─── */
     @media (max-width: 900px),
            (pointer: coarse) and (max-width: 1280px),
            (orientation: landscape) and (max-height: 500px) {
       .menu-screen { flex-direction: row; }
       .sidebar { display: none !important; }
-      #mobile-icon-sidebar { display: flex !important; }
-      /* mobile-top (name input bar) is no longer needed: name editing
-         now lives in the dedicated PROFILE tab in the sidebar. */
-      #mobile-top { display: none !important; }
-      .main { margin-left: 60px; flex: 1; min-width: 0; }
-      .header { height: auto; padding: 12px 16px; min-height: 56px; }
-      .header-title { font-size: 16px; }
+      #mobile-icon-sidebar {
+        display: flex !important;
+        position: fixed; top: 12px; left: 12px; bottom: 12px;
+        width: 64px;
+        background: rgba(10, 12, 18, 0.85) !important;
+        border: 1px solid rgba(255, 255, 255, 0.06) !important;
+        border-radius: 12px !important;
+        z-index: 25;
+        flex-direction: column;
+        align-items: center;
+        padding: 16px 0;
+        gap: 12px;
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      }
+      .main { margin-left: 88px !important; flex: 1; min-width: 0; padding-right: 12px; }
+      .header { height: auto; padding: 16px 0 12px; min-height: 56px; background: transparent; }
+      .header-title { font-size: 18px; }
       .header-right { display: none; }
       #mobile-lobby-settings { display: none !important; }
-      .room-area { padding: 8px 14px 16px; }
-      .room-card { padding: 14px; gap: 10px; min-height: 60px; }
-      .map-preview { width: 36px !important; height: 36px !important; }
-      .room-name { font-size: 13px; }
+      .room-area { padding: 8px 0 16px; }
+      .room-card { padding: 14px 18px; gap: 14px; min-height: 60px; }
+      .map-preview { width: 42px !important; height: 42px !important; }
+      .room-name { font-size: 15px; }
       .room-meta { font-size: 9px; }
-      .room-count { font-size: 16px; }
+      .room-count { font-size: 18px; }
       .room-count-lbl { font-size: 8px; }
       .name-input { font-size: 16px !important; }
       #create-modal > div {
@@ -601,33 +856,85 @@
         width: 100%; max-width: 420px;
         margin: 16px;
       }
-      #menu-settings { padding-left: 60px; }
+      #menu-settings { padding-left: 88px; }
+      
+      /* Mobile sidebar items styling */
+      .msb {
+        width: 44px !important; height: 44px !important;
+        border-radius: 8px !important;
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+        border-left: none !important;
+        margin-left: 0 !important;
+        position: relative;
+      }
+      .msb.active {
+        background: rgba(195, 244, 0, 0.08) !important;
+        border: 1px solid rgba(195, 244, 0, 0.2) !important;
+        color: var(--green) !important;
+      }
+      .msb.active::before {
+        content: '';
+        position: absolute; left: 0; top: 25%; height: 50%; width: 3px;
+        background: var(--green); border-radius: 2px;
+      }
     }
-    /* Same rules for any device that JS detected as touch (tablets, phones in landscape > 900px) */
+
+    /* Match .is-mobile touch layout rules */
     .is-mobile .menu-screen { flex-direction: row; }
     .is-mobile .sidebar { display: none !important; }
-    .is-mobile #mobile-icon-sidebar { display: flex !important; }
-    .is-mobile #mobile-top { display: none !important; }
-    .is-mobile .main { margin-left: 60px; flex: 1; min-width: 0; }
-    .is-mobile .header { height: auto; padding: 12px 16px; min-height: 56px; }
-    .is-mobile .header-title { font-size: 16px; }
+    .is-mobile #mobile-icon-sidebar {
+      display: flex !important;
+      position: fixed; top: 12px; left: 12px; bottom: 12px;
+      width: 64px;
+      background: rgba(10, 12, 18, 0.85) !important;
+      border: 1px solid rgba(255, 255, 255, 0.06) !important;
+      border-radius: 12px !important;
+      z-index: 25;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 0;
+      gap: 12px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+    .is-mobile .main { margin-left: 88px !important; flex: 1; min-width: 0; padding-right: 12px; }
+    .is-mobile .header { height: auto; padding: 16px 0 12px; min-height: 56px; background: transparent; }
+    .is-mobile .header-title { font-size: 18px; }
     .is-mobile .header-right { display: none; }
     .is-mobile #mobile-lobby-settings { display: none !important; }
-    .is-mobile .room-area { padding: 8px 14px 16px; }
-    .is-mobile .room-card { padding: 14px; gap: 10px; min-height: 60px; }
-    .is-mobile .map-preview { width: 36px !important; height: 36px !important; }
-    .is-mobile .room-name { font-size: 13px; }
+    .is-mobile .room-area { padding: 8px 0 16px; }
+    .is-mobile .room-card { padding: 14px 18px; gap: 14px; min-height: 60px; }
+    .is-mobile .map-preview { width: 42px !important; height: 42px !important; }
+    .is-mobile .room-name { font-size: 15px; }
     .is-mobile .room-meta { font-size: 9px; }
-    .is-mobile .room-count { font-size: 16px; }
+    .is-mobile .room-count { font-size: 18px; }
     .is-mobile .room-count-lbl { font-size: 8px; }
     .is-mobile .name-input { font-size: 16px !important; }
     .is-mobile #create-modal > div {
       min-width: unset !important;
       width: 100%; max-width: 420px; margin: 16px;
     }
-    .is-mobile #menu-settings { padding-left: 60px; }
+    .is-mobile #menu-settings { padding-left: 88px; }
+    .is-mobile .msb {
+      width: 44px !important; height: 44px !important;
+      border-radius: 8px !important;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+      border-left: none !important;
+      margin-left: 0 !important;
+      position: relative;
+    }
+    .is-mobile .msb.active {
+      background: rgba(195, 244, 0, 0.08) !important;
+      border: 1px solid rgba(195, 244, 0, 0.2) !important;
+      color: var(--green) !important;
+    }
+    .is-mobile .msb.active::before {
+      content: '';
+      position: absolute; left: 0; top: 25%; height: 50%; width: 3px;
+      background: var(--green); border-radius: 2px;
+    }
 
-    /* On true touch devices, prevent double-tap zoom on buttons */
     button, .nav-item, .room-card { touch-action: manipulation; }
   </style>
 </head>
@@ -722,40 +1029,118 @@
 
       <!-- Mobile-only profile panel (rendered when user taps PROFILE in sidebar). -->
       <div id="mobile-profile-host" style="display:none;flex:1;overflow-y:auto;padding:24px 20px;font-family:'JetBrains Mono',monospace;color:#fff;flex-direction:column;gap:18px;">
-        <div style="text-align:center;">
-          <div style="width:96px;height:96px;border-radius:50%;background:linear-gradient(135deg,#1c1f28,#0a0c10);border:2px solid #c3f400;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 32px rgba(195,244,0,0.2);">
-            <span data-icon="user" data-icon-size="40" data-icon-color="#c3f400"></span>
-          </div>
-          <div style="font-family:'Anton','Impact',sans-serif;font-size:24px;letter-spacing:0.15em;color:#fff;" data-t="profileTitle"></div>
-          <div style="font-size:10px;letter-spacing:0.2em;color:#666;margin-top:4px;" data-t="playerIdentity"></div>
-        </div>
-
-        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:18px;">
-          <div style="font-size:10px;font-weight:700;color:#c3f400;letter-spacing:0.2em;margin-bottom:10px;" data-t="displayName"></div>
-          <div style="display:flex;align-items:center;gap:10px;background:rgba(0,0,0,0.4);border:1px solid rgba(195,244,0,0.2);border-radius:6px;padding:12px 14px;">
-            <span data-icon="user" data-icon-size="16" data-icon-color="#c3f400"></span>
-            <input id="profile-username-input" maxlength="16" data-tp="yourName" style="flex:1;background:none;border:none;outline:none;color:#fff;font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;letter-spacing:0.05em;" />
-          </div>
-          <div style="font-size:9px;letter-spacing:0.15em;color:#666;margin-top:8px;" data-t="maxChars"></div>
-        </div>
-
-        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:18px;">
-          <div style="font-size:10px;font-weight:700;color:#888;letter-spacing:0.2em;margin-bottom:10px;" data-t="sessionStats"></div>
-          <div style="display:flex;gap:10px;">
-            <div style="flex:1;text-align:center;background:rgba(0,0,0,0.3);padding:10px;border-radius:6px;">
-              <div style="font-family:'Anton',sans-serif;font-size:22px;color:#c3f400;line-height:1;" id="profile-stat-online">0</div>
-              <div style="font-size:8px;letter-spacing:0.2em;color:#666;margin-top:4px;" data-t="online"></div>
+        <!-- Logged Out (Guest Mode) View -->
+        <div id="profile-logged-out-view" style="display:flex;flex-direction:column;gap:18px;max-width:500px;width:100%;margin:0 auto;">
+          <div style="text-align:center;">
+            <div style="width:96px;height:96px;border-radius:50%;background:linear-gradient(135deg,#1c1f28,#0a0c10);border:2px solid #888;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 32px rgba(255,255,255,0.05);">
+              <span data-icon="user-minus" data-icon-size="40" data-icon-color="#888"></span>
             </div>
-            <div style="flex:1;text-align:center;background:rgba(0,0,0,0.3);padding:10px;border-radius:6px;">
-              <div style="font-family:'Anton',sans-serif;font-size:22px;color:#c3f400;line-height:1;" id="profile-stat-rooms">0</div>
-              <div style="font-size:8px;letter-spacing:0.2em;color:#666;margin-top:4px;" data-t="rooms"></div>
+            <div style="font-family:'Anton','Impact',sans-serif;font-size:24px;letter-spacing:0.15em;color:#fff;" data-t="guestProfile">GUEST PROFILE</div>
+            <div style="font-size:10px;letter-spacing:0.2em;color:#888;margin-top:4px;">SIGN IN TO SAVE STATISTICS</div>
+          </div>
+
+          <!-- Display Name setting (guest mode) -->
+          <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:18px;">
+            <div style="font-size:10px;font-weight:700;color:#c3f400;letter-spacing:0.2em;margin-bottom:10px;" data-t="displayName"></div>
+            <div style="display:flex;align-items:center;gap:10px;background:rgba(0,0,0,0.4);border:1px solid rgba(195,244,0,0.2);border-radius:6px;padding:12px 14px;">
+              <span data-icon="user" data-icon-size="16" data-icon-color="#c3f400"></span>
+              <input id="profile-username-input" maxlength="16" data-tp="yourName" style="flex:1;background:none;border:none;outline:none;color:#fff;font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;letter-spacing:0.05em;" />
             </div>
           </div>
+
+          <!-- Auth Card -->
+          <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:20px;display:flex;flex-direction:column;gap:14px;align-items:center;">
+            <div style="font-family:'Anton',sans-serif;font-size:16px;letter-spacing:0.1em;color:#c3f400;width:100%;text-align:left;">SIGN IN WITH GOOGLE</div>
+            <div id="google-signin-btn" style="width:100%;display:flex;justify-content:center;min-height:40px;"></div>
+            <div id="auth-error-msg" style="color:#ff6060;font-size:11px;letter-spacing:0.05em;display:none;margin-top:4px;width:100%;text-align:center;"></div>
+          </div>
+        </div>
+
+        <!-- Logged In (Profile Stats) View -->
+        <div id="profile-logged-in-view" style="display:none;flex-direction:column;gap:18px;max-width:600px;width:100%;margin:0 auto;">
+          <div style="text-align:center;">
+            <div style="width:96px;height:96px;border-radius:50%;background:linear-gradient(135deg,#1c1f28,#0a0c10);border:2px solid #c3f400;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 32px rgba(195,244,0,0.25);">
+              <span data-icon="user" data-icon-size="40" data-icon-color="#c3f400"></span>
+            </div>
+            <div id="profile-logged-in-title" style="font-family:'Anton','Impact',sans-serif;font-size:24px;letter-spacing:0.15em;color:#fff;">PLAYER PROFILE</div>
+            <div style="font-size:10px;letter-spacing:0.2em;color:#c3f400;margin-top:4px;">ACCOUNT REGISTERED</div>
+          </div>
+
+          <!-- Username Edit Section -->
+          <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:8px;">
+            <div style="font-size:10px;font-weight:700;color:#c3f400;letter-spacing:0.2em;text-transform:uppercase;">CHANGE USERNAME</div>
+            <div style="display:flex;gap:10px;">
+              <div style="flex:1;display:flex;align-items:center;gap:10px;background:rgba(0,0,0,0.4);border:1px solid rgba(255, 255, 255, 0.08);border-radius:6px;padding:10px 14px;">
+                <span data-icon="user" data-icon-size="16" data-icon-color="#c3f400"></span>
+                <input id="profile-edit-username-input" maxlength="16" placeholder="New username" style="flex:1;background:none;border:none;outline:none;color:#fff;font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;" />
+              </div>
+              <button id="profile-save-username-btn" style="padding:0 24px;background:#c3f400;border:none;color:#161e00;border-radius:6px;font-family:'Anton',sans-serif;font-size:13px;letter-spacing:0.15em;cursor:pointer;transition:all 0.15s;box-shadow: 0 4px 15px rgba(195,244,0,0.25);">SAVE</button>
+            </div>
+            <div id="profile-username-msg" style="font-size:11px;display:none;margin-top:2px;"></div>
+          </div>
+
+          <!-- Global Database Stats Grid -->
+          <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:18px;">
+            <div style="font-size:10px;font-weight:700;color:#c3f400;letter-spacing:0.2em;margin-bottom:14px;text-transform:uppercase;">GLOBAL STATISTICS</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+              <div style="background:rgba(0,0,0,0.3);padding:14px;border-radius:8px;text-align:center;border:1px solid rgba(255,255,255,0.02);position:relative;">
+                <span style="position:absolute;top:8px;right:8px;opacity:0.3;" data-icon="crosshair" data-icon-size="14" data-icon-color="#888"></span>
+                <div id="global-stat-kills" style="font-family:'Anton',sans-serif;font-size:24px;color:#fff;line-height:1;">0</div>
+                <div style="font-size:8px;letter-spacing:0.15em;color:#888;margin-top:4px;">KILLS</div>
+              </div>
+              <div style="background:rgba(0,0,0,0.3);padding:14px;border-radius:8px;text-align:center;border:1px solid rgba(255,255,255,0.02);position:relative;">
+                <span style="position:absolute;top:8px;right:8px;opacity:0.3;" data-icon="skull" data-icon-size="14" data-icon-color="#888"></span>
+                <div id="global-stat-deaths" style="font-family:'Anton',sans-serif;font-size:24px;color:#fff;line-height:1;">0</div>
+                <div style="font-size:8px;letter-spacing:0.15em;color:#888;margin-top:4px;">DEATHS</div>
+              </div>
+              <div style="background:rgba(0,0,0,0.3);padding:14px;border-radius:8px;text-align:center;border:1px solid rgba(255,255,255,0.02);position:relative;">
+                <span style="position:absolute;top:8px;right:8px;opacity:0.4;" data-icon="flame" data-icon-size="14" data-icon-color="#c3f400"></span>
+                <div id="global-stat-kd" style="font-family:'Anton',sans-serif;font-size:24px;color:#c3f400;line-height:1;">0.00</div>
+                <div style="font-size:8px;letter-spacing:0.15em;color:#888;margin-top:4px;">K/D RATIO</div>
+              </div>
+              <div style="background:rgba(0,0,0,0.3);padding:14px;border-radius:8px;text-align:center;border:1px solid rgba(255,255,255,0.02);position:relative;">
+                <span style="position:absolute;top:8px;right:8px;opacity:0.3;" data-icon="trophy" data-icon-size="14" data-icon-color="#888"></span>
+                <div id="global-stat-wins" style="font-family:'Anton',sans-serif;font-size:24px;color:#fff;line-height:1;">0</div>
+                <div style="font-size:8px;letter-spacing:0.15em;color:#888;margin-top:4px;">WINS</div>
+              </div>
+              <div style="background:rgba(0,0,0,0.3);padding:14px;border-radius:8px;text-align:center;border:1px solid rgba(255,255,255,0.02);position:relative;">
+                <span style="position:absolute;top:8px;right:8px;opacity:0.3;" data-icon="refresh" data-icon-size="14" data-icon-color="#888"></span>
+                <div id="global-stat-losses" style="font-family:'Anton',sans-serif;font-size:24px;color:#fff;line-height:1;">0</div>
+                <div style="font-size:8px;letter-spacing:0.15em;color:#888;margin-top:4px;">LOSSES</div>
+              </div>
+              <div style="background:rgba(0,0,0,0.3);padding:14px;border-radius:8px;text-align:center;border:1px solid rgba(255,255,255,0.02);position:relative;">
+                <span style="position:absolute;top:8px;right:8px;opacity:0.4;" data-icon="zap" data-icon-size="14" data-icon-color="#c3f400"></span>
+                <div id="global-stat-accuracy" style="font-family:'Anton',sans-serif;font-size:24px;color:#c3f400;line-height:1;">0.0%</div>
+                <div style="font-size:8px;letter-spacing:0.15em;color:#888;margin-top:4px;">ACCURACY</div>
+              </div>
+              <div style="background:rgba(0,0,0,0.3);padding:14px;border-radius:8px;text-align:center;border:1px solid rgba(255,255,255,0.02);position:relative;">
+                <span style="position:absolute;top:8px;right:8px;opacity:0.3;" data-icon="target" data-icon-size="14" data-icon-color="#888"></span>
+                <div id="global-stat-headshots" style="font-family:'Anton',sans-serif;font-size:24px;color:#fff;line-height:1;">0</div>
+                <div style="font-size:8px;letter-spacing:0.15em;color:#888;margin-top:4px;">HEADSHOTS</div>
+              </div>
+              <div style="background:rgba(0,0,0,0.3);padding:14px;border-radius:8px;text-align:center;border:1px solid rgba(255,255,255,0.02);position:relative;">
+                <span style="position:absolute;top:8px;right:8px;opacity:0.3;" data-icon="shield" data-icon-size="14" data-icon-color="#888"></span>
+                <div id="global-stat-fired" style="font-family:'Anton',sans-serif;font-size:24px;color:#fff;line-height:1;">0</div>
+                <div style="font-size:8px;letter-spacing:0.15em;color:#888;margin-top:4px;">SHOTS FIRED</div>
+              </div>
+              <div style="background:rgba(0,0,0,0.3);padding:14px;border-radius:8px;text-align:center;border:1px solid rgba(255,255,255,0.02);position:relative;">
+                <span style="position:absolute;top:8px;right:8px;opacity:0.3;" data-icon="globe" data-icon-size="14" data-icon-color="#888"></span>
+                <div id="global-stat-playtime" style="font-family:'Anton',sans-serif;font-size:24px;color:#fff;line-height:1;">0m</div>
+                <div style="font-size:8px;letter-spacing:0.15em;color:#888;margin-top:4px;">PLAYTIME</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Log Out Button -->
+          <button id="auth-logout-btn" style="width:100%;padding:14px 0;background:rgba(255,96,96,0.1);border:1px solid #ff6060;color:#ff6060;border-radius:8px;font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.15em;cursor:pointer;transition:all 0.15s;text-transform:uppercase;">LOG OUT</button>
         </div>
       </div>
 
       <!-- Skins host (inline panel, mirrors profile/settings) -->
       <div id="lobby-skins-host" style="display:none;flex:1;overflow-y:auto;padding:24px 24px;font-family:'JetBrains Mono',monospace;color:#fff;flex-direction:column;gap:18px;"></div>
+
+      <!-- Settings host (inline panel, mirrors profile/skins) -->
+      <div id="mobile-settings-host" style="display:none;flex:1;overflow-y:auto;padding:24px 24px;font-family:'JetBrains Mono',monospace;color:#fff;flex-direction:column;gap:18px;"></div>
 
       <!-- Create-room host (inline panel, mirrors profile/skins). Replaces the
            old #create-modal overlay so users see form + room list at once. -->
@@ -816,35 +1201,31 @@
         </div>
       </div>
 
-      <!-- Mobile-only inline settings host. Rendered into when user taps
-           the settings icon in the mobile sidebar — keeps the icon sidebar
-           visible (no full-screen settings overlay on mobile). -->
-      <div id="mobile-settings-host" style="display:none;flex:1;overflow-y:auto;padding:16px;font-family:'JetBrains Mono',monospace;"></div>
-
-      <!-- Mobile-only icon sidebar (Standoff 2 style) -->
-      <nav id="mobile-icon-sidebar" style="display:none;position:fixed;top:0;left:0;bottom:0;width:60px;background:rgba(15,15,20,0.98);border-right:1px solid rgba(255,255,255,0.08);z-index:25;flex-direction:column;align-items:center;padding:16px 0;gap:8px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);">
-        <div style="font-family:'Anton','Impact',sans-serif;font-size:11px;letter-spacing:0.1em;color:#ff571a;margin-bottom:12px;line-height:1;text-align:center;">
-          <div data-icon="target" data-icon-size="22" data-icon-color="#ff571a"></div>
-          <div style="font-size:7px;color:#888;letter-spacing:0.2em;margin-top:2px;">FPS</div>
-        </div>
-        <button data-mtab="profile" class="msb" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#888;">
-          <span data-icon="user" data-icon-size="22" data-icon-color="#888"></span>
-        </button>
-        <button data-mtab="servers" class="msb active" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#c3f400;border-left:3px solid #c3f400;margin-left:-3px;">
-          <span data-icon="server" data-icon-size="22" data-icon-color="#c3f400"></span>
-        </button>
-        <button data-mtab="skins" class="msb" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#888;">
-          <span data-icon="zap" data-icon-size="22" data-icon-color="#888"></span>
-        </button>
-        <button data-mtab="create" class="msb" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#888;">
-          <span data-icon="plus" data-icon-size="22" data-icon-color="#888"></span>
-        </button>
-        <div style="flex:1;"></div>
-        <button data-mtab="settings" class="msb" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#888;">
-          <span data-icon="settings" data-icon-size="22" data-icon-color="#888"></span>
-        </button>
-      </nav>
     </main>
+
+    <!-- Mobile-only icon sidebar (Standoff 2 style) -->
+    <nav id="mobile-icon-sidebar" style="display:none;position:fixed;top:0;left:0;bottom:0;width:60px;background:rgba(15,15,20,0.98);border-right:1px solid rgba(255,255,255,0.08);z-index:25;flex-direction:column;align-items:center;padding:16px 0;gap:8px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);">
+      <div style="font-family:'Anton','Impact',sans-serif;font-size:11px;letter-spacing:0.1em;color:#ff571a;margin-bottom:12px;line-height:1;text-align:center;">
+        <span data-icon="target" data-icon-size="22" data-icon-color="#ff571a"></span>
+        <div style="font-size:7px;color:#888;letter-spacing:0.2em;margin-top:2px;">FPS</div>
+      </div>
+      <button data-mtab="profile" class="msb" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#888;">
+        <span data-icon="user" data-icon-size="22"></span>
+      </button>
+      <button data-mtab="servers" class="msb active" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#c3f400;">
+        <span data-icon="server" data-icon-size="22"></span>
+      </button>
+      <button data-mtab="skins" class="msb" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#888;">
+        <span data-icon="zap" data-icon-size="22"></span>
+      </button>
+      <button data-mtab="create" class="msb" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#888;">
+        <span data-icon="plus" data-icon-size="22"></span>
+      </button>
+      <div style="flex:1;"></div>
+      <button data-mtab="settings" class="msb" style="background:transparent;border:none;cursor:pointer;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#888;">
+        <span data-icon="settings" data-icon-size="22"></span>
+      </button>
+    </nav>
   </div>
 
   <!-- ─── SETTINGS SCREEN ─── -->
@@ -906,6 +1287,93 @@
       <div id="loading-text" data-t="connecting"></div>
     </div>
   </div>
+
+  <!-- ─── RECONNECT OFFER MODAL ─── -->
+  <div id="reconnect-modal" style="display:none; position:fixed; inset:0; z-index:9999; align-items:center; justify-content:center; background:rgba(0,0,0,0.75); backdrop-filter:blur(12px);">
+    <div id="reconnect-card" style="
+      position:relative;
+      background: linear-gradient(145deg, rgba(15,15,25,0.98), rgba(8,8,18,0.98));
+      border: 1px solid rgba(195,244,0,0.25);
+      border-radius: 20px;
+      padding: 40px 44px 36px;
+      width: min(420px, 90vw);
+      box-shadow: 0 0 60px rgba(195,244,0,0.08), 0 24px 80px rgba(0,0,0,0.8);
+      animation: rcModalIn 0.35s cubic-bezier(0.34,1.56,0.64,1) both;
+      font-family: 'Inter', 'Outfit', sans-serif;
+    ">
+      <!-- Glow accent top -->
+      <div style="position:absolute;top:-1px;left:50%;transform:translateX(-50%);width:120px;height:2px;background:linear-gradient(90deg,transparent,#c3f400,transparent);border-radius:2px;"></div>
+
+      <!-- Icon -->
+      <div style="display:flex;justify-content:center;margin-bottom:20px;">
+        <div id="reconnect-icon-ring" style="
+          width:64px;height:64px;border-radius:50%;
+          background:rgba(195,244,0,0.08);
+          border:2px solid rgba(195,244,0,0.3);
+          display:flex;align-items:center;justify-content:center;
+          animation:rcPulse 2s ease-in-out infinite;
+        ">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#c3f400" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Title -->
+      <div style="text-align:center;font-size:22px;font-weight:700;color:#fff;letter-spacing:0.5px;margin-bottom:8px;" data-t="reconnectTitle"></div>
+
+      <!-- Room info -->
+      <div style="text-align:center;margin-bottom:24px;">
+        <div id="reconnect-room-name" style="font-size:15px;color:#c3f400;font-weight:600;margin-bottom:4px;"></div>
+        <div id="reconnect-map-name" style="font-size:12px;color:rgba(255,255,255,0.45);text-transform:uppercase;letter-spacing:1px;"></div>
+      </div>
+
+      <!-- Timer bar -->
+      <div style="margin-bottom:24px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:0.5px;" data-t="reconnectSessionExpires"></span>
+          <span id="reconnect-timer" style="font-size:14px;font-weight:700;color:#c3f400;font-variant-numeric:tabular-nums;">30s</span>
+        </div>
+        <div style="height:3px;background:rgba(255,255,255,0.08);border-radius:3px;overflow:hidden;">
+          <div id="reconnect-timer-bar" style="height:100%;width:100%;background:linear-gradient(90deg,#c3f400,#a0cc00);border-radius:3px;transition:width 30s linear;"></div>
+        </div>
+      </div>
+
+      <!-- Buttons -->
+      <div style="display:flex;gap:12px;">
+        <button id="reconnect-accept-btn" style="
+          flex:1;padding:14px 0;border-radius:12px;border:none;cursor:pointer;
+          background:linear-gradient(135deg,#c3f400,#a0cc00);
+          color:#0a0a14;font-size:15px;font-weight:700;letter-spacing:0.3px;
+          transition:all 0.2s;box-shadow:0 4px 20px rgba(195,244,0,0.3);
+        " onmouseenter="this.style.transform='translateY(-2px)';this.style.boxShadow='0 8px 28px rgba(195,244,0,0.4)'"
+           onmouseleave="this.style.transform='';this.style.boxShadow='0 4px 20px rgba(195,244,0,0.3)'">
+          <span data-t="reconnectBtn"></span>
+        </button>
+        <button id="reconnect-leave-btn" style="
+          flex:1;padding:14px 0;border-radius:12px;border:1px solid rgba(255,255,255,0.12);cursor:pointer;
+          background:rgba(255,255,255,0.05);
+          color:rgba(255,255,255,0.7);font-size:15px;font-weight:600;letter-spacing:0.3px;
+          transition:all 0.2s;
+        " onmouseenter="this.style.background='rgba(255,255,255,0.1)';this.style.color='#fff'"
+           onmouseleave="this.style.background='rgba(255,255,255,0.05)';this.style.color='rgba(255,255,255,0.7)'">
+          <span data-t="reconnectLeaveBtn"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    @keyframes rcModalIn {
+      from { opacity:0; transform:scale(0.88) translateY(20px); }
+      to   { opacity:1; transform:scale(1) translateY(0); }
+    }
+    @keyframes rcPulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(195,244,0,0.2); }
+      50%      { box-shadow: 0 0 0 10px rgba(195,244,0,0); }
+    }
+  </style>
 
   <canvas id="canvas"></canvas>
   <script type="module" src="/src/main.ts"></script>

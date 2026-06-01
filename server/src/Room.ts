@@ -28,7 +28,7 @@ export class Room {
   public mapName: string;
   public maxPlayers = 10;
 
-  private mapData: MapData;
+  public mapData: MapData;
   private mapBoxes: AABB[];
   private tickInterval: NodeJS.Timeout;
   private respawnTimers = new Set<NodeJS.Timeout>();
@@ -237,6 +237,7 @@ export class Room {
     const team = SPECTATOR_TEAM;
     const spawn = this.spectatorSpawn();
     const player = createPlayer({ id, username, team, spawn, ws, isBot: false });
+    player.token = ws.getUserData().token;
     this.players.set(id, player);
 
     const joinPacket: PlayerJoinedPacket = {
