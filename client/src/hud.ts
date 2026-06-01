@@ -748,7 +748,9 @@ export class HUD {
     `;
     el.innerHTML = `
       <div style="
-        width:100%;max-width:760px;padding:22px 24px;
+        width:100%;
+        max-width:${isMobile ? 760 : 1040}px;
+        padding:${isMobile ? '22px 24px' : '28px 32px'};
         background:linear-gradient(180deg,rgba(15,18,24,0.78) 0%,rgba(10,12,16,0.72) 100%);
         border:1px solid rgba(195,244,0,0.18);
         border-radius:10px;
@@ -758,29 +760,29 @@ export class HUD {
         <!-- Top accent line -->
         <div style="position:absolute;top:0;left:18px;right:18px;height:2px;background:linear-gradient(90deg,transparent,#c3f400,transparent);"></div>
 
-        <div id="sb-top" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-          <span id="sb-blue-score" style="font-family:'Anton',sans-serif;font-size:42px;color:#00bcd4;text-shadow:0 0 18px rgba(0,188,212,0.45);">0</span>
-          <span id="sb-timer" style="font-size:12px;color:#aab;letter-spacing:0.3em;font-weight:700;">${t('scoreboard')}</span>
-          <span id="sb-red-score" style="font-family:'Anton',sans-serif;font-size:42px;color:#ff571a;text-shadow:0 0 18px rgba(255,87,26,0.45);">0</span>
+        <div id="sb-top" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:${isMobile ? 14 : 20}px;">
+          <span id="sb-blue-score" style="font-family:'Anton',sans-serif;font-size:${isMobile ? 42 : 56}px;color:#00bcd4;text-shadow:0 0 18px rgba(0,188,212,0.45);">0</span>
+          <span id="sb-timer" style="font-size:${isMobile ? 12 : 14}px;color:#aab;letter-spacing:0.3em;font-weight:700;">${t('scoreboard')}</span>
+          <span id="sb-red-score" style="font-family:'Anton',sans-serif;font-size:${isMobile ? 42 : 56}px;color:#ff571a;text-shadow:0 0 18px rgba(255,87,26,0.45);">0</span>
         </div>
 
         <div id="sb-blue-section" style="background:rgba(0,188,212,0.04);border:1px solid rgba(0,188,212,0.18);border-radius:6px;overflow:hidden;">
-          <div style="background:linear-gradient(90deg,rgba(0,188,212,0.18),rgba(0,188,212,0.02));padding:8px 14px;font-size:10px;color:#00bcd4;font-weight:700;letter-spacing:0.25em;">${t('blueTeam')}</div>
-          <div style="display:flex;padding:4px 14px;font-size:9px;color:#555;font-weight:700;letter-spacing:0.18em;">
-            <span style="flex:1;">${t('player')}</span><span style="width:40px;text-align:center;">K</span><span style="width:40px;text-align:center;">D</span><span style="width:50px;text-align:center;">PING</span>
+          <div style="background:linear-gradient(90deg,rgba(0,188,212,0.18),rgba(0,188,212,0.02));padding:${isMobile ? '8px 14px' : '10px 18px'};font-size:${isMobile ? 10 : 12}px;color:#00bcd4;font-weight:700;letter-spacing:0.25em;">${t('blueTeam')}</div>
+          <div style="display:flex;padding:${isMobile ? '4px 14px' : '6px 18px'};font-size:${isMobile ? 9 : 11}px;color:#555;font-weight:700;letter-spacing:0.18em;">
+            <span style="flex:1;">${t('player')}</span><span style="width:${isMobile ? 40 : 56}px;text-align:center;">K</span><span style="width:${isMobile ? 40 : 56}px;text-align:center;">D</span><span style="width:${isMobile ? 50 : 70}px;text-align:center;">PING</span>
           </div>
           <div id="sb-blue-rows"></div>
         </div>
-        <div style="height:10px;"></div>
+        <div style="height:${isMobile ? 10 : 14}px;"></div>
         <div id="sb-red-section" style="background:rgba(255,87,26,0.04);border:1px solid rgba(255,87,26,0.18);border-radius:6px;overflow:hidden;">
-          <div style="background:linear-gradient(90deg,rgba(255,87,26,0.18),rgba(255,87,26,0.02));padding:8px 14px;font-size:10px;color:#ff571a;font-weight:700;letter-spacing:0.25em;">${t('redTeam')}</div>
-          <div style="display:flex;padding:4px 14px;font-size:9px;color:#555;font-weight:700;letter-spacing:0.18em;">
-            <span style="flex:1;">${t('player')}</span><span style="width:40px;text-align:center;">K</span><span style="width:40px;text-align:center;">D</span><span style="width:50px;text-align:center;">PING</span>
+          <div style="background:linear-gradient(90deg,rgba(255,87,26,0.18),rgba(255,87,26,0.02));padding:${isMobile ? '8px 14px' : '10px 18px'};font-size:${isMobile ? 10 : 12}px;color:#ff571a;font-weight:700;letter-spacing:0.25em;">${t('redTeam')}</div>
+          <div style="display:flex;padding:${isMobile ? '4px 14px' : '6px 18px'};font-size:${isMobile ? 9 : 11}px;color:#555;font-weight:700;letter-spacing:0.18em;">
+            <span style="flex:1;">${t('player')}</span><span style="width:${isMobile ? 40 : 56}px;text-align:center;">K</span><span style="width:${isMobile ? 40 : 56}px;text-align:center;">D</span><span style="width:${isMobile ? 50 : 70}px;text-align:center;">PING</span>
           </div>
           <div id="sb-red-rows"></div>
         </div>
-        <div style="text-align:center;margin-top:16px;">
-          <button id="sb-close-btn" style="background:rgba(255,87,26,0.12);border:1px solid rgba(255,87,26,0.45);color:#ff571a;padding:9px 28px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.18em;cursor:pointer;border-radius:5px;transition:all 0.15s;">${t('closeText')}</button>
+        <div style="text-align:center;margin-top:${isMobile ? 16 : 22}px;">
+          <button id="sb-close-btn" style="background:rgba(255,87,26,0.12);border:1px solid rgba(255,87,26,0.45);color:#ff571a;padding:${isMobile ? '9px 28px' : '11px 38px'};font-family:'JetBrains Mono',monospace;font-size:${isMobile ? 11 : 13}px;font-weight:700;letter-spacing:0.18em;cursor:pointer;border-radius:5px;transition:all 0.15s;">${t('closeText')}</button>
         </div>
       </div>
     `;
@@ -929,11 +931,11 @@ export class HUD {
       container.innerHTML = team.map((p, i) => {
         const isMe = p.id === myId;
         const name = p.username || `Player ${p.id}`;
-        return `<div style="display:flex;align-items:center;padding:6px 14px;background:${isMe ? 'rgba(195,244,0,0.08)' : (i % 2 === 0 ? 'rgba(255,255,255,0.02)' : 'transparent')};border-left:${isMe ? '3px solid #c3f400' : '3px solid transparent'};">
-          <span style="flex:1;font-size:13px;color:${isMe ? '#c3f400' : color};font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isMe ? '► ' : ''}${name}</span>
-          <span style="width:40px;text-align:center;font-size:13px;color:#fff;font-weight:700;">${p.kills || 0}</span>
-          <span style="width:40px;text-align:center;font-size:13px;color:#888;">${p.deaths || 0}</span>
-          <span style="width:50px;text-align:center;font-size:11px;color:#555;">${p.ping || 0}</span>
+        return `<div style="display:flex;align-items:center;padding:${isMobile ? '6px 14px' : '9px 18px'};background:${isMe ? 'rgba(195,244,0,0.08)' : (i % 2 === 0 ? 'rgba(255,255,255,0.02)' : 'transparent')};border-left:${isMe ? '3px solid #c3f400' : '3px solid transparent'};">
+          <span style="flex:1;font-size:${isMobile ? 13 : 16}px;color:${isMe ? '#c3f400' : color};font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isMe ? '► ' : ''}${name}</span>
+          <span style="width:${isMobile ? 40 : 56}px;text-align:center;font-size:${isMobile ? 13 : 16}px;color:#fff;font-weight:700;">${p.kills || 0}</span>
+          <span style="width:${isMobile ? 40 : 56}px;text-align:center;font-size:${isMobile ? 13 : 16}px;color:#888;">${p.deaths || 0}</span>
+          <span style="width:${isMobile ? 50 : 70}px;text-align:center;font-size:${isMobile ? 11 : 13}px;color:#555;">${p.ping || 0}</span>
         </div>`;
       }).join('') || '<div style="padding:12px 14px;color:#444;font-size:11px;">— NO PLAYERS —</div>';
     };
