@@ -1398,71 +1398,174 @@ async function startGameAfterJoin() {
     loadingEl = document.createElement('div');
     loadingEl.id = 'connecting-overlay';
     loadingEl.style.cssText = `
-      position:fixed;inset:0;z-index:300;background:#0a0c10;
+      position:fixed;inset:0;z-index:300;
+      background:radial-gradient(ellipse at center, #0e1320 0%, #050709 100%);
       display:flex;flex-direction:column;align-items:center;justify-content:center;
-      font-family:'JetBrains Mono',monospace;color:#fff;gap:18px;
+      font-family:'JetBrains Mono',monospace;color:#fff;gap:0;overflow:hidden;
     `;
     loadingEl.innerHTML = `
       <style>
-        @keyframes loader-pulse {
-          0%, 100% { opacity: 0.4; transform: scale(1); }
-          50% { opacity: 1; transform: scale(1.08); }
+        @keyframes ld-pulse {
+          0%, 100% { opacity: 0.85; text-shadow:0 0 28px rgba(255,87,26,0.55), 0 0 48px rgba(255,87,26,0.3); }
+          50% { opacity: 1; text-shadow:0 0 36px rgba(255,87,26,0.8), 0 0 64px rgba(255,87,26,0.5); }
         }
-        @keyframes loader-spin { to { transform: rotate(360deg); } }
-        @keyframes loader-fade-in { from { opacity: 0; } to { opacity: 1; } }
-        @keyframes loader-bar {
-          0% { transform: translateX(-100%); }
-          100% { transform: translateX(100%); }
+        @keyframes ld-spin { to { transform: rotate(360deg); } }
+        @keyframes ld-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes ld-grid {
+          0% { background-position: 0 0; }
+          100% { background-position: 80px 80px; }
         }
-        #connecting-overlay { animation: loader-fade-in 0.3s ease-out; }
+        @keyframes ld-scan {
+          0% { transform: translateY(-100%); }
+          100% { transform: translateY(100vh); }
+        }
+
+        #connecting-overlay { animation: ld-fade 0.35s ease-out; }
+
+        /* Scanline + grid background */
+        #connecting-overlay .ld-grid {
+          position:absolute;inset:0;
+          background-image:
+            linear-gradient(rgba(195,244,0,0.04) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(195,244,0,0.04) 1px, transparent 1px);
+          background-size: 80px 80px;
+          animation: ld-grid 16s linear infinite;
+          pointer-events:none;
+          mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
+        }
+        #connecting-overlay .ld-scanline {
+          position:absolute;left:0;right:0;height:120px;
+          background: linear-gradient(180deg, transparent, rgba(195,244,0,0.04), transparent);
+          animation: ld-scan 3.6s linear infinite;
+          pointer-events:none;
+        }
+        #connecting-overlay .ld-vignette {
+          position:absolute;inset:0;
+          background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.65));
+          pointer-events:none;
+        }
+
+        #connecting-overlay .ld-card {
+          position:relative;display:flex;flex-direction:column;align-items:center;gap:20px;
+          padding: 28px 56px;
+        }
+
         #connecting-overlay .ld-logo {
           font-family:'Anton','Impact',sans-serif;
-          font-size:64px;letter-spacing:0.18em;
-          color:#ff571a;text-shadow:0 0 32px rgba(255,87,26,0.5);
-          animation: loader-pulse 1.6s ease-in-out infinite;
+          font-size:78px;letter-spacing:0.22em;
+          color:#ff571a;
+          animation: ld-pulse 2.0s ease-in-out infinite;
           line-height:1;
+          margin-bottom:4px;
         }
+        #connecting-overlay .ld-tag {
+          font-family:'JetBrains Mono',monospace;
+          font-size:9px;letter-spacing:0.6em;color:#c3f400;
+          opacity:0.7;margin-top:-12px;
+        }
+
         #connecting-overlay .ld-spinner {
-          width:42px;height:42px;
-          border:3px solid rgba(195,244,0,0.15);
+          width:46px;height:46px;
+          border:3px solid rgba(195,244,0,0.12);
           border-top-color:#c3f400;border-radius:50%;
-          animation: loader-spin 0.8s linear infinite;
+          animation: ld-spin 0.9s linear infinite;
           box-shadow:0 0 24px rgba(195,244,0,0.2);
         }
+
         #connecting-overlay .ld-text {
-          font-size:11px;letter-spacing:0.4em;color:#c3f400;
-          font-weight:700;
+          font-size:13px;letter-spacing:0.4em;color:#c3f400;
+          font-weight:700;text-transform:uppercase;
         }
         #connecting-overlay .ld-sub {
-          font-size:10px;letter-spacing:0.2em;color:#666;
+          font-size:10px;letter-spacing:0.25em;color:#888;
+          text-transform:uppercase;
+          min-height:14px; /* avoid layout shift when sub text changes */
         }
+
+        /* Progress: discrete-step bar (0-100) */
         #connecting-overlay .ld-progress {
-          width:200px;height:2px;background:rgba(255,255,255,0.06);
-          border-radius:2px;overflow:hidden;position:relative;
+          width:280px;height:4px;background:rgba(255,255,255,0.05);
+          border-radius:4px;overflow:hidden;position:relative;
+          border:1px solid rgba(255,255,255,0.04);
         }
-        #connecting-overlay .ld-progress::before {
-          content:'';position:absolute;inset:0;
-          background:linear-gradient(90deg, transparent, #c3f400, transparent);
-          animation: loader-bar 1.4s ease-in-out infinite;
+        #connecting-overlay .ld-progress-fill {
+          position:absolute;inset:0 auto 0 0;width:0%;
+          background:linear-gradient(90deg, #c3f400, #ff571a);
+          box-shadow:0 0 12px rgba(195,244,0,0.5);
+          transition:width 0.35s ease-out;
+        }
+
+        /* Stage indicator dots */
+        #connecting-overlay .ld-stages {
+          display:flex;gap:6px;
+          margin-top:6px;
+        }
+        #connecting-overlay .ld-stage {
+          width:6px;height:6px;border-radius:50%;
+          background:rgba(255,255,255,0.1);
+          transition: background 0.3s, box-shadow 0.3s;
+        }
+        #connecting-overlay .ld-stage.active {
+          background:#c3f400;box-shadow:0 0 10px rgba(195,244,0,0.8);
+        }
+
+        #connecting-overlay .ld-pct {
+          font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.15em;color:#c3f400;
+          margin-top:-2px;
+          min-height:18px;
+          font-weight:400;
         }
       </style>
-      <div class="ld-logo">ONESHOT</div>
-      <div class="ld-spinner"></div>
-      <div class="ld-text" id="ld-text">CONNECTING</div>
-      <div class="ld-progress"></div>
-      <div class="ld-sub" id="ld-sub">establishing session</div>
+      <div class="ld-grid"></div>
+      <div class="ld-scanline"></div>
+      <div class="ld-vignette"></div>
+
+      <div class="ld-card">
+        <div class="ld-logo">ONESHOT</div>
+        <div class="ld-tag">TACTICAL · MULTIPLAYER · FPS</div>
+        <div class="ld-spinner"></div>
+        <div class="ld-text" id="ld-text">CONNECTING</div>
+        <div class="ld-sub" id="ld-sub">establishing session</div>
+        <div class="ld-progress"><div class="ld-progress-fill" id="ld-progress-fill"></div></div>
+        <div class="ld-stages" id="ld-stages">
+          <div class="ld-stage"></div>
+          <div class="ld-stage"></div>
+          <div class="ld-stage"></div>
+          <div class="ld-stage"></div>
+        </div>
+        <div class="ld-pct" id="ld-pct">0%</div>
+      </div>
     `;
     document.body.appendChild(loadingEl);
   } else {
     loadingEl.style.display = 'flex';
   }
-  const setLoaderText = (main: string, sub?: string) => {
-    const t = document.getElementById('ld-text'); if (t) t.textContent = main;
-    const s = document.getElementById('ld-sub'); if (s && sub !== undefined) s.textContent = sub;
+
+  /** Update loader text + progress percentage. stage 1-4 controls dot indicator. */
+  const setLoaderText = (main: string, sub?: string, stage?: number) => {
+    const tx = document.getElementById('ld-text'); if (tx) tx.textContent = main;
+    const sx = document.getElementById('ld-sub'); if (sx && sub !== undefined) sx.textContent = sub;
+    if (stage !== undefined && stage >= 1 && stage <= 4) {
+      const pct = stage * 25;
+      const fill = document.getElementById('ld-progress-fill') as HTMLElement | null;
+      if (fill) fill.style.width = `${pct}%`;
+      const pctEl = document.getElementById('ld-pct'); if (pctEl) pctEl.textContent = `${pct}%`;
+      const stages = document.querySelectorAll<HTMLElement>('#ld-stages .ld-stage');
+      stages.forEach((el, i) => el.classList.toggle('active', i < stage));
+    }
   };
   const hideLoader = () => {
     const el = document.getElementById('connecting-overlay');
-    if (el) el.style.display = 'none';
+    if (!el) return;
+    // Push to 100% before fade so the user sees the bar complete.
+    const fill = document.getElementById('ld-progress-fill') as HTMLElement | null;
+    if (fill) fill.style.width = '100%';
+    const pctEl = document.getElementById('ld-pct'); if (pctEl) pctEl.textContent = '100%';
+    document.querySelectorAll<HTMLElement>('#ld-stages .ld-stage').forEach(s => s.classList.add('active'));
+    // Smooth fade out, then hide.
+    el.style.transition = 'opacity 0.35s ease-out';
+    el.style.opacity = '0';
+    setTimeout(() => { el.style.display = 'none'; el.style.opacity = '1'; }, 380);
   };
 
   // Try lock orientation to landscape on mobile
@@ -1489,7 +1592,7 @@ async function startGameAfterJoin() {
   canvas.focus();
 
   loadingEl.style.display = 'flex';
-  setLoaderText('SYNCING', 'waiting for server...');
+  setLoaderText('SYNCING', 'waiting for server...', 1);
 
   // Wait for server to send PlayerJoined with mapName (max 2s)
   const waitForMap = async () => {
@@ -1500,7 +1603,7 @@ async function startGameAfterJoin() {
   };
   await waitForMap();
 
-  setLoaderText('BUILDING WORLD', 'loading map...');
+  setLoaderText('BUILDING WORLD', 'loading map...', 2);
 
   const engine = new Engine(canvas, true);
   // Use device pixel ratio for crisp rendering on high-DPI displays.
@@ -1613,7 +1716,7 @@ async function startGameAfterJoin() {
     console.log('Spawned at:', network.mySpawn, 'team:', network.myTeam);
   }
 
-  setLoaderText('LOADING ASSETS', 'character model...');
+  setLoaderText('LOADING ASSETS', 'character model...', 3);
   const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
   // Apply character texture (cyborgFemaleA palette) to all materials.
   // invertY=false to match glTF's UV convention (V=0 at bottom-left).
@@ -1631,7 +1734,7 @@ async function startGameAfterJoin() {
   // Wait until arms + weapon GLBs are in the scene before hiding the loading
   // overlay. Without this the user briefly sees the world WITHOUT a weapon,
   // then the weapon "pops in" a moment later — bad UX.
-  setLoaderText('PREPARING WEAPONS', 'arms + sights...');
+  setLoaderText('PREPARING WEAPONS', 'arms + sights...', 4);
   await shooting.ready;
   // Force at least one full render BEFORE hiding the loader. Without this
   // the canvas is still empty (the render loop starts further down) and
