@@ -1,9 +1,9 @@
 import {
   PacketType, MAX_HP, MAX_ARMOR, WEAPONS, getTeamWeapon,
   ROUND_DURATION_MS, ROUND_END_DELAY_MS, Vec3,
+  COIN_REWARD_WIN, COIN_REWARD_LOSS,
 } from 'shared';
 import { type Player, SPAWN_PROTECTION_MS } from './types.js';
-import { incrementPlayerStat } from './db.js';
 
 export class RoundManager {
   public endsAt: number;
@@ -56,13 +56,15 @@ export class RoundManager {
     const { blue, red } = this.getTeamScores();
     const winnerTeam = blue >= red ? 0 : 1;
 
-    // Record wins/losses in DB for active human players
+    // Record wins/losses in session for active human players
     for (const p of this.players.values()) {
       if (!p.isBot && p.team !== -1) {
         if (p.team === winnerTeam) {
-          incrementPlayerStat(p.username, 'wins');
+          p.wins++;
+          p.sessionCoins += COIN_REWARD_WIN;
         } else {
-          incrementPlayerStat(p.username, 'losses');
+          p.losses++;
+          p.sessionCoins += COIN_REWARD_LOSS;
         }
       }
     }

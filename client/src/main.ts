@@ -1,3 +1,9 @@
+import './index.css';
+import { setupLobbyDOM } from './ui/lobby.js';
+
+// Initialize the DOM elements before main.ts queries them
+setupLobbyDOM();
+
 import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline, Matrix, Color3, MeshBuilder, StandardMaterial, DynamicTexture, Texture } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { createFPSCamera, cameraSettings, applyCameraSettings } from './camera.js';
@@ -15,7 +21,7 @@ import { fillTranslations, setLocale, getLocale, t } from './i18n.js';
 import { TouchManager, isMobile, touchSettings, setButtonScale, setupMobileOrientation, toggleButtonEditMode, ensureFullscreenLandscape } from './touch.js';
 import { getSkinPreviews } from './skinPreviews.js';
 import { applyTouchAim } from './camera.js';
-import { PacketType, RoomInfo } from 'shared';
+import { PacketType, RoomInfo, SKIN_PRICES } from 'shared';
 
 // Preallocated vectors for the per-frame audio listener update (avoid GC).
 const _audioFwd = new Vector3();
@@ -103,14 +109,68 @@ function setupGlobalUiSounds(): void {
 }
 setupGlobalUiSounds();
 
+function showConfirmModal(message: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('confirm-modal');
+    const body = document.getElementById('confirm-modal-body');
+    const acceptBtn = document.getElementById('confirm-modal-accept-btn') as HTMLButtonElement | null;
+    const cancelBtn = document.getElementById('confirm-modal-cancel-btn') as HTMLButtonElement | null;
+    if (!modal || !body || !acceptBtn || !cancelBtn) {
+      resolve(false);
+      return;
+    }
+
+    body.innerHTML = message;
+    modal.style.display = 'flex';
+    fillIcons();
+
+    const cleanup = (result: boolean) => {
+      modal.style.display = 'none';
+      acceptBtn.onclick = null;
+      cancelBtn.onclick = null;
+      resolve(result);
+    };
+
+    acceptBtn.onclick = () => {
+      uiClick();
+      cleanup(true);
+    };
+
+    cancelBtn.onclick = () => {
+      uiClick();
+      cleanup(false);
+    };
+  });
+}
+
+function updateHeaderProfile(): void {
+  const headerUsername = document.getElementById('header-username');
+  const headerAvatarLetter = document.getElementById('header-avatar-letter');
+  const mobileAvatarLetter = document.getElementById('mobile-avatar-letter');
+  if (!headerUsername || !headerAvatarLetter) return;
+
+  const currentUsername = network.username || localStorage.getItem('username') || 'PLAYER';
+  const firstLetter = currentUsername.charAt(0).toUpperCase() || 'P';
+  headerUsername.textContent = currentUsername.toUpperCase();
+  headerAvatarLetter.textContent = firstLetter;
+  if (mobileAvatarLetter) {
+    mobileAvatarLetter.textContent = firstLetter;
+  }
+}
+
 function updateProfileTab(): void {
+  updateHeaderProfile();
   const loggedInView = document.getElementById('profile-logged-in-view');
   const loggedOutView = document.getElementById('profile-logged-out-view');
   const token = localStorage.getItem('jwt_token');
+  const skinsBtn = document.getElementById('lobby-skins-btn');
+  const mobileSkinsBtn = document.getElementById('mobile-skins-btn');
 
   if (token) {
     if (loggedInView) loggedInView.style.display = 'flex';
     if (loggedOutView) loggedOutView.style.display = 'none';
+    if (skinsBtn) skinsBtn.style.display = 'flex';
+    if (mobileSkinsBtn) mobileSkinsBtn.style.display = 'flex';
 
     const envUrl = (import.meta.env.VITE_SERVER_URL as string | undefined);
     const lsUrl = localStorage.getItem('server_url') || undefined;
@@ -118,7 +178,7 @@ function updateProfileTab(): void {
     const serverBase = envUrl || lsUrl || fallback;
     const httpUrl = serverBase.replace(/^ws/, 'http');
 
-    fetch(`${httpUrl}/api/me`, {
+    fetch(`${httpUrl}/api/me?cb=${Date.now()}`, {
       headers: {
         'Authorization': `Bearer ${token}`
       }
@@ -133,6 +193,16 @@ function updateProfileTab(): void {
         return res.json();
       })
       .then(data => {
+        cachedProfile = data;
+        
+        // Reset editor back to view mode on fresh load
+        const viewModeEl = document.getElementById('username-view-mode');
+        const editModeEl = document.getElementById('username-edit-mode');
+        if (viewModeEl && editModeEl) {
+          viewModeEl.style.display = 'flex';
+          editModeEl.style.display = 'none';
+        }
+
         const titleEl = document.getElementById('profile-logged-in-title');
         if (titleEl) titleEl.textContent = data.username.toUpperCase();
 
@@ -175,13 +245,39 @@ function updateProfileTab(): void {
         if (elHeadshots) elHeadshots.textContent = String(headshots);
         if (elFired) elFired.textContent = String(fired);
         if (elPlaytime) elPlaytime.textContent = playtimeStr;
+
+        // Balance & skins owned badge
+        const elBalance = document.getElementById('profile-balance-value');
+        const elSkinsCount = document.getElementById('profile-skins-count-badge');
+        if (elBalance) elBalance.textContent = String(data.coins ?? 500);
+        if (elSkinsCount) {
+          const count = data.purchasedSkins ? data.purchasedSkins.length : 1;
+          elSkinsCount.textContent = `${count} ${t('skinsOwned').toUpperCase()}`;
+        }
       })
       .catch(err => {
         console.warn('[profile] failed to fetch profile stats:', err);
       });
   } else {
+    cachedProfile = null;
     if (loggedInView) loggedInView.style.display = 'none';
     if (loggedOutView) loggedOutView.style.display = 'flex';
+    if (skinsBtn) skinsBtn.style.display = 'none';
+    if (mobileSkinsBtn) mobileSkinsBtn.style.display = 'none';
+
+    // Redirect to servers screen if user gets logged out on skins screen
+    const lobbySkinsHost = document.getElementById('lobby-skins-host');
+    if (lobbySkinsHost && lobbySkinsHost.style.display !== 'none') {
+      setActiveDesktopTab('servers');
+      closeSkinsPanel();
+    }
+    const activeMobileTab = document.querySelector('.msb.active');
+    if (activeMobileTab && (activeMobileTab as HTMLElement).dataset.mtab === 'skins') {
+      setActiveMobileTab('servers');
+      closeSkinsPanel();
+      showScreen('rooms');
+    }
+
     const initGoogle = (window as any).initGoogleSignIn;
     if (initGoogle) {
       try { initGoogle(); } catch (e) { console.warn('[auth] init google failed', e); }
@@ -229,6 +325,39 @@ function setupProfileAuthEvents(): void {
   const saveUsernameBtn = document.getElementById('profile-save-username-btn');
   const editUsernameInput = document.getElementById('profile-edit-username-input') as HTMLInputElement;
   const usernameMsg = document.getElementById('profile-username-msg');
+  const editTriggerBtn = document.getElementById('profile-edit-trigger-btn');
+  const cancelUsernameBtn = document.getElementById('profile-cancel-username-btn');
+  const viewModeEl = document.getElementById('username-view-mode');
+  const editModeEl = document.getElementById('username-edit-mode');
+
+  const restoreViewMode = () => {
+    if (viewModeEl && editModeEl) {
+      viewModeEl.style.display = 'flex';
+      editModeEl.style.display = 'none';
+    }
+    if (usernameMsg) usernameMsg.style.display = 'none';
+  };
+
+  editTriggerBtn?.addEventListener('click', () => {
+    uiClick();
+    if (viewModeEl && editModeEl && editUsernameInput) {
+      viewModeEl.style.display = 'none';
+      editModeEl.style.display = 'flex';
+      editUsernameInput.focus();
+    }
+  });
+
+  cancelUsernameBtn?.addEventListener('click', () => {
+    uiClick();
+    restoreViewMode();
+  });
+
+  editUsernameInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      uiClick();
+      saveUsernameBtn?.click();
+    }
+  });
 
   saveUsernameBtn?.addEventListener('click', () => {
     uiClick();
@@ -265,6 +394,7 @@ function setupProfileAuthEvents(): void {
         usernameMsg.textContent = 'Username updated successfully!';
         usernameMsg.style.color = '#5acb6e';
         usernameMsg.style.display = 'block';
+        restoreViewMode();
         network.forceReconnect();
         updateProfileTab();
         setTimeout(() => { usernameMsg.style.display = 'none'; }, 3000);
@@ -703,7 +833,16 @@ document.getElementById('lobby-profile-btn')?.addEventListener('click', () => {
   setActiveDesktopTab('profile');
   closeSkinsPanel();
   closeCreatePanel();
+  closeRatingPanel();
   openMobileProfile();  // host is shared between mobile + desktop
+});
+document.getElementById('header-profile-widget')?.addEventListener('click', () => {
+  uiClick();
+  setActiveDesktopTab('profile');
+  closeSkinsPanel();
+  closeCreatePanel();
+  closeRatingPanel();
+  openMobileProfile();
 });
 document.getElementById('lobby-servers-btn')?.addEventListener('click', () => {
   uiClick();
@@ -712,6 +851,16 @@ document.getElementById('lobby-servers-btn')?.addEventListener('click', () => {
   closeMobileProfile();
   closeSkinsPanel();
   closeCreatePanel();
+  closeRatingPanel();
+});
+document.getElementById('lobby-rating-btn')?.addEventListener('click', () => {
+  uiClick();
+  setActiveDesktopTab('rating');
+  closeMobileSettings();
+  closeMobileProfile();
+  closeSkinsPanel();
+  closeCreatePanel();
+  showRatingPanel();
 });
 document.getElementById('lobby-settings-btn')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
 // Skins button: use event delegation only (avoid double-fire)
@@ -722,6 +871,7 @@ document.addEventListener('click', (e) => {
     uiClick();
     setActiveDesktopTab('skins');
     closeCreatePanel();
+    closeRatingPanel();
     showSkinsPanel();
   }
 });
@@ -741,6 +891,20 @@ function closeSkinsPanel(): void {
  * cached.
  */
 let skinPreviewsCache: { [team: string]: { [skin: string]: string } } | null = null;
+let cachedProfile: {
+  username: string;
+  coins: number;
+  purchasedSkins: string[];
+  kills?: number;
+  deaths?: number;
+  wins?: number;
+  losses?: number;
+  shots_fired?: number;
+  shots_hit?: number;
+  headshots?: number;
+  playtime_seconds?: number;
+} | null = null;
+
 function showSkinsPanel(): void {
   const host = document.getElementById('lobby-skins-host');
   const roomArea = document.getElementById('room-area');
@@ -752,6 +916,38 @@ function showSkinsPanel(): void {
   if (roomArea) roomArea.style.display = 'none';
   host.style.display = 'flex';
 
+  const token = localStorage.getItem('jwt_token');
+  if (token) {
+    const envUrl = (import.meta.env.VITE_SERVER_URL as string | undefined);
+    const lsUrl = localStorage.getItem('server_url') || undefined;
+    const fallback = `${location.protocol}//${location.hostname}:9001`;
+    const serverBase = envUrl || lsUrl || fallback;
+    const httpUrl = serverBase.replace(/^ws/, 'http');
+
+    fetch(`${httpUrl}/api/me`, {
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    })
+    .then(res => {
+      if (res.ok) return res.json();
+      throw new Error('Failed to fetch balance');
+    })
+    .then(data => {
+      cachedProfile = data;
+      renderSkinsPanelContent(host, token, httpUrl);
+    })
+    .catch(err => {
+      console.warn('[skins] fetch stats failed, rendering with cache/defaults:', err);
+      renderSkinsPanelContent(host, token, httpUrl);
+    });
+  } else {
+    cachedProfile = null;
+    renderSkinsPanelContent(host, null, null);
+  }
+}
+
+function renderSkinsPanelContent(host: HTMLElement, token: string | null, httpUrl: string | null) {
   const SKINS: { id: string; name: string; preview: string; accent: string }[] = [
     { id: 'default', name: 'STEEL',   accent: '#8a93a3', preview: 'linear-gradient(180deg,#3b4350 0%,#1a1f28 50%,#3b4350 51%,#1a1f28 100%)' },
     { id: 'camo',    name: 'CAMO',    accent: '#a87a3f', preview: 'radial-gradient(circle at 30% 35%,#7a5d3a 25%,#332515 60%),radial-gradient(circle at 70% 70%,#a87a3f 20%,transparent 60%),linear-gradient(135deg,#2a1f10,#3a2a18)' },
@@ -770,6 +966,13 @@ function showSkinsPanel(): void {
     { id: 'crimson', name: 'CRIMSON', accent: '#a02218', preview: 'radial-gradient(circle at 50% 50%,#a02218 0%,#5c1208 50%,#1c0604 100%)' },
   ];
 
+  // Active team tab — persisted between renders + sessions
+  const activeTeam = (localStorage.getItem('skins_tab') as 'blue' | 'red') || 'blue';
+  const teamMeta = {
+    blue: { accent: '#6496c8', label: t('blueTeam'), weapon: 'M4A1' },
+    red:  { accent: '#ff571a', label: t('redTeam'),  weapon: 'AK47'  },
+  } as const;
+
   const renderTeamRow = (teamKey: 'blue' | 'red', accent: string, label: string) => {
     const current = localStorage.getItem(`skin_${teamKey}`) || 'default';
     return `
@@ -779,34 +982,68 @@ function showSkinsPanel(): void {
           <div style="font-family:'Anton',sans-serif;font-size:22px;letter-spacing:0.2em;color:${accent};">${label}</div>
           <div style="flex:1;height:1px;background:linear-gradient(90deg,${accent}66,transparent);"></div>
         </div>
-        <div class="skins-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+        <div class="skins-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;">
           ${SKINS.map(s => {
+            const price = SKIN_PRICES[s.id] || 0;
+            const isOwned = s.id === 'default' || (cachedProfile && cachedProfile.purchasedSkins && cachedProfile.purchasedSkins.includes(s.id));
             const selected = current === s.id;
+            
+            let actionHtml = '';
+            let borderStyle = `border:2px solid ${selected ? '#c3f400' : 'rgba(255,255,255,0.08)'};`;
+            let shadowStyle = selected ? 'box-shadow:0 0 18px rgba(195,244,0,0.3);' : '';
+            let badgeHtml = '';
+            let cardOpacity = 'opacity: 1;';
+
+            if (isOwned) {
+              if (selected) {
+                badgeHtml = `<div style="position:absolute;top:6px;right:6px;background:#c3f400;color:#161e00;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Anton',sans-serif;font-size:12px;font-weight:700;">✓</div>`;
+                actionHtml = `<span style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;color:#c3f400;">${t('skinsEquipped').toUpperCase()}</span>`;
+              } else {
+                actionHtml = `<span style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;color:#888;">${t('skinsEquip').toUpperCase()}</span>`;
+              }
+            } else {
+              // Locked skin
+              cardOpacity = 'opacity: 0.85;';
+              borderStyle = 'border:2px solid rgba(255,255,255,0.04);';
+              badgeHtml = `<div style="position:absolute;top:6px;right:6px;background:#f6c545;color:#1d1400;padding:2px 8px;border-radius:12px;font-family:'Anton',sans-serif;font-size:11px;font-weight:700;display:flex;align-items:center;gap:4px;">🪙 ${price}</div>`;
+              
+              if (token) {
+                actionHtml = `<span style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;color:#f6c545;">${t('skinsBuy').toUpperCase()}</span>`;
+              } else {
+                actionHtml = `<span style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;color:#888;">${t('skinsLoginRequired').toUpperCase()}</span>`;
+              }
+            }
+
             const preview = skinPreviewsCache?.[teamKey]?.[s.id];
             const visualHtml = preview
-              ? `<img src="${preview}" alt="${s.name}" style="width:100%;height:140px;object-fit:contain;display:block;background:#0a0c10;" />`
-              : `<div style="width:100%;height:140px;background:${s.preview};display:flex;align-items:center;justify-content:center;">
+              ? `<img src="${preview}" alt="${s.name}" style="width:100%;height:110px;object-fit:contain;display:block;background:#0a0c10;" />`
+              : `<div style="width:100%;height:110px;background:${s.preview};display:flex;align-items:center;justify-content:center;">
                    <div style="width:18px;height:18px;border:2px solid rgba(255,255,255,0.15);border-top-color:#c3f400;border-radius:50%;animation:loader-spin 0.8s linear infinite;"></div>
                  </div>`;
+            
             return `
               <button class="skin-card" data-team="${teamKey}" data-skin="${s.id}" style="
                 position:relative;
                 padding:0;
                 cursor:pointer;
-                border:2px solid ${selected ? '#c3f400' : 'rgba(255,255,255,0.08)'};
+                ${borderStyle}
+                ${shadowStyle}
+                ${cardOpacity}
                 border-radius:6px;
                 overflow:hidden;
                 background:transparent;
-                box-shadow:${selected ? '0 0 18px rgba(195,244,0,0.3)' : 'none'};
                 transition:transform 0.15s, box-shadow 0.15s;
                 font-family:inherit;
               ">
                 <div style="position:relative;">
                   ${visualHtml}
-                  ${selected ? `<div style="position:absolute;top:6px;right:6px;background:#c3f400;color:#161e00;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Anton',sans-serif;font-size:14px;font-weight:700;">✓</div>` : ''}
+                  ${badgeHtml}
                 </div>
-                <div style="padding:10px 12px;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:space-between;">
-                  <div style="font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.15em;color:${selected ? '#c3f400' : '#fff'};">${s.name}</div>
+                <div style="padding:10px 12px;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,0.05);">
+                  <div style="display:flex;flex-direction:column;align-items:flex-start;">
+                    <div style="font-family:'Anton',sans-serif;font-size:13px;letter-spacing:0.1em;color:${selected ? '#c3f400' : '#fff'};">${s.name}</div>
+                    <div style="margin-top:2px;">${actionHtml}</div>
+                  </div>
                   <div style="width:8px;height:8px;border-radius:50%;background:${s.accent};box-shadow:0 0 8px ${s.accent};"></div>
                 </div>
               </button>
@@ -817,51 +1054,89 @@ function showSkinsPanel(): void {
     `;
   };
 
-  // Active team tab — persisted between renders + sessions
-  const activeTeam = (localStorage.getItem('skins_tab') as 'blue' | 'red') || 'blue';
-  const teamMeta = {
-    blue: { accent: '#6496c8', label: t('blueTeam'), weapon: 'M4A1' },
-    red:  { accent: '#ff571a', label: t('redTeam'),  weapon: 'AK47'  },
-  } as const;
-
-  const teamTabBtn = (key: 'blue' | 'red') => {
+  const weaponTabBtn = (key: 'blue' | 'red') => {
     const m = teamMeta[key];
     const active = activeTeam === key;
+    const letter = key === 'blue' ? 'M4' : 'AK';
+    const color = m.accent;
     return `
       <button data-team-tab="${key}" style="
-        flex:1;padding:14px 16px;
-        background:${active ? `${m.accent}1f` : 'rgba(255,255,255,0.03)'};
-        border:1px solid ${active ? m.accent : 'rgba(255,255,255,0.08)'};
-        border-radius:6px;cursor:pointer;
-        font-family:'Anton',sans-serif;font-size:16px;letter-spacing:0.18em;
-        color:${active ? m.accent : '#888'};
-        display:flex;align-items:center;justify-content:center;gap:10px;
-        transition:all 0.15s;
+        width:90px;height:90px;
+        background:${active ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.2)'};
+        border:2px solid ${active ? color : 'rgba(255,255,255,0.05)'};
+        border-radius:8px;cursor:pointer;
+        display:flex;flex-direction:column;align-items:center;justify-content:center;
+        transition:all 0.2s ease-in-out;
+        box-shadow:${active ? `0 0 15px ${color}33` : 'none'};
       ">
-        <span style="width:8px;height:8px;border-radius:50%;background:${m.accent};${active ? `box-shadow:0 0 12px ${m.accent};` : 'opacity:0.5;'}"></span>
-        ${m.label} · <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.15em;">${m.weapon}</span>
+        <div style="font-family:'Anton',sans-serif;font-size:28px;font-weight:900;color:${active ? color : '#555'};text-shadow:${active ? `0 0 8px ${color}80` : 'none'};line-height:1;">${letter}</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;color:${active ? '#fff' : '#666'};letter-spacing:0.1em;margin-top:6px;text-transform:uppercase;">${m.weapon}</div>
       </button>
     `;
   };
 
+  let rightHeaderHtml = '';
+  if (token) {
+    const balanceText = t('skinsBalance').replace('{amount}', String(cachedProfile?.coins ?? 500)).toUpperCase();
+    rightHeaderHtml = `
+      <div style="font-family:'Anton',sans-serif; font-size:18px; color:#fff; display:flex; align-items:center; gap:8px; background:rgba(195,244,0,0.1); border:1px solid rgba(195,244,0,0.25); padding:6px 14px; border-radius:6px; box-shadow: 0 0 12px rgba(195,244,0,0.05);">
+        <span style="color:#c3f400;">🪙</span> ${balanceText}
+      </div>
+    `;
+  } else {
+    rightHeaderHtml = `
+      <div style="font-size:11px; font-weight:700; color:#ff6060; border:1px solid rgba(255,96,96,0.2); padding:6px 12px; border-radius:6px; background:rgba(255,96,96,0.05); text-transform:uppercase;">
+        ${t('skinsGuestHint')}
+      </div>
+    `;
+  }
+
   host.innerHTML = `
     <style>@keyframes loader-spin { to { transform: rotate(360deg); } }</style>
     <div style="max-width:900px;width:100%;margin:0 auto;">
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
-        <span data-icon="zap" data-icon-size="22" data-icon-color="#c3f400"></span>
-        <div>
-          <div style="font-family:'Anton',sans-serif;font-size:26px;letter-spacing:0.18em;color:#fff;line-height:1;">${t('weaponSkins')}</div>
-          <div style="font-size:10px;color:#666;letter-spacing:0.2em;margin-top:4px;">${t('skinsHint')}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:20px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span data-icon="zap" data-icon-size="22" data-icon-color="#c3f400"></span>
+          <div>
+            <div style="font-family:'Anton',sans-serif;font-size:26px;letter-spacing:0.18em;color:#fff;line-height:1;">${t('weaponSkins')}</div>
+            <div style="font-size:10px;color:#666;letter-spacing:0.2em;margin-top:4px;">${t('skinsHint')}</div>
+          </div>
+        </div>
+        ${rightHeaderHtml}
+      </div>
+      <div id="skins-msg" style="display:none;font-size:12px;font-family:'JetBrains Mono',monospace;font-weight:700;padding:12px;border-radius:6px;text-align:center;margin-bottom:18px;letter-spacing:0.05em;border:1px solid transparent;"></div>
+      
+      <div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;">
+        <!-- Left column: Weapon Tab Icons -->
+        <div style="display:flex;flex-direction:column;gap:10px;flex-shrink:0;">
+          ${weaponTabBtn('blue')}
+          ${weaponTabBtn('red')}
+        </div>
+        <!-- Right column: Skins List -->
+        <div style="flex:1;min-width:280px;">
+          ${renderTeamRow(activeTeam, teamMeta[activeTeam].accent, `${teamMeta[activeTeam].label} · ${teamMeta[activeTeam].weapon}`)}
         </div>
       </div>
-      <div style="display:flex;gap:10px;margin-bottom:22px;">
-        ${teamTabBtn('blue')}
-        ${teamTabBtn('red')}
-      </div>
-      ${renderTeamRow(activeTeam, teamMeta[activeTeam].accent, `${teamMeta[activeTeam].label} · ${teamMeta[activeTeam].weapon}`)}
     </div>
   `;
   fillIcons();
+
+  const showMsg = (text: string, type: 'success' | 'error') => {
+    const el = document.getElementById('skins-msg');
+    if (!el) return;
+    el.textContent = text;
+    el.style.display = 'block';
+    if (type === 'success') {
+      el.style.background = 'rgba(90, 203, 110, 0.1)';
+      el.style.color = '#5acb6e';
+      el.style.borderColor = 'rgba(90, 203, 110, 0.2)';
+    } else {
+      el.style.background = 'rgba(255, 96, 96, 0.1)';
+      el.style.color = '#ff6060';
+      el.style.borderColor = 'rgba(255, 96, 96, 0.2)';
+    }
+    setTimeout(() => { el.style.display = 'none'; }, 4000);
+  };
 
   // Team tab clicks: persist + re-render
   host.querySelectorAll<HTMLButtonElement>('[data-team-tab]').forEach(btn => {
@@ -870,18 +1145,69 @@ function showSkinsPanel(): void {
       if (t === activeTeam) return;
       localStorage.setItem('skins_tab', t);
       uiClick();
-      showSkinsPanel();
+      renderSkinsPanelContent(host, token, httpUrl);
     });
   });
 
   host.querySelectorAll<HTMLButtonElement>('.skin-card').forEach(btn => {
     btn.addEventListener('click', () => {
-      const t = btn.dataset.team!;
-      const s = btn.dataset.skin!;
-      localStorage.setItem(`skin_${t}`, s);
-      uiClick();
-      window.dispatchEvent(new CustomEvent('skin-changed', { detail: { team: t, skin: s } }));
-      showSkinsPanel();
+      const teamKey = btn.dataset.team!;
+      const skinId = btn.dataset.skin!;
+      
+      const price = SKIN_PRICES[skinId] || 0;
+      const isOwned = skinId === 'default' || (cachedProfile && cachedProfile.purchasedSkins && cachedProfile.purchasedSkins.includes(skinId));
+
+      if (isOwned) {
+        // Equip skin
+        localStorage.setItem(`skin_${teamKey}`, skinId);
+        uiClick();
+        window.dispatchEvent(new CustomEvent('skin-changed', { detail: { team: teamKey, skin: skinId } }));
+        renderSkinsPanelContent(host, token, httpUrl);
+      } else {
+        // Buy skin
+        if (!token) {
+          showMsg(t('skinsLoginRequired') + '! ' + t('skinsGuestHint'), 'error');
+          uiClick();
+          return;
+        }
+        
+        // Confirm purchase
+        showConfirmModal(`Do you want to buy the <span style="color:#fff;font-weight:700;">${skinId.toUpperCase()}</span> skin for <span style="color:#c3f400;font-weight:700;">${price}</span> coins?`).then(confirmBuy => {
+          if (!confirmBuy) return;
+
+          uiClick();
+          fetch(`${httpUrl}/api/skins/buy`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ skin: skinId })
+          })
+          .then(async res => {
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Purchase failed');
+            return data;
+          })
+          .then(data => {
+            // Update profile cache
+            if (cachedProfile) {
+              cachedProfile.coins = data.coins;
+              cachedProfile.purchasedSkins = data.purchasedSkins;
+            }
+            showMsg(t('skinsPurchaseSuccess'), 'success');
+            // Auto equip
+            localStorage.setItem(`skin_${teamKey}`, skinId);
+            window.dispatchEvent(new CustomEvent('skin-changed', { detail: { team: teamKey, skin: skinId } }));
+            // Re-render
+            renderSkinsPanelContent(host, token, httpUrl);
+            updateProfileTab(); // Keep profile tab in sync
+          })
+          .catch(err => {
+            showMsg(err.message || 'Error occurred', 'error');
+          });
+        });
+      }
     });
     btn.addEventListener('mouseenter', () => { btn.style.transform = 'translateY(-2px)'; });
     btn.addEventListener('mouseleave', () => { btn.style.transform = ''; });
@@ -893,14 +1219,14 @@ function showSkinsPanel(): void {
     getSkinPreviews().then(previews => {
       skinPreviewsCache = previews;
       // Re-render only if user is still on the skins panel
-      if (host.style.display !== 'none') showSkinsPanel();
+      if (host.style.display !== 'none') renderSkinsPanelContent(host, token, httpUrl);
     }).catch(err => console.warn('[skin previews] failed', err));
   }
 }
 document.getElementById('mobile-lobby-settings')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
 
 // Mobile icon sidebar
-function setActiveMobileTab(tab: 'profile' | 'servers' | 'skins' | 'create' | 'settings'): void {
+function setActiveMobileTab(tab: 'profile' | 'servers' | 'skins' | 'create' | 'settings' | 'rating'): void {
   document.querySelectorAll<HTMLElement>('.msb').forEach(b => {
     const isActive = b.dataset.mtab === tab;
     b.style.color = isActive ? '#c3f400' : '#888';
@@ -923,6 +1249,7 @@ function openMobileProfile(): void {
   closeMobileSettings();  // ensure settings panel is closed
   closeSkinsPanel();      // ensure skins panel is closed
   closeCreatePanel();     // ensure create panel is closed
+  closeRatingPanel();     // ensure rating panel is closed
   host.style.display = 'flex';
   if (roomArea) roomArea.style.display = 'none';
   // Sync the input value with current username
@@ -937,8 +1264,81 @@ function closeMobileProfile(): void {
   if (roomArea) roomArea.style.display = '';
 }
 
+function showRatingPanel(): void {
+  const host = document.getElementById('lobby-rating-host');
+  const roomArea = document.getElementById('room-area');
+  if (!host) return;
+  closeMobileSettings();
+  closeMobileProfile();
+  closeSkinsPanel();
+  closeCreatePanel();
+  host.style.display = 'flex';
+  if (roomArea) roomArea.style.display = 'none';
+  fetchLeaderboard();
+}
+
+function closeRatingPanel(): void {
+  const host = document.getElementById('lobby-rating-host');
+  const roomArea = document.getElementById('room-area');
+  if (host) host.style.display = 'none';
+  if (roomArea) roomArea.style.display = '';
+}
+
+function fetchLeaderboard(): void {
+  const tbody = document.getElementById('rating-table-body');
+  if (!tbody) return;
+
+  tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:#888;font-family:var(--mono);font-size:11px;letter-spacing:0.1em;">LOADING LEADERBOARD...</td></tr>`;
+
+  const envUrl = (import.meta.env.VITE_SERVER_URL as string | undefined);
+  const lsUrl = localStorage.getItem('server_url') || undefined;
+  const fallback = `${location.protocol}//${location.hostname}:9001`;
+  const serverBase = envUrl || lsUrl || fallback;
+  const httpUrl = serverBase.replace(/^ws/, 'http');
+
+  fetch(`${httpUrl}/api/leaderboard`)
+    .then(res => {
+      if (!res.ok) throw new Error('Failed to fetch rating');
+      return res.json();
+    })
+    .then(data => {
+      tbody.innerHTML = '';
+      if (!Array.isArray(data) || data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:#888;font-family:var(--mono);font-size:11px;letter-spacing:0.1em;">NO STATS RECORDED YET</td></tr>`;
+        return;
+      }
+      data.forEach(item => {
+        const kd = item.deaths > 0 ? (item.kills / item.deaths).toFixed(2) : item.kills.toFixed(2);
+        
+        let rankHtml = String(item.rank);
+        if (item.rank === 1) {
+          rankHtml = `<span style="color:#ffd700;font-weight:900;text-shadow:0 0 8px rgba(255,215,0,0.5);">🥇 1</span>`;
+        } else if (item.rank === 2) {
+          rankHtml = `<span style="color:#c0c0c0;font-weight:900;text-shadow:0 0 8px rgba(192,192,192,0.5);">🥈 2</span>`;
+        } else if (item.rank === 3) {
+          rankHtml = `<span style="color:#cd7f32;font-weight:900;text-shadow:0 0 8px rgba(205,127,50,0.5);">🥉 3</span>`;
+        }
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${rankHtml}</td>
+          <td style="font-weight:700;color:#fff;text-align:left;padding-left:20px;">${item.username.toUpperCase()}</td>
+          <td style="color:var(--green);font-weight:700;">${item.kills}</td>
+          <td style="color:#888;">${item.deaths}</td>
+          <td style="font-weight:700;color:#aab;">${kd}</td>
+          <td style="color:#ffd700;">${item.wins}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    })
+    .catch(err => {
+      console.warn('[rating] failed to fetch:', err);
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:#ff6060;font-family:var(--mono);font-size:11px;letter-spacing:0.1em;">ERROR LOADING RATING DATA</td></tr>`;
+    });
+}
+
 /** Highlight active desktop sidebar nav item. */
-function setActiveDesktopTab(tab: 'profile' | 'servers' | 'skins' | 'create' | 'settings'): void {
+function setActiveDesktopTab(tab: 'profile' | 'servers' | 'skins' | 'create' | 'settings' | 'rating'): void {
   document.querySelectorAll<HTMLElement>('[data-dtab]').forEach(el => {
     if (el.dataset.dtab === tab) el.classList.add('active');
     else el.classList.remove('active');
@@ -951,18 +1351,19 @@ function setActiveDesktopTab(tab: 'profile' | 'servers' | 'skins' | 'create' | '
  * to reflect the currently visible content. Without this the header
  * stayed locked on "GAME ROOMS" even after switching to Profile/Skins/etc.
  */
-function setMainHeader(tab: 'profile' | 'servers' | 'skins' | 'create' | 'settings'): void {
+function setMainHeader(tab: 'profile' | 'servers' | 'skins' | 'create' | 'settings' | 'rating'): void {
   const iconEl = document.getElementById('main-header-icon');
   const titleEl = document.getElementById('main-header-title');
   const rightEl = document.getElementById('main-header-right');
   if (!iconEl || !titleEl || !rightEl) return;
 
-  const config: Record<typeof tab, { icon: string; titleKey: 'gameRooms' | 'profileTitle' | 'skinsTitle' | 'createNewRoom' | 'settings'; showStatus: boolean }> = {
+  const config: Record<typeof tab, { icon: string; titleKey: 'gameRooms' | 'profileTitle' | 'skinsTitle' | 'createNewRoom' | 'settings' | 'ratingTitle'; showStatus: boolean }> = {
     servers:  { icon: 'gamepad',  titleKey: 'gameRooms',     showStatus: true  },
     profile:  { icon: 'user',     titleKey: 'profileTitle',  showStatus: false },
     skins:    { icon: 'zap',      titleKey: 'skinsTitle',    showStatus: false },
     create:   { icon: 'plus',     titleKey: 'createNewRoom', showStatus: false },
     settings: { icon: 'settings', titleKey: 'settings',      showStatus: false },
+    rating:   { icon: 'trophy',   titleKey: 'ratingTitle',   showStatus: false },
   };
   const c = config[tab];
 
@@ -1024,12 +1425,13 @@ function closeMobileSettings(): void {
 document.querySelectorAll<HTMLElement>('#mobile-icon-sidebar .msb').forEach(btn => {
   btn.addEventListener('click', () => {
     uiClick();
-    const tab = btn.dataset.mtab as 'profile' | 'servers' | 'skins' | 'create' | 'settings';
+    const tab = btn.dataset.mtab as 'profile' | 'servers' | 'skins' | 'create' | 'settings' | 'rating';
     if (tab === 'profile') {
       setActiveMobileTab('profile');
       closeMobileSettings();
       closeSkinsPanel();
       closeCreatePanel();
+      closeRatingPanel();
       openMobileProfile();
     } else if (tab === 'servers') {
       setActiveMobileTab('servers');
@@ -1037,26 +1439,37 @@ document.querySelectorAll<HTMLElement>('#mobile-icon-sidebar .msb').forEach(btn 
       closeMobileProfile();
       closeSkinsPanel();
       closeCreatePanel();
+      closeRatingPanel();
       showScreen('rooms');
     } else if (tab === 'skins') {
       setActiveMobileTab('skins');
       closeMobileSettings();
       closeMobileProfile();
       closeCreatePanel();
+      closeRatingPanel();
       showSkinsPanel();
     } else if (tab === 'create') {
       setActiveMobileTab('create');
       closeMobileSettings();
       closeMobileProfile();
       closeSkinsPanel();
+      closeRatingPanel();
       showCreatePanel();
     } else if (tab === 'settings') {
       setActiveMobileTab('settings');
       closeMobileProfile();
       closeSkinsPanel();
       closeCreatePanel();
+      closeRatingPanel();
       settingsReturnTo = 'rooms';
       openLobbySettings();
+    } else if (tab === 'rating') {
+      setActiveMobileTab('rating');
+      closeMobileSettings();
+      closeMobileProfile();
+      closeSkinsPanel();
+      closeCreatePanel();
+      showRatingPanel();
     }
   });
 });
@@ -1100,6 +1513,7 @@ network.onConnect = () => {
   localStorage.setItem('username', savedName);
   lobbyUsernameInput.value = savedName;
   network.send({ type: PacketType.Hello, username: savedName });
+  updateHeaderProfile();
   showScreen('rooms');
 };
 
@@ -1204,6 +1618,7 @@ function leaveRoomSoft(): void {
   isLeavingRoom = true;
   gameStarted = false;
   (window as any).__gameStarted = false;
+  window.onbeforeunload = null;
 
   // ── Step 1: silence all game audio callbacks immediately ──────────────────
   // These callbacks are set up by startGameAfterJoin. While in the lobby the
@@ -1410,9 +1825,12 @@ if (profileUsernameInput && lobbyUsernameInput) {
     lobbyUsernameInput.value = newName;
     localStorage.setItem('username', newName);
     network.username = newName;
+    updateHeaderProfile();
+    network.forceReconnect();
   });
   lobbyUsernameInput.addEventListener('input', () => {
     profileUsernameInput.value = lobbyUsernameInput.value;
+    updateHeaderProfile();
   });
 }
 
@@ -1747,6 +2165,12 @@ async function startGameAfterJoin() {
   if (gameStarted) return;
   gameStarted = true;
   (window as any).__gameStarted = true;
+
+  window.onbeforeunload = (e) => {
+    e.preventDefault();
+    e.returnValue = '';
+    return '';
+  };
 
   // CRITICAL ordering: build + append the loading overlay BEFORE we hide
   // the lobby. Otherwise there's a brief frame where the lobby is gone but
@@ -2111,6 +2535,34 @@ async function startGameAfterJoin() {
   scene.render();
   hideLoader();
 
+  // ── Fullscreen mode: suppresses all browser keyboard shortcuts (Ctrl+W, Ctrl+T, etc.) ──
+  // This is the ONLY reliable cross-browser way to prevent Ctrl+W from closing the tab.
+  // We attempt to enter fullscreen automatically; if the user denies it or the browser
+  // blocks it, onbeforeunload acts as a last-resort safety net.
+  const enterFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {
+        // Fullscreen denied — use beforeunload as fallback
+        window.onbeforeunload = () => '';
+      });
+    }
+  };
+  // Browsers require fullscreen to be triggered by a user gesture.
+  // The canvas click (pointer lock) counts as such a gesture.
+  const gameCanvas = document.querySelector('canvas');
+  if (gameCanvas) {
+    gameCanvas.addEventListener('click', () => enterFullscreen(), { once: false });
+  }
+  // Also try immediately (works if called within user gesture context)
+  enterFullscreen();
+
+  // When fullscreen exits (Esc), re-enable beforeunload guard so Ctrl+W still warns
+  document.addEventListener('fullscreenchange', () => {
+    window.onbeforeunload = document.fullscreenElement ? null : () => '';
+  });
+  // Initial state: if not fullscreen yet, protect with beforeunload
+  if (!document.fullscreenElement) window.onbeforeunload = () => '';
+
   const hud = new HUD(network);
   hud.setScene(scene);
   hud.shooting = shooting;
@@ -2311,6 +2763,15 @@ async function startGameAfterJoin() {
   // to lobby without reload — fullscreen + landscape lock stay intact.
   (window as any).__cleanupGame = () => {
     try { engine.stopRenderLoop(); } catch {}
+    
+    // Dispose input handlers and mobile touch overlays
+    if (touchManager) {
+      try { touchManager.dispose(); } catch (e) { console.warn('[cleanup] touchManager dispose failed', e); }
+    }
+    try { shooting.dispose(); } catch (e) { console.warn('[cleanup] shooting dispose failed', e); }
+    try { input.dispose(); } catch (e) { console.warn('[cleanup] input dispose failed', e); }
+    try { playerRenderer.dispose(); } catch (e) { console.warn('[cleanup] playerRenderer dispose failed', e); }
+
     // Explicitly tear down every scene, material, and texture before
     // disposing the engine. engine.dispose() alone sometimes left textures
     // cached internally — when the next session loaded the same player.glb
@@ -2337,6 +2798,11 @@ async function startGameAfterJoin() {
     document.getElementById('team-select-overlay')?.remove();
     document.getElementById('spectator-banner')?.remove();
     if (spectator) { try { spectator.dispose(); } catch {} spectator = null; }
+    // Exit fullscreen and remove the beforeunload guard when returning to lobby
+    window.onbeforeunload = null;
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
     delete (window as any).__cleanupGame;
   };
 }

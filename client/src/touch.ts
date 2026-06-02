@@ -40,7 +40,14 @@ function sizeButton(el: HTMLElement, size: number, label: string, color: string)
   el.style.width = `${size}px`;
   el.style.height = `${size}px`;
   el.style.fontSize = `${Math.max(11, size / 5)}px`;
-  el.textContent = label;
+  const iconSize = Math.round(size * 0.4);
+  const icons: Record<string, string> = {
+    'FIRE': icon('crosshair', iconSize, color),
+    'JUMP': icon('chevron-up', iconSize, color),
+    'R': icon('refresh', iconSize, color),
+    'C': icon('chevron-down', iconSize, color),
+  };
+  el.innerHTML = icons[label] || `<span style="font-family:'Anton',sans-serif;font-size:${Math.max(11, size/5)}px;">${label}</span>`;
   el.style.borderColor = color;
   el.style.color = color;
 }
@@ -300,6 +307,15 @@ export class TouchManager {
   // DOM elements
   private joystickEl: HTMLElement | null = null;
   private joystickThumbEl: HTMLElement | null = null;
+  private fireBtnEl: HTMLElement | null = null;
+  private jumpBtnEl: HTMLElement | null = null;
+  private reloadBtnEl: HTMLElement | null = null;
+  private crouchBtnEl: HTMLElement | null = null;
+
+  // Event handlers
+  private touchStartHandler: ((e: TouchEvent) => void) | null = null;
+  private touchMoveHandler: ((e: TouchEvent) => void) | null = null;
+  private touchEndHandler: ((e: TouchEvent) => void) | null = null;
 
   constructor() {
     if (!isMobile) return;
@@ -344,6 +360,9 @@ export class TouchManager {
     document.body.appendChild(fireBtn);
     document.body.appendChild(jumpBtn);
     document.body.appendChild(reloadBtn);
+    this.fireBtnEl = fireBtn;
+    this.jumpBtnEl = jumpBtn;
+    this.reloadBtnEl = reloadBtn;
 
     // Crouch (bottom-left, opposite of action buttons but above joystick area)
     const crouchBtn = this.makeButton('C', '#ffd166', 56 * scale);
@@ -351,6 +370,7 @@ export class TouchManager {
     applyButtonPosition(crouchBtn, 'crouch', crouchDef);
 
     document.body.appendChild(crouchBtn);
+    this.crouchBtnEl = crouchBtn;
 
     // Wire button events
     this.bindButton(fireBtn, v => { this.firing = v; });
@@ -401,7 +421,7 @@ export class TouchManager {
   private bindTouchEvents(): void {
     const halfX = () => window.innerWidth / 2;
 
-    document.addEventListener('touchstart', (e) => {
+    this.touchStartHandler = (e) => {
       for (const t of Array.from(e.changedTouches)) {
         // Skip if touching a button (they handle their own events)
         const el = e.target as HTMLElement;
@@ -423,9 +443,9 @@ export class TouchManager {
           this.aimLastY = t.clientY;
         }
       }
-    }, { passive: true });
+    };
 
-    document.addEventListener('touchmove', (e) => {
+    this.touchMoveHandler = (e) => {
       for (const t of Array.from(e.changedTouches)) {
         if (t.identifier === this.joystickPointerId) {
           const dx = t.clientX - this.joystickCenterX;
@@ -447,9 +467,9 @@ export class TouchManager {
           this.aimLastY = t.clientY;
         }
       }
-    }, { passive: true });
+    };
 
-    const endTouch = (e: TouchEvent) => {
+    this.touchEndHandler = (e: TouchEvent) => {
       for (const t of Array.from(e.changedTouches)) {
         if (t.identifier === this.joystickPointerId) {
           this.joystickPointerId = null;
@@ -464,8 +484,11 @@ export class TouchManager {
         }
       }
     };
-    document.addEventListener('touchend', endTouch, { passive: true });
-    document.addEventListener('touchcancel', endTouch, { passive: true });
+
+    document.addEventListener('touchstart', this.touchStartHandler, { passive: true });
+    document.addEventListener('touchmove', this.touchMoveHandler, { passive: true });
+    document.addEventListener('touchend', this.touchEndHandler, { passive: true });
+    document.addEventListener('touchcancel', this.touchEndHandler, { passive: true });
   }
 
   // ── Public getters ─────────────────────────────────
@@ -495,4 +518,27 @@ export class TouchManager {
     return false;
   }
   isCrouching(): boolean { return this.crouching; }
+
+  dispose(): void {
+    if (this.touchStartHandler) {
+      document.removeEventListener('touchstart', this.touchStartHandler);
+    }
+    if (this.touchMoveHandler) {
+      document.removeEventListener('touchmove', this.touchMoveHandler);
+    }
+    if (this.touchEndHandler) {
+      document.removeEventListener('touchend', this.touchEndHandler);
+      document.removeEventListener('touchcancel', this.touchEndHandler);
+    }
+
+    if (editModeActive) {
+      exitEditMode();
+    }
+
+    this.joystickEl?.remove();
+    this.fireBtnEl?.remove();
+    this.jumpBtnEl?.remove();
+    this.reloadBtnEl?.remove();
+    this.crouchBtnEl?.remove();
+  }
 }

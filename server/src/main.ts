@@ -2,7 +2,7 @@ import './env.js';
 import uWS from 'uWebSockets.js';
 import jwt from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
-import { PacketType, ClientPacket, RoomInfo, SPECTATOR_TEAM } from 'shared';
+import { PacketType, ClientPacket, RoomInfo, SPECTATOR_TEAM, SKIN_PRICES } from 'shared';
 import { Room, type PlayerData, MAPS, getMapsCatalog } from './Room.js';
 import { User, initDb } from './db.js';
 
@@ -213,7 +213,9 @@ app.get('/api/me', (res, req) => {
               playtime_seconds: stats.playtimeSeconds || 0,
               shots_fired: stats.shotsFired || 0,
               shots_hit: stats.shotsHit || 0,
-              headshots: stats.headshots || 0
+              headshots: stats.headshots || 0,
+              coins: (user as any).coins ?? 500,
+              purchasedSkins: (user as any).purchasedSkins || ['default'],
             }));
           });
         }
@@ -224,6 +226,122 @@ app.get('/api/me', (res, req) => {
           res.writeStatus('500').end(JSON.stringify({ error: 'Database query failed' }));
         });
       });
+  } catch {
+    res.writeStatus('401').end(JSON.stringify({ error: 'Invalid token' }));
+  }
+});
+
+app.get('/api/leaderboard', (res, req) => {
+  res.writeHeader('Content-Type', 'application/json');
+  res.writeHeader('Access-Control-Allow-Origin', '*');
+  res.onAborted(() => {});
+
+  User.find({})
+    .sort({ 'stats.kills': -1 })
+    .limit(20)
+    .then(users => {
+      const list = users.map((u, index) => {
+        const stats = u.stats || {};
+        return {
+          rank: index + 1,
+          username: u.username,
+          kills: stats.kills || 0,
+          deaths: stats.deaths || 0,
+          wins: stats.wins || 0,
+          losses: stats.losses || 0,
+        };
+      });
+      res.cork(() => {
+        res.writeStatus('200 OK').end(JSON.stringify(list));
+      });
+    })
+    .catch(err => {
+      console.error('[leaderboard] failed to fetch:', err);
+      res.cork(() => {
+        res.writeStatus('500').end(JSON.stringify({ error: 'Database query failed' }));
+      });
+    });
+});
+
+app.post('/api/skins/buy', (res, req) => {
+  res.writeHeader('Content-Type', 'application/json');
+  res.writeHeader('Access-Control-Allow-Origin', '*');
+  const auth = req.getHeader('authorization');
+  if (!auth || !auth.startsWith('Bearer ')) {
+    res.writeStatus('401 Unauthorized').end(JSON.stringify({ error: 'Missing or malformed authorization token' }));
+    return;
+  }
+  const token = auth.slice(7);
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as { username: string };
+    res.onAborted(() => {});
+    readJsonBody(res, async (body) => {
+      const skinId = body.skin;
+      if (!skinId || typeof skinId !== 'string') {
+        res.cork(() => {
+          res.writeStatus('400').end(JSON.stringify({ error: 'Missing skin ID' }));
+        });
+        return;
+      }
+
+      const price = SKIN_PRICES[skinId];
+      if (price === undefined) {
+        res.cork(() => {
+          res.writeStatus('400').end(JSON.stringify({ error: 'Invalid skin ID' }));
+        });
+        return;
+      }
+
+      try {
+        const user = await User.findOne({ username: decoded.username });
+        if (!user) {
+          res.cork(() => {
+            res.writeStatus('404').end(JSON.stringify({ error: 'User not found' }));
+          });
+          return;
+        }
+
+        const purchasedSkins = (user as any).purchasedSkins || ['default'];
+        if (purchasedSkins.includes(skinId)) {
+          res.cork(() => {
+            res.writeStatus('400').end(JSON.stringify({ error: 'Skin already purchased' }));
+          });
+          return;
+        }
+
+        const coins = (user as any).coins ?? 500;
+        if (coins < price) {
+          res.cork(() => {
+            res.writeStatus('400').end(JSON.stringify({ error: 'Insufficient coins' }));
+          });
+          return;
+        }
+
+        (user as any).coins = coins - price;
+        if (!(user as any).purchasedSkins) {
+          (user as any).purchasedSkins = ['default'];
+        }
+        (user as any).purchasedSkins.push(skinId);
+        await user.save();
+
+        res.cork(() => {
+          res.writeStatus('200 OK').end(JSON.stringify({
+            message: 'Purchase successful',
+            coins: (user as any).coins,
+            purchasedSkins: (user as any).purchasedSkins,
+          }));
+        });
+      } catch (err) {
+        console.error('[db] skin purchase database error:', err);
+        res.cork(() => {
+          res.writeStatus('500').end(JSON.stringify({ error: 'Database transaction failed' }));
+        });
+      }
+    }, () => {
+      res.cork(() => {
+        res.writeStatus('400').end(JSON.stringify({ error: 'Invalid request body' }));
+      });
+    });
   } catch {
     res.writeStatus('401').end(JSON.stringify({ error: 'Invalid token' }));
   }
@@ -569,9 +687,9 @@ app.ws<PlayerData>('/*', {
           const prPlayer = prRoom && prPlayerId ? prRoom.players.get(prPlayerId) : undefined;
           if (prPlayer && prRoom) {
             console.log(`[reconnect] Player ${prPlayer.username} declined reconnect. Removing from Room ${prRoom.id}.`);
-            if ((prPlayer as any).reconnectTimeout) {
-              clearTimeout((prPlayer as any).reconnectTimeout);
-              (prPlayer as any).reconnectTimeout = undefined;
+            if (prPlayer.reconnectTimeout) {
+              clearTimeout(prPlayer.reconnectTimeout);
+              prPlayer.reconnectTimeout = undefined;
             }
             prRoom.removePlayer(prPlayer.id);
             if (prRoom.players.size === 0 && !defaultRoomIds.has(prRoom.id)) {
@@ -613,7 +731,28 @@ app.ws<PlayerData>('/*', {
         break;
       case PacketType.SetSkin:
         if (typeof packet.skin === 'string' && packet.skin.length < 32) {
-          player.skin = packet.skin;
+          if (packet.skin === 'default') {
+            player.skin = 'default';
+          } else {
+            const skinToSet = packet.skin;
+            const targetPlayerId = player.id;
+            const targetRoomId = room.id;
+            User.findOne({ username: player.username }).then(user => {
+              const currentRoom = rooms.get(targetRoomId);
+              const currentPlayer = currentRoom?.players.get(targetPlayerId);
+              if (currentPlayer) {
+                const purchased = (user as any)?.purchasedSkins || ['default'];
+                if (purchased.includes(skinToSet)) {
+                  currentPlayer.skin = skinToSet;
+                } else {
+                  console.warn(`[skins] Player ${currentPlayer.username} unauthorized skin ${skinToSet}`);
+                  currentPlayer.skin = 'default';
+                }
+              }
+            }).catch(err => {
+              console.error('[skins] error checking skin purchase', err);
+            });
+          }
         }
         break;
       case PacketType.ChooseTeam: {
@@ -642,9 +781,9 @@ app.ws<PlayerData>('/*', {
         // Player intentionally left — remove immediately, no reconnect window.
         console.log(`[server] Player ${player.username} (ID: ${player.id}) intentionally left Room ${room.id}.`);
         // Cancel any stale reconnect timeout that might have been set
-        if ((player as any).reconnectTimeout) {
-          clearTimeout((player as any).reconnectTimeout);
-          (player as any).reconnectTimeout = undefined;
+        if (player.reconnectTimeout) {
+          clearTimeout(player.reconnectTimeout);
+          player.reconnectTimeout = undefined;
         }
         room.removePlayer(player.id);
         if (room.players.size === 0 && !defaultRoomIds.has(room.id)) {
@@ -672,7 +811,7 @@ app.ws<PlayerData>('/*', {
         if (player) {
           player.ws = null;
           console.log(`[server] Player ${player.username} (ID: ${player.id}) disconnected. Starting 30s reconnect window...`);
-          (player as any).reconnectTimeout = setTimeout(() => {
+          player.reconnectTimeout = setTimeout(() => {
             console.log(`[server] Reconnect window expired for player ${player.username} (ID: ${player.id}). Removing...`);
             room.removePlayer(player.id);
             if (room.players.size === 0 && !defaultRoomIds.has(room.id)) {

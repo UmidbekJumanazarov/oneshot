@@ -23,12 +23,32 @@ export class InputManager {
   private wasGrounded = true;
   public touch: TouchManager | null = null;
 
+  private keyDownHandler: ((e: KeyboardEvent) => void) | null = null;
+  private keyUpHandler: ((e: KeyboardEvent) => void) | null = null;
+  private blurHandler: (() => void) | null = null;
+  private visibilityHandler: (() => void) | null = null;
+
   constructor(private camera: UniversalCamera, private network: NetworkClient) {
-    window.addEventListener('keydown', (e) => {
+    this.keyDownHandler = (e) => {
+      // Intercept game-conflicting browser shortcuts first.
+      // Ctrl+W closes the tab; Ctrl+S saves the page — both must be suppressed in-game.
+      if (e.ctrlKey && (e.code === 'KeyW' || e.code === 'KeyS')) {
+        e.preventDefault();
+      }
       this.keys[e.code] = true;
       if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) e.preventDefault();
-    });
-    window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+    };
+    this.keyUpHandler = (e) => { this.keys[e.code] = false; };
+
+    // Reset all keys when the window loses focus to prevent stuck keys.
+    // keyup events are not fired when the user Alt+Tabs, clicks outside, etc.
+    this.blurHandler = () => { this.keys = {}; };
+    this.visibilityHandler = () => { if (document.hidden) this.keys = {}; };
+
+    window.addEventListener('keydown', this.keyDownHandler);
+    window.addEventListener('keyup', this.keyUpHandler);
+    window.addEventListener('blur', this.blurHandler);
+    document.addEventListener('visibilitychange', this.visibilityHandler);
   }
 
   update(): void {
@@ -126,5 +146,13 @@ export class InputManager {
       this.state.velocityY = 0;
       // grounded recomputed next frame from box check
     }
+  }
+
+  dispose(): void {
+    if (this.keyDownHandler) window.removeEventListener('keydown', this.keyDownHandler);
+    if (this.keyUpHandler) window.removeEventListener('keyup', this.keyUpHandler);
+    if (this.blurHandler) window.removeEventListener('blur', this.blurHandler);
+    if (this.visibilityHandler) document.removeEventListener('visibilitychange', this.visibilityHandler);
+    this.keys = {};
   }
 }

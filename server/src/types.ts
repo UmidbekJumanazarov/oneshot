@@ -58,6 +58,16 @@ export interface Player {
   reloadingUntil: number;
   // Token for authentication & reconnection matching
   token?: string;
+  reconnectTimeout?: any;
+  wins: number;
+  losses: number;
+  sessionCoins: number;
+}
+
+export function isPlayerAuthorized(player: Player): boolean {
+  if (!player.token) return false;
+  if (player.token.startsWith('guest_')) return false;
+  return true;
 }
 
 /** Health / mega pickup runtime state. */

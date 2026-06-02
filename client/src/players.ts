@@ -104,10 +104,12 @@ export class PlayerRenderer {
     return this.teamTextures[team]!;
   }
 
+    private keyDownHandler: ((e: KeyboardEvent) => void) | null = null;
+
   getRemotePlayers() { return this.remotePlayers; }
 
   constructor(private scene: Scene, private network: NetworkClient, private models: AssetContainer[]) {
-    window.addEventListener('keydown', (e) => {
+    this.keyDownHandler = (e) => {
       if (e.key === 'F3') {
         e.preventDefault();
         DEBUG_SERVER_CAPSULE = !DEBUG_SERVER_CAPSULE;
@@ -157,7 +159,14 @@ export class PlayerRenderer {
       const YAW_STEP = 0.1;
       if (e.key === 'F9')  { e.preventDefault(); runtimeYawOffset -= YAW_STEP; console.log('yaw offset:', runtimeYawOffset.toFixed(3), 'rad =', (runtimeYawOffset * 180 / Math.PI).toFixed(1), '°'); }
       if (e.key === 'F10') { e.preventDefault(); runtimeYawOffset += YAW_STEP; console.log('yaw offset:', runtimeYawOffset.toFixed(3), 'rad =', (runtimeYawOffset * 180 / Math.PI).toFixed(1), '°'); }
-    });
+    };
+    window.addEventListener('keydown', this.keyDownHandler);
+  }
+
+  dispose(): void {
+    if (this.keyDownHandler) {
+      window.removeEventListener('keydown', this.keyDownHandler);
+    }
   }
 
   private playAnim(remote: RemotePlayer, name: string): void {

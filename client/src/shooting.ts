@@ -40,6 +40,14 @@ export class ShootingManager {
    *  weapon mesh is visible — no more "weapon pops in late" bug. */
   public ready: Promise<void>;
 
+  private disposed = false;
+  private mouseDownHandler: ((e: MouseEvent) => void) | null = null;
+  private mouseUpHandler: ((e: MouseEvent) => void) | null = null;
+  private keyDownHandler: ((e: KeyboardEvent) => void) | null = null;
+  private skinChangedHandler: (() => void) | null = null;
+  private teamObserver: any = null;
+  private tickHandler: (() => void) | null = null;
+
   /** Current weapon config based on team (M4 for blue, AK for red) */
   private W() {
     return WEAPONS[getTeamWeapon(this.network.myTeam ?? 1)];
@@ -47,35 +55,50 @@ export class ShootingManager {
 
   constructor(private scene: Scene, private camera: UniversalCamera, private network: NetworkClient, private playerRenderer: PlayerRenderer) {
     this.initTracerSystem();
-    window.addEventListener('mousedown', (e) => {
+    
+    this.mouseDownHandler = (e) => {
+      if (this.disposed) return;
       if (e.button === 0 && document.pointerLockElement) this.isFiring = true;
-    });
-    window.addEventListener('mouseup', (e) => {
+    };
+    this.mouseUpHandler = (e) => {
+      if (this.disposed) return;
       if (e.button === 0) this.isFiring = false;
-    });
-    window.addEventListener('keydown', (e) => {
+    };
+    this.keyDownHandler = (e) => {
+      if (this.disposed) return;
       if (e.code === 'KeyR' && !this.reloading && this.ammo < this.W().magazineSize) this.startReload();
-    });
+    };
+    this.skinChangedHandler = () => {
+      if (this.disposed) return;
+      this.reloadArms();
+    };
+
+    window.addEventListener('mousedown', this.mouseDownHandler);
+    window.addEventListener('mouseup', this.mouseUpHandler);
+    window.addEventListener('keydown', this.keyDownHandler);
+    window.addEventListener('skin-changed', this.skinChangedHandler);
 
     this.ready = this.loadArms();
 
     // Reload arms+weapon when team becomes known (or changes between matches)
     let lastTeam = this.network.myTeam;
-    this.scene.onBeforeRenderObservable.add(() => {
+    this.teamObserver = this.scene.onBeforeRenderObservable.add(() => {
+      if (this.disposed) return;
       if (this.network.myTeam !== lastTeam) {
         lastTeam = this.network.myTeam;
         this.reloadArms();
       }
     });
 
-    // Reload arms when player picks a different skin in lobby modal
-    window.addEventListener('skin-changed', () => {
-      this.reloadArms();
-    });
-    this.scene.registerBeforeRender(() => this.tick());
+    this.tickHandler = () => {
+      if (this.disposed) return;
+      this.tick();
+    };
+    this.scene.registerBeforeRender(this.tickHandler);
   }
 
   private async reloadArms(): Promise<void> {
+    if (this.disposed) return;
     // Dispose existing arms + weapon and reload with current team's config
     if (this.armsRoot) {
       this.armsRoot.dispose(false, true);
@@ -621,5 +644,35 @@ export class ShootingManager {
   getReloadProgress(): number {
     if (!this.reloading) return 0;
     return Math.min(1, (performance.now() - this.reloadStartTime) / this.W().reloadTimeMs);
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    if (this.mouseDownHandler) window.removeEventListener('mousedown', this.mouseDownHandler);
+    if (this.mouseUpHandler) window.removeEventListener('mouseup', this.mouseUpHandler);
+    if (this.keyDownHandler) window.removeEventListener('keydown', this.keyDownHandler);
+    if (this.skinChangedHandler) window.removeEventListener('skin-changed', this.skinChangedHandler);
+
+    if (this.teamObserver && this.scene) {
+      this.scene.onBeforeRenderObservable.remove(this.teamObserver);
+    }
+    if (this.tickHandler && this.scene) {
+      this.scene.unregisterBeforeRender(this.tickHandler);
+    }
+
+    if (this.armsRoot) {
+      this.armsRoot.dispose(false, true);
+      this.armsRoot = null;
+    }
+    const old = this.scene.getTransformNodeByName('weaponRoot');
+    if (old) old.dispose(false, true);
+    if (this.muzzlePoint) {
+      this.muzzlePoint.dispose();
+      this.muzzlePoint = null;
+    }
+    if (this.tracerSystem) {
+      this.tracerSystem.dispose();
+      this.tracerSystem = null;
+    }
   }
 }

@@ -60,3 +60,26 @@ export const ARMOR_ABSORB = 0.5; // armor absorbs 50% of damage
 export const ROUND_KILLS_TO_WIN = 30;
 export const ROUND_DURATION_MS = 10 * 60 * 1000; // 10 minutes default
 export const ROUND_END_DELAY_MS = 8000;
+
+export const SKIN_PRICES: Record<string, number> = {
+  default: 0,
+  camo: 200,
+  carbon: 300,
+  gold: 1000,
+  stealth: 400,
+  urban: 150,
+  desert: 150,
+  forest: 150,
+  digital: 250,
+  neon: 500,
+  frost: 600,
+  magma: 700,
+  chrome: 800,
+  toxic: 500,
+  crimson: 900,
+};
+
+export const COIN_REWARD_KILL = 10;
+export const COIN_REWARD_HEADSHOT_BONUS = 5;
+export const COIN_REWARD_WIN = 100;
+export const COIN_REWARD_LOSS = 30;

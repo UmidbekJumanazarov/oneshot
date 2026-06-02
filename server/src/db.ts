@@ -19,7 +19,9 @@ const UserSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   username: { type: String, required: true },
   createdAt: { type: Date, default: Date.now },
-  stats: { type: StatsSchema, default: () => ({}) }
+  stats: { type: StatsSchema, default: () => ({}) },
+  coins: { type: Number, default: 500 },
+  purchasedSkins: { type: [String], default: ['default'] }
 });
 
 export const User = mongoose.model('User', UserSchema);
@@ -57,5 +59,55 @@ export async function incrementPlayerStat(
     );
   } catch (err) {
     console.error(`[db] Failed to increment stat ${statName} for user ${username}:`, err);
+  }
+}
+
+export async function addPlayerCoins(
+  username: string,
+  amount: number
+): Promise<void> {
+  try {
+    await User.updateOne(
+      { username },
+      { $inc: { coins: amount } }
+    );
+    console.log(`[db] Awarded ${amount} coins to player ${username}`);
+  } catch (err) {
+    console.error(`[db] Failed to add coins to user ${username}:`, err);
+  }
+}
+
+export async function savePlayerStats(
+  username: string,
+  stats: {
+    kills: number;
+    deaths: number;
+    wins: number;
+    losses: number;
+    shotsFired: number;
+    shotsHit: number;
+    headshots: number;
+    coins: number;
+  }
+): Promise<void> {
+  try {
+    await User.updateOne(
+      { username },
+      {
+        $inc: {
+          'stats.kills': stats.kills,
+          'stats.deaths': stats.deaths,
+          'stats.wins': stats.wins,
+          'stats.losses': stats.losses,
+          'stats.shotsFired': stats.shotsFired,
+          'stats.shotsHit': stats.shotsHit,
+          'stats.headshots': stats.headshots,
+          coins: stats.coins,
+        },
+      }
+    );
+    console.log(`[db] Saved stats for player ${username}: +${stats.kills} kills, +${stats.deaths} deaths, +${stats.wins} wins, +${stats.losses} losses, +${stats.coins} coins`);
+  } catch (err) {
+    console.error(`[db] Failed to save stats for user ${username}:`, err);
   }
 }

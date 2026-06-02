@@ -3,7 +3,7 @@ import {
   Target, User, Zap, Home, Server, Users, LayoutGrid, Folder, Gamepad2,
   Swords, Lock, Pause, LogOut, Play, Crosshair, Skull, Trophy,
   RefreshCw, Plus, ArrowRight, ArrowLeft, Heart, Shield, Flame, Settings,
-  Volume2, Globe, ChevronUp, ChevronDown,
+  Volume2, Globe, ChevronUp, ChevronDown, Edit2,
 } from 'lucide-static';
 
 const MAP: Record<string, string> = {
@@ -13,6 +13,7 @@ const MAP: Record<string, string> = {
   home: Home as any,
   server: Server as any,
   users: Users as any,
+  edit: Edit2 as any,
   grid: LayoutGrid as any,
   folder: Folder as any,
   gamepad: Gamepad2 as any,

@@ -8,7 +8,7 @@ import {
   loadBoxes, AABB,
   simulateMovement, validateInput,
 } from 'shared';
-import { type Player, type PlayerData, SPAWN_PROTECTION_MS, round2, round3 } from './types.js';
+import { type Player, type PlayerData, SPAWN_PROTECTION_MS, round2, round3, isPlayerAuthorized } from './types.js';
 import { getMapData } from './maps.js';
 import { createPlayer } from './Player.js';
 import { Anticheat } from './Anticheat.js';
@@ -17,6 +17,7 @@ import { PickupManager } from './PickupManager.js';
 import { BotManager } from './BotManager.js';
 import { RoundManager } from './RoundManager.js';
 import { CombatContext, handleShoot, handleReload } from './Combat.js';
+import { savePlayerStats } from './db.js';
 
 // Re-export for server's main.ts to use
 export { MAPS } from './maps.js';
@@ -265,6 +266,19 @@ export class Room {
 
   removePlayer(id: string): void {
     if (!this.players.has(id)) return;
+    const player = this.players.get(id)!;
+    if (!player.isBot && isPlayerAuthorized(player)) {
+      savePlayerStats(player.username, {
+        kills: player.kills,
+        deaths: player.deaths,
+        wins: player.wins,
+        losses: player.losses,
+        shotsFired: player.shotsFired,
+        shotsHit: player.shotsHit,
+        headshots: player.headshotsHit,
+        coins: player.sessionCoins,
+      });
+    }
     this.players.delete(id);
     this.bots.removeById(id);
     this.broadcast({ type: PacketType.PlayerLeft, id });
