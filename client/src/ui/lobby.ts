@@ -120,8 +120,12 @@ export function setupLobbyDOM(): void {
           <!-- Logged Out View -->
           <div id="profile-logged-out-view" class="auth-card-wrapper">
             <div class="auth-header">
-              <div class="guest-avatar">
-                <span data-icon="user-minus" data-icon-size="36" data-icon-color="#888"></span>
+              <div class="guest-avatar player-avatar" id="guest-avatar-box">
+                <img id="guest-current-avatar-img" src="" style="display:none; width:100%; height:100%; border-radius:8px;" />
+                <span id="guest-current-avatar-fallback" data-icon="user-minus" data-icon-size="36" data-icon-color="#888"></span>
+                <div id="guest-change-avatar-btn" class="change-avatar-overlay">
+                  <span data-icon="edit" data-icon-size="16"></span>
+                </div>
               </div>
               <div class="auth-title" data-t="guestProfile">GUEST PROFILE</div>
               <div class="auth-subtitle">SIGN IN TO SAVE STATISTICS</div>
@@ -147,8 +151,12 @@ export function setupLobbyDOM(): void {
             <!-- Top Card: User Info & Balance -->
             <div class="profile-user-card">
               <div class="profile-user-left">
-                <div class="player-avatar">
-                  <span data-icon="user" data-icon-size="24" data-icon-color="#c3f400"></span>
+                <div class="player-avatar" id="profile-current-avatar-box">
+                  <img id="profile-current-avatar-img" src="" style="display:none; width:100%; height:100%; border-radius:8px;" />
+                  <span id="profile-current-avatar-fallback" data-icon="user" data-icon-size="24" data-icon-color="#c3f400"></span>
+                  <div id="profile-change-avatar-btn" class="change-avatar-overlay">
+                    <span data-icon="edit" data-icon-size="16"></span>
+                  </div>
                 </div>
                 <div class="player-name-wrapper">
                   <div id="username-view-mode">
@@ -254,22 +262,8 @@ export function setupLobbyDOM(): void {
               <span class="rating-title">GLOBAL LEADERBOARD</span>
             </div>
             <div class="rating-panel-subtitle">TOP PLAYERS BY KILLS</div>
-            <div class="rating-table-wrapper">
-              <table class="rating-table">
-                <thead>
-                  <tr>
-                    <th>RANK</th>
-                    <th>PLAYER</th>
-                    <th>KILLS</th>
-                    <th>DEATHS</th>
-                    <th>K/D</th>
-                    <th>WINS</th>
-                  </tr>
-                </thead>
-                <tbody id="rating-table-body">
-                  <!-- Injected dynamically -->
-                </tbody>
-              </table>
+            <div class="rating-list" id="rating-list-body">
+              <!-- Injected dynamically -->
             </div>
           </div>
         </div>
@@ -410,9 +404,11 @@ export function setupLobbyDOM(): void {
         </div>
         <div class="reconnect-buttons">
           <button id="reconnect-accept-btn">
+            <span data-icon="play" data-icon-size="16"></span>
             <span data-t="reconnectBtn"></span>
           </button>
           <button id="reconnect-leave-btn">
+            <span data-icon="logout" data-icon-size="16"></span>
             <span data-t="reconnectLeaveBtn"></span>
           </button>
         </div>
@@ -436,6 +432,19 @@ export function setupLobbyDOM(): void {
         </div>
       </div>
     </div>
+    
+    <div id="avatar-picker-modal" style="display:none;">
+      <div id="avatar-picker-card">
+        <div class="avatar-picker-header">
+          <div class="avatar-picker-title">SELECT AVATAR</div>
+          <button id="avatar-picker-close-btn"><span data-icon="x" data-icon-size="16"></span></button>
+        </div>
+        <div class="avatar-grid" id="avatar-picker-grid">
+          <!-- Avatars will be injected here via JS -->
+        </div>
+      </div>
+    </div>
+  </div>
   `;
 
   // Process Lucide Icons and i18n Translations on the generated nodes

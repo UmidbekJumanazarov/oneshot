@@ -164,7 +164,7 @@ export function simulateMovement(
     // (PLAYER_RADIUS = 0.22). Anything where the player CENTER is even
     // partially over a box should count as 'on top'. Without this, edge
     // landings often missed the snap and the bot/player slid off.
-    const r = 0.55;
+    const r = 0.21; // Landing footprint (slightly less than PLAYER_RADIUS = 0.22 to prevent side-climbing).
     for (const box of boxes) {
       if (state.position.x + r < box.minX || state.position.x - r > box.maxX) continue;
       if (state.position.z + r < box.minZ || state.position.z - r > box.maxZ) continue;

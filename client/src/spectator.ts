@@ -25,8 +25,10 @@ export class SpectatorCamera {
   private keyDownHandler: ((e: KeyboardEvent) => void) | null = null;
   private keyUpHandler: ((e: KeyboardEvent) => void) | null = null;
   private mouseSensitivity = 0.002;
+  private canvas: HTMLCanvasElement;
 
   constructor(scene: Scene, canvas: HTMLCanvasElement, startPos: Vector3) {
+    this.canvas = canvas;
     this.camera = new UniversalCamera('spectator', startPos.clone(), scene);
     this.camera.minZ = 0.1;
     this.camera.fov = 1.0;
@@ -94,8 +96,7 @@ export class SpectatorCamera {
 
   dispose(): void {
     if (this.mouseLockHandler) {
-      // canvas reference not stored; relies on document removal
-      document.removeEventListener('mousemove', this.mouseLockHandler);
+      this.canvas.removeEventListener('mousemove', this.mouseLockHandler);
     }
     if (this.keyDownHandler) window.removeEventListener('keydown', this.keyDownHandler);
     if (this.keyUpHandler) window.removeEventListener('keyup', this.keyUpHandler);

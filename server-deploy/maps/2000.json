@@ -1,0 +1,512 @@
+{
+  "name": "$2000",
+  "theme": {
+    "ground": [
+      0.95,
+      0.97,
+      0.99
+    ],
+    "wall": [
+      0.86,
+      0.91,
+      0.96
+    ],
+    "sky": [
+      0.55,
+      0.68,
+      0.82
+    ],
+    "ambient": [
+      0.88,
+      0.92,
+      0.96
+    ],
+    "groundTexture": "kenney/floor_tiles_tan_large.png",
+    "wallTextures": [
+      "kenney/wall_stone_depth.png"
+    ],
+    "crateTextures": [
+      "kenney/floor_wood_planks_damaged.png"
+    ]
+  },
+  "spawnPoints": {
+    "blue": [
+      [
+        0,
+        1.8,
+        13
+      ],
+      [
+        -9,
+        1.8,
+        13
+      ],
+      [
+        9,
+        1.8,
+        13
+      ],
+      [
+        6,
+        1.8,
+        16
+      ],
+      [
+        -5,
+        1.8,
+        16
+      ]
+    ],
+    "red": [
+      [
+        0,
+        1.8,
+        -13
+      ],
+      [
+        -4,
+        1.8,
+        -15
+      ],
+      [
+        5,
+        1.8,
+        -15
+      ],
+      [
+        9,
+        1.8,
+        -13
+      ],
+      [
+        -9,
+        1.8,
+        -13
+      ]
+    ]
+  },
+  "pickups": [
+    {
+      "id": "p1",
+      "type": "mega",
+      "pos": [
+        0,
+        0.6,
+        0
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "health",
+      "pos": [
+        -8,
+        0.6,
+        -5
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "health",
+      "pos": [
+        8,
+        0.6,
+        -5
+      ]
+    },
+    {
+      "id": "p4",
+      "type": "health",
+      "pos": [
+        -8,
+        0.6,
+        4
+      ]
+    },
+    {
+      "id": "p5",
+      "type": "health",
+      "pos": [
+        8,
+        0.6,
+        4
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "type": "ground",
+      "size": [
+        42,
+        44
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        2.5,
+        22
+      ],
+      "size": [
+        42,
+        12,
+        1
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        2.5,
+        -22
+      ],
+      "size": [
+        42,
+        12,
+        1
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        21,
+        2.5,
+        0
+      ],
+      "size": [
+        1,
+        12,
+        44
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        -21,
+        2.5,
+        0
+      ],
+      "size": [
+        1,
+        12,
+        44
+      ]
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        1,
+        9
+      ],
+      "size": [
+        25,
+        12,
+        4.5
+      ],
+      "texture": "kenney/wall_brick_stone_center.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        1,
+        -9
+      ],
+      "size": [
+        25,
+        12,
+        4.5
+      ],
+      "texture": "kenney/wall_brick_stone_center.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        -8,
+        1,
+        0
+      ],
+      "size": [
+        9,
+        12,
+        4.5
+      ],
+      "texture": "kenney/wall_brick_stone_center.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        8,
+        1,
+        0
+      ],
+      "size": [
+        9,
+        12,
+        4.5
+      ],
+      "texture": "kenney/wall_brick_stone_center.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        -19,
+        1,
+        -5
+      ],
+      "size": [
+        4.5,
+        4,
+        0.5
+      ],
+      "texture": "kenney/wall_brick_sand_center.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        19,
+        1,
+        -5
+      ],
+      "size": [
+        4.5,
+        4,
+        0.5
+      ],
+      "texture": "kenney/wall_brick_sand_center.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        -19,
+        1,
+        5
+      ],
+      "size": [
+        4.5,
+        4,
+        0.5
+      ],
+      "texture": "kenney/wall_brick_sand_center.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        19,
+        1,
+        5
+      ],
+      "size": [
+        4.5,
+        4,
+        0.5
+      ],
+      "texture": "kenney/wall_brick_sand_center.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        -19,
+        1,
+        13
+      ],
+      "size": [
+        4.5,
+        4,
+        0.5
+      ],
+      "texture": "kenney/wall_brick_sand_center.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        19,
+        1,
+        13
+      ],
+      "size": [
+        4.5,
+        4,
+        0.5
+      ],
+      "texture": "kenney/wall_brick_sand_center.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        -19,
+        1,
+        -13
+      ],
+      "size": [
+        4.5,
+        4,
+        0.5
+      ],
+      "texture": "kenney/wall_brick_sand_center.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        19,
+        1,
+        -13
+      ],
+      "size": [
+        4.5,
+        4,
+        0.5
+      ],
+      "texture": "kenney/wall_brick_sand_center.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        1,
+        20
+      ],
+      "size": [
+        41.5,
+        3,
+        3.5
+      ],
+      "texture": "kenney/floor_tiles_sand_large.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        0,
+        1,
+        -20
+      ],
+      "size": [
+        41.5,
+        3,
+        3.5
+      ],
+      "texture": "kenney/floor_tiles_sand_large.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        -19,
+        1,
+        -17.3
+      ],
+      "size": [
+        3.5,
+        3,
+        2
+      ],
+      "texture": "kenney/floor_tiles_sand_large.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        -14.8,
+        1,
+        -17.3
+      ],
+      "size": [
+        5,
+        3,
+        2
+      ],
+      "texture": "kenney/floor_tiles_sand_large.png",
+      "rotationY": 270,
+      "shape": "ramp"
+    },
+    {
+      "type": "box",
+      "position": [
+        19,
+        1,
+        -17.3
+      ],
+      "size": [
+        3.5,
+        3,
+        2
+      ],
+      "texture": "kenney/floor_tiles_sand_large.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        14.8,
+        1,
+        -17.3
+      ],
+      "size": [
+        5,
+        3,
+        2
+      ],
+      "texture": "kenney/floor_tiles_sand_large.png",
+      "rotationY": 90,
+      "shape": "ramp"
+    },
+    {
+      "type": "box",
+      "position": [
+        -19,
+        1,
+        17.3
+      ],
+      "size": [
+        3.5,
+        3,
+        2
+      ],
+      "texture": "kenney/floor_tiles_sand_large.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        -14.8,
+        1,
+        17.3
+      ],
+      "size": [
+        5,
+        3,
+        2
+      ],
+      "texture": "kenney/floor_tiles_sand_large.png",
+      "rotationY": 270,
+      "shape": "ramp"
+    },
+    {
+      "type": "box",
+      "position": [
+        19,
+        1,
+        17.3
+      ],
+      "size": [
+        3.5,
+        3,
+        2
+      ],
+      "texture": "kenney/floor_tiles_sand_large.png"
+    },
+    {
+      "type": "box",
+      "position": [
+        14.8,
+        1,
+        17.3
+      ],
+      "size": [
+        5,
+        3,
+        2
+      ],
+      "texture": "kenney/floor_tiles_sand_large.png",
+      "rotationY": 90,
+      "shape": "ramp"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import {
   Scene, MeshBuilder, StandardMaterial, Color3, Color4, Vector3, Vector4, Mesh,
-  GlowLayer, Observer, AbstractMesh, DynamicTexture, Texture, VertexData,
+  GlowLayer, Observer, AbstractMesh, DynamicTexture, Texture, VertexData, SceneLoader,
 } from '@babylonjs/core';
 import { loadBoxes, AABB, MapData } from 'shared';
 
@@ -72,10 +72,10 @@ export async function loadMap(scene: Scene, mapName: string, providedMapData?: M
   for (const m of collisionDebugMeshes) m.dispose(false, true);
   collisionDebugMeshes = [];
   collisionDebugVisible = false;
-  buildMap(scene, mapData);
+  await buildMap(scene, mapData);
 }
 
-function buildMap(scene: Scene, mapData: MapData): void {
+async function buildMap(scene: Scene, mapData: MapData): Promise<void> {
   const theme = mapData.theme || {};
   const groundColor = theme.ground ? new Color3(theme.ground[0], theme.ground[1], theme.ground[2]) : new Color3(0.3, 0.3, 0.3);
   const wallColor = theme.wall ? new Color3(theme.wall[0], theme.wall[1], theme.wall[2]) : new Color3(0.6, 0.5, 0.4);
@@ -148,6 +148,72 @@ function buildMap(scene: Scene, mapData: MapData): void {
       if (obj.invisible) continue;
       const sx = obj.size![0], sy = obj.size![1], sz = obj.size![2];
 
+      if (obj.model) {
+        try {
+          const filename = obj.model.split('/').pop()!;
+          const container = await SceneLoader.LoadAssetContainerAsync('/models/maps/', filename, scene);
+          const entries = container.instantiateModelsToScene(name => `${name}_map_${bi}`);
+
+          // Calculate bounding box of the instantiated meshes in local space (relative to container origin)
+          let min = new Vector3(Infinity, Infinity, Infinity);
+          let max = new Vector3(-Infinity, -Infinity, -Infinity);
+          let hasBounds = false;
+          for (const node of entries.rootNodes) {
+            const childMeshes = node.getChildMeshes(false);
+            for (const mesh of childMeshes) {
+              const bounds = mesh.getBoundingInfo();
+              min = Vector3.Minimize(min, bounds.boundingBox.minimumWorld);
+              max = Vector3.Maximize(max, bounds.boundingBox.maximumWorld);
+              hasBounds = true;
+            }
+          }
+
+          // Center the visual meshes around rootNode's 0,0,0 coordinate system.
+          // This fixes offset pivot points from 3D exports rendering meshes far outside map boundaries.
+          const rootNode = new Mesh(`model_${bi}`, scene);
+          const center = hasBounds ? min.add(max).scale(0.5) : new Vector3(0, 0, 0);
+          for (const node of entries.rootNodes) {
+            node.parent = rootNode;
+            if (hasBounds) {
+              node.position.subtractInPlace(center);
+            }
+          }
+
+          rootNode.position = new Vector3(obj.position![0], obj.position![1], obj.position![2]);
+          if (obj.rotationY) {
+            rootNode.rotation.y = obj.rotationY * Math.PI / 180;
+          }
+
+          if (hasBounds) {
+            const baseW = max.x - min.x;
+            const baseH = max.y - min.y;
+            const baseD = max.z - min.z;
+            if (baseW > 0.01 && baseH > 0.01 && baseD > 0.01) {
+              const isRotated90 = obj.rotationY && (Math.round(obj.rotationY / 90) % 2 !== 0);
+              if (isRotated90) {
+                rootNode.scaling.set(sz / baseW, sy / baseH, sx / baseD);
+              } else {
+                rootNode.scaling.set(sx / baseW, sy / baseH, sz / baseD);
+              }
+            }
+          }
+
+          // Clean up pickability and freeze matrices for performance
+          for (const node of entries.rootNodes) {
+            const childMeshes = node.getChildMeshes(false);
+            for (const mesh of childMeshes) {
+              mesh.isPickable = false;
+              mesh.freezeWorldMatrix();
+            }
+          }
+          rootNode.freezeWorldMatrix();
+          mapMeshes.push(rootNode);
+        } catch (e) {
+          console.error(`[map] failed to load custom model ${obj.model}:`, e);
+        }
+        continue;
+      }
+
       const isWall = Math.max(sx, sy, sz) >= 4;
       const hash = Math.abs(Math.floor(obj.position![0] * 7 + obj.position![2] * 13));
 
@@ -155,20 +221,137 @@ function buildMap(scene: Scene, mapData: MapData): void {
       // (~1 tile per TILE world units).
       const TILE = 2.5;
       const tu = (d: number) => Math.max(1, Math.round(d / TILE));
-      const faceUV = [
-        new Vector4(0, 0, tu(sx), tu(sy)), // front (Z): w=sx h=sy
-        new Vector4(0, 0, tu(sx), tu(sy)), // back
-        new Vector4(0, 0, tu(sz), tu(sy)), // right (X): w=sz h=sy
-        new Vector4(0, 0, tu(sz), tu(sy)), // left
-        new Vector4(0, 0, tu(sx), tu(sz)), // top (Y): w=sx d=sz
-        new Vector4(0, 0, tu(sx), tu(sz)), // bottom
-      ];
+      let faceUV: Vector4[];
       let box: Mesh;
       if (obj.shape === 'cylinder') {
+        faceUV = [
+          new Vector4(0, 0, tu(sx), tu(sy)), // front
+          new Vector4(0, 0, tu(sx), tu(sy)), // back
+          new Vector4(0, 0, tu(sz), tu(sy)), // right
+          new Vector4(0, 0, tu(sz), tu(sy)), // left
+          new Vector4(0, 0, tu(sx), tu(sz)), // top
+          new Vector4(0, 0, tu(sx), tu(sz)), // bottom
+        ];
         box = MeshBuilder.CreateCylinder(`cyl_${obj.position!.join('_')}`, { diameter: Math.max(sx, sz), height: sy, tessellation: 24 }, scene);
       } else if (obj.shape === 'sphere') {
+        faceUV = [
+          new Vector4(0, 0, tu(sx), tu(sy)), // front
+          new Vector4(0, 0, tu(sx), tu(sy)), // back
+          new Vector4(0, 0, tu(sz), tu(sy)), // right
+          new Vector4(0, 0, tu(sz), tu(sy)), // left
+          new Vector4(0, 0, tu(sx), tu(sz)), // top
+          new Vector4(0, 0, tu(sx), tu(sz)), // bottom
+        ];
         box = MeshBuilder.CreateSphere(`sph_${obj.position!.join('_')}`, { diameterX: sx, diameterY: sy, diameterZ: sz, segments: 16 }, scene);
+      } else if (obj.shape === 'ramp') {
+        const rot = obj.rotationY || 0;
+        const isRotated90 = (Math.round(rot / 90) % 2 !== 0);
+        const run = isRotated90 ? sx : sz;
+        const width = isRotated90 ? sz : sx;
+
+        const wedge = new Mesh(`ramp_${obj.position!.join('_')}`, scene);
+
+        const w2 = width / 2;
+        const h2 = sy / 2;
+        const d2 = run / 2;
+        const L = Math.sqrt(sy * sy + run * run);
+
+        const positions: number[] = [];
+        const uvs: number[] = [];
+        const indices: number[] = [];
+
+        // 1. Bottom Face
+        positions.push(
+          -w2, -h2, -d2,
+          -w2, -h2,  d2,
+           w2, -h2,  d2,
+           w2, -h2, -d2
+        );
+        uvs.push(
+          0, 0,
+          0, tu(run),
+          tu(width), tu(run),
+          tu(width), 0
+        );
+        indices.push(0, 3, 2, 0, 2, 1);
+
+        // 2. Back Face
+        positions.push(
+           w2, -h2,  d2,
+          -w2, -h2,  d2,
+          -w2,  h2,  d2,
+           w2,  h2,  d2
+        );
+        uvs.push(
+          0, 0,
+          tu(width), 0,
+          tu(width), tu(sy),
+          0, tu(sy)
+        );
+        indices.push(4, 7, 6, 4, 6, 5);
+
+        // 3. Slanted Top Face
+        positions.push(
+          -w2, -h2, -d2,
+           w2, -h2, -d2,
+           w2,  h2,  d2,
+          -w2,  h2,  d2
+        );
+        uvs.push(
+          0, 0,
+          tu(width), 0,
+          tu(width), tu(L),
+          0, tu(L)
+        );
+        indices.push(8, 11, 10, 8, 10, 9);
+
+        // 4. Left Face
+        positions.push(
+          -w2, -h2, -d2,
+          -w2, -h2,  d2,
+          -w2,  h2,  d2
+        );
+        uvs.push(
+          0, 0,
+          tu(run), 0,
+          tu(run), tu(sy)
+        );
+        indices.push(12, 13, 14);
+
+        // 5. Right Face
+        positions.push(
+           w2, -h2, -d2,
+           w2, -h2,  d2,
+           w2,  h2,  d2
+        );
+        uvs.push(
+          0, 0,
+          tu(run), 0,
+          tu(run), tu(sy)
+        );
+        indices.push(15, 17, 16);
+
+        const normals: number[] = [];
+        VertexData.ComputeNormals(positions, indices, normals);
+
+        const vd = new VertexData();
+        vd.positions = positions;
+        vd.normals = normals;
+        vd.uvs = uvs;
+        vd.indices = indices;
+        vd.applyToMesh(wedge);
+
+        box = wedge;
+        box.rotation.y = rot * Math.PI / 180;
       } else {
+        faceUV = [
+          new Vector4(0, 0, tu(sx), tu(sy)), // front (Z): w=sx h=sy
+          new Vector4(0, 0, tu(sx), tu(sy)), // back
+          new Vector4(0, 0, tu(sz), tu(sy)), // right (X): w=sz h=sy
+          new Vector4(0, 0, tu(sz), tu(sy)), // left
+          new Vector4(0, 0, tu(sx), tu(sz)), // top (Y): w=sx d=sz
+          new Vector4(0, 0, tu(sx), tu(sz)), // bottom
+        ];
         box = MeshBuilder.CreateBox(`box_${obj.position!.join('_')}`, { width: sx, height: sy, depth: sz, faceUV, wrap: true, updatable: false }, scene);
       }
       box.position = new Vector3(obj.position![0], obj.position![1], obj.position![2]);
@@ -177,13 +360,21 @@ function buildMap(scene: Scene, mapData: MapData): void {
       const mat = obj.texture
         ? getOverrideMat(obj.texture)
         : (isWall ? wallMats[hash % wallMats.length] : crateMats[hash % crateMats.length]);
-      box.material = mat;
       box.isPickable = false;
 
-      // Collect for merging by material
-      let arr = boxesByMat.get(mat);
-      if (!arr) { arr = []; boxesByMat.set(mat, arr); }
-      arr.push(box);
+      // Handle material and merging (skip ramps to avoid geometry corruption during merge)
+      if (obj.shape === 'ramp') {
+        const rampMat = mat.clone(`${mat.name}_ramp`) as StandardMaterial;
+        rampMat.backFaceCulling = false;
+        box.material = rampMat;
+        box.freezeWorldMatrix();
+        mapMeshes.push(box);
+      } else {
+        box.material = mat;
+        let arr = boxesByMat.get(mat);
+        if (!arr) { arr = []; boxesByMat.set(mat, arr); }
+        arr.push(box);
+      }
     }
 
     // Merge boxes by material to reduce draw calls. Occlusion uses

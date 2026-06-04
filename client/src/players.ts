@@ -91,11 +91,18 @@ export class PlayerRenderer {
   // GUI HP bars (per player id): bg + fill rectangles
   private hpBarControls = new Map<string, { bg: Rectangle; fill: Rectangle }>();
 
+  // Cache of weapon AssetContainers to prevent duplicate HTTP loading for bots/players
+  private weaponContainers = new Map<string, Promise<AssetContainer>>();
+  // Cache of weapons configuration to prevent duplicate HTTP fetches
+  private weaponsConfigPromise: Promise<any> | null = null;
+  private currentInterpolationDelay: number = 100;
+
   private getTeamTexture(team: number): Texture {
     if (!this.teamTextures[team]) {
+      const v = (window as any).__gameSessionN || 1;
       const path = team === 0
-        ? '/models/Textures/cyborgFemaleA.png'
-        : '/models/Textures/skaterFemaleA.png';
+        ? `/models/Textures/cyborgFemaleA.png?v=${v}`
+        : `/models/Textures/skaterFemaleA.png?v=${v}`;
       // invertY=false matches glTF UV convention (same fix as main.ts)
       const tex = new Texture(path, this.scene, false, false);
       tex.anisotropicFilteringLevel = 8;
@@ -319,8 +326,10 @@ export class PlayerRenderer {
     // Read 3p offset from weapons-config.json
     let tpPos = [0, 0, 0], tpRot = [0, 0, 0], tpScale = 0.5;
     try {
-      const res = await fetch('/models/weapons-config.json');
-      const all = await res.json();
+      if (!this.weaponsConfigPromise) {
+        this.weaponsConfigPromise = fetch('/models/weapons-config.json').then(res => res.json());
+      }
+      const all = await this.weaponsConfigPromise;
       const teamKey = weaponModel === 'm4a1' ? 'blue' : 'red';
       const cfg = all[teamKey];
       if (cfg) {
@@ -329,7 +338,14 @@ export class PlayerRenderer {
         if (typeof cfg.tpWeaponScale === 'number') tpScale = cfg.tpWeaponScale;
       }
     } catch {}
-    const wcontainer = await SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${weaponModel}.glb`, this.scene);
+
+    let containerPromise = this.weaponContainers.get(weaponModel);
+    if (!containerPromise) {
+      const v = (window as any).__gameSessionN || 1;
+      containerPromise = SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${weaponModel}.glb?v=${v}`, this.scene);
+      this.weaponContainers.set(weaponModel, containerPromise);
+    }
+    const wcontainer = await containerPromise;
 
     // Player got disposed during the await above (e.g. bot rebalanced out)?
     // Bail without creating any meshes — otherwise we'd leave a giant
@@ -338,7 +354,7 @@ export class PlayerRenderer {
       return null;
     }
 
-    const winst = wcontainer.instantiateModelsToScene();
+    const winst = wcontainer.instantiateModelsToScene(name => name, true, { doNotInstantiate: true });
     // Use Mesh (not TransformNode) so we can use attachToBone API
     const weaponRoot = new Mesh(`tpWeapon_${weaponModel}`, this.scene);
     // CRITICAL: disable the weapon root until fully positioned + attached.
@@ -389,7 +405,7 @@ export class PlayerRenderer {
   private async instantiateModel(team: number, root: TransformNode, skin: string = 'default'): Promise<{ anims: Map<string, AnimationGroup>; bones: { head: TransformNode | null; spine: TransformNode | null; hips: TransformNode | null; leftFoot: TransformNode | null; rightFoot: TransformNode | null }; bodyMeshes: Mesh[]; skeleton: any | null; mainMesh: Mesh | null; feetLift: number; instNodes: TransformNode[]; baseInstX: number[]; baseInstZ: number[]; weaponMesh: Mesh | null }> {
     // Use shared AssetContainer (loaded once in main.ts) - clones meshes/skeletons/animations
     const container = this.models[0]; // single model for both teams for now
-    const inst = container.instantiateModelsToScene(name => name, false, { doNotInstantiate: false });
+    const inst = container.instantiateModelsToScene(name => name, true, { doNotInstantiate: true });
 
     const bodyMeshes: Mesh[] = [];
     let mainMesh: Mesh | null = null;
@@ -398,8 +414,14 @@ export class PlayerRenderer {
       const childMeshes = node.getChildMeshes();
       for (const m of childMeshes) {
         if (m.getTotalVertices && m.getTotalVertices() > 0) {
-          bodyMeshes.push(m as Mesh);
-          if (!mainMesh) mainMesh = m as Mesh;
+          const n = m.name.toLowerCase();
+          const isBody = n.includes('character') || n.includes('body') || n.includes('arm') || n.includes('hand') || n.includes('head') || n.includes('leg');
+          if (isBody) {
+            bodyMeshes.push(m as Mesh);
+            if (!mainMesh) mainMesh = m as Mesh;
+          } else {
+            m.setEnabled(false);
+          }
         }
       }
     }
@@ -410,15 +432,6 @@ export class PlayerRenderer {
       console.log('[players] ALL meshes in player.glb (vertex count + class):',
         allMeshes.map(m => `${m.name}(${m.getTotalVertices?.() ?? '?'},${(m as any).getClassName?.() ?? '?'})`));
       console.log('[players] bodyMeshes (>0 verts):', bodyMeshes.map(m => m.name));
-    }
-    // Hide built-in weapon meshes (AK in player.glb) for BOTH teams
-    // External weapon model is attached per-team based on weapons-config.json
-    for (const m of bodyMeshes) {
-      const n = m.name.toLowerCase();
-      const isBody = n.includes('character') || n.includes('body') || n.includes('arm') || n.includes('hand') || n.includes('head') || n.includes('leg');
-      if (!isBody) {
-        m.setEnabled(false);
-      }
     }
 
     // Log bones to find the right-hand attachment point (one-time)
@@ -602,6 +615,11 @@ export class PlayerRenderer {
     const dt = this.scene.getEngine().getDeltaTime() / 1000;
     const lerpFactor = Math.min(1, dt * 25);
 
+    // Update dynamic interpolation delay based on network jitter
+    const targetDelay = this.network.getInterpolationDelay();
+    const rate = targetDelay > this.currentInterpolationDelay ? 5.0 : 0.5;
+    this.currentInterpolationDelay += (targetDelay - this.currentInterpolationDelay) * rate * dt;
+
     for (const [id, state] of this.network.players) {
       // Skip spectators (team=-1) — they have no visible body, just a free-cam.
       // If they later switch teams, server will broadcast PlayerSpawned with
@@ -772,9 +790,12 @@ export class PlayerRenderer {
         // initial PlayerJoined arrived before they sent SetSkin).
         const newSkin = (state as any).skin || 'default';
         if (newSkin !== remote.currentSkin && remote.weaponMesh) {
+          console.log(`[players-debug] Skin mismatch for remote player ${id} (${state.username}): changing skin from ${remote.currentSkin} to ${newSkin}`);
           const allMeshes = remote.weaponMesh.getChildMeshes(false);
+          console.log(`[players-debug] Found ${allMeshes.length} meshes in remote weaponMesh for player ${id}`);
           if (allMeshes.length > 0) {
             applyWeaponSkin(this.scene, allMeshes, remote.team, newSkin);
+            console.log(`[players-debug] Successfully applied weapon skin ${newSkin} for player ${id}`);
           }
           remote.currentSkin = newSkin;
         }
@@ -940,12 +961,12 @@ export class PlayerRenderer {
     // at 32m, exit at 28m; behind-camera enter at dot<-3, exit at dot>0.)
 
     for (const [id, remote] of this.remotePlayers) {
-      // Entity interpolation: render the player at where they were ~100ms ago,
+      // Entity interpolation: render the player at where they were some delay ago,
       // smoothly interpolated between two server snapshots. Eliminates the
       // "jitter" that a hard snap-per-tick produces when both players are
       // moving (server tick 25ms vs client frame ~16ms).
-      // 100ms delay = 4 server ticks of buffer — handles network jitter.
-      const renderTime = performance.now() - 100;
+      // Dynamic delay handles network jitter based on deviation.
+      const renderTime = performance.now() - this.currentInterpolationDelay;
       const times = remote.snapshotTimes;
       let interpX = remote.targetPos.x, interpY = remote.targetPos.y, interpZ = remote.targetPos.z;
       let interpRotY = remote.targetRotY;
@@ -1001,8 +1022,28 @@ export class PlayerRenderer {
         interpZ = remote.snapshotZ[0];
         interpRotY = remote.snapshotRotY[0];
       }
-      remote.root.position.set(interpX, interpY, interpZ);
-      remote.root.rotation.y = interpRotY;
+      // Smoothly blend the position to prevent teleports under packet loss / jitter.
+      // If the difference is huge (e.g. > 2 meters), snap immediately (prevents sliding on spawn/teleport).
+      const currentPos = remote.root.position;
+      const dx = interpX - currentPos.x;
+      const dy = interpY - currentPos.y;
+      const dz = interpZ - currentPos.z;
+      const distSq = dx * dx + dy * dy + dz * dz;
+
+      if (distSq > 4.0) {
+        remote.root.position.set(interpX, interpY, interpZ);
+        remote.root.rotation.y = interpRotY;
+      } else {
+        const nextX = currentPos.x + dx * lerpFactor;
+        const nextY = currentPos.y + dy * lerpFactor;
+        const nextZ = currentPos.z + dz * lerpFactor;
+        remote.root.position.set(nextX, nextY, nextZ);
+
+        let dry = interpRotY - remote.root.rotation.y;
+        while (dry > Math.PI) dry -= Math.PI * 2;
+        while (dry < -Math.PI) dry += Math.PI * 2;
+        remote.root.rotation.y += dry * lerpFactor;
+      }
 
       // Death fade computed FIRST so it runs even for far/behind dead players.
       // Without this, killed bots out of view would never fade -> name/body

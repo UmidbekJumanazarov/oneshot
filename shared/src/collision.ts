@@ -1,5 +1,5 @@
 import { PLAYER_RADIUS, PLAYER_HEIGHT } from './constants.js';
-import { Vec3 } from './packets.js';
+import { Vec3, MapData } from './packets.js';
 import {
   HITBOX_RADIUS, HITBOX_TOP_Y, HITBOX_BOT_Y,
   HITBOX_HEAD_ZONE_BOT, HITBOX_LEGS_ZONE_TOP,
@@ -11,17 +11,56 @@ export interface AABB {
   minZ: number; maxZ: number;
 }
 
-export function loadBoxes(mapData: { objects: { type: string; position?: number[]; size?: number[] }[] }): AABB[] {
+export function loadBoxes(mapData: MapData): AABB[] {
   const boxes: AABB[] = [];
   for (const obj of mapData.objects) {
     if (obj.type === 'box' && obj.position && obj.size) {
       const [px, py, pz] = obj.position;
       const [sx, sy, sz] = obj.size;
-      boxes.push({
-        minX: px - sx / 2, maxX: px + sx / 2,
-        minY: py - sy / 2, maxY: py + sy / 2,
-        minZ: pz - sz / 2, maxZ: pz + sz / 2,
-      });
+
+      // If it is a ramp shape, split it into walkable sub-steps!
+      const isRamp = obj.shape === 'ramp';
+      if (isRamp) {
+        // Ramps use a much higher step density (step height <= 0.05m) to feel completely smooth and eliminate camera jitter.
+        const numSteps = Math.max(20, Math.ceil(sy / 0.05));
+        const stepH = sy / numSteps;
+        const rot = obj.rotationY || 0;
+
+        for (let i = 0; i < numSteps; i++) {
+          const h = stepH * (i + 1);
+          const minY = py - sy / 2;
+          const maxY = minY + h;
+
+          let minX = px - sx / 2;
+          let maxX = px + sx / 2;
+          let minZ = pz - sz / 2;
+          let maxZ = pz + sz / 2;
+
+          const frac = i / numSteps;
+          if (rot === 0) {
+            // Rises South to North (+Z)
+            minZ = pz - sz / 2 + frac * sz;
+          } else if (rot === 180) {
+            // Rises North to South (-Z)
+            maxZ = pz + sz / 2 - frac * sz;
+          } else if (rot === 90) {
+            // Rises West to East (+X)
+            minX = px - sx / 2 + frac * sx;
+          } else if (rot === 270) {
+            // Rises East to West (-X)
+            maxX = px + sx / 2 - frac * sx;
+          }
+
+          boxes.push({ minX, maxX, minY, maxY, minZ, maxZ });
+        }
+      } else {
+        // Standard solid collision box
+        boxes.push({
+          minX: px - sx / 2, maxX: px + sx / 2,
+          minY: py - sy / 2, maxY: py + sy / 2,
+          minZ: pz - sz / 2, maxZ: pz + sz / 2,
+        });
+      }
     }
   }
   return boxes;
@@ -33,6 +72,24 @@ export function resolveCollisions(pos: Vec3, boxes: AABB[], height: number = PLA
   const feetY = pos.y - height;
   const headY = pos.y;
 
+  // Broadphase filter: only check boxes that overlap the player's bounding box
+  const minX = pos.x - r;
+  const maxX = pos.x + r;
+  const minZ = pos.z - r;
+  const maxZ = pos.z + r;
+
+  const nearBoxes: AABB[] = [];
+  for (const box of boxes) {
+    if (
+      maxX <= box.minX || minX >= box.maxX ||
+      headY <= box.minY || feetY >= box.maxY ||
+      maxZ <= box.minZ || minZ >= box.maxZ
+    ) {
+      continue;
+    }
+    nearBoxes.push(box);
+  }
+
   /** Step-assist threshold: if a box's top is no more than this above
    *  the player's feet, skip horizontal pushout and let the landing
    *  snap (in physics.ts) lift them up. Without this, low platforms
@@ -43,7 +100,7 @@ export function resolveCollisions(pos: Vec3, boxes: AABB[], height: number = PLA
   // another. 3 passes is enough for typical map geometry.
   for (let pass = 0; pass < 3; pass++) {
     let anyResolved = false;
-    for (const box of boxes) {
+    for (const box of nearBoxes) {
       // Check Y overlap: player [feetY, headY] vs box [minY, maxY]
       if (feetY >= box.maxY || headY <= box.minY) continue;
       // Step-assist: if box top is within STEP_ASSIST above feet, treat

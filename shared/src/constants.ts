@@ -1,4 +1,6 @@
-export const TICK_RATE = 40;
+const isServer = typeof process !== 'undefined' && process.env;
+const envTickRate = isServer && (process.env as any).TICK_RATE ? parseInt((process.env as any).TICK_RATE) : undefined;
+export const TICK_RATE = envTickRate && !isNaN(envTickRate) ? envTickRate : 27;
 
 /** Special team id meaning "spectator" — observing the match without
  *  participating. Such players have no body, no collision, no HP, and
@@ -77,6 +79,11 @@ export const SKIN_PRICES: Record<string, number> = {
   chrome: 800,
   toxic: 500,
   crimson: 900,
+  neon_strike: 500,
+  neon_cyber: 600,
+  neon_toxic: 550,
+  neon_plasma: 650,
+  neon_flash: 700,
 };
 
 export const COIN_REWARD_KILL = 10;

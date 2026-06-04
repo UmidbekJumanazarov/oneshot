@@ -23,13 +23,13 @@ const BOT_NAMES = [
 // so they miss appropriately at range without missing point-blank).
 const BOT_PROFILES = [
   // Aggressive rusher: fast pace, slightly noisier aim
-  { aimSpeed: 3.5, aimNoise: 0.025, reaction: 250, fireRange: 20, senseRange: 28, fireRate: 0.18 },
+  { aimSpeed: 3.8, aimNoise: 0.016, reaction: 180, fireRange: 22, senseRange: 32, fireRate: 0.16 },
   // Tracker: tightest aim, instant engagement, lethal at all ranges
-  { aimSpeed: 4.0, aimNoise: 0.018, reaction: 200, fireRange: 24, senseRange: 30, fireRate: 0.16 },
+  { aimSpeed: 4.5, aimNoise: 0.010, reaction: 120, fireRange: 26, senseRange: 35, fireRate: 0.14 },
   // Balanced: between rusher and tracker
-  { aimSpeed: 3.2, aimNoise: 0.022, reaction: 250, fireRange: 22, senseRange: 29, fireRate: 0.20 },
+  { aimSpeed: 3.5, aimNoise: 0.014, reaction: 180, fireRange: 24, senseRange: 32, fireRate: 0.18 },
   // Marksman: longer range, slightly slower turn — still deadly at distance
-  { aimSpeed: 2.8, aimNoise: 0.020, reaction: 300, fireRange: 30, senseRange: 34, fireRate: 0.26 },
+  { aimSpeed: 3.2, aimNoise: 0.012, reaction: 220, fireRange: 32, senseRange: 38, fireRate: 0.24 },
 ];
 
 const STATE_PATROL = 'patrol';
@@ -74,6 +74,15 @@ export interface BotState {
   dodgeUntil: number;        // strafe override duration
   dodgeDirection: number;    // -1 left, +1 right
   crouchUntil: number;       // duration to hold crouch
+  lastScanTime: number;
+  lastFeelerTime: number;
+  cachedFwdHit: number;
+  cachedLHit: number;
+  cachedRHit: number;
+  cachedL90Hit: number;
+  cachedR90Hit: number;
+  burstShotsFired: number;
+  burstSize: number;
 }
 
 let botIndex = 0;
@@ -103,12 +112,21 @@ export function newBotState(): BotState {
     dodgeUntil: 0,
     dodgeDirection: 0,
     crouchUntil: 0,
+    lastScanTime: 0,
+    lastFeelerTime: 0,
+    cachedFwdHit: 99,
+    cachedLHit: 99,
+    cachedRHit: 99,
+    cachedL90Hit: 99,
+    cachedR90Hit: 99,
+    burstShotsFired: 0,
+    burstSize: 3,
   };
 }
 
 export function pickBotName(used: Set<string>): string {
   const available = BOT_NAMES.filter(n => !used.has(n));
-  if (available.length > 0) return available[Math.floor(Math.random() * available.length)] + '_bot';
+  if (available.length > 0) return available[Math.floor(Math.random() * available.length)];
   return `Bot_${Math.floor(Math.random() * 999)}`;
 }
 
@@ -145,17 +163,80 @@ function hasLOS(from: Vec3, to: Vec3, boxes: AABB[]): boolean {
   return wallDist >= len - 0.5;
 }
 
-function pickPatrolPoint(arenaHalf: number, from: Vec3, boxes: AABB[]): Vec3 {
+function findNearestEnemy(bot: Player, allPlayers: Player[]): Player | null {
+  let best: Player | null = null;
+  let bestDist = Infinity;
+  for (const p of allPlayers) {
+    if (p.id === bot.id) continue;
+    if (p.hp <= 0) continue;
+    if (p.team === bot.team) continue;
+    const d = dist3D(bot.position, p.position);
+    if (d < bestDist) {
+      bestDist = d;
+      best = p;
+    }
+  }
+  return best;
+}
+
+export function alertBotsOfSound(
+  botPlayers: IterableIterator<Player>,
+  soundSourceId: string,
+  soundPos: Vec3,
+  soundRange: number
+): void {
+  for (const bot of botPlayers) {
+    if (!bot.isBot || bot.hp <= 0) continue;
+    if (bot.id === soundSourceId) continue;
+
+    const state = bot.botState;
+    if (!state) continue;
+
+    // If bot already has a target and is chasing/attacking, don't distract them
+    if (state.mode === STATE_ATTACK || state.mode === STATE_CHASE) continue;
+
+    const d = dist3D(bot.position, soundPos);
+    if (d <= soundRange) {
+      state.mode = STATE_INVESTIGATE;
+      state.lastSeenPos = { x: soundPos.x, y: soundPos.y, z: soundPos.z };
+      state.investigateUntil = Date.now() + INVESTIGATE_MS;
+      state.lastSeenAt = Date.now();
+    }
+  }
+}
+
+function isPlayerMakingFootstepNoise(p: Player): boolean {
+  if (p.hp <= 0) return false;
+  if (p.input.crouch) return false;
+
+  const vx = (p as any).velocityX ?? 0;
+  const vz = (p as any).velocityZ ?? 0;
+  const speed = Math.sqrt(vx * vx + vz * vz);
+  if (speed < 1.0) return false;
+
+  return true;
+}
+
+function pickPatrolPoint(arenaHalf: number, from: Vec3, boxes: AABB[], nearestEnemyPos?: Vec3): Vec3 {
   const half = arenaHalf - 2;
-  // Try up to 8 random points; prefer one with line-of-sight from current pos
-  // (so bot doesn't pick a target inside a wall).
+  // Try up to 12 random points; prefer one with line-of-sight from current pos.
+  // If we have a nearest enemy position, we bias candidate points towards them to hunt.
   let best: Vec3 | null = null;
-  for (let i = 0; i < 8; i++) {
-    const cand: Vec3 = {
-      x: (Math.random() * 2 - 1) * half,
-      y: PLAYER_HEIGHT,
-      z: (Math.random() * 2 - 1) * half,
-    };
+  for (let i = 0; i < 12; i++) {
+    let cand: Vec3;
+    if (nearestEnemyPos && Math.random() < 0.75) {
+      cand = {
+        x: Math.max(-half, Math.min(half, nearestEnemyPos.x + (Math.random() - 0.5) * 10)),
+        y: PLAYER_HEIGHT,
+        z: Math.max(-half, Math.min(half, nearestEnemyPos.z + (Math.random() - 0.5) * 10)),
+      };
+    } else {
+      cand = {
+        x: (Math.random() * 2 - 1) * half,
+        y: PLAYER_HEIGHT,
+        z: (Math.random() * 2 - 1) * half,
+      };
+    }
     if (hasLOS(from, cand, boxes)) return cand;
     if (!best) best = cand;
   }
@@ -197,12 +278,47 @@ export function updateBot(
   state.shootCooldown = Math.max(0, state.shootCooldown - dt);
   state.jumpCooldown = Math.max(0, state.jumpCooldown - dt);
 
-  // Pick target (re-evaluate every tick from list of all players)
-  // chooseTarget needs an iterator that can be consumed once
+  // Pick target (re-evaluate only periodically or if previous target is invalid)
   const allPlayersArr: Player[] = [];
   for (const p of allPlayers) allPlayersArr.push(p);
-  const target = chooseTarget(bot, allPlayersArr.values(), profile.senseRange, boxes);
-  const sees = !!target;
+
+  const nearestEnemy = findNearestEnemy(bot, allPlayersArr);
+
+  let target: Player | null = null;
+  // Try to find cached target
+  if (state.targetId) {
+    const cached = allPlayersArr.find(p => p.id === state.targetId);
+    if (cached && cached.hp > 0 && cached.team !== bot.team) {
+      target = cached;
+    }
+  }
+
+  const shouldScan = !target || (now - state.lastScanTime >= 150);
+  if (shouldScan) {
+    target = chooseTarget(bot, allPlayersArr.values(), profile.senseRange, boxes);
+    state.lastScanTime = now;
+    state.targetId = target ? target.id : null;
+  }
+
+  // Check if we actually see the target right now (for aiming/firing/state transitions)
+  const sees = target ? hasLOS(bot.position, target.position, boxes) : false;
+
+  // Footstep hearing check (CS 1.6 style)
+  let heardEnemy: Player | null = null;
+  let heardDist = Infinity;
+  if (!sees) {
+    for (const p of allPlayersArr) {
+      if (p.id === bot.id || p.hp <= 0 || p.team === bot.team) continue;
+      if (isPlayerMakingFootstepNoise(p)) {
+        const d = dist3D(bot.position, p.position);
+        const maxHearDist = p.input.sprint ? 14 : 9;
+        if (d <= maxHearDist && d < heardDist) {
+          heardEnemy = p;
+          heardDist = d;
+        }
+      }
+    }
+  }
 
   // State transitions
   if (target && sees) {
@@ -213,6 +329,12 @@ export function updateBot(
     state.targetId = target.id;
     // Remember target position (snapshot) — used if we lose LOS later
     state.lastSeenPos = { x: target.position.x, y: target.position.y, z: target.position.z };
+  } else if (heardEnemy) {
+    // Alerted by enemy footsteps nearby! Head over to investigate.
+    state.mode = STATE_INVESTIGATE;
+    state.lastSeenPos = { x: heardEnemy.position.x, y: heardEnemy.position.y, z: heardEnemy.position.z };
+    state.lastSeenAt = now;
+    state.investigateUntil = now + INVESTIGATE_MS;
   } else if (state.mode !== STATE_PATROL && state.mode !== STATE_INVESTIGATE
              && now - state.lastSeenAt > LOSE_TARGET_MS) {
     // Just lost the enemy — go check their last known position before
@@ -247,25 +369,21 @@ export function updateBot(
     // World yaw to face target with aim noise
     targetYaw = Math.atan2(dx, dz) + noise(profile.aimNoise);
 
+    // Firing logic for both chase and attack
+    const ready = (now - state.engagedAt) >= profile.reaction;
+    const aimErr = angDist(state.aimYaw, Math.atan2(dx, dz));
+
+    const sustainedFire = now - state.lastFiredAt < 1500;  // fired in last 1.5s
+    let tolerance = AIM_TOLERANCE;
+    if (d < 6) tolerance = 0.20;             // brrr at point blank
+    else if (d > profile.fireRange * 0.7) tolerance = AIM_TOLERANCE * 0.7;
+    if (sustainedFire) tolerance *= 1.6;      // chain shots tolerantly
+    canShoot = ready && aimErr < tolerance && state.shootCooldown <= 0;
+
     if (state.mode === STATE_CHASE) {
       moveForward = true;
     } else {
       // ATTACK mode
-      const ready = (now - state.engagedAt) >= profile.reaction;
-      const aimErr = angDist(state.aimYaw, Math.atan2(dx, dz));
-
-      // CS 1.6 style: at close range, FIRE FIRST, ask questions later.
-      // - Tighter aim → relaxed tolerance for sustained fire (once we've
-      //   started shooting, keep shooting through small aim drift).
-      // - Tolerance scales with distance: very close = 0.20 rad (loose),
-      //   medium = AIM_TOLERANCE, far = AIM_TOLERANCE * 0.7 (must be on point).
-      const sustainedFire = now - state.lastFiredAt < 1500;  // fired in last 1.5s
-      let tolerance = AIM_TOLERANCE;
-      if (d < 6) tolerance = 0.20;             // brrr at point blank
-      else if (d > profile.fireRange * 0.7) tolerance = AIM_TOLERANCE * 0.7;
-      if (sustainedFire) tolerance *= 1.6;      // chain shots tolerantly
-      canShoot = ready && aimErr < tolerance && state.shootCooldown <= 0;
-
       // Strafing pattern. At point-blank, less strafing — stand and shoot.
       const strafePeriod = 600 + (state.patrolOffset % 400);
       const strafeIntensity = d < 5 ? 0.5 : 1.0;  // less strafe up close
@@ -288,10 +406,12 @@ export function updateBot(
         (state as any)._backOff = false;
       }
 
-      // Crouch occasionally for varied combat (sniper profile crouches more)
-      const crouchChance = isMarksman ? 0.012 : 0.004;
-      if (state.crouchUntil < now && Math.random() < crouchChance) {
-        state.crouchUntil = now + 800 + Math.random() * 1500;
+      // CS 1.6 style crouching: if we are ready to fire and starting a burst/tap, 
+      // we have a 50% chance to crouch during the firing sequence.
+      if (canShoot && state.burstShotsFired === 0 && d >= 8) {
+        if (Math.random() < 0.50) {
+          state.crouchUntil = now + 600 + Math.random() * 800; // crouch for the burst duration
+        }
       }
     }
   } else if (state.mode === STATE_INVESTIGATE && state.lastSeenPos) {
@@ -308,18 +428,20 @@ export function updateBot(
       // Arrived — slowly sweep aim left/right looking for the enemy.
       // Use a sin-based scan that completes ~one full back-and-forth per second.
       const scanPhase = ((now - (state.investigateUntil - INVESTIGATE_MS)) / 1000) * Math.PI;
-      targetYaw = state.aimYaw + Math.sin(scanPhase) * 0.4;  // ±0.4 rad scan
+      // Center the scan on the stable direction of the last seen position to prevent winding/spinning.
+      const baseYaw = Math.atan2(dx, dz);
+      targetYaw = baseYaw + Math.sin(scanPhase) * 0.8;  // ±0.8 rad scan
       moveForward = false;
     }
   } else {
-    // PATROL
+    // PATROL / HUNT
     const replanMs = PATROL_REPLAN_MS + (state.patrolOffset % 3000);
     if (
       !state.patrolTarget ||
       now - state.patrolPlannedAt > replanMs ||
       dist3D(bot.position, state.patrolTarget) < PATROL_REACH
     ) {
-      state.patrolTarget = pickPatrolPoint(arenaHalf, bot.position, boxes);
+      state.patrolTarget = pickPatrolPoint(arenaHalf, bot.position, boxes, nearestEnemy?.position);
       state.patrolPlannedAt = now;
     }
     const dx = state.patrolTarget.x - bot.position.x;
@@ -329,60 +451,76 @@ export function updateBot(
   }
 
   // ─── Wall feelers (forward arc + sides) ──────────────────────────────
-  // Cast 7 rays: forward, ±30°, ±60°, ±90° (sides). Forward arc detects
-  // walls in the path of travel; side rays prevent strafing INTO walls
-  // (which used to be a common stuck cause in attack mode).
+  // We run feeler raycasts every 100ms (4 ticks) instead of every tick
+  // to save massive amount of server CPU. We also use 5 rays instead of 7.
+  const shouldRunFeelers = !state.lastFeelerTime || (now - state.lastFeelerTime >= 100);
   const FEEL_DIST = 3.0;
-  const SIDE_DIST = 1.6;  // sides only need short range
-  const eye = { x: bot.position.x, y: bot.position.y - 0.4, z: bot.position.z };
-  function feeler(angleOffset: number, maxDist = FEEL_DIST): number {
-    const a = state.aimYaw + angleOffset;
-    const dir: Vec3 = { x: Math.sin(a), y: 0, z: Math.cos(a) };
-    return raycastWalls(eye, dir, maxDist, boxes);
-  }
-  const fwdHit   = feeler(0);
-  const l30Hit   = feeler(-0.52);
-  const r30Hit   = feeler(0.52);
-  const l60Hit   = feeler(-1.05);
-  const r60Hit   = feeler(1.05);
-  const l90Hit   = feeler(-Math.PI / 2, SIDE_DIST);
-  const r90Hit   = feeler(Math.PI / 2, SIDE_DIST);
+  const SIDE_DIST = 1.6;
+  if (shouldRunFeelers) {
+    const eye = { x: bot.position.x, y: bot.position.y - 0.4, z: bot.position.z };
+    const feeler = (angleOffset: number, maxDist = FEEL_DIST): number => {
+      const a = state.aimYaw + angleOffset;
+      const dir: Vec3 = { x: Math.sin(a), y: 0, z: Math.cos(a) };
+      return raycastWalls(eye, dir, maxDist, boxes);
+    };
 
-  // Strafe correction: don't try to move sideways into a wall. Used in
-  // attack mode where moveStrafe is set non-zero.
+    state.cachedFwdHit = feeler(0);
+    state.cachedLHit = feeler(-0.78);  // -45 deg
+    state.cachedRHit = feeler(0.78);   // +45 deg
+    state.cachedL90Hit = feeler(-Math.PI / 2, SIDE_DIST);
+    state.cachedR90Hit = feeler(Math.PI / 2, SIDE_DIST);
+    state.lastFeelerTime = now;
+  }
+
+  const fwdHit = state.cachedFwdHit;
+  const lHit = state.cachedLHit;
+  const rHit = state.cachedRHit;
+  const l90Hit = state.cachedL90Hit;
+  const r90Hit = state.cachedR90Hit;
+
+  // Strafe correction: don't try to move sideways into a wall.
   if (moveStrafe < 0 && l90Hit < SIDE_DIST * 0.7) moveStrafe = 1;
   else if (moveStrafe > 0 && r90Hit < SIDE_DIST * 0.7) moveStrafe = -1;
 
-  if (fwdHit < FEEL_DIST * 0.85) {
-    // Forward blocked - steer toward clearest direction
-    const scores = [
-      { angle: -1.05, d: l60Hit },
-      { angle: -0.52, d: l30Hit },
-      { angle:  0.52, d: r30Hit },
-      { angle:  1.05, d: r60Hit },
-    ];
-    const best = scores.reduce((a, b) => a.d > b.d ? a : b);
-    // Override targetYaw to steer away from wall
-    targetYaw = state.aimYaw + best.angle;
-    // Also mark avoidance so stuck detection doesn't fight us
-    state.avoidanceUntil = now + 600;
-    state.avoidanceBias = best.angle < 0 ? -1 : 1;
-    // CRITICAL: if wall is right in front (< 1.2m), STOP pressing forward
-    // until we've turned. Otherwise we keep ramming the wall while the
-    // turn slowly unwinds. Use strafe in the turn direction to slide along.
-    if (fwdHit < 1.2) {
-      moveForward = false;
-      moveStrafe = state.avoidanceBias;
+  const baseYaw = targetYaw;
+  const seesEnemy = !!(target && sees);
+
+  if (fwdHit < 2.55) {
+    // Forward blocked - steer/slide toward clearest direction (left or right)
+    // Avoid direction recalculation to prevent oscillations. We lock the direction for 600ms.
+    if (state.avoidanceUntil < now) {
+      state.avoidanceBias = lHit > rHit ? -1 : 1;
+      state.avoidanceUntil = now + 600;
+    }
+    
+    if (seesEnemy) {
+      // Keep looking at the enemy, but steer our movement inputs
+      if (fwdHit < 1.2) {
+        moveForward = false;
+        moveStrafe = state.avoidanceBias;
+      } else {
+        // Slide diagonally while moving forward
+        moveStrafe = state.avoidanceBias * 0.8;
+      }
+    } else {
+      // No active enemy seen - steer both camera and movement away relative to baseYaw
+      targetYaw = baseYaw + state.avoidanceBias * 1.05;
+      if (fwdHit < 1.2) {
+        moveForward = false;
+        moveStrafe = state.avoidanceBias;
+      }
     }
   } else if (state.avoidanceUntil > now) {
     // Continuing avoidance from previous frame
-    targetYaw = state.aimYaw + state.avoidanceBias * 0.4;
+    if (seesEnemy) {
+      // Keep looking at the enemy, but still apply slight strafe to clear the wall
+      moveStrafe = state.avoidanceBias * 0.5;
+    } else {
+      targetYaw = baseYaw + state.avoidanceBias * 0.4;
+    }
   }
 
   // Smoothly turn current aim toward target
-  // Smoothly turn current aim toward target.
-  // Aim speed boosted at close range — represents reflex-snap when enemy
-  // is right in your face. Linear scale: full speed at 6m+, 1.8x at 0m.
   let effAimSpeed = profile.aimSpeed;
   if (state.mode === STATE_ATTACK && target) {
     const dx2 = target.position.x - bot.position.x;
@@ -400,7 +538,6 @@ export function updateBot(
   const dzStuck = bot.position.z - state.lastPosition.z;
   const movedXZ = Math.sqrt(dxStuck * dxStuck + dzStuck * dzStuck);
   // Only count as "stuck" if bot is TRYING to move but isn't.
-  // (Idle bot standing still shouldn't trigger panic recovery.)
   const tryingToMove = moveForward || moveStrafe !== 0 || (state as any)._backOff;
   if (tryingToMove && movedXZ < 0.05 * dt * 60) {
     state.stuckTime += dt;
@@ -411,7 +548,8 @@ export function updateBot(
 
   let forceJump = false;
   let panicMode = false;
-  if (state.stuckTime > 0.4) {
+  // Reduced stuckTime thresholds for much faster reactions and active jumping over low obstacles
+  if (state.stuckTime > 0.15) {
     // Tier 1: jump + bias avoidance away
     forceJump = true;
     if (state.avoidanceUntil < now) {
@@ -419,22 +557,16 @@ export function updateBot(
       state.avoidanceUntil = now + 1000;
     }
   }
-  if (state.stuckTime > 1.0) {
+  if (state.stuckTime > 0.6) {
     // Tier 2: panic — clear patrol target so a new one is picked.
-    // NOTE: we do NOT teleport state.aimYaw — the smooth turn via stepAngle
-    // below produces a CHEATER-LIKE flick if we suddenly jump it. Instead
-    // we set the avoidance bias hard so the feelers steer us out, and drop
-    // ATTACK→CHASE so aim updates from a new patrol point smoothly.
     panicMode = true;
     state.patrolTarget = null;
     state.avoidanceUntil = now + 1500;
     state.avoidanceBias = (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.3);
     if (state.mode === STATE_ATTACK) state.mode = STATE_CHASE;
   }
-  if (state.stuckTime > 2.5) {
-    // Tier 3: hardest reset — clear target + new patrol. Still no instant
-    // aim teleport. The smooth stepAngle on next frame will turn naturally
-    // toward the new patrol point at profile.aimSpeed pace.
+  if (state.stuckTime > 1.8) {
+    // Tier 3: hardest reset — clear target + new patrol.
     state.patrolTarget = null;
     state.mode = STATE_PATROL;
     state.targetId = null;
@@ -505,8 +637,30 @@ export function updateBot(
       // Renormalize
       const nl = Math.sqrt(dirX * dirX + dirY * dirY + dirZ * dirZ) || 1;
       onShoot(bot, { x: dirX / nl, y: dirY / nl, z: dirZ / nl });
-      state.shootCooldown = profile.fireRate + Math.random() * 0.05;
       state.lastFiredAt = now;
+
+      // CS 1.6 style firing patterns based on distance:
+      if (len < 10) {
+        // Spray at close range
+        state.shootCooldown = profile.fireRate + Math.random() * 0.02;
+        state.burstShotsFired = 0;
+      } else if (len >= 10 && len <= 22) {
+        // Burst fire at medium range (2-4 shots)
+        state.burstShotsFired++;
+        if (state.burstShotsFired >= state.burstSize) {
+          // End of burst: long recovery pause
+          state.shootCooldown = 0.35 + Math.random() * 0.25;
+          state.burstShotsFired = 0;
+          state.burstSize = Math.floor(2 + Math.random() * 3); // 2 to 4 shots next time
+        } else {
+          // Continue burst: normal rate
+          state.shootCooldown = profile.fireRate;
+        }
+      } else {
+        // Tap fire at long range (slow, accurate)
+        state.shootCooldown = 0.45 + Math.random() * 0.25;
+        state.burstShotsFired = 0;
+      }
     }
   }
 

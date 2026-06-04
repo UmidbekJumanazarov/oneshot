@@ -29,18 +29,20 @@ export class BotManager {
 
   add(): void {
     const usedNames = new Set<string>();
-    for (const p of this.players.values()) usedNames.add(p.username.replace(/_bot$/, ''));
+    for (const p of this.players.values()) usedNames.add(p.username);
     const username = pickBotName(usedNames);
     const id = 'bot_' + this.nextIdRef.value++;
     const team = this.assignTeam();
     const spawn = this.randomSpawn(team);
     const bot = createPlayer({ id, username, team, spawn, ws: null, isBot: true });
+    const state = newBotState();
+    bot.botState = state;
     this.players.set(id, bot);
-    this.states.set(id, newBotState());
+    this.states.set(id, state);
 
     const joinPacket: PlayerJoinedPacket = {
       type: PacketType.PlayerJoined,
-      player: { id, position: spawn, rotationY: 0, hp: MAX_HP, team, anim: 'idle', kills: 0, deaths: 0, username },
+      player: { id, position: spawn, rotationY: 0, hp: MAX_HP, team, anim: 'idle', kills: 0, deaths: 0, username, isBot: true },
       mapName: this.getMapName(),
     };
     for (const p of this.players.values()) {

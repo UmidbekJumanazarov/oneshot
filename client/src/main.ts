@@ -147,14 +147,108 @@ function updateHeaderProfile(): void {
   const headerUsername = document.getElementById('header-username');
   const headerAvatarLetter = document.getElementById('header-avatar-letter');
   const mobileAvatarLetter = document.getElementById('mobile-avatar-letter');
+  const profileAvatarImg = document.getElementById('profile-current-avatar-img') as HTMLImageElement;
+  const profileAvatarFallback = document.getElementById('profile-current-avatar-fallback');
+  const guestAvatarImg = document.getElementById('guest-current-avatar-img') as HTMLImageElement;
+  const guestAvatarFallback = document.getElementById('guest-current-avatar-fallback');
   if (!headerUsername || !headerAvatarLetter) return;
 
   const currentUsername = network.username || localStorage.getItem('username') || 'PLAYER';
   const firstLetter = currentUsername.charAt(0).toUpperCase() || 'P';
   headerUsername.textContent = currentUsername.toUpperCase();
-  headerAvatarLetter.textContent = firstLetter;
-  if (mobileAvatarLetter) {
-    mobileAvatarLetter.textContent = firstLetter;
+
+  const savedAvatar = localStorage.getItem('avatar');
+  if (savedAvatar) {
+    const avatarUrl = `https://api.dicebear.com/7.x/${savedAvatar}/svg?seed=${currentUsername}`;
+    
+    // Header
+    headerAvatarLetter.style.display = 'none';
+    const headerAvatarBox = headerAvatarLetter.parentElement;
+    if (headerAvatarBox) {
+      let img = headerAvatarBox.querySelector('img');
+      if (!img) {
+        img = document.createElement('img');
+        img.style.width = '100%'; img.style.height = '100%'; img.style.borderRadius = '4px';
+        headerAvatarBox.appendChild(img);
+      }
+      img.src = avatarUrl;
+      img.style.display = 'block';
+    }
+
+    // Mobile sidebar
+    if (mobileAvatarLetter) {
+      mobileAvatarLetter.style.display = 'none';
+      const mobileAvatarBox = mobileAvatarLetter.parentElement;
+      if (mobileAvatarBox) {
+        let img = mobileAvatarBox.querySelector('img');
+        if (!img) {
+          img = document.createElement('img');
+          img.style.width = '100%'; img.style.height = '100%'; img.style.borderRadius = '50%';
+          mobileAvatarBox.appendChild(img);
+        }
+        img.src = avatarUrl;
+        img.style.display = 'block';
+      }
+    }
+
+    // Profile page (logged in)
+    if (profileAvatarImg && profileAvatarFallback) {
+      profileAvatarImg.src = avatarUrl;
+      profileAvatarImg.style.display = 'block';
+      profileAvatarFallback.style.display = 'none';
+    }
+
+    // Guest page (logged out)
+    if (guestAvatarImg && guestAvatarFallback) {
+      guestAvatarImg.src = avatarUrl;
+      guestAvatarImg.style.display = 'block';
+      guestAvatarFallback.style.display = 'none';
+    }
+  } else {
+    // Default text fallback
+    headerAvatarLetter.style.display = 'block';
+    headerAvatarLetter.textContent = firstLetter;
+    if (mobileAvatarLetter) {
+      mobileAvatarLetter.style.display = 'block';
+      mobileAvatarLetter.textContent = firstLetter;
+    }
+    const headerAvatarBox = headerAvatarLetter.parentElement;
+    if (headerAvatarBox) {
+      const img = headerAvatarBox.querySelector('img');
+      if (img) img.style.display = 'none';
+    }
+    if (mobileAvatarLetter?.parentElement) {
+      const img = mobileAvatarLetter.parentElement.querySelector('img');
+      if (img) img.style.display = 'none';
+    }
+    if (profileAvatarImg && profileAvatarFallback) {
+      profileAvatarImg.style.display = 'none';
+      profileAvatarFallback.style.display = 'block';
+    }
+    if (guestAvatarImg && guestAvatarFallback) {
+      guestAvatarImg.style.display = 'none';
+      guestAvatarFallback.style.display = 'block';
+    }
+  }
+}
+
+function validateEquippedSkins(): void {
+  const token = localStorage.getItem('jwt_token');
+  const purchased = (cachedProfile && cachedProfile.purchasedSkins) || ['default'];
+  
+  for (const team of ['blue', 'red']) {
+    const key = `skin_${team}`;
+    const equipped = localStorage.getItem(key) || 'default';
+    
+    // If not logged in, or the skin is not owned, reset to default
+    if (!token || !purchased.includes(equipped)) {
+      if (equipped !== 'default') {
+        console.log(`[skins] Skin "${equipped}" for team "${team}" is not owned by this account. Resetting to default.`);
+        localStorage.setItem(key, 'default');
+        // Dispatch skin-changed event to update the guns
+        window.dispatchEvent(new CustomEvent('skin-changed', { detail: { team, skin: 'default' } }));
+      }
+    }
   }
 }
 
@@ -254,6 +348,7 @@ function updateProfileTab(): void {
           const count = data.purchasedSkins ? data.purchasedSkins.length : 1;
           elSkinsCount.textContent = `${count} ${t('skinsOwned').toUpperCase()}`;
         }
+        validateEquippedSkins();
       })
       .catch(err => {
         console.warn('[profile] failed to fetch profile stats:', err);
@@ -282,6 +377,7 @@ function updateProfileTab(): void {
     if (initGoogle) {
       try { initGoogle(); } catch (e) { console.warn('[auth] init google failed', e); }
     }
+    validateEquippedSkins();
   }
 }
 
@@ -425,6 +521,7 @@ function setupProfileAuthEvents(): void {
       .then(data => {
         localStorage.setItem('jwt_token', data.token);
         localStorage.setItem('username', data.username);
+        if (data.avatar) localStorage.setItem('avatar', data.avatar);
         network.username = data.username;
         const lobbyInput = document.getElementById('lobby-username-input') as HTMLInputElement;
         if (lobbyInput) lobbyInput.value = data.username;
@@ -684,9 +781,11 @@ function openLobbySettings(): void {
       host.style.display = 'flex';
       host.style.flexDirection = 'column';
       host.style.padding = '0';
+      const ratingHost = document.getElementById('lobby-rating-host');
       if (roomArea) roomArea.style.display = 'none';
       if (profileHost) profileHost.style.display = 'none';
       if (skinsHost) skinsHost.style.display = 'none';
+      if (ratingHost) ratingHost.style.display = 'none';
     }
     setActiveDesktopTab('settings');
     if (isMobile) setActiveMobileTab('settings');
@@ -694,6 +793,8 @@ function openLobbySettings(): void {
     // In-game pause: show as separate full-screen overlay
     closeMobileSettings();
     showScreen('settings');
+    const hudMain = document.getElementById('hud-main');
+    if (hudMain) hudMain.style.display = 'none';
   }
 
   // Tab clicks
@@ -818,11 +919,14 @@ let hidePauseMenu: (() => void) | null = null;
 
 document.getElementById('settings-back-btn')?.addEventListener('click', () => {
   uiClick();
+  const hudMain = document.getElementById('hud-main');
   if (settingsReturnTo === 'pause' && reshowPauseMenu) {
     screens.settings.style.display = 'none';
+    if (hudMain) hudMain.style.display = 'block';
     reshowPauseMenu();
   } else if (settingsReturnTo === 'pause' && activePauseOverlay) {
     screens.settings.style.display = 'none';
+    if (hudMain) hudMain.style.display = 'block';
     activePauseOverlay.style.display = 'flex';
   } else {
     showScreen('rooms');
@@ -862,7 +966,15 @@ document.getElementById('lobby-rating-btn')?.addEventListener('click', () => {
   closeCreatePanel();
   showRatingPanel();
 });
-document.getElementById('lobby-settings-btn')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
+document.getElementById('lobby-settings-btn')?.addEventListener('click', () => {
+  uiClick();
+  closeMobileProfile();
+  closeSkinsPanel();
+  closeCreatePanel();
+  closeRatingPanel();
+  settingsReturnTo = 'rooms';
+  openLobbySettings();
+});
 // Skins button: use event delegation only (avoid double-fire)
 document.addEventListener('click', (e) => {
   const target = e.target as HTMLElement;
@@ -964,6 +1076,11 @@ function renderSkinsPanelContent(host: HTMLElement, token: string | null, httpUr
     { id: 'chrome',  name: 'CHROME',  accent: '#d0d8e8', preview: 'linear-gradient(180deg,#f0f5ff 0%,#a8b0c0 30%,#d0d8e8 50%,#586070 70%,#101820 100%)' },
     { id: 'toxic',   name: 'TOXIC',   accent: '#b4ff50', preview: 'radial-gradient(circle at 40% 40%,#b4ff50 8%,#3a6a14 35%,#1a3008 70%,#0a1404 100%)' },
     { id: 'crimson', name: 'CRIMSON', accent: '#a02218', preview: 'radial-gradient(circle at 50% 50%,#a02218 0%,#5c1208 50%,#1c0604 100%)' },
+    { id: 'neon_strike', name: 'NEON STRIKE', accent: '#ff0055', preview: 'repeating-linear-gradient(45deg,#0a0612,#0a0612 10px,#ff0055 10px,#ff0055 12px)' },
+    { id: 'neon_cyber',  name: 'CYBER',       accent: '#00ffb4', preview: 'repeating-linear-gradient(-45deg,#0a0612,#0a0612 15px,#00ffb4 15px,#00ffb4 17px)' },
+    { id: 'neon_toxic',  name: 'TOXIC NEON',  accent: '#b4ff00', preview: 'repeating-radial-gradient(circle at 50% 50%,#0a0612 0,#0a0612 10px,#b4ff00 10px,#b4ff00 12px)' },
+    { id: 'neon_plasma', name: 'PLASMA',      accent: '#ff6400', preview: 'linear-gradient(135deg,#0a0612 20%,#ff6400 40%,#0096ff 60%,#0a0612 80%)' },
+    { id: 'neon_flash',  name: 'FLASH',       accent: '#ffff00', preview: 'repeating-linear-gradient(90deg,#0a0612,#0a0612 8px,#ffff00 8px,#ffff00 10px)' },
   ];
 
   // Active team tab — persisted between renders + sessions
@@ -1223,7 +1340,15 @@ function renderSkinsPanelContent(host: HTMLElement, token: string | null, httpUr
     }).catch(err => console.warn('[skin previews] failed', err));
   }
 }
-document.getElementById('mobile-lobby-settings')?.addEventListener('click', () => { uiClick(); settingsReturnTo = 'rooms'; openLobbySettings(); });
+document.getElementById('mobile-lobby-settings')?.addEventListener('click', () => {
+  uiClick();
+  closeMobileProfile();
+  closeSkinsPanel();
+  closeCreatePanel();
+  closeRatingPanel();
+  settingsReturnTo = 'rooms';
+  openLobbySettings();
+});
 
 // Mobile icon sidebar
 function setActiveMobileTab(tab: 'profile' | 'servers' | 'skins' | 'create' | 'settings' | 'rating'): void {
@@ -1285,10 +1410,10 @@ function closeRatingPanel(): void {
 }
 
 function fetchLeaderboard(): void {
-  const tbody = document.getElementById('rating-table-body');
-  if (!tbody) return;
+  const container = document.getElementById('rating-list-body');
+  if (!container) return;
 
-  tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:#888;font-family:var(--mono);font-size:11px;letter-spacing:0.1em;">LOADING LEADERBOARD...</td></tr>`;
+  container.innerHTML = `<div style="text-align:center;padding:40px;color:#888;font-family:var(--mono);font-size:12px;letter-spacing:0.2em;">LOADING LEADERBOARD...</div>`;
 
   const envUrl = (import.meta.env.VITE_SERVER_URL as string | undefined);
   const lsUrl = localStorage.getItem('server_url') || undefined;
@@ -1296,44 +1421,65 @@ function fetchLeaderboard(): void {
   const serverBase = envUrl || lsUrl || fallback;
   const httpUrl = serverBase.replace(/^ws/, 'http');
 
-  fetch(`${httpUrl}/api/leaderboard`)
+  fetch(`${httpUrl}/api/leaderboard?t=${Date.now()}`)
     .then(res => {
       if (!res.ok) throw new Error('Failed to fetch rating');
       return res.json();
     })
     .then(data => {
-      tbody.innerHTML = '';
+      container.innerHTML = '';
       if (!Array.isArray(data) || data.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:#888;font-family:var(--mono);font-size:11px;letter-spacing:0.1em;">NO STATS RECORDED YET</td></tr>`;
+        container.innerHTML = `<div style="text-align:center;padding:40px;color:#888;font-family:var(--mono);font-size:12px;letter-spacing:0.2em;">NO STATS RECORDED YET</div>`;
         return;
       }
+      const myUsername = localStorage.getItem('username') || '';
       data.forEach(item => {
         const kd = item.deaths > 0 ? (item.kills / item.deaths).toFixed(2) : item.kills.toFixed(2);
         
-        let rankHtml = String(item.rank);
-        if (item.rank === 1) {
-          rankHtml = `<span style="color:#ffd700;font-weight:900;text-shadow:0 0 8px rgba(255,215,0,0.5);">🥇 1</span>`;
-        } else if (item.rank === 2) {
-          rankHtml = `<span style="color:#c0c0c0;font-weight:900;text-shadow:0 0 8px rgba(192,192,192,0.5);">🥈 2</span>`;
-        } else if (item.rank === 3) {
-          rankHtml = `<span style="color:#cd7f32;font-weight:900;text-shadow:0 0 8px rgba(205,127,50,0.5);">🥉 3</span>`;
+        let rankClass = 'rank-normal';
+        let medal = '';
+        if (item.rank === 1) { rankClass = 'rank-1'; medal = '🥇'; }
+        else if (item.rank === 2) { rankClass = 'rank-2'; medal = '🥈'; }
+        else if (item.rank === 3) { rankClass = 'rank-3'; medal = '🥉'; }
+        
+        if (item.username === myUsername) {
+          rankClass += ' rating-item-me';
         }
+        
+        const avatarUrl = `https://api.dicebear.com/7.x/${item.avatar || 'bottts'}/svg?seed=${item.username || 'PLAYER'}`;
 
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>${rankHtml}</td>
-          <td style="font-weight:700;color:#fff;text-align:left;padding-left:20px;">${item.username.toUpperCase()}</td>
-          <td style="color:var(--green);font-weight:700;">${item.kills}</td>
-          <td style="color:#888;">${item.deaths}</td>
-          <td style="font-weight:700;color:#aab;">${kd}</td>
-          <td style="color:#ffd700;">${item.wins}</td>
+        const div = document.createElement('div');
+        div.className = `rating-item ${rankClass}`;
+        div.innerHTML = `
+          <div class="rating-item-rank">
+            <span class="rating-medal">${medal}</span>
+            <span class="rating-num">${item.rank}</span>
+          </div>
+          <div class="rating-item-player">
+            <img class="rating-item-avatar" src="${avatarUrl}" alt="Avatar" />
+            <span class="rating-item-name">${item.username.toUpperCase()}</span>
+          </div>
+          <div class="rating-item-stats">
+            <div class="rating-stat">
+              <span class="stat-label">KILLS</span>
+              <span class="stat-value highlight">${item.kills}</span>
+            </div>
+            <div class="rating-stat">
+              <span class="stat-label">K/D</span>
+              <span class="stat-value">${kd}</span>
+            </div>
+            <div class="rating-stat hidden-mobile">
+              <span class="stat-label">WINS</span>
+              <span class="stat-value">${item.wins}</span>
+            </div>
+          </div>
         `;
-        tbody.appendChild(tr);
+        container.appendChild(div);
       });
     })
     .catch(err => {
-      console.warn('[rating] failed to fetch:', err);
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:#ff6060;font-family:var(--mono);font-size:11px;letter-spacing:0.1em;">ERROR LOADING RATING DATA</td></tr>`;
+      console.error(err);
+      container.innerHTML = `<div style="text-align:center;padding:40px;color:#f44;font-family:var(--mono);font-size:12px;letter-spacing:0.2em;">ERROR LOADING LEADERBOARD</div>`;
     });
 }
 
@@ -1598,6 +1744,12 @@ reconnectLeaveBtn.addEventListener('click', () => {
 // On disconnect mid-game - reload page to start fresh (avoid stale identity/state).
 // Skipped when we're intentionally leaving the room (soft-leave path).
 network.onDisconnect = () => {
+  if (network.isDuplicateLogin) {
+    if (gameStarted) {
+      leaveRoomSoft();
+    }
+    return;
+  }
   if (gameStarted && !isLeavingRoom) {
     setTimeout(() => location.reload(), 500);
   }
@@ -2064,7 +2216,8 @@ async function joinRoom(roomId: string, team?: number) {
       await new Promise(r => setTimeout(r, 50));
     }
   }
-  network.send({ type: PacketType.JoinRoom, roomId, team });
+  const avatar = localStorage.getItem('avatar') || undefined;
+  network.send({ type: PacketType.JoinRoom, roomId, team, avatar });
   startGameAfterJoin();
 }
 
@@ -2085,6 +2238,7 @@ function showTeamSelect(roomId?: string): void {
   let blueCount = 0, redCount = 0, maxPerTeam = 5;
   if (gameStarted) {
     for (const p of network.players.values()) {
+      if (p.isBot) continue; // Skip bots in the team capacity count!
       if (p.team === 0) blueCount++;
       else if (p.team === 1) redCount++;
     }
@@ -2098,37 +2252,264 @@ function showTeamSelect(roomId?: string): void {
   }
 
   const myTeam = network.myTeam;
-  const onSpectate = myTeam !== -1 && myTeam !== null;  // already in match — show "stay spectator" only if not already spectator
+  const onSpectate = myTeam !== null;  // show spectate button to any connected player
 
   const el = document.createElement('div');
   el.id = 'team-select-overlay';
-  el.style.cssText = `position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;`;
+  el.style.cssText = `position:fixed;inset:0;z-index:99999;background:rgba(8,8,12,0.65);backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);display:flex;align-items:center;justify-content:center;font-family:'Outfit','Inter',sans-serif;`;
   el.innerHTML = `
-    <div style="background:#161922;border:1px solid #2a2f3d;padding:32px;width:min(560px, 92vw);text-align:center;">
-      <div style="font-family:'Anton',sans-serif;font-size:28px;color:#c3f400;letter-spacing:0.15em;margin-bottom:8px;">${t('selectTeam')}</div>
-      <div style="font-size:11px;color:#8e9379;margin-bottom:24px;">${t('chooseSide')}</div>
-      <div style="display:flex;gap:16px;">
-        <button id="ts-blue" style="flex:1;padding:24px;background:rgba(100,150,200,0.15);border:2px solid ${myTeam === 0 ? '#c3f400' : '#6496c8'};color:#6496c8;font-family:'Anton',sans-serif;font-size:32px;letter-spacing:0.1em;cursor:pointer;">
-          ${t('blue')}
-          <div style="font-size:11px;color:#8e9379;font-family:'JetBrains Mono',monospace;letter-spacing:0;margin-top:6px;">${blueCount}/${maxPerTeam}</div>
+    <style>
+      #team-select-overlay {
+        animation: fadeIn 0.25s ease-out forwards;
+      }
+      .ts-card {
+        background: rgba(18, 20, 30, 0.6);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+        padding: 24px 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        overflow: hidden;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        width: 100%;
+      }
+      .ts-card::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        transition: opacity 0.25s ease;
+        z-index: 0;
+      }
+      .ts-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      }
+      
+      /* Blue Team Card Specifics */
+      .ts-blue-card {
+        color: #4fc3f7;
+        border-color: rgba(79, 195, 247, 0.2);
+      }
+      .ts-blue-card::before {
+        background: linear-gradient(180deg, rgba(79, 195, 247, 0.08) 0%, transparent 100%);
+      }
+      .ts-blue-card:hover {
+        border-color: #4fc3f7;
+        box-shadow: 0 12px 30px rgba(79, 195, 247, 0.15);
+      }
+      .ts-blue-card:hover::before {
+        opacity: 1;
+      }
+      .ts-blue-card.active {
+        border-color: #c3f400;
+        box-shadow: 0 0 20px rgba(195, 244, 0, 0.25);
+      }
+      
+      /* Red Team Card Specifics */
+      .ts-red-card {
+        color: #ff571a;
+        border-color: rgba(255, 87, 26, 0.2);
+      }
+      .ts-red-card::before {
+        background: linear-gradient(180deg, rgba(255, 87, 26, 0.08) 0%, transparent 100%);
+      }
+      .ts-red-card:hover {
+        border-color: #ff571a;
+        box-shadow: 0 12px 30px rgba(255, 87, 26, 0.15);
+      }
+      .ts-red-card:hover::before {
+        opacity: 1;
+      }
+      .ts-red-card.active {
+        border-color: #c3f400;
+        box-shadow: 0 0 20px rgba(195, 244, 0, 0.25);
+      }
+
+      .ts-icon-wrapper {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 16px;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        transition: all 0.25s ease;
+        z-index: 1;
+      }
+      .ts-blue-card:hover .ts-icon-wrapper {
+        background: rgba(79, 195, 247, 0.1);
+        border-color: rgba(79, 195, 247, 0.2);
+        transform: scale(1.05);
+      }
+      .ts-red-card:hover .ts-icon-wrapper {
+        background: rgba(255, 87, 26, 0.1);
+        border-color: rgba(255, 87, 26, 0.2);
+        transform: scale(1.05);
+      }
+
+      .ts-icon-wrapper svg {
+        width: 28px;
+        height: 28px;
+        transition: all 0.25s ease;
+      }
+
+      .ts-team-name {
+        font-family: 'Anton', sans-serif;
+        font-size: 24px;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        margin-bottom: 4px;
+        z-index: 1;
+      }
+      
+      .ts-team-count {
+        font-family: 'Outfit', sans-serif;
+        font-size: 13px;
+        font-weight: 700;
+        color: #888;
+        z-index: 1;
+      }
+
+      .ts-secondary-btn {
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        color: #aaa;
+        border-radius: 6px;
+        padding: 8px 18px;
+        font-family: 'Outfit', sans-serif;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        outline: none;
+      }
+      .ts-secondary-btn:hover {
+        background: rgba(255, 255, 255, 0.06);
+        border-color: rgba(255, 255, 255, 0.15);
+        color: #fff;
+      }
+
+      .ts-card:disabled {
+        opacity: 0.35 !important;
+        cursor: not-allowed !important;
+        transform: none !important;
+        box-shadow: none !important;
+        border-color: rgba(255, 255, 255, 0.05) !important;
+      }
+      .ts-card:disabled::before {
+        display: none !important;
+      }
+      .ts-card:disabled .ts-icon-wrapper {
+        background: transparent !important;
+        border-color: rgba(255, 255, 255, 0.03) !important;
+        transform: none !important;
+      }
+
+      @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+
+      @media (max-width: 500px) {
+        .ts-container {
+          padding: 24px 16px !important;
+          border-radius: 12px !important;
+        }
+        .ts-title {
+          font-size: 24px !important;
+          margin-bottom: 2px !important;
+        }
+        .ts-subtitle {
+          margin-bottom: 18px !important;
+        }
+        .ts-grid {
+          gap: 10px !important;
+          margin-bottom: 18px !important;
+        }
+        .ts-card {
+          padding: 14px 8px !important;
+          border-radius: 8px !important;
+        }
+        .ts-icon-wrapper {
+          width: 44px !important;
+          height: 44px !important;
+          margin-bottom: 6px !important;
+        }
+        .ts-icon-wrapper svg {
+          width: 20px !important;
+          height: 20px !important;
+        }
+        .ts-team-name {
+          font-size: 18px !important;
+        }
+        .ts-team-count {
+          font-size: 11px !important;
+        }
+      }
+    </style>
+    <div class="ts-container" style="
+      background: rgba(18, 20, 30, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      box-shadow: 0 30px 90px rgba(0,0,0,0.85);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      padding: 36px;
+      width: min(480px, 94vw);
+      text-align: center;
+      position: relative;
+    ">
+      <div class="ts-title" style="font-family:'Anton',sans-serif;font-size:32px;color:#c3f400;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:4px;">
+        ${t('selectTeam')}
+      </div>
+      <div class="ts-subtitle" style="font-family:'Outfit',sans-serif;font-size:11px;font-weight:700;color:#666;letter-spacing:0.15em;text-transform:uppercase;margin-bottom:28px;">
+        ${t('chooseSide')}
+      </div>
+
+      <div class="ts-grid" style="display:flex;gap:18px;margin-bottom:24px;">
+        <!-- Blue Team Button/Card -->
+        <button id="ts-blue" class="ts-card ts-blue-card ${myTeam === 0 ? 'active' : ''}" style="flex:1;border-style:solid;border-width:2px;outline:none;">
+          <div class="ts-icon-wrapper">
+            <span data-icon="shield" data-icon-size="28" data-icon-color="#4fc3f7"></span>
+          </div>
+          <div class="ts-team-name">${t('blue')}</div>
+          <div class="ts-team-count">${blueCount}/${maxPerTeam}</div>
         </button>
-        <button id="ts-red" style="flex:1;padding:24px;background:rgba(200,90,40,0.15);border:2px solid ${myTeam === 1 ? '#c3f400' : '#ff571a'};color:#ff571a;font-family:'Anton',sans-serif;font-size:32px;letter-spacing:0.1em;cursor:pointer;">
-          ${t('red')}
-          <div style="font-size:11px;color:#8e9379;font-family:'JetBrains Mono',monospace;letter-spacing:0;margin-top:6px;">${redCount}/${maxPerTeam}</div>
+
+        <!-- Red Team Button/Card -->
+        <button id="ts-red" class="ts-card ts-red-card ${myTeam === 1 ? 'active' : ''}" style="flex:1;border-style:solid;border-width:2px;outline:none;">
+          <div class="ts-icon-wrapper">
+            <span data-icon="swords" data-icon-size="28" data-icon-color="#ff571a"></span>
+          </div>
+          <div class="ts-team-name">${t('red')}</div>
+          <div class="ts-team-count">${redCount}/${maxPerTeam}</div>
         </button>
       </div>
-      ${onSpectate ? `<button id="ts-spec" style="margin-top:12px;background:transparent;border:1px solid #2a2f3d;color:#c4c9ac;padding:10px 20px;font-family:'Anton',sans-serif;font-size:14px;letter-spacing:0.1em;cursor:pointer;">${t('spectateBtn')}</button>` : ''}
-      ${myTeam === -1 ? `<div style="margin-top:14px;font-size:10px;color:#888;letter-spacing:0.15em;">${t('currentlySpectating')}</div>` : ''}
-      <button id="ts-cancel" style="margin-top:8px;background:transparent;border:none;color:#8e9379;font-family:inherit;font-size:11px;cursor:pointer;display:block;margin:8px auto 0;">${t('closeEsc')}</button>
+
+      <div style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+        ${onSpectate ? `<button id="ts-spec" class="ts-secondary-btn" style="text-transform:uppercase;">${t('spectateBtn')}</button>` : ''}
+        ${myTeam === -1 ? `<div style="font-family:'Outfit',sans-serif;font-weight:700;font-size:10px;color:#555;letter-spacing:0.15em;text-transform:uppercase;">${t('currentlySpectating')}</div>` : ''}
+        <button id="ts-cancel" style="background:transparent;border:none;color:#666;font-family:'Outfit',sans-serif;font-weight:700;font-size:11px;letter-spacing:0.05em;cursor:pointer;text-transform:uppercase;transition:color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#666'">${t('closeEsc')}</button>
+      </div>
     </div>
   `;
   document.body.appendChild(el);
+  fillIcons(el);
 
   const close = () => el.remove();
   const blueBtn = el.querySelector<HTMLButtonElement>('#ts-blue')!;
   const redBtn = el.querySelector<HTMLButtonElement>('#ts-red')!;
-  if (blueCount >= maxPerTeam && myTeam !== 0) { blueBtn.disabled = true; blueBtn.style.opacity = '0.4'; blueBtn.style.cursor = 'not-allowed'; }
-  if (redCount >= maxPerTeam && myTeam !== 1) { redBtn.disabled = true; redBtn.style.opacity = '0.4'; redBtn.style.cursor = 'not-allowed'; }
+  if (blueCount >= maxPerTeam && myTeam !== 0) { blueBtn.disabled = true; }
+  if (redCount >= maxPerTeam && myTeam !== 1) { redBtn.disabled = true; }
   blueBtn.addEventListener('click', () => {
     uiClick();
     network.send({ type: PacketType.ChooseTeam, team: 0 });
@@ -2508,10 +2889,11 @@ async function startGameAfterJoin() {
   }
 
   setLoaderText('LOADING ASSETS', 'character model...', 3);
-  const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', 'player.glb', scene);
+  const v = (window as any).__gameSessionN || 1;
+  const playerModel = await SceneLoader.LoadAssetContainerAsync('/models/', `player.glb?v=${v}`, scene);
   // Apply character texture (cyborgFemaleA palette) to all materials.
   // invertY=false to match glTF's UV convention (V=0 at bottom-left).
-  const charTex = new Texture('/models/Textures/cyborgFemaleA.png', scene, false, false);
+  const charTex = new Texture(`/models/Textures/cyborgFemaleA.png?v=${v}`, scene, false, false);
   for (const mat of playerModel.materials) {
     const m: any = mat;
     if ('albedoTexture' in m) m.albedoTexture = charTex;
@@ -2578,7 +2960,7 @@ async function startGameAfterJoin() {
     };
   }
 
-  network.onReconcile = (pos) => input.reconcile(pos);
+  network.onReconcile = (pos, seq) => input.reconcile(pos, seq);
   network.onHit = (targetId, damage, bodyPart, hitX, hitY, hitZ) => {
     hud.showHitMarker();
     const remotes = playerRenderer.getRemotePlayers();
@@ -2590,7 +2972,7 @@ async function startGameAfterJoin() {
     hud.showHitMarker();
     hud.showDamageNumber(damage, bodyPart === 'head');
   };
-  network.onKill = (killerId, victimId, isHeadshot) => hud.addKill(killerId, victimId, isHeadshot);
+  network.onKill = (killerId, victimId, isHeadshot, assistId) => hud.addKill(killerId, victimId, isHeadshot, assistId);
   network.onDamaged = (fromX, fromZ) => {
     hud.showDamageIndicator(fromX, fromZ);
     playTakeDamage();
@@ -2608,12 +2990,14 @@ async function startGameAfterJoin() {
     // Face map center
     const dx = 0 - pos.x;
     const dz = 0 - pos.z;
-    camera.rotation.y = Math.atan2(dx, dz);
+    const rotationY = Math.atan2(dx, dz);
+    camera.rotation.y = rotationY;
     camera.rotation.x = 0;
     hud.hideDeath();
     // Refill the local ammo state so HUD shows full magazine after spawn
     // (server already restored ammo, but ShootingManager kept its old count).
     shooting.resetAmmoForRespawn();
+    input.resetPosition(pos, rotationY);
   };
   network.onMyDeath = (killerName) => {
     hud.showDeath(killerName);
@@ -2798,13 +3182,98 @@ async function startGameAfterJoin() {
     document.getElementById('team-select-overlay')?.remove();
     document.getElementById('spectator-banner')?.remove();
     if (spectator) { try { spectator.dispose(); } catch {} spectator = null; }
-    // Exit fullscreen and remove the beforeunload guard when returning to lobby
+    // Remove the beforeunload guard when returning to lobby
     window.onbeforeunload = null;
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    }
     delete (window as any).__cleanupGame;
   };
 }
 
 // (createPauseMenu removed - pause menu is now built via Babylon GUI in HUD)
+
+// --- AVATAR PICKER LOGIC ---
+const avatarStyles = ['adventurer', 'bottts', 'avataaars', 'fun-emoji', 'micah', 'personas', 'big-smile', 'pixel-art'];
+const avatarPickerModal = document.getElementById('avatar-picker-modal');
+const avatarPickerGrid = document.getElementById('avatar-picker-grid');
+
+const openAvatarPicker = () => {
+  uiClick();
+  const modal = document.getElementById('avatar-picker-modal');
+  const grid = document.getElementById('avatar-picker-grid');
+  if (!modal || !grid) return;
+  
+  modal.style.display = 'flex';
+  grid.innerHTML = '';
+  
+  const currentUsername = network.username || localStorage.getItem('username') || 'PLAYER';
+  const currentAvatar = localStorage.getItem('avatar');
+
+
+  
+  // Default option (Fallback to letter/identicon)
+  const defOpt = document.createElement('div');
+  defOpt.className = 'avatar-option' + (!currentAvatar ? ' selected' : '');
+  defOpt.innerHTML = `<span data-icon="user" data-icon-size="32" data-icon-color="#888"></span>`;
+  defOpt.onclick = (e) => {
+    e.stopPropagation();
+    try {
+      uiClick();
+      localStorage.removeItem('avatar');
+      updateHeaderProfile();
+    } catch(err) { console.error(err); }
+    if (modal) modal.style.display = 'none';
+  };
+  grid.appendChild(defOpt);
+  
+  avatarStyles.forEach(style => {
+    const opt = document.createElement('div');
+    opt.className = 'avatar-option' + (currentAvatar === style ? ' selected' : '');
+    const img = document.createElement('img');
+    img.src = `https://api.dicebear.com/7.x/${style}/svg?seed=${currentUsername}`;
+    opt.appendChild(img);
+    opt.onclick = (e) => {
+      e.stopPropagation();
+      try {
+        uiClick();
+        localStorage.setItem('avatar', style);
+        updateHeaderProfile();
+        
+        // Save to backend if logged in
+        const token = localStorage.getItem('jwt_token');
+        if (token) {
+          const envUrl = (import.meta.env.VITE_SERVER_URL as string | undefined);
+          const lsUrl = localStorage.getItem('server_url') || undefined;
+          const fallback = `${location.protocol}//${location.hostname}:9001`;
+          const serverBase = envUrl || lsUrl || fallback;
+          const httpUrl = serverBase.replace(/^ws/, 'http');
+          
+          fetch(`${httpUrl}/api/user/avatar`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ avatar: style })
+          }).catch(err => console.error('Failed to sync avatar to DB:', err));
+        }
+      } catch(err) { console.error(err); }
+      if (modal) modal.style.display = 'none';
+    };
+    grid.appendChild(opt);
+  });
+
+  // Re-process icons for the default option
+  if (window.lucide) window.lucide.createIcons();
+};
+
+document.body.addEventListener('click', (e) => {
+  const target = e.target as HTMLElement;
+  if (target.closest('#profile-change-avatar-btn') || target.closest('#guest-change-avatar-btn')) {
+    openAvatarPicker();
+  }
+  else if (target.closest('#avatar-picker-close-btn')) {
+    uiClick();
+    const modal = document.getElementById('avatar-picker-modal');
+    if (modal) modal.style.display = 'none';
+  }
+});
+

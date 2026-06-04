@@ -13,6 +13,7 @@ export function createPlayer(opts: {
   spawn: Vec3;
   ws: uWS.WebSocket<PlayerData> | null;
   isBot: boolean;
+  avatar?: string;
 }): Player {
   const now = Date.now();
   const isSpectator = opts.team === SPECTATOR_TEAM;
@@ -20,12 +21,13 @@ export function createPlayer(opts: {
     id: opts.id,
     ws: opts.ws,
     isBot: opts.isBot,
+    avatar: opts.avatar,
     position: opts.spawn,
     rotationY: 0,
     hp: isSpectator ? 0 : MAX_HP,
     armor: isSpectator ? 0 : MAX_ARMOR,
     team: opts.team,
-    kills: 0, deaths: 0,
+    kills: 0, deaths: 0, assists: 0,
     wins: 0,
     losses: 0,
     sessionCoins: 0,
@@ -49,5 +51,6 @@ export function createPlayer(opts: {
     cheatFlagCount: 0,
     ammo: isSpectator ? 0 : WEAPONS[getTeamWeapon(opts.team)].magazineSize,
     reloadingUntil: 0,
+    country: 'uz',
   };
 }

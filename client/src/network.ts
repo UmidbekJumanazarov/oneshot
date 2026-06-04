@@ -1,7 +1,7 @@
-import { ClientPacket, ServerPacket, PacketType, PlayerState, Vec3, RoomInfo, MapData } from 'shared';
+import { ClientPacket, ServerPacket, PacketType, PlayerState, Vec3, RoomInfo, MapData, TICK_MS } from 'shared';
 import { decode } from '@msgpack/msgpack';
 
-export type ReconcileCallback = (pos: Vec3) => void;
+export type ReconcileCallback = (pos: Vec3, seq: number) => void;
 
 const MAX_PENDING = 32;
 
@@ -16,7 +16,7 @@ export class NetworkClient {
   public getMyTeam(): number | null { return this.myTeam; }
   public onReconcile: ReconcileCallback | null = null;
   public onHit: ((targetId: string, damage: number, bodyPart?: 'head' | 'torso' | 'legs', hitX?: number, hitY?: number, hitZ?: number) => void) | null = null;
-  public onKill: ((killerId: string, victimId: string, isHeadshot: boolean) => void) | null = null;
+  public onKill: ((killerId: string, victimId: string, isHeadshot: boolean, assistId?: string) => void) | null = null;
   public onDamaged: ((fromX: number, fromZ: number) => void) | null = null;
   public onRoundEnd: ((winnerTeam: number, blue: number, red: number) => void) | null = null;
   public onRoundStart: (() => void) | null = null;
@@ -53,10 +53,22 @@ export class NetworkClient {
   public myArmor: number = 100;
   public myKills: number = 0;
   public myDeaths: number = 0;
+  public myAssists: number = 0;
+  public myCountry?: string;
   public ping: number = 0;
   public roundEndsAt: number = 0;
+  public isDuplicateLogin: boolean = false;
+  public tickMs: number = TICK_MS;
   private pingInterval: number = 0;
   private pendingMessages: ClientPacket[] = [];
+  private lastGameStateTime: number = 0;
+  public smoothedJitter: number = 0;
+
+  public getInterpolationDelay(): number {
+    // 2 ticks of buffer + 3.0x jitter variance. Cap between 100ms and 750ms.
+    // Larger cap allows smooth play on extremely poor networks with high packet loss.
+    return Math.max(100, Math.min(750, this.tickMs * 2 + this.smoothedJitter * 3.0));
+  }
 
   constructor() {
     this.connect();
@@ -67,6 +79,14 @@ export class NetworkClient {
       const skin = localStorage.getItem(`skin_${teamKey}`) || 'default';
       this.send({ type: PacketType.SetSkin, skin });
     });
+  }
+
+  public forceReconnect(): void {
+    if (this.myId && this.myTeam !== null && this.myTeam !== -1) {
+      console.warn('[network] Refusing forceReconnect while in-match');
+      return;
+    }
+    this.ws?.close();
   }
 
   private connect(): void {
@@ -97,7 +117,7 @@ export class NetworkClient {
       // Always clear any prior interval before setting a new one
       if (this.pingInterval) clearInterval(this.pingInterval);
       this.pingInterval = window.setInterval(() => {
-        this.send({ type: PacketType.Ping, t: performance.now() });
+        this.send({ type: PacketType.Ping, t: performance.now(), ping: this.ping });
       }, 250);
       this.onConnect?.();
     };
@@ -125,11 +145,22 @@ export class NetworkClient {
     // Request binary frames as ArrayBuffer for synchronous decode
     this.ws.binaryType = 'arraybuffer';
 
-    this.ws.onclose = () => {
+    this.ws.onclose = (ev) => {
       this.connected = false;
       if (this.pingInterval) {
         clearInterval(this.pingInterval);
         this.pingInterval = 0;
+      }
+      if (ev && ev.code === 4000) {
+        this.isDuplicateLogin = true;
+        console.warn('[network] Disconnected: duplicate login');
+        this.onDisconnect?.();
+        alert(
+          localStorage.getItem('locale') === 'ru'
+            ? 'Вы были отключены, так как этот аккаунт вошел в игру с другого устройства или вкладки.'
+            : 'You have been disconnected because this account logged in from another device or tab.'
+        );
+        return;
       }
       this.onDisconnect?.();
       setTimeout(() => this.connect(), 500);
@@ -141,6 +172,14 @@ export class NetworkClient {
   private handlePacket(packet: ServerPacket): void {
     switch (packet.type) {
       case PacketType.GameState: {
+        const now = performance.now();
+        if (this.lastGameStateTime > 0) {
+          const elapsed = now - this.lastGameStateTime;
+          const deviation = Math.abs(elapsed - this.tickMs);
+          this.smoothedJitter = this.smoothedJitter * 0.9 + deviation * 0.1;
+        }
+        this.lastGameStateTime = now;
+
         if (!this.myId) break;
         for (const p of packet.players) {
           if (p.id === this.myId) {
@@ -148,12 +187,14 @@ export class NetworkClient {
             this.myArmor = (p as any).armor ?? 0;
             this.myKills = p.kills || 0;
             this.myDeaths = p.deaths || 0;
+            this.myAssists = p.assists || 0;
+            this.myCountry = p.country;
             // Detect team change (e.g. server-side ChooseTeam ack)
             if (this.myTeam !== p.team) {
               this.myTeam = p.team;
               this.onTeamChange?.(p.team);
             }
-            this.onReconcile?.(p.position);
+            this.onReconcile?.(p.position, p.seq || 0);
           } else {
             this.players.set(p.id, p);
           }
@@ -223,7 +264,7 @@ export class NetworkClient {
         this.onHit?.(packet.targetId, packet.damage, packet.bodyPart, packet.hitX, packet.hitY, packet.hitZ);
         break;
       case PacketType.PlayerDied:
-        this.onKill?.(packet.killerId, packet.id, !!packet.isHeadshot);
+        this.onKill?.(packet.killerId, packet.id, !!packet.isHeadshot, packet.assistId);
         if (packet.id === this.myId) {
           const killer = this.players.get(packet.killerId);
           this.onMyDeath?.(killer?.username || `Player ${packet.killerId}`);
@@ -252,6 +293,10 @@ export class NetworkClient {
       case PacketType.MapsCatalog:
         this.mapsCatalog = packet.maps;
         if (packet.region) this.serverRegion = packet.region;
+        if (packet.tickRate) {
+          this.tickMs = 1000 / packet.tickRate;
+          console.log(`[network] Server configured tickRate: ${packet.tickRate} Hz (${this.tickMs.toFixed(1)} ms)`);
+        }
         this.onMapsCatalog?.(packet.maps);
         break;
       case PacketType.Streak:
@@ -273,12 +318,6 @@ export class NetworkClient {
       case PacketType.ReconnectOffer:
         this.onReconnectOffer?.(packet.roomId, packet.roomName, packet.mapName);
         break;
-    }
-  }
-
-  forceReconnect(): void {
-    if (this.ws) {
-      this.ws.close();
     }
   }
 

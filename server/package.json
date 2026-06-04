@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "build": "tsc",
-    "build:prod": "esbuild src/main.ts --bundle --platform=node --target=node20 --format=esm --external:uWebSockets.js --external:@msgpack/msgpack --outfile=dist/server.js",
+    "clean": "rm -rf dist",
+    "build": "npm run clean && tsc",
+    "build:prod": "esbuild src/main.ts --bundle --platform=node --target=node20 --format=esm --external:uWebSockets.js --external:@msgpack/msgpack --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\" --outfile=dist/server.js",
     "start:prod": "node dist/server.js"
   },
   "dependencies": {

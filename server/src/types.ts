@@ -44,6 +44,7 @@ export interface Player {
   multiKillCount: number;
   input: MovementInput;
   skin: string;
+  avatar?: string;
   // Anti-cheat tracking
   shotsFired: number;
   shotsHit: number;
@@ -62,6 +63,14 @@ export interface Player {
   wins: number;
   losses: number;
   sessionCoins: number;
+  // Bot AI state reference
+  botState?: any;
+  // Country code for flag rendering
+  country?: string;
+  // Damage contributors for assists tracking (shooterId -> damageAmount)
+  damageContributors?: Record<string, number>;
+  // Assists count
+  assists: number;
 }
 
 export function isPlayerAuthorized(player: Player): boolean {

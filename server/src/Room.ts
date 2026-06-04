@@ -97,6 +97,14 @@ export class Room {
     this.rounds.destroy();
     for (const t of this.respawnTimers) clearTimeout(t);
     this.respawnTimers.clear();
+    
+    // Clear any pending player reconnect timeouts to prevent memory leaks and redundant DB calls
+    for (const player of this.players.values()) {
+      if (player.reconnectTimeout) {
+        clearTimeout(player.reconnectTimeout);
+        player.reconnectTimeout = undefined;
+      }
+    }
   }
 
   // ── Spawn & team helpers ──────────────────────────────────────────
@@ -193,6 +201,7 @@ export class Room {
           id: player.id, position: player.position, rotationY: player.rotationY,
           hp: player.hp, team: player.team, anim: 'idle',
           kills: player.kills, deaths: player.deaths, username: player.username,
+          isBot: player.isBot,
         },
       });
     }
@@ -225,7 +234,7 @@ export class Room {
 
   // ── Lifecycle ────────────────────────────────────────────────────
 
-  addPlayer(ws: uWS.WebSocket<PlayerData>, username: string, requestedTeam?: number): Player {
+  addPlayer(ws: uWS.WebSocket<PlayerData>, username: string, requestedTeam?: number, avatar?: string): Player {
     const id = String(this.nextPlayerIdRef.value++);
     ws.getUserData().id = id;
     ws.getUserData().roomId = this.id;
@@ -237,13 +246,27 @@ export class Room {
     // longer used to assign team.
     const team = SPECTATOR_TEAM;
     const spawn = this.spectatorSpawn();
-    const player = createPlayer({ id, username, team, spawn, ws, isBot: false });
+    const player = createPlayer({ id, username, team, spawn, ws, isBot: false, avatar });
     player.token = ws.getUserData().token;
+
+    // Resolve country code from IP address asynchronously (non-blocking)
+    const clientIp = ws.getUserData().ip;
+    if (clientIp) {
+      resolveCountryCode(clientIp).then(code => {
+        player.country = code;
+        console.log(`[GeoIP] Resolved player ${username} (${clientIp}) to country: ${code}`);
+      }).catch(err => {
+        player.country = 'uz';
+      });
+    } else {
+      player.country = 'uz';
+    }
+
     this.players.set(id, player);
 
     const joinPacket: PlayerJoinedPacket = {
       type: PacketType.PlayerJoined,
-      player: { id, position: spawn, rotationY: 0, hp: 0, team, anim: 'idle', kills: 0, deaths: 0, username },
+      player: { id, position: spawn, rotationY: 0, hp: 0, team, anim: 'idle', kills: 0, deaths: 0, username, avatar, isBot: false, country: player.country },
       mapName: this.mapName,
     };
     // Send the joining player a fattened packet with the full mapData
@@ -307,7 +330,7 @@ export class Room {
   }
 
   handleReload(player: Player): void {
-    handleReload(player, (d) => this.broadcast(d));
+    handleReload(player, this.players, (d) => this.broadcast(d));
   }
 
   handleShoot(shooter: Player, packet: ShootPacket): void {
@@ -328,6 +351,28 @@ export class Room {
       if (player.reloadingUntil > 0 && now >= player.reloadingUntil) {
         player.ammo = WEAPONS[getTeamWeapon(player.team)].magazineSize;
         player.reloadingUntil = 0;
+      }
+    }
+
+    // Bot AI auto-reload checks (CS 1.6 style)
+    for (const player of this.players.values()) {
+      if (!player.isBot || player.hp <= 0) continue;
+      
+      const weapon = WEAPONS[getTeamWeapon(player.team)];
+      const botState = player.botState;
+      
+      if (player.reloadingUntil <= 0) {
+        if (player.ammo <= 0) {
+          // Dry reload - immediately reload
+          this.handleReload(player);
+        } else if (player.ammo < weapon.magazineSize && botState) {
+          // Tactical reload - reload if safe (patrolling/investigating and hasn't shot in 3s)
+          const inCombat = botState.mode === 'attack' || botState.mode === 'chase';
+          const shotRecently = (now - player.lastShootTime) < 3000;
+          if (!inCombat && !shotRecently) {
+            this.handleReload(player);
+          }
+        }
       }
     }
 
@@ -383,10 +428,14 @@ export class Room {
         team: p.team,
         anim: this.getAnim(p),
         kills: p.kills, deaths: p.deaths,
+        assists: p.assists || 0,
         username: p.username,
         ping: p.lastPingTime, seq: p.lastSeq,
         protected: now < p.spawnProtectedUntil,
         skin: p.skin,
+        avatar: p.avatar,
+        isBot: p.isBot,
+        country: p.country,
       };
     }
 
@@ -433,4 +482,47 @@ export class Room {
     }
     return localRight >= 0 ? 'run_right' : 'run_left';
   }
+}
+
+async function resolveCountryCode(ip: string): Promise<string> {
+  const cleanIp = ip.trim().replace(/^::ffff:/, '');
+  if (
+    !cleanIp ||
+    cleanIp === '127.0.0.1' ||
+    cleanIp === '::1' ||
+    cleanIp === 'localhost' ||
+    cleanIp.startsWith('10.') ||
+    cleanIp.startsWith('192.168.') ||
+    cleanIp.startsWith('172.16.') ||
+    cleanIp.startsWith('172.17.') ||
+    cleanIp.startsWith('172.18.') ||
+    cleanIp.startsWith('172.19.') ||
+    cleanIp.startsWith('172.20.') ||
+    cleanIp.startsWith('172.21.') ||
+    cleanIp.startsWith('172.22.') ||
+    cleanIp.startsWith('172.23.') ||
+    cleanIp.startsWith('172.24.') ||
+    cleanIp.startsWith('172.25.') ||
+    cleanIp.startsWith('172.26.') ||
+    cleanIp.startsWith('172.27.') ||
+    cleanIp.startsWith('172.28.') ||
+    cleanIp.startsWith('172.29.') ||
+    cleanIp.startsWith('172.30.') ||
+    cleanIp.startsWith('172.31.')
+  ) {
+    return 'uz';
+  }
+
+  try {
+    const res = await fetch(`http://ip-api.com/json/${cleanIp}`);
+    if (res.ok) {
+      const data = await res.json() as any;
+      if (data && data.countryCode) {
+        return data.countryCode.toLowerCase();
+      }
+    }
+  } catch (e) {
+    console.error(`[GeoIP] Failed to fetch country for IP ${cleanIp}:`, e);
+  }
+  return 'uz';
 }

@@ -21,7 +21,8 @@ const UserSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
   stats: { type: StatsSchema, default: () => ({}) },
   coins: { type: Number, default: 500 },
-  purchasedSkins: { type: [String], default: ['default'] }
+  purchasedSkins: { type: [String], default: ['default'] },
+  avatar: { type: String, default: 'bottts' }
 });
 
 export const User = mongoose.model('User', UserSchema);

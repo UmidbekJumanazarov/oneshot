@@ -7,6 +7,7 @@ import {
 import { type Player, SPAWN_PROTECTION_MS } from './types.js';
 import { Anticheat } from './Anticheat.js';
 import { LagComp } from './LagComp.js';
+import { alertBotsOfSound } from './Bot.js';
 
 /** Context passed to combat functions (decouples from Room class). */
 export interface CombatContext {
@@ -25,7 +26,7 @@ export interface CombatContext {
 const STREAK_KINDS = ['double_kill','triple_kill','multi_kill','killing_spree','unstoppable','godlike','headshot','first_blood'] as const;
 type StreakKind = typeof STREAK_KINDS[number];
 
-export function handleReload(player: Player, broadcast: (d: object) => void): void {
+export function handleReload(player: Player, players: Map<string, Player>, broadcast: (d: object) => void): void {
   if (player.hp <= 0) return;
   if (player.reloadingUntil > Date.now()) return;
   if (player.ammo >= WEAPONS[getTeamWeapon(player.team)].magazineSize) return;
@@ -35,6 +36,7 @@ export function handleReload(player: Player, broadcast: (d: object) => void): vo
     playerId: player.id,
     pos: { x: player.position.x, y: player.position.y, z: player.position.z },
   });
+  alertBotsOfSound(players.values(), player.id, player.position, 12);
 }
 
 export function handleShoot(ctx: CombatContext, shooter: Player, packet: ShootPacket): void {
@@ -50,6 +52,7 @@ export function handleShoot(ctx: CombatContext, shooter: Player, packet: ShootPa
       type: PacketType.ReloadStarted, playerId: shooter.id,
       pos: { x: shooter.position.x, y: shooter.position.y, z: shooter.position.z },
     });
+    alertBotsOfSound(ctx.players.values(), shooter.id, shooter.position, 12);
     return;
   }
   const minInterval = 1000 / WEAPONS[getTeamWeapon(shooter.team)].fireRate - 10;
@@ -63,12 +66,14 @@ export function handleShoot(ctx: CombatContext, shooter: Player, packet: ShootPa
       type: PacketType.ReloadStarted, playerId: shooter.id,
       pos: { x: shooter.position.x, y: shooter.position.y, z: shooter.position.z },
     });
+    alertBotsOfSound(ctx.players.values(), shooter.id, shooter.position, 12);
   }
 
   ctx.broadcast({
     type: PacketType.ShotFired, shooterId: shooter.id,
     pos: { x: shooter.position.x, y: shooter.position.y, z: shooter.position.z },
   });
+  alertBotsOfSound(ctx.players.values(), shooter.id, shooter.position, 35);
 
   // Validate direction
   const d = packet.direction;
@@ -160,6 +165,13 @@ function applyDamage(
   const dmg = Math.round(hpDmg);
   target.hp = Math.max(0, target.hp - dmg);
   target.lastDamageTime = Date.now();
+
+  // Track damage contributors for assists
+  if (shooter.team !== target.team) {
+    target.damageContributors = target.damageContributors || {};
+    target.damageContributors[shooter.id] = (target.damageContributors[shooter.id] || 0) + dmg;
+  }
+
   shooter.shotsHit++;
   if (bodyPart === 'head') {
     shooter.headshotsHit++;
@@ -173,8 +185,31 @@ function applyDamage(
   if (target.ws) ctx.send(target.ws, { type: PacketType.Damaged, fromX: shooter.position.x, fromZ: shooter.position.z, damage: dmg });
 
   if (target.hp <= 0) {
+    // Find assist contributor (dealt >= 40 dmg, excluding the killer)
+    let assistId: string | undefined = undefined;
+    let maxAssistDmg = 0;
+    if (target.damageContributors) {
+      for (const [contributorId, damage] of Object.entries(target.damageContributors)) {
+        if (contributorId === shooter.id) continue;
+        const contributor = ctx.players.get(contributorId);
+        if (!contributor || contributor.team === target.team) continue;
+        if (damage >= 40 && damage > maxAssistDmg) {
+          maxAssistDmg = damage;
+          assistId = contributorId;
+        }
+      }
+    }
+    target.damageContributors = {};
+
     target.deaths++;
     shooter.kills++;
+    if (assistId) {
+      const assistant = ctx.players.get(assistId);
+      if (assistant) {
+        assistant.assists = (assistant.assists || 0) + 1;
+      }
+    }
+
     if (!shooter.isBot) {
       const isHeadshot = multiplier === 4.0;
       const coins = COIN_REWARD_KILL + (isHeadshot ? COIN_REWARD_HEADSHOT_BONUS : 0);
@@ -190,7 +225,13 @@ function applyDamage(
     shooter.currentStreak++;
 
     broadcastStreaks(ctx, shooter, multiplier === 4.0);
-    ctx.broadcast({ type: PacketType.PlayerDied, id: target.id, killerId: shooter.id, isHeadshot: multiplier === 4.0 } as PlayerDiedPacket);
+    ctx.broadcast({
+      type: PacketType.PlayerDied,
+      id: target.id,
+      killerId: shooter.id,
+      isHeadshot: multiplier === 4.0,
+      assistId: assistId
+    } as PlayerDiedPacket);
 
     const targetId = target.id;
     const respawnTimer = setTimeout(() => {
@@ -206,7 +247,7 @@ function applyDamage(
       t.reloadingUntil = 0;
       ctx.broadcast({
         type: PacketType.PlayerSpawned,
-        player: { id: t.id, position: t.position, rotationY: t.rotationY, hp: t.hp, team: t.team, anim: 'idle', kills: t.kills, deaths: t.deaths, username: t.username },
+        player: { id: t.id, position: t.position, rotationY: t.rotationY, hp: t.hp, team: t.team, anim: 'idle', kills: t.kills, deaths: t.deaths, username: t.username, isBot: t.isBot },
       } as PlayerSpawnedPacket);
     }, 3000);
     ctx.respawnTimers.add(respawnTimer);

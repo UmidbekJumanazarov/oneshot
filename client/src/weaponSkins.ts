@@ -1,9 +1,10 @@
-import { Scene, DynamicTexture } from '@babylonjs/core';
+import { Scene, DynamicTexture, Color3 } from '@babylonjs/core';
 
 export const SKINS = [
   'default', 'camo', 'carbon', 'gold', 'stealth',
   'urban', 'desert', 'forest', 'digital', 'neon',
   'frost', 'magma', 'chrome', 'toxic', 'crimson',
+  'neon_strike', 'neon_cyber', 'neon_toxic', 'neon_plasma', 'neon_flash',
 ] as const;
 export type SkinName = typeof SKINS[number];
 
@@ -213,12 +214,35 @@ export function makeWeaponTexture(scene: Scene, team: number, skin: string = 'de
       }
       break;
     }
-    case 'neon': {
-      // Cyberpunk neon: dark base + bright streaks
+    case 'neon':
+    case 'neon_strike':
+    case 'neon_cyber':
+    case 'neon_toxic':
+    case 'neon_plasma':
+    case 'neon_flash': {
       ctx.fillStyle = '#0a0612';
       ctx.fillRect(0, 0, size, size);
-      const a = teamWarm ? '255,80,180' : '0,220,255';
-      const b = teamWarm ? '255,180,40' : '160,80,255';
+      
+      let a, b;
+      if (skin === 'neon' || skin === 'neon_strike') {
+        a = teamWarm ? '255,80,180' : '0,220,255';
+        b = teamWarm ? '255,180,40' : '160,80,255';
+      } else if (skin === 'neon_cyber') {
+        a = teamWarm ? '255,0,80' : '0,255,180';
+        b = teamWarm ? '180,0,255' : '0,100,255';
+      } else if (skin === 'neon_toxic') {
+        a = teamWarm ? '180,255,0' : '80,255,0';
+        b = teamWarm ? '255,100,0' : '0,255,100';
+      } else if (skin === 'neon_plasma') {
+        a = teamWarm ? '255,100,0' : '0,150,255';
+        b = teamWarm ? '255,200,0' : '0,255,200';
+      } else if (skin === 'neon_flash') {
+        a = teamWarm ? '255,255,0' : '255,255,255';
+        b = teamWarm ? '255,150,0' : '200,200,255';
+      } else {
+        a = '255,255,255'; b = '100,100,100';
+      }
+
       // Wide diagonal stripes
       ctx.save();
       ctx.translate(size / 2, size / 2);
@@ -462,18 +486,43 @@ export function makeWeaponTexture(scene: Scene, team: number, skin: string = 'de
 /** Apply skin texture + materials to all weapon meshes. */
 export function applyWeaponSkin(scene: Scene, meshes: any[], team: number, skin: string): void {
   const tex = makeWeaponTexture(scene, team, skin);
+  const isNeon = skin.startsWith('neon');
   for (const m of meshes) {
-    const mat = m.material as any;
+    let mat = m.material as any;
     if (!mat) continue;
+
+    // Clone the material so that each weapon mesh instance has its own material.
+    // Without this, multiple bots/players instantiated from the cached weapon GLB container
+    // share the same material reference. Changing textures or disposing of one player's
+    // skin texture causes all other weapons sharing that material to render as solid white.
+    const cloned = mat.clone(`${mat.name}_skinned_${team}_${skin}`);
+    m.material = cloned;
+    mat = cloned;
+
     if ('albedoTexture' in mat) {
       mat.albedoTexture = tex;
       if (mat.albedoColor) mat.albedoColor.set(1, 1, 1);
       if ('metallic' in mat) mat.metallic = 0.8;
       if ('roughness' in mat) mat.roughness = 0.45;
+      if (isNeon) {
+        mat.emissiveTexture = tex;
+        mat.emissiveColor = new Color3(1, 1, 1);
+        if ('emissiveIntensity' in mat) mat.emissiveIntensity = 1.0;
+      } else {
+        mat.emissiveTexture = null;
+        mat.emissiveColor = new Color3(0, 0, 0);
+      }
     } else if ('diffuseTexture' in mat) {
       mat.diffuseTexture = tex;
       if (mat.diffuseColor) mat.diffuseColor.set(1, 1, 1);
       if ('specularPower' in mat) mat.specularPower = 64;
+      if (isNeon) {
+        mat.emissiveTexture = tex;
+        mat.emissiveColor = new Color3(1, 1, 1);
+      } else {
+        mat.emissiveTexture = null;
+        mat.emissiveColor = new Color3(0, 0, 0);
+      }
     }
   }
 }

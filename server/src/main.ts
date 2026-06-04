@@ -2,7 +2,7 @@ import './env.js';
 import uWS from 'uWebSockets.js';
 import jwt from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
-import { PacketType, ClientPacket, RoomInfo, SPECTATOR_TEAM, SKIN_PRICES } from 'shared';
+import { PacketType, ClientPacket, RoomInfo, SPECTATOR_TEAM, SKIN_PRICES, TICK_RATE } from 'shared';
 import { Room, type PlayerData, MAPS, getMapsCatalog } from './Room.js';
 import { User, initDb } from './db.js';
 
@@ -17,8 +17,8 @@ const MAX_ROOMS = 32;
 // many sockets open. Also cap CreateRoom rate so a malicious client can't
 // fill the rooms map (the per-room MAX_ROOMS already exists, this is the
 // faster pre-check).
-const MAX_CONNECTIONS_PER_IP = 5;       // simultaneous open sockets
-const CONNECT_BURST_LIMIT    = 8;       // connects allowed per window
+const MAX_CONNECTIONS_PER_IP = 30;       // simultaneous open sockets (accommodates computer clubs)
+const CONNECT_BURST_LIMIT    = 35;       // connects allowed per window
 const CONNECT_BURST_WINDOW_MS = 10_000; // …in 10 seconds
 const TEMP_BAN_MS            = 60_000;  // 1-minute ban after burst trip
 const PACKETS_PER_SEC_LOBBY  = 30;      // pre-room WS message rate cap
@@ -168,7 +168,7 @@ app.post('/api/auth/google', (res, req) => {
 
       const token = jwt.sign({ username: user.username }, JWT_SECRET, { expiresIn: '7d' });
       res.cork(() => {
-        res.writeStatus('200 OK').end(JSON.stringify({ token, username: user.username }));
+        res.writeStatus('200 OK').end(JSON.stringify({ token, username: user.username, avatar: user.avatar }));
       });
     } catch (err) {
       console.error('[auth] Google auth error:', err);
@@ -249,6 +249,7 @@ app.get('/api/leaderboard', (res, req) => {
           deaths: stats.deaths || 0,
           wins: stats.wins || 0,
           losses: stats.losses || 0,
+          avatar: u.avatar || 'bottts',
         };
       });
       res.cork(() => {
@@ -347,6 +348,42 @@ app.post('/api/skins/buy', (res, req) => {
   }
 });
 
+
+app.post('/api/user/avatar', (res, req) => {
+  res.writeHeader('Content-Type', 'application/json');
+  res.writeHeader('Access-Control-Allow-Origin', '*');
+  const auth = req.getHeader('authorization');
+  if (!auth || !auth.startsWith('Bearer ')) {
+    res.writeStatus('401 Unauthorized').end(JSON.stringify({ error: 'Missing or malformed authorization token' }));
+    return;
+  }
+  const token = auth.slice(7);
+  let aborted = false;
+  res.onAborted(() => { aborted = true; });
+
+  readJsonBody(res, async (body) => {
+    if (aborted) return;
+    try {
+      const decoded = jwt.verify(token, JWT_SECRET) as { username: string };
+      if (!decoded || !decoded.username) throw new Error();
+      
+      const avatar = body.avatar;
+      if (typeof avatar !== 'string') {
+        if (!aborted) res.writeStatus('400 Bad Request').end(JSON.stringify({ error: 'Invalid avatar' }));
+        return;
+      }
+      
+      const { User } = await import('./db.js');
+      await User.updateOne({ username: decoded.username }, { $set: { avatar } });
+      if (!aborted) res.writeStatus('200 OK').end(JSON.stringify({ success: true }));
+    } catch {
+      if (!aborted) res.writeStatus('401 Unauthorized').end(JSON.stringify({ error: 'Invalid token' }));
+    }
+  }, () => {
+    if (!aborted) res.writeStatus('400 Bad Request').end(JSON.stringify({ error: 'Invalid JSON' }));
+  });
+});
+
 app.post('/api/user/update-username', (res, req) => {
   res.writeHeader('Content-Type', 'application/json');
   res.writeHeader('Access-Control-Allow-Origin', '*');
@@ -419,6 +456,8 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
   .split(',').map(s => s.trim()).filter(Boolean);
 
 app.ws<PlayerData>('/*', {
+  compression: uWS.SHARED_COMPRESSOR,
+  maxPayloadLength: 1024 * 1024,
   upgrade: (res, req, context) => {
     const origin = req.getHeader('origin');
     if (ALLOWED_ORIGINS.length > 0 && origin && !ALLOWED_ORIGINS.includes(origin)) {
@@ -484,6 +523,7 @@ app.ws<PlayerData>('/*', {
         type: PacketType.MapsCatalog,
         maps: getMapsCatalog(),
         region: process.env.SERVER_REGION || 'LOCAL',
+        tickRate: TICK_RATE,
       }), false);
     } catch (e) {
       console.warn('[server] failed to send MapsCatalog on open:', e);
@@ -550,17 +590,28 @@ app.ws<PlayerData>('/*', {
           
           if (pending) pending.username = verifiedUsername;
 
-          // Check if there is an existing disconnected player in any room with this token.
-          // If found, send a ReconnectOffer and let the client decide:
-          //   ReconnectAccept → resume in room
-          //   LeaveRoom       → remove player, stay in lobby
+          // Check if there is an existing player (active or disconnected) in any room with this token.
+          // If found:
+          //   - If active, we kick the old socket with code 4000 to prevent duplicate playing.
+          //   - Send a ReconnectOffer to the new connection.
           let offerSent = false;
           if (rawToken) {
+            // First check other clients in the lobby (pendingClients)
+            for (const [otherWs, otherPending] of pendingClients.entries()) {
+              if (otherWs !== ws && otherWs.getUserData().token === rawToken) {
+                console.log(`[auth] Duplicate lobby connection detected for ${otherPending.username}. Kicking.`);
+                otherWs.getUserData().intentionalLeave = true;
+                otherWs.end(4000, 'duplicate_login');
+                pendingClients.delete(otherWs);
+              }
+            }
+
+            // Then check rooms
             let foundPlayer: any = null;
             let foundRoom: Room | null = null;
             for (const r of rooms.values()) {
               for (const p of r.players.values()) {
-                if (p.ws === null && p.token === rawToken) {
+                if (p.token === rawToken) {
                   foundPlayer = p;
                   foundRoom = r;
                   break;
@@ -570,6 +621,14 @@ app.ws<PlayerData>('/*', {
             }
 
             if (foundPlayer && foundRoom) {
+              if (foundPlayer.ws !== null) {
+                console.log(`[reconnect] Duplicate connection detected for player ${foundPlayer.username} in Room ${foundRoom.id}. Kicking old connection.`);
+                const oldWs = foundPlayer.ws;
+                oldWs.getUserData().intentionalLeave = true;
+                oldWs.end(4000, 'duplicate_login');
+                foundPlayer.ws = null;
+              }
+
               console.log(`[reconnect] Offering reconnect to ${foundPlayer.username} for Room ${foundRoom.id}`);
               // Store the pending player + room on userData so ReconnectAccept can find them
               userData.pendingReconnectPlayerId = foundPlayer.id;
@@ -625,6 +684,7 @@ app.ws<PlayerData>('/*', {
                 kills: pendingPlayer.kills,
                 deaths: pendingPlayer.deaths,
                 username: pendingPlayer.username,
+                isBot: pendingPlayer.isBot,
               },
               mapName: pendingRoom.mapName,
               mapData: pendingRoom.mapData,
@@ -646,7 +706,7 @@ app.ws<PlayerData>('/*', {
           }
           if (pending) {
             const requestedTeam = (packet.team === 0 || packet.team === 1) ? packet.team : undefined;
-            targetRoom.addPlayer(ws, pending.username, requestedTeam);
+            targetRoom.addPlayer(ws, pending.username, requestedTeam, packet.avatar);
             pendingClients.delete(ws);
             broadcastRoomList();
           }
@@ -731,8 +791,13 @@ app.ws<PlayerData>('/*', {
         break;
       case PacketType.SetSkin:
         if (typeof packet.skin === 'string' && packet.skin.length < 32) {
+          console.log(`[skins-debug] SetSkin received for player ${player.username} (ID: ${player.id}): ${packet.skin}`);
           if (packet.skin === 'default') {
             player.skin = 'default';
+            console.log(`[skins-debug] Applied default skin directly for player ${player.username}`);
+          } else if (player.token && player.token.startsWith('guest_')) {
+            player.skin = 'default';
+            console.log(`[skins-debug] Guest player ${player.username} restricted to default skin`);
           } else {
             const skinToSet = packet.skin;
             const targetPlayerId = player.id;
@@ -742,11 +807,15 @@ app.ws<PlayerData>('/*', {
               const currentPlayer = currentRoom?.players.get(targetPlayerId);
               if (currentPlayer) {
                 const purchased = (user as any)?.purchasedSkins || ['default'];
+                console.log(`[skins-debug] User ${currentPlayer.username} purchased skins: ${JSON.stringify(purchased)}`);
                 if (purchased.includes(skinToSet)) {
                   currentPlayer.skin = skinToSet;
+                  player.skin = skinToSet; // update outer scope ref too
+                  console.log(`[skins-debug] Verified and set skin to ${skinToSet} for player ${currentPlayer.username}`);
                 } else {
                   console.warn(`[skins] Player ${currentPlayer.username} unauthorized skin ${skinToSet}`);
                   currentPlayer.skin = 'default';
+                  player.skin = 'default';
                 }
               }
             }).catch(err => {
@@ -768,9 +837,12 @@ app.ws<PlayerData>('/*', {
         }
         break;
       }
-      case PacketType.Ping:
-        if (typeof packet.t === 'number' && isFinite(packet.t)) {
-          player.lastPingTime = Math.max(50, now - packet.t);
+    case PacketType.Ping:
+        if (typeof packet.ping === 'number' && isFinite(packet.ping) && packet.ping >= 0) {
+          player.lastPingTime = packet.ping;
+        } else {
+          // Fallback if ping field is missing or first ping
+          player.lastPingTime = 50;
         }
         ws.send(JSON.stringify({ type: PacketType.Pong, t: packet.t }), false);
         break;
@@ -795,6 +867,7 @@ app.ws<PlayerData>('/*', {
         userData.roomId = undefined;
         userData.id = undefined;
         broadcastRoomList();
+        ws.end(1000, 'intentional_leave');
         break;
       }
     }

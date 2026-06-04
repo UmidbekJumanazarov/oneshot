@@ -6,15 +6,49 @@ export class LagComp {
   private history: PositionSnapshot[] = [];
   private readonly MAX_HISTORY_MS = 600;
 
+  // Pools to eliminate GC allocation churn (40hz * players)
+  private snapshotPool: PositionSnapshot[] = [];
+  private vectorPool: Vec3[] = [];
+
   /** Save current player positions. Call once per tick. */
   snapshot(players: Iterable<Player>, now: number): void {
-    const snap: PositionSnapshot = { time: now, positions: new Map() };
-    for (const p of players) {
-      snap.positions.set(p.id, { x: p.position.x, y: p.position.y, z: p.position.z });
+    // Acquire or create a snapshot object
+    let snap = this.snapshotPool.pop();
+    if (!snap) {
+      snap = { time: now, positions: new Map() };
+    } else {
+      snap.time = now;
+      snap.positions.clear();
     }
+
+    for (const p of players) {
+      // Spectators or dead players don't need hitscan lag compensation
+      if (p.team === -1 || p.hp <= 0) continue;
+
+      let posVec = this.vectorPool.pop();
+      if (!posVec) {
+        posVec = { x: p.position.x, y: p.position.y, z: p.position.z };
+      } else {
+        posVec.x = p.position.x;
+        posVec.y = p.position.y;
+        posVec.z = p.position.z;
+      }
+      snap.positions.set(p.id, posVec);
+    }
+
     this.history.push(snap);
+
+    // Prune old snapshots and recycle their objects
     while (this.history.length > 0 && now - this.history[0].time > this.MAX_HISTORY_MS) {
-      this.history.shift();
+      const oldSnap = this.history.shift();
+      if (oldSnap) {
+        // Recycle the Vec3 objects in the snapshot
+        for (const posVec of oldSnap.positions.values()) {
+          this.vectorPool.push(posVec);
+        }
+        oldSnap.positions.clear();
+        this.snapshotPool.push(oldSnap);
+      }
     }
   }
 

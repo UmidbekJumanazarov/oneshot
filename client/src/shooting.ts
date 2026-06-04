@@ -34,6 +34,7 @@ export class ShootingManager {
   private bobOffsetX = 0;
   private bobOffsetY = 0;
   private armsBaseZ = 0.60;
+  private reloadTimeout: any = null;
 
   /** Resolves once arms + weapon GLBs are loaded into the scene.
    *  main.ts awaits this so the loading screen stays up until the
@@ -129,7 +130,8 @@ export class ShootingManager {
     this.armsBaseY = armsPos[1];
     this.armsBaseZ = armsPos[2];
 
-    const container = await SceneLoader.LoadAssetContainerAsync('/models/', 'arms.glb', this.scene);
+    const v = (window as any).__gameSessionN || 1;
+    const container = await SceneLoader.LoadAssetContainerAsync('/models/', `arms.glb?v=${v}`, this.scene);
     const instance = container.instantiateModelsToScene();
 
     this.armsRoot = new TransformNode('armsRoot', this.scene);
@@ -162,9 +164,10 @@ export class ShootingManager {
     // colors (blue uses cyborgFemaleA.png, red uses skaterFemaleA.png).
     // Without this both teams saw identical default arms.
     const teamIdx = this.network.myTeam ?? 1;
+    const v_tex = (window as any).__gameSessionN || 1;
     const armsTexPath = teamIdx === 0
-      ? '/models/Textures/cyborgFemaleA.png'
-      : '/models/Textures/skaterFemaleA.png';
+      ? `/models/Textures/cyborgFemaleA.png?v=${v_tex}`
+      : `/models/Textures/skaterFemaleA.png?v=${v_tex}`;
     const armsTex = new Texture(armsTexPath, this.scene, false, false);
     armsTex.anisotropicFilteringLevel = 8;
     for (const mesh of armMeshes) {
@@ -395,8 +398,9 @@ export class ShootingManager {
    */
   private async loadWeapon(cfg: any): Promise<void> {
     if (!this.armsRoot) return;
-    const wcontainer = await SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${cfg.weaponModel}.glb`, this.scene);
-    const winst = wcontainer.instantiateModelsToScene();
+    const v = (window as any).__gameSessionN || 1;
+    const wcontainer = await SceneLoader.LoadAssetContainerAsync('/models/weapons/', `${cfg.weaponModel}.glb?v=${v}`, this.scene);
+    const winst = wcontainer.instantiateModelsToScene(name => name, true, { doNotInstantiate: true });
     const weaponRoot = new TransformNode('weaponRoot', this.scene);
     weaponRoot.parent = this.armsRoot;
     const innerNode = new TransformNode('weaponInner', this.scene);
@@ -622,7 +626,9 @@ export class ShootingManager {
       this.armsBaseY = -3.4;
     }
 
-    setTimeout(() => {
+    if (this.reloadTimeout) clearTimeout(this.reloadTimeout);
+    this.reloadTimeout = setTimeout(() => {
+      this.reloadTimeout = null;
       this.ammo = this.W().magazineSize;
       this.reloading = false;
       this.armsBaseY = -2.8;
@@ -639,6 +645,11 @@ export class ShootingManager {
   resetAmmoForRespawn(): void {
     this.ammo = this.W().magazineSize;
     this.reloading = false;
+    if (this.reloadTimeout) {
+      clearTimeout(this.reloadTimeout);
+      this.reloadTimeout = null;
+    }
+    this.armsBaseY = -2.8;
   }
   isReloading(): boolean { return this.reloading; }
   getReloadProgress(): number {
@@ -658,6 +669,11 @@ export class ShootingManager {
     }
     if (this.tickHandler && this.scene) {
       this.scene.unregisterBeforeRender(this.tickHandler);
+    }
+
+    if (this.reloadTimeout) {
+      clearTimeout(this.reloadTimeout);
+      this.reloadTimeout = null;
     }
 
     if (this.armsRoot) {

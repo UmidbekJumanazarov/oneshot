@@ -78,6 +78,10 @@ export interface PlayerState {
   seq?: number;
   protected?: boolean;
   skin?: string;
+  avatar?: string;
+  isBot?: boolean;
+  country?: string;
+  assists?: number;
 }
 
 export interface GameStatePacket {
@@ -173,6 +177,7 @@ export interface PlayerDiedPacket {
   /** True if the killing blow was a headshot. Used by the killfeed
    *  on the client to show a special HEADSHOT indicator. */
   isHeadshot?: boolean;
+  assistId?: string;
 }
 
 export interface PlayerSpawnedPacket {
@@ -183,6 +188,7 @@ export interface PlayerSpawnedPacket {
 export interface PingPacket {
   type: PacketType.Ping;
   t: number;
+  ping?: number;
 }
 
 export interface ReloadPacket {
@@ -214,6 +220,7 @@ export interface JoinRoomPacket {
   type: PacketType.JoinRoom;
   roomId: string;
   team?: number;  // 0 = blue, 1 = red, undefined = auto-balance
+  avatar?: string;
 }
 
 export interface CreateRoomPacket {
@@ -259,7 +266,9 @@ export interface MapObject {
   size?: number[];
   texture?: string;
   invisible?: boolean;
-  shape?: 'cylinder' | 'sphere';  // visual shape (collision still AABB)
+  shape?: 'cylinder' | 'sphere' | 'ramp';  // visual shape (collision still AABB)
+  model?: string;                 // custom 3D model file (e.g. box_moderl.glb)
+  rotationY?: number;             // rotation around Y axis in degrees (e.g. 90, 180)
 }
 
 export interface MapData {
@@ -286,6 +295,8 @@ export interface MapsCatalogPacket {
    *  via SERVER_REGION env var on the server. Surfaced in the lobby
    *  header so users know where the VDS is hosted. */
   region?: string;
+  /** Configured server tick rate in Hz, so clients know how fast to send inputs. */
+  tickRate?: number;
 }
 
 export interface PongPacket {
