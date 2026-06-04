@@ -21,6 +21,16 @@ export class InputManager {
   private stepTimer = 0;
   private sendTimer = 0;
   private wasGrounded = true;
+  private physicsAccumulator = 0;
+  private previousState: MovementState = {
+    position: { x: 0, y: PLAYER_HEIGHT, z: 0 },
+    velocityY: 0,
+    grounded: true,
+    rotationY: 0,
+    velocityX: 0,
+    velocityZ: 0,
+    crouchActive: false,
+  };
   private history: { seq: number; input: MovementInput; dt: number; state: MovementState }[] = [];
   private readonly MAX_HISTORY = 120;
   private visualOffset: Vec3 = { x: 0, y: 0, z: 0 };
@@ -89,29 +99,100 @@ export class InputManager {
     };
 
     // Only copy rotation from camera (camera rotation is driven by mouse-look).
-    // Do NOT copy position back since this.state.position is the authorative physics position.
+    // Do NOT copy position back since this.state.position is the authoritative physics position.
     this.state.rotationY = this.camera.rotation.y;
 
-    // Run shared simulation
-    simulateMovement(this.state, input, dt, currentMapBoxes);
+    const fixedDt = this.network.tickMs / 1000;
+    this.physicsAccumulator += dt;
 
-    // Jump / land detection
-    if (this.wasGrounded && !this.state.grounded && this.state.velocityY > 0) {
-      // Just jumped (was on ground, now airborne with upward velocity)
-      playJump();
-    } else if (!this.wasGrounded && this.state.grounded) {
-      // Just landed
-      playLand();
+    // Clamp accumulator to avoid "spiral of death" during major frame freezes
+    if (this.physicsAccumulator > 0.2) {
+      this.physicsAccumulator = 0.2;
     }
-    this.wasGrounded = this.state.grounded;
 
-    // Apply visual camera position (physics position + offset)
-    this.camera.position.x = this.state.position.x + this.visualOffset.x;
-    this.camera.position.y = this.state.position.y + this.visualOffset.y;
-    this.camera.position.z = this.state.position.z + this.visualOffset.z;
+    while (this.physicsAccumulator >= fixedDt) {
+      // Save previous state for rendering interpolation
+      this.previousState.position.x = this.state.position.x;
+      this.previousState.position.y = this.state.position.y;
+      this.previousState.position.z = this.state.position.z;
+      this.previousState.velocityY = this.state.velocityY;
+      this.previousState.grounded = this.state.grounded;
+      this.previousState.rotationY = this.state.rotationY;
+      if (this.state.velocityX !== undefined) this.previousState.velocityX = this.state.velocityX;
+      if (this.state.velocityZ !== undefined) this.previousState.velocityZ = this.state.velocityZ;
+      this.previousState.crouchActive = this.state.crouchActive;
 
-    // Footsteps - play when moving on ground (use velocityY check too in case grounded flag is stale)
-    // Crouch = silent (stealth)
+      // Run shared simulation using fixed step size matching the server exactly
+      simulateMovement(this.state, input, fixedDt, currentMapBoxes);
+
+      // Jump / land detection
+      if (this.wasGrounded && !this.state.grounded && this.state.velocityY > 0) {
+        playJump();
+      } else if (!this.wasGrounded && this.state.grounded) {
+        playLand();
+      }
+      this.wasGrounded = this.state.grounded;
+
+      // Send input at fixed tick rate matching physics ticks
+      this.seq++;
+
+      // Include the last 3 inputs for redundancy (prevents desyncs under packet loss)
+      const historyEntries = this.history.slice(-3).map(h => ({
+        seq: h.seq,
+        forward: h.input.forward,
+        backward: h.input.backward,
+        left: h.input.left,
+        right: h.input.right,
+        jump: h.input.jump,
+        sprint: h.input.sprint,
+        crouch: h.input.crouch,
+        rotationY: h.state.rotationY,
+      }));
+
+      const packet: PlayerInputPacket = {
+        type: PacketType.PlayerInput,
+        seq: this.seq,
+        ...input,
+        rotationY: this.state.rotationY,
+        history: historyEntries,
+      };
+      this.network.send(packet);
+
+      // Push physics tick resulting state into history
+      this.history.push({
+        seq: this.seq,
+        input: { ...input },
+        dt: fixedDt,
+        state: {
+          position: { x: this.state.position.x, y: this.state.position.y, z: this.state.position.z },
+          velocityY: this.state.velocityY,
+          grounded: this.state.grounded,
+          rotationY: this.state.rotationY,
+          velocityX: this.state.velocityX,
+          velocityZ: this.state.velocityZ,
+          crouchActive: this.state.crouchActive,
+        }
+      });
+
+      if (this.history.length > this.MAX_HISTORY) {
+        this.history.shift();
+      }
+
+      this.physicsAccumulator -= fixedDt;
+    }
+
+    // Interpolate render position between last two ticks for perfect smoothness
+    const alpha = this.physicsAccumulator / fixedDt;
+    const renderX = this.previousState.position.x + (this.state.position.x - this.previousState.position.x) * alpha;
+    const renderY = this.previousState.position.y + (this.state.position.y - this.previousState.position.y) * alpha;
+    const renderZ = this.previousState.position.z + (this.state.position.z - this.previousState.position.z) * alpha;
+
+    // Apply visual camera position (interpolated position + offset)
+    this.camera.position.x = renderX + this.visualOffset.x;
+    this.camera.position.y = renderY + this.visualOffset.y;
+    this.camera.position.z = renderZ + this.visualOffset.z;
+
+    // Footsteps - Crouch = silent (stealth)
     const moving = input.forward || input.backward || input.left || input.right;
     const onGround = this.state.grounded || Math.abs(this.state.velocityY) < 0.5;
     if (moving && onGround && !input.crouch) {
@@ -120,41 +201,6 @@ export class InputManager {
       if (this.stepTimer >= interval) { playStep(); this.stepTimer = 0; }
     } else {
       this.stepTimer = 0;
-    }
-
-    // Send input at fixed tick rate
-    this.sendTimer += dt;
-    const intervalSec = this.network.tickMs / 1000;
-    if (this.sendTimer >= intervalSec) {
-      this.sendTimer -= intervalSec;
-      this.seq++;
-      const packet: PlayerInputPacket = {
-        type: PacketType.PlayerInput,
-        seq: this.seq,
-        ...input,
-        rotationY: this.state.rotationY,
-      };
-      this.network.send(packet);
-    }
-
-    // Push the state resulting from this frame into history buffer
-    this.history.push({
-      seq: this.seq,
-      input: { ...input },
-      dt: dt,
-      state: {
-        position: { x: this.state.position.x, y: this.state.position.y, z: this.state.position.z },
-        velocityY: this.state.velocityY,
-        grounded: this.state.grounded,
-        rotationY: this.state.rotationY,
-        velocityX: this.state.velocityX,
-        velocityZ: this.state.velocityZ,
-        crouchActive: this.state.crouchActive,
-      }
-    });
-
-    if (this.history.length > this.MAX_HISTORY) {
-      this.history.shift();
     }
   }
 
@@ -217,10 +263,19 @@ export class InputManager {
         entry.state.crouchActive = this.state.crouchActive;
       }
 
+      const corrX = this.state.position.x - oldX;
+      const corrY = this.state.position.y - oldY;
+      const corrZ = this.state.position.z - oldZ;
+
+      // Shift previous state by the same correction to keep interpolation continuous
+      this.previousState.position.x += corrX;
+      this.previousState.position.y += corrY;
+      this.previousState.position.z += corrZ;
+
       // Add to visual offset to prevent visual snap
-      this.visualOffset.x += oldX - this.state.position.x;
-      this.visualOffset.y += oldY - this.state.position.y;
-      this.visualOffset.z += oldZ - this.state.position.z;
+      this.visualOffset.x += -corrX;
+      this.visualOffset.y += -corrY;
+      this.visualOffset.z += -corrZ;
 
       // Clamp visual offset to avoid offset explosion
       const offsetLen = Math.sqrt(this.visualOffset.x ** 2 + this.visualOffset.y ** 2 + this.visualOffset.z ** 2);
@@ -232,9 +287,14 @@ export class InputManager {
       }
 
       // Update camera position immediately
-      this.camera.position.x = this.state.position.x + this.visualOffset.x;
-      this.camera.position.y = this.state.position.y + this.visualOffset.y;
-      this.camera.position.z = this.state.position.z + this.visualOffset.z;
+      const alpha = this.physicsAccumulator / (this.network.tickMs / 1000);
+      const renderX = this.previousState.position.x + (this.state.position.x - this.previousState.position.x) * alpha;
+      const renderY = this.previousState.position.y + (this.state.position.y - this.previousState.position.y) * alpha;
+      const renderZ = this.previousState.position.z + (this.state.position.z - this.previousState.position.z) * alpha;
+
+      this.camera.position.x = renderX + this.visualOffset.x;
+      this.camera.position.y = renderY + this.visualOffset.y;
+      this.camera.position.z = renderZ + this.visualOffset.z;
     }
 
     // Prune history
@@ -250,8 +310,19 @@ export class InputManager {
     this.state.velocityX = 0;
     this.state.velocityZ = 0;
     this.state.grounded = true;
+
+    this.previousState.position.x = pos.x;
+    this.previousState.position.y = pos.y;
+    this.previousState.position.z = pos.z;
+    this.previousState.rotationY = rotationY;
+    this.previousState.velocityY = 0;
+    this.previousState.velocityX = 0;
+    this.previousState.velocityZ = 0;
+    this.previousState.grounded = true;
+
     this.visualOffset = { x: 0, y: 0, z: 0 };
     this.history = [];
+    this.physicsAccumulator = 0;
   }
 
   dispose(): void {

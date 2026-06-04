@@ -1,7 +1,7 @@
 import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion, SceneLoader } from '@babylonjs/core';
 import { AdvancedDynamicTexture, TextBlock, Rectangle } from '@babylonjs/gui';
 import {
-  PlayerState, PLAYER_HEIGHT, PLAYER_RADIUS, MAX_HP,
+  PlayerState, PLAYER_HEIGHT, PLAYER_CROUCH_HEIGHT, PLAYER_RADIUS, MAX_HP,
   HITBOX_HEAD_RADIUS, HITBOX_HEAD_TOP_Y, HITBOX_HEAD_BOT_Y,
   HITBOX_TORSO_RADIUS, HITBOX_TORSO_TOP_Y, HITBOX_TORSO_BOT_Y,
   HITBOX_LEGS_RADIUS, HITBOX_LEGS_TOP_Y, HITBOX_LEGS_BOT_Y,
@@ -96,6 +96,7 @@ export class PlayerRenderer {
   // Cache of weapons configuration to prevent duplicate HTTP fetches
   private weaponsConfigPromise: Promise<any> | null = null;
   private currentInterpolationDelay: number = 100;
+  private clientServerTime: number = 0;
 
   private getTeamTexture(team: number): Texture {
     if (!this.teamTextures[team]) {
@@ -620,6 +621,22 @@ export class PlayerRenderer {
     const rate = targetDelay > this.currentInterpolationDelay ? 5.0 : 0.5;
     this.currentInterpolationDelay += (targetDelay - this.currentInterpolationDelay) * rate * dt;
 
+    // Update client-side server timeline estimation
+    const latestTick = this.network.latestTick;
+    const latestServerTime = latestTick;
+
+    if (latestTick > 0) {
+      if (this.clientServerTime === 0) {
+        this.clientServerTime = latestServerTime - this.currentInterpolationDelay;
+      } else {
+        // Advance time smoothly by dt, then gently pull toward target
+        this.clientServerTime += dt * 1000;
+        const targetRenderTime = latestServerTime - this.currentInterpolationDelay;
+        // Smoothly blend to correct any drift
+        this.clientServerTime += (targetRenderTime - this.clientServerTime) * Math.min(1, dt * 5.0);
+      }
+    }
+
     for (const [id, state] of this.network.players) {
       // Skip spectators (team=-1) — they have no visible body, just a free-cam.
       // If they later switch teams, server will broadcast PlayerSpawned with
@@ -638,7 +655,8 @@ export class PlayerRenderer {
       let remote = this.remotePlayers.get(id);
       if (!remote) {
         const root = new TransformNode(`playerRoot_${id}`, this.scene);
-        root.position.set(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z);
+        const initialHeight = (state.anim === 'crouch' || state.anim === 'crouch-walk') ? PLAYER_CROUCH_HEIGHT : PLAYER_HEIGHT;
+        root.position.set(state.position.x, Math.max(0, state.position.y - initialHeight), state.position.z);
 
         const namePlane = this.createNameLabel(id, state.team, state.username || `Player ${id}`);
         const { bg, fill, mat } = this.createHpBar(id);
@@ -691,7 +709,7 @@ export class PlayerRenderer {
           baseInstX: [],
           baseInstZ: [],
           skeleton: null,
-          targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - PLAYER_HEIGHT), state.position.z),
+          targetPos: new Vector3(state.position.x, Math.max(0, state.position.y - initialHeight), state.position.z),
           targetRotY: state.rotationY,
           snapshotTimes: [],
           snapshotX: [],
@@ -763,25 +781,13 @@ export class PlayerRenderer {
           // capsule for hit detection, no per-bone tracking needed on client.)
         });
       } else {
-        const groundY = Math.max(0, state.position.y - PLAYER_HEIGHT);
+        const currentHeight = (state.anim === 'crouch' || state.anim === 'crouch-walk') ? PLAYER_CROUCH_HEIGHT : PLAYER_HEIGHT;
+        const groundY = Math.max(0, state.position.y - currentHeight);
         const isDead = state.hp <= 0;
         remote.targetPos.set(state.position.x, groundY + (isDead ? 0 : remote.feetLift), state.position.z);
         remote.targetRotY = state.rotationY;
 
-        // Push snapshot to interpolation buffer + trim entries older than 250ms
-        const now = performance.now();
-        remote.snapshotTimes.push(now);
-        remote.snapshotX.push(remote.targetPos.x);
-        remote.snapshotY.push(remote.targetPos.y);
-        remote.snapshotZ.push(remote.targetPos.z);
-        remote.snapshotRotY.push(state.rotationY);
-        while (remote.snapshotTimes.length > 0 && now - remote.snapshotTimes[0] > 400) {
-          remote.snapshotTimes.shift();
-          remote.snapshotX.shift();
-          remote.snapshotY.shift();
-          remote.snapshotZ.shift();
-          remote.snapshotRotY.shift();
-        }
+
 
         // Skin live-update: if the server says this player is now using a
         // different skin than what's painted on their weapon, re-apply.
@@ -902,6 +908,39 @@ export class PlayerRenderer {
       }
     }
 
+    // Process queued GameState packets to push remote player snapshots
+    for (const packet of this.network.stateQueue) {
+      const snapTime = packet.tick;
+      for (const p of packet.players) {
+        if (p.id === this.network.myId) continue;
+        const remote = this.remotePlayers.get(p.id);
+        if (remote) {
+          const currentHeight = (p.anim === 'crouch' || p.anim === 'crouch-walk') ? PLAYER_CROUCH_HEIGHT : PLAYER_HEIGHT;
+          const groundY = Math.max(0, p.position.y - currentHeight);
+          const isDead = p.hp <= 0;
+          const targetY = groundY + (isDead ? 0 : remote.feetLift);
+
+          const times = remote.snapshotTimes;
+          if (times.length === 0 || times[times.length - 1] < snapTime) {
+            remote.snapshotTimes.push(snapTime);
+            remote.snapshotX.push(p.position.x);
+            remote.snapshotY.push(targetY);
+            remote.snapshotZ.push(p.position.z);
+            remote.snapshotRotY.push(p.rotationY);
+          }
+          while (times.length > 0 && snapTime - times[0] > 1000) {
+            remote.snapshotTimes.shift();
+            remote.snapshotX.shift();
+            remote.snapshotY.shift();
+            remote.snapshotZ.shift();
+            remote.snapshotRotY.shift();
+          }
+        }
+      }
+    }
+    // Clear the queue since we've processed all packets
+    this.network.stateQueue = [];
+
     // Remove disconnected
     for (const [id, remote] of this.remotePlayers) {
       if (!this.network.players.has(id)) {
@@ -966,7 +1005,7 @@ export class PlayerRenderer {
       // "jitter" that a hard snap-per-tick produces when both players are
       // moving (server tick 25ms vs client frame ~16ms).
       // Dynamic delay handles network jitter based on deviation.
-      const renderTime = performance.now() - this.currentInterpolationDelay;
+      const renderTime = this.clientServerTime;
       const times = remote.snapshotTimes;
       let interpX = remote.targetPos.x, interpY = remote.targetPos.y, interpZ = remote.targetPos.z;
       let interpRotY = remote.targetRotY;

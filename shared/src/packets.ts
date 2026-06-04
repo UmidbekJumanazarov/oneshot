@@ -42,6 +42,18 @@ export interface Vec3 {
   z: number;
 }
 
+export interface RedundantInput {
+  seq: number;
+  forward: boolean;
+  backward: boolean;
+  left: boolean;
+  right: boolean;
+  jump: boolean;
+  sprint: boolean;
+  crouch: boolean;
+  rotationY: number;
+}
+
 export interface PlayerInputPacket {
   type: PacketType.PlayerInput;
   seq: number;
@@ -53,6 +65,7 @@ export interface PlayerInputPacket {
   sprint: boolean;
   crouch: boolean;
   rotationY: number;
+  history?: RedundantInput[];
 }
 
 export interface ShootPacket {

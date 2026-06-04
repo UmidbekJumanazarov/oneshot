@@ -92941,8 +92941,8 @@ function handleShoot(ctx, shooter, packet) {
 function serverRaycastHit(ctx, shooter, origin, direction) {
   const weapon = WEAPONS[getTeamWeapon(shooter.team)];
   const maxRange = weapon.range;
-  const halfRtt = shooter.lastPingTime / 2;
-  const compensateMs = Math.min(halfRtt, 200);
+  const clientInterpolationDelay = 100;
+  const compensateMs = Math.min(shooter.lastPingTime + clientInterpolationDelay, 400);
   const rewindTime = Date.now() - compensateMs;
   const wallDist = raycastWalls(origin, direction, maxRange, ctx.mapBoxes);
   const effectiveRange = Math.min(maxRange, wallDist);
@@ -93282,10 +93282,15 @@ var Room = class {
     }
   }
   broadcast(data) {
+    const packet = data;
+    const isCritical = packet.type !== "shot_fired" /* ShotFired */ && packet.type !== "reload_started" /* ReloadStarted */;
     const msg = JSON.stringify(data);
     for (const p of this.players.values()) {
       if (!p.ws) continue;
       try {
+        if (!isCritical && p.ws.getBufferedAmount() > 0) {
+          continue;
+        }
         p.ws.send(msg, false);
       } catch {
       }
@@ -93296,6 +93301,9 @@ var Room = class {
     for (const p of this.players.values()) {
       if (!p.ws) continue;
       try {
+        if (p.ws.getBufferedAmount() > 0) {
+          continue;
+        }
         p.ws.send(buf, true);
       } catch {
       }
@@ -93366,17 +93374,44 @@ var Room = class {
       player.input = { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false };
       return;
     }
+    const currentSeq = packet.seq;
+    const lastSeq = player.lastSeq || 0;
+    if (currentSeq <= lastSeq) {
+      return;
+    }
+    const fixedDt = TICK_MS / 1e3;
+    const missedCount = currentSeq - lastSeq - 1;
+    if (missedCount > 0 && packet.history) {
+      for (let seq = lastSeq + 1; seq < currentSeq; seq++) {
+        const hist = packet.history.find((h) => h.seq === seq);
+        if (hist) {
+          const histInput = {
+            forward: hist.forward,
+            backward: hist.backward,
+            left: hist.left,
+            right: hist.right,
+            jump: hist.jump,
+            sprint: hist.sprint,
+            crouch: hist.crouch
+          };
+          player.rotationY = hist.rotationY;
+          simulateMovement(player, histInput, fixedDt, this.mapBoxes);
+        } else {
+          simulateMovement(player, player.input, fixedDt, this.mapBoxes);
+        }
+      }
+    }
     const input = validateInput(packet);
-    if (!input) return;
-    player.input = input;
-    if (typeof packet.rotationY === "number" && isFinite(packet.rotationY)) {
-      Anticheat.checkAimSnap(player, packet.rotationY, Date.now());
-      if (player.aimSnapCount > 0) Anticheat.checkStats(player, this.id);
-      player.rotationY = packet.rotationY;
+    if (input) {
+      player.input = input;
+      if (typeof packet.rotationY === "number" && isFinite(packet.rotationY)) {
+        Anticheat.checkAimSnap(player, packet.rotationY, Date.now());
+        if (player.aimSnapCount > 0) Anticheat.checkStats(player, this.id);
+        player.rotationY = packet.rotationY;
+      }
+      simulateMovement(player, player.input, fixedDt, this.mapBoxes);
     }
-    if (typeof packet.seq === "number" && isFinite(packet.seq)) {
-      player.lastSeq = packet.seq;
-    }
+    player.lastSeq = currentSeq;
   }
   handleReload(player) {
     handleReload(player, this.players, (d) => this.broadcast(d));
@@ -93425,7 +93460,9 @@ var Room = class {
         player.input.sprint = false;
         player.input.crouch = false;
       }
-      simulateMovement(player, player.input, dt, this.mapBoxes);
+      if (player.isBot) {
+        simulateMovement(player, player.input, dt, this.mapBoxes);
+      }
       const half = this.getArenaHalf();
       if (Math.abs(player.position.x) > half + 5 || Math.abs(player.position.z) > half + 5 || player.position.y < -10) {
         const spawn = this.randomSpawn(player.team);
@@ -93921,7 +93958,7 @@ app.options("/*", (res, req) => {
 });
 var ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
 app.ws("/*", {
-  compression: uWS.SHARED_COMPRESSOR,
+  compression: uWS.DISABLED,
   maxPayloadLength: 1024 * 1024,
   upgrade: (res, req, context) => {
     const origin = req.getHeader("origin");

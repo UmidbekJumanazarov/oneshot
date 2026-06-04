@@ -101,8 +101,10 @@ function serverRaycastHit(ctx: CombatContext, shooter: Player, origin: Vec3, dir
   const weapon = WEAPONS[getTeamWeapon(shooter.team)];
   const maxRange = weapon.range;
 
-  const halfRtt = shooter.lastPingTime / 2;
-  const compensateMs = Math.min(halfRtt, 200);
+  // Lag compensation: rewind target positions to match what the shooter saw on their screen.
+  // The delay includes the full Round Trip Time (RTT) plus the client-side entity interpolation delay (~100ms).
+  const clientInterpolationDelay = 100;
+  const compensateMs = Math.min(shooter.lastPingTime + clientInterpolationDelay, 400);
   const rewindTime = Date.now() - compensateMs;
 
   const wallDist = raycastWalls(origin, direction, maxRange, ctx.mapBoxes);

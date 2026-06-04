@@ -217,10 +217,20 @@ export class Room {
   }
 
   broadcast(data: object): void {
+    const packet = data as any;
+    const isCritical = packet.type !== PacketType.ShotFired && packet.type !== PacketType.ReloadStarted;
     const msg = JSON.stringify(data);
     for (const p of this.players.values()) {
       if (!p.ws) continue;
-      try { p.ws.send(msg, false); } catch {}
+      
+      // Congestion control: skip non-critical JSON events if client TCP buffer is backed up.
+      // Transient events like ShotFired and ReloadStarted can be dropped.
+      try {
+        if (!isCritical && p.ws.getBufferedAmount() > 0) {
+          continue;
+        }
+        p.ws.send(msg, false);
+      } catch {}
     }
   }
 
@@ -228,7 +238,17 @@ export class Room {
     const buf = encode(data);
     for (const p of this.players.values()) {
       if (!p.ws) continue;
-      try { p.ws.send(buf, true); } catch {}
+      
+      // Congestion control: if this client has unsent data in the TCP buffer,
+      // skip sending this GameState tick. GameState ticks are delta snapshots;
+      // dropping intermediate ticks is much better than queueing them up and
+      // causing the client's latency to skyrocket to 5000ms+.
+      try {
+        if (p.ws.getBufferedAmount() > 0) {
+          continue;
+        }
+        p.ws.send(buf, true);
+      } catch {}
     }
   }
 
@@ -316,17 +336,54 @@ export class Room {
       player.input = { forward: false, backward: false, left: false, right: false, jump: false, sprint: false, crouch: false };
       return;
     }
+
+    const currentSeq = packet.seq;
+    const lastSeq = player.lastSeq || 0;
+
+    if (currentSeq <= lastSeq) {
+      // Out-of-order or duplicate packet, ignore
+      return;
+    }
+
+    const fixedDt = TICK_MS / 1000;
+
+    // 1. Process any missed ticks using redundant input history (packet loss recovery)
+    const missedCount = currentSeq - lastSeq - 1;
+    if (missedCount > 0 && packet.history) {
+      for (let seq = lastSeq + 1; seq < currentSeq; seq++) {
+        const hist = packet.history.find(h => h.seq === seq);
+        if (hist) {
+          const histInput = {
+            forward: hist.forward,
+            backward: hist.backward,
+            left: hist.left,
+            right: hist.right,
+            jump: hist.jump,
+            sprint: hist.sprint,
+            crouch: hist.crouch,
+          };
+          player.rotationY = hist.rotationY;
+          simulateMovement(player, histInput, fixedDt, this.mapBoxes);
+        } else {
+          // Fallback if missed tick input is not in history: simulate with last known inputs
+          simulateMovement(player, player.input, fixedDt, this.mapBoxes);
+        }
+      }
+    }
+
+    // 2. Validate and simulate the current tick input
     const input = validateInput(packet);
-    if (!input) return;
-    player.input = input;
-    if (typeof packet.rotationY === 'number' && isFinite(packet.rotationY)) {
-      Anticheat.checkAimSnap(player, packet.rotationY, Date.now());
-      if (player.aimSnapCount > 0) Anticheat.checkStats(player, this.id);
-      player.rotationY = packet.rotationY;
+    if (input) {
+      player.input = input;
+      if (typeof packet.rotationY === 'number' && isFinite(packet.rotationY)) {
+        Anticheat.checkAimSnap(player, packet.rotationY, Date.now());
+        if (player.aimSnapCount > 0) Anticheat.checkStats(player, this.id);
+        player.rotationY = packet.rotationY;
+      }
+      simulateMovement(player, player.input, fixedDt, this.mapBoxes);
     }
-    if (typeof packet.seq === 'number' && isFinite(packet.seq)) {
-      player.lastSeq = packet.seq;
-    }
+
+    player.lastSeq = currentSeq;
   }
 
   handleReload(player: Player): void {
@@ -391,7 +448,11 @@ export class Room {
         player.input.left = false; player.input.right = false;
         player.input.jump = false; player.input.sprint = false; player.input.crouch = false;
       }
-      simulateMovement(player, player.input, dt, this.mapBoxes);
+      // Only simulate bots in the tick loop. Human player movement is 
+      // simulated on input receipt inside handleInput().
+      if (player.isBot) {
+        simulateMovement(player, player.input, dt, this.mapBoxes);
+      }
 
       const half = this.getArenaHalf();
       if (

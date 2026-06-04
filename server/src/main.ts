@@ -456,7 +456,7 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
   .split(',').map(s => s.trim()).filter(Boolean);
 
 app.ws<PlayerData>('/*', {
-  compression: uWS.SHARED_COMPRESSOR,
+  compression: uWS.DISABLED,
   maxPayloadLength: 1024 * 1024,
   upgrade: (res, req, context) => {
     const origin = req.getHeader('origin');

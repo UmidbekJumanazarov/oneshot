@@ -63,6 +63,8 @@ export class NetworkClient {
   private pendingMessages: ClientPacket[] = [];
   private lastGameStateTime: number = 0;
   public smoothedJitter: number = 0;
+  public latestTick: number = 0;
+  public stateQueue: GameStatePacket[] = [];
 
   public getInterpolationDelay(): number {
     // 2 ticks of buffer + 3.0x jitter variance. Cap between 100ms and 750ms.
@@ -178,7 +180,12 @@ export class NetworkClient {
           const deviation = Math.abs(elapsed - this.tickMs);
           this.smoothedJitter = this.smoothedJitter * 0.9 + deviation * 0.1;
         }
+        this.latestTick = packet.tick;
         this.lastGameStateTime = now;
+        this.stateQueue.push(packet);
+        if (this.stateQueue.length > 30) {
+          this.stateQueue.shift();
+        }
 
         if (!this.myId) break;
         for (const p of packet.players) {
@@ -270,9 +277,11 @@ export class NetworkClient {
           this.onMyDeath?.(killer?.username || `Player ${packet.killerId}`);
         }
         break;
-      case PacketType.Pong:
-        this.ping = Math.round(performance.now() - packet.t);
+      case PacketType.Pong: {
+        const rawPing = performance.now() - packet.t;
+        this.ping = this.ping === 0 ? Math.round(rawPing) : Math.round(this.ping * 0.9 + rawPing * 0.1);
         break;
+      }
       case PacketType.Damaged:
         this.onDamaged?.(packet.fromX, packet.fromZ);
         break;

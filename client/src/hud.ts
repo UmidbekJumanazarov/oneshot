@@ -46,6 +46,7 @@ export class HUD {
   private scoreboardVisible = false;
   private prevHp = 100;
   private smoothedPing = 50;
+  private lastScoreboardRenderTime = 0;
   private displayedHp = 100;
   private displayedAmmo = 30;
   // Last rendered values
@@ -1100,7 +1101,8 @@ export class HUD {
       this.fpsEl.textContent = String(fps);
       this._lastFps = fps;
     }
-    this.smoothedPing = this.smoothedPing * 0.95 + ping * 0.05;
+    // Ping is already smoothed in network.ts, but apply a light secondary filter to prevent flickering
+    this.smoothedPing = this.smoothedPing * 0.75 + ping * 0.25;
     const displayPing = Math.round(this.smoothedPing);
     if (this._lastPing !== displayPing) {
       this.pingEl.textContent = `${displayPing} ms`;
@@ -1108,8 +1110,12 @@ export class HUD {
       this._lastPing = displayPing;
     }
 
-    // Score-bar + timer + scoreboard always update
-    this.renderScoreboard();
+    // Score-bar + timer + scoreboard updates (throttled to 100ms to avoid unnecessary frame allocations)
+    const now = Date.now();
+    if (now - this.lastScoreboardRenderTime >= 100) {
+      this.renderScoreboard();
+      this.lastScoreboardRenderTime = now;
+    }
 
     // Spectator: skip HP/armor/ammo updates
     if (isSpec) return;
