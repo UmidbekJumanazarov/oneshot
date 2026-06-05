@@ -31,7 +31,17 @@ const connectTimes = new Map<string, number[]>();
 /** Banned IPs and their unban-at timestamps. */
 const tempBans = new Map<string, number>();
 
-function ipFromRes(res: uWS.HttpResponse): string {
+function ipFromRes(res: uWS.HttpResponse, req?: uWS.HttpRequest): string {
+  if (req) {
+    const xForwardedFor = req.getHeader('x-forwarded-for');
+    if (xForwardedFor) {
+      const comma = xForwardedFor.indexOf(',');
+      const ip = comma >= 0 ? xForwardedFor.slice(0, comma).trim() : xForwardedFor.trim();
+      if (ip) return ip;
+    }
+    const xRealIp = req.getHeader('x-real-ip');
+    if (xRealIp) return xRealIp.trim();
+  }
   // uWS gives the address as binary; the helper returns "ip:port" (or just
   // "ip" for IPv4). Strip the port for stable keying.
   const addr = Buffer.from(res.getRemoteAddressAsText()).toString();
@@ -457,7 +467,7 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
 
 app.ws<PlayerData>('/*', {
   compression: uWS.DISABLED,
-  maxPayloadLength: 1024 * 1024,
+  maxPayloadLength: 64 * 1024,
   upgrade: (res, req, context) => {
     const origin = req.getHeader('origin');
     if (ALLOWED_ORIGINS.length > 0 && origin && !ALLOWED_ORIGINS.includes(origin)) {
@@ -467,7 +477,7 @@ app.ws<PlayerData>('/*', {
     }
 
     // ── Per-IP flood protection ───────────────────────────────────
-    const ip = ipFromRes(res);
+    const ip = ipFromRes(res, req);
     const now = Date.now();
 
     // Clear expired bans first.
@@ -667,6 +677,14 @@ app.ws<PlayerData>('/*', {
               pendingPlayer.reconnectTimeout = undefined;
             }
             pendingPlayer.ws = ws;
+            // CRITICAL: Reset lastSeq to 0 so the server doesn't reject inputs if the 
+            // user reconnected by reloading the page (which resets their seq to 0).
+            pendingPlayer.lastSeq = 0;
+            pendingPlayer.input.forward = false;
+            pendingPlayer.input.backward = false;
+            pendingPlayer.input.left = false;
+            pendingPlayer.input.right = false;
+            pendingPlayer.input.jump = false;
             ws.getUserData().id = pendingPlayer.id;
             ws.getUserData().roomId = pendingRoom.id;
             delete (userData as any).pendingReconnectPlayerId;
@@ -791,13 +809,10 @@ app.ws<PlayerData>('/*', {
         break;
       case PacketType.SetSkin:
         if (typeof packet.skin === 'string' && packet.skin.length < 32) {
-          console.log(`[skins-debug] SetSkin received for player ${player.username} (ID: ${player.id}): ${packet.skin}`);
           if (packet.skin === 'default') {
             player.skin = 'default';
-            console.log(`[skins-debug] Applied default skin directly for player ${player.username}`);
           } else if (player.token && player.token.startsWith('guest_')) {
             player.skin = 'default';
-            console.log(`[skins-debug] Guest player ${player.username} restricted to default skin`);
           } else {
             const skinToSet = packet.skin;
             const targetPlayerId = player.id;
@@ -807,11 +822,9 @@ app.ws<PlayerData>('/*', {
               const currentPlayer = currentRoom?.players.get(targetPlayerId);
               if (currentPlayer) {
                 const purchased = (user as any)?.purchasedSkins || ['default'];
-                console.log(`[skins-debug] User ${currentPlayer.username} purchased skins: ${JSON.stringify(purchased)}`);
                 if (purchased.includes(skinToSet)) {
                   currentPlayer.skin = skinToSet;
                   player.skin = skinToSet; // update outer scope ref too
-                  console.log(`[skins-debug] Verified and set skin to ${skinToSet} for player ${currentPlayer.username}`);
                 } else {
                   console.warn(`[skins] Player ${currentPlayer.username} unauthorized skin ${skinToSet}`);
                   currentPlayer.skin = 'default';

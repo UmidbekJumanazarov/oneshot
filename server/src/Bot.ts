@@ -163,10 +163,10 @@ function hasLOS(from: Vec3, to: Vec3, boxes: AABB[]): boolean {
   return wallDist >= len - 0.5;
 }
 
-function findNearestEnemy(bot: Player, allPlayers: Player[]): Player | null {
+function findNearestEnemy(bot: Player, players: Map<string, Player>): Player | null {
   let best: Player | null = null;
   let bestDist = Infinity;
-  for (const p of allPlayers) {
+  for (const p of players.values()) {
     if (p.id === bot.id) continue;
     if (p.hp <= 0) continue;
     if (p.team === bot.team) continue;
@@ -180,7 +180,7 @@ function findNearestEnemy(bot: Player, allPlayers: Player[]): Player | null {
 }
 
 export function alertBotsOfSound(
-  botPlayers: IterableIterator<Player>,
+  botPlayers: IterableIterator<Player> | Player[],
   soundSourceId: string,
   soundPos: Vec3,
   soundRange: number
@@ -243,10 +243,10 @@ function pickPatrolPoint(arenaHalf: number, from: Vec3, boxes: AABB[], nearestEn
   return best!;
 }
 
-function chooseTarget(bot: Player, allPlayers: IterableIterator<Player>, senseRange: number, boxes: AABB[]): Player | null {
+function chooseTarget(bot: Player, players: Map<string, Player>, senseRange: number, boxes: AABB[]): Player | null {
   let best: Player | null = null;
   let bestDist = senseRange;
-  for (const p of allPlayers) {
+  for (const p of players.values()) {
     if (p.id === bot.id) continue;
     if (p.hp <= 0) continue;
     if (p.team === bot.team) continue;
@@ -267,7 +267,7 @@ function chooseTarget(bot: Player, allPlayers: IterableIterator<Player>, senseRa
 export function updateBot(
   bot: Player,
   state: BotState,
-  allPlayers: IterableIterator<Player>,
+  players: Map<string, Player>,
   boxes: AABB[],
   arenaHalf: number,
   dt: number,
@@ -279,15 +279,12 @@ export function updateBot(
   state.jumpCooldown = Math.max(0, state.jumpCooldown - dt);
 
   // Pick target (re-evaluate only periodically or if previous target is invalid)
-  const allPlayersArr: Player[] = [];
-  for (const p of allPlayers) allPlayersArr.push(p);
-
-  const nearestEnemy = findNearestEnemy(bot, allPlayersArr);
+  const nearestEnemy = findNearestEnemy(bot, players);
 
   let target: Player | null = null;
   // Try to find cached target
   if (state.targetId) {
-    const cached = allPlayersArr.find(p => p.id === state.targetId);
+    const cached = players.get(state.targetId);
     if (cached && cached.hp > 0 && cached.team !== bot.team) {
       target = cached;
     }
@@ -295,7 +292,7 @@ export function updateBot(
 
   const shouldScan = !target || (now - state.lastScanTime >= 150);
   if (shouldScan) {
-    target = chooseTarget(bot, allPlayersArr.values(), profile.senseRange, boxes);
+    target = chooseTarget(bot, players, profile.senseRange, boxes);
     state.lastScanTime = now;
     state.targetId = target ? target.id : null;
   }
@@ -307,7 +304,7 @@ export function updateBot(
   let heardEnemy: Player | null = null;
   let heardDist = Infinity;
   if (!sees) {
-    for (const p of allPlayersArr) {
+    for (const p of players.values()) {
       if (p.id === bot.id || p.hp <= 0 || p.team === bot.team) continue;
       if (isPlayerMakingFootstepNoise(p)) {
         const d = dist3D(bot.position, p.position);

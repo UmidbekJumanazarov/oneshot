@@ -244,6 +244,9 @@ function applyDamage(
       t.hp = MAX_HP;
       t.armor = MAX_ARMOR;
       t.position = ctx.randomSpawn(t.team);
+      t.velocityY = 0;
+      (t as any).velocityX = 0;
+      (t as any).velocityZ = 0;
       t.spawnProtectedUntil = Date.now() + SPAWN_PROTECTION_MS;
       t.ammo = WEAPONS[getTeamWeapon(t.team)].magazineSize;
       t.reloadingUntil = 0;

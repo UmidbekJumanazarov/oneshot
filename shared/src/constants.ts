@@ -1,6 +1,6 @@
 const isServer = typeof process !== 'undefined' && process.env;
 const envTickRate = isServer && (process.env as any).TICK_RATE ? parseInt((process.env as any).TICK_RATE) : undefined;
-export const TICK_RATE = envTickRate && !isNaN(envTickRate) ? envTickRate : 27;
+export const TICK_RATE = envTickRate && !isNaN(envTickRate) ? envTickRate : 15;
 
 /** Special team id meaning "spectator" — observing the match without
  *  participating. Such players have no body, no collision, no HP, and

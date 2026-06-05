@@ -43,6 +43,8 @@ export interface RemotePlayer {
   snapshotY: number[];
   snapshotZ: number[];
   snapshotRotY: number[];
+  pendingRespawn?: boolean;
+  spawnTime?: number;
   hp: number;
   anims: Map<string, AnimationGroup>;
   currentAnim: string;
@@ -642,17 +644,20 @@ export class PlayerRenderer {
       // If they later switch teams, server will broadcast PlayerSpawned with
       // a real team and this loop will instantiate them on the next tick.
       if (state.team === -1) {
-        // If we previously rendered them on a team, dispose now
         const existing = this.remotePlayers.get(id);
         if (existing) {
-          if (existing.weaponMesh) { try { existing.weaponMesh.dispose(false, true); } catch {} }
-          existing.root.dispose(false, true);
-          existing.namePlane.dispose();
-          this.remotePlayers.delete(id);
+          this.removeRemotePlayer(id, existing);
         }
         continue;
       }
       let remote = this.remotePlayers.get(id);
+
+      // Recreate entity completely if they changed team, to fetch new models and weapons.
+      if (remote && remote.team !== state.team) {
+        this.removeRemotePlayer(id, remote);
+        remote = undefined;
+      }
+
       if (!remote) {
         const root = new TransformNode(`playerRoot_${id}`, this.scene);
         const initialHeight = (state.anim === 'crouch' || state.anim === 'crouch-walk') ? PLAYER_CROUCH_HEIGHT : PLAYER_HEIGHT;
@@ -720,6 +725,7 @@ export class PlayerRenderer {
           anims: new Map(),
           currentAnim: '',
           deathTime: 0,
+          spawnTime: performance.now(),
           feetLift: 0,
           nextStepAt: 0,
           weaponMesh: null,
@@ -796,12 +802,9 @@ export class PlayerRenderer {
         // initial PlayerJoined arrived before they sent SetSkin).
         const newSkin = (state as any).skin || 'default';
         if (newSkin !== remote.currentSkin && remote.weaponMesh) {
-          console.log(`[players-debug] Skin mismatch for remote player ${id} (${state.username}): changing skin from ${remote.currentSkin} to ${newSkin}`);
           const allMeshes = remote.weaponMesh.getChildMeshes(false);
-          console.log(`[players-debug] Found ${allMeshes.length} meshes in remote weaponMesh for player ${id}`);
           if (allMeshes.length > 0) {
             applyWeaponSkin(this.scene, allMeshes, remote.team, newSkin);
-            console.log(`[players-debug] Successfully applied weapon skin ${newSkin} for player ${id}`);
           }
           remote.currentSkin = newSkin;
         }
@@ -825,32 +828,21 @@ export class PlayerRenderer {
             }
           }
         } else if (remote.hp <= 0 && state.hp > 0) {
-          // Respawned - undo flat layout, restore visuals
-          remote.deathTime = 0;
-          remote.root.rotation.x = 0;
-          remote.root.position.y = groundY + remote.feetLift;
+          // Respawned - mark as pending, hide everything until teleport snap happens
+          remote.pendingRespawn = true;
+          // Keep deathTime > 0 so the fade out logic doesn't suddenly restore alpha
           for (const m of remote.bodyMeshes) {
             if ((m as any).getClassName?.() === 'InstancedMesh') continue;
-            m.setEnabled(true);
-            m.visibility = 1;
+            m.setEnabled(false);
+            m.isVisible = false;
           }
-          remote.namePlane.visibility = 1;
-          // Reset GUI label alpha + visibility (death-fade may have hidden it)
+          remote.namePlane.visibility = 0;
           const ctrl = this.nameControls.get(id);
-          if (ctrl) { ctrl.alpha = 0.85; ctrl.isVisible = true; }
+          if (ctrl) ctrl.isVisible = false;
           const hpReset = this.hpBarControls.get(id);
-          if (hpReset) { hpReset.bg.alpha = 0.9; hpReset.bg.isVisible = true; }
-          remote.hpBarBg.visibility = 1;
-          remote.hpBarFill.visibility = 1;
-          // Re-attach skeleton for animation
-          if (remote.skeleton) {
-            for (const m of remote.bodyMeshes) {
-              if ((m as any).getClassName?.() === 'InstancedMesh') continue;
-              (m as any).skeleton = remote.skeleton;
-            }
-          }
-          // Resume idle
-          this.playAnim(remote, 'idle');
+          if (hpReset) hpReset.bg.isVisible = false;
+          remote.hpBarBg.visibility = 0;
+          remote.hpBarFill.visibility = 0;
         }
         remote.hp = state.hp;
 
@@ -928,60 +920,28 @@ export class PlayerRenderer {
             remote.snapshotZ.push(p.position.z);
             remote.snapshotRotY.push(p.rotationY);
           }
-          while (times.length > 0 && snapTime - times[0] > 1000) {
-            remote.snapshotTimes.shift();
-            remote.snapshotX.shift();
-            remote.snapshotY.shift();
-            remote.snapshotZ.shift();
-            remote.snapshotRotY.shift();
+          // Optimize shifting by finding how many elements to remove instead of calling shift() in a loop
+          let removeCount = 0;
+          while (removeCount < times.length && snapTime - times[removeCount] > 1000) {
+            removeCount++;
+          }
+          if (removeCount > 0) {
+            remote.snapshotTimes.splice(0, removeCount);
+            remote.snapshotX.splice(0, removeCount);
+            remote.snapshotY.splice(0, removeCount);
+            remote.snapshotZ.splice(0, removeCount);
+            remote.snapshotRotY.splice(0, removeCount);
           }
         }
       }
     }
     // Clear the queue since we've processed all packets
-    this.network.stateQueue = [];
+    this.network.stateQueue.length = 0;
 
     // Remove disconnected
     for (const [id, remote] of this.remotePlayers) {
       if (!this.network.players.has(id)) {
-        // Dispose cloned per-mesh materials (root.dispose disposeMaterials only
-        // covers the meshes' CURRENT material refs reliably; do it explicitly).
-        for (const m of remote.bodyMeshes) {
-          const mat = m.material;
-          if (mat) mat.dispose(false, false); // don't dispose shared team textures
-        }
-        // Dispose animation groups (not auto-disposed with the TransformNode)
-        if (remote.anims) {
-          for (const ag of remote.anims.values()) { try { ag.dispose(); } catch {} }
-          remote.anims.clear();
-        }
-        // CRITICAL: explicitly dispose the bone-attached weapon mesh.
-        // attachToBone reparents it to the bone (not the playerRoot), so
-        // root.dispose(true) below would NOT cascade-dispose it. Without
-        // this, the weapon stays in scene as an orphan with stale matrices
-        // and renders as a giant rifle floating outside the map.
-        if (remote.weaponMesh) {
-          try {
-            remote.weaponMesh.dispose(false, true);  // dispose hierarchy + materials
-          } catch {}
-          remote.weaponMesh = null;
-        }
-        remote.root.dispose(false, true);
-        remote.namePlane.dispose();
-        const ctrl = this.nameControls.get(id);
-        if (ctrl) { ctrl.dispose(); this.nameControls.delete(id); }
-        const hpCtrl = this.hpBarControls.get(id);
-        if (hpCtrl) { hpCtrl.bg.dispose(); this.hpBarControls.delete(id); }
-        remote.hpBarBg.dispose();
-        remote.hpBarFill.dispose();
-        if (remote.serverCapsule) {
-          const node = remote.serverCapsule as unknown as TransformNode;
-          for (const child of node.getChildMeshes()) { if (child.material) child.material.dispose(); child.dispose(); }
-          node.dispose();
-        }
-        this.nameOccludeNext.delete(id);
-        this.cullState.delete(id);
-        this.remotePlayers.delete(id);
+        this.removeRemotePlayer(id, remote);
       }
     }
 
@@ -1022,7 +982,7 @@ export class PlayerRenderer {
           // smoothly if a packet was delayed (cap extrapolation to 75ms so
           // we don't fly off if the player stopped).
           const prev = latestIdx - 1;
-          const dt = times[latestIdx] - times[prev];
+          const dt = Math.max(15, times[latestIdx] - times[prev]); // Prevent div by zero and explosion on micro-ticks
           if (dt > 0) {
             const extrap = Math.min(75, renderTime - times[latestIdx]);
             const a = (extrap + dt) / dt;  // a > 1 = extrapolate
@@ -1046,14 +1006,26 @@ export class PlayerRenderer {
           if (i >= latestIdx) i = latestIdx - 1;
           const t0 = times[i], t1 = times[i + 1];
           const dt = t1 - t0;
-          const a = dt > 0 ? (renderTime - t0) / dt : 1;
-          interpX = remote.snapshotX[i] + (remote.snapshotX[i + 1] - remote.snapshotX[i]) * a;
-          interpY = remote.snapshotY[i] + (remote.snapshotY[i + 1] - remote.snapshotY[i]) * a;
-          interpZ = remote.snapshotZ[i] + (remote.snapshotZ[i + 1] - remote.snapshotZ[i]) * a;
-          let dy = remote.snapshotRotY[i + 1] - remote.snapshotRotY[i];
-          while (dy > Math.PI) dy -= Math.PI * 2;
-          while (dy < -Math.PI) dy += Math.PI * 2;
-          interpRotY = remote.snapshotRotY[i] + dy * a;
+          
+          const snapDistSq = Math.pow(remote.snapshotX[i + 1] - remote.snapshotX[i], 2)
+                           + Math.pow(remote.snapshotY[i + 1] - remote.snapshotY[i], 2)
+                           + Math.pow(remote.snapshotZ[i + 1] - remote.snapshotZ[i], 2);
+                           
+          if (snapDistSq > 16.0) {
+            interpX = remote.snapshotX[i + 1];
+            interpY = remote.snapshotY[i + 1];
+            interpZ = remote.snapshotZ[i + 1];
+            interpRotY = remote.snapshotRotY[i + 1];
+          } else {
+            const a = dt > 0 ? (renderTime - t0) / dt : 1;
+            interpX = remote.snapshotX[i] + (remote.snapshotX[i + 1] - remote.snapshotX[i]) * a;
+            interpY = remote.snapshotY[i] + (remote.snapshotY[i + 1] - remote.snapshotY[i]) * a;
+            interpZ = remote.snapshotZ[i] + (remote.snapshotZ[i + 1] - remote.snapshotZ[i]) * a;
+            let dy = remote.snapshotRotY[i + 1] - remote.snapshotRotY[i];
+            while (dy > Math.PI) dy -= Math.PI * 2;
+            while (dy < -Math.PI) dy += Math.PI * 2;
+            interpRotY = remote.snapshotRotY[i] + dy * a;
+          }
         }
       } else if (times.length === 1) {
         interpX = remote.snapshotX[0];
@@ -1072,6 +1044,33 @@ export class PlayerRenderer {
       if (distSq > 4.0) {
         remote.root.position.set(interpX, interpY, interpZ);
         remote.root.rotation.y = interpRotY;
+        
+        if (remote.pendingRespawn) {
+          remote.pendingRespawn = false;
+          remote.deathTime = 0;
+          remote.spawnTime = performance.now();
+          remote.root.rotation.x = 0;
+          for (const m of remote.bodyMeshes) {
+            if ((m as any).getClassName?.() === 'InstancedMesh') continue;
+            m.setEnabled(true);
+            m.isVisible = true;
+            m.visibility = 1;
+          }
+          remote.namePlane.visibility = 1;
+          const ctrl = this.nameControls.get(id);
+          if (ctrl) { ctrl.alpha = 0.85; ctrl.isVisible = true; }
+          const hpReset = this.hpBarControls.get(id);
+          if (hpReset) { hpReset.bg.alpha = 0.9; hpReset.bg.isVisible = true; }
+          remote.hpBarBg.visibility = 1;
+          remote.hpBarFill.visibility = 1;
+          if (remote.skeleton) {
+            for (const m of remote.bodyMeshes) {
+              if ((m as any).getClassName?.() === 'InstancedMesh') continue;
+              (m as any).skeleton = remote.skeleton;
+            }
+          }
+          this.playAnim(remote, 'idle');
+        }
       } else {
         const nextX = currentPos.x + dx * lerpFactor;
         const nextY = currentPos.y + dy * lerpFactor;
@@ -1088,7 +1087,10 @@ export class PlayerRenderer {
       // Without this, killed bots out of view would never fade -> name/body
       // pop back into existence when you turn around.
       let deathFadeAlpha = 1;
+      let guiFadeAlpha = 1;
       let deathFadeDone = false;
+      let guiFadeDone = false;
+
       if (remote.deathTime > 0) {
         const elapsed = (performance.now() - remote.deathTime) / 1000;
         const lingerSec = 0.5;
@@ -1097,27 +1099,42 @@ export class PlayerRenderer {
           deathFadeAlpha = Math.max(0, 1 - (elapsed - lingerSec) / fadeSec);
         }
         deathFadeDone = deathFadeAlpha <= 0.001;
-      }
-      if (remote.deathTime > 0) {
-        // Apply fade to body + name + HP every frame regardless of culling
-        for (const m of remote.bodyMeshes) {
-          if ((m as any).getClassName?.() === 'InstancedMesh') continue;
-          m.visibility = deathFadeAlpha;
-          if (deathFadeDone) m.setEnabled(false);
+        
+        // GUI fades out much faster
+        if (elapsed > 0.1) {
+          guiFadeAlpha = Math.max(0, 1 - (elapsed - 0.1) / 0.3);
         }
-        remote.namePlane.visibility = deathFadeAlpha;
+        guiFadeDone = guiFadeAlpha <= 0.001;
+      } else if (remote.spawnTime && remote.spawnTime > 0) {
+        const elapsedSpawn = (performance.now() - remote.spawnTime) / 1000;
+        if (elapsedSpawn < 3.0) {
+          // Smoothly reveal over 3 seconds (spawn protection duration)
+          guiFadeAlpha = elapsedSpawn / 3.0;
+          guiFadeDone = false;
+        } else {
+          remote.spawnTime = 0;
+        }
+      }
+
+      if (remote.deathTime > 0 || (remote.spawnTime && remote.spawnTime > 0)) {
+        if (remote.deathTime > 0) {
+          for (const m of remote.bodyMeshes) {
+            if ((m as any).getClassName?.() === 'InstancedMesh') continue;
+            m.visibility = deathFadeAlpha;
+            if (deathFadeDone) m.setEnabled(false);
+          }
+        }
+        remote.namePlane.visibility = guiFadeAlpha;
         const ctrlD = this.nameControls.get(id);
         if (ctrlD) {
-          ctrlD.alpha = 0.85 * deathFadeAlpha;
-          if (deathFadeDone && ctrlD.isVisible) ctrlD.isVisible = false;
+          ctrlD.alpha = 0.85 * guiFadeAlpha;
         }
         const hpFade = this.hpBarControls.get(id);
         if (hpFade) {
-          hpFade.bg.alpha = 0.9 * deathFadeAlpha;
-          if (deathFadeDone && hpFade.bg.isVisible) hpFade.bg.isVisible = false;
+          hpFade.bg.alpha = 0.9 * guiFadeAlpha;
         }
-        remote.hpBarBg.visibility = deathFadeAlpha;
-        remote.hpBarFill.visibility = deathFadeAlpha;
+        remote.hpBarBg.visibility = guiFadeAlpha;
+        remote.hpBarFill.visibility = guiFadeAlpha;
       }
 
       // Distance + behind-camera early-out: skip expensive per-frame work for
@@ -1160,8 +1177,8 @@ export class PlayerRenderer {
       // capsule covers the ~10cm visual offset. Shots register correctly.
 
 
-      if (isFar || isBehind) {
-        // Hide GUI for off-screen / very far players
+      if (isFar || isBehind || guiFadeDone) {
+        // Hide GUI for off-screen / very far players / fully faded out
         const ctrl = this.nameControls.get(id);
         if (ctrl && ctrl.isVisible) ctrl.isVisible = false;
         const hpUI = this.hpBarControls.get(id);
@@ -1313,5 +1330,42 @@ export class PlayerRenderer {
       // (Death fade now applied above, before the early-out, so it works
       // for far/behind dead players too.)
     }
+  }
+
+  private removeRemotePlayer(id: string, remote: RemotePlayer): void {
+    // Dispose cloned per-mesh materials
+    for (const m of remote.bodyMeshes) {
+      const mat = m.material;
+      if (mat) mat.dispose(false, false);
+    }
+    // Dispose animation groups
+    if (remote.anims) {
+      for (const ag of remote.anims.values()) { try { ag.dispose(); } catch {} }
+      remote.anims.clear();
+    }
+    // Dispose weapon
+    if (remote.weaponMesh) {
+      try { remote.weaponMesh.dispose(false, true); } catch {}
+      remote.weaponMesh = null;
+    }
+    remote.root.dispose(false, true);
+    remote.namePlane.dispose();
+    
+    // Dispose GUI
+    const ctrl = this.nameControls.get(id);
+    if (ctrl) { ctrl.dispose(); this.nameControls.delete(id); }
+    const hpCtrl = this.hpBarControls.get(id);
+    if (hpCtrl) { hpCtrl.bg.dispose(); this.hpBarControls.delete(id); }
+    
+    if (remote.hpBarBg) remote.hpBarBg.dispose();
+    if (remote.hpBarFill) remote.hpBarFill.dispose();
+    if (remote.serverCapsule) {
+      const node = remote.serverCapsule as unknown as TransformNode;
+      for (const child of node.getChildMeshes()) { if (child.material) child.material.dispose(); child.dispose(); }
+      node.dispose();
+    }
+    this.nameOccludeNext.delete(id);
+    this.cullState.delete(id);
+    this.remotePlayers.delete(id);
   }
 }

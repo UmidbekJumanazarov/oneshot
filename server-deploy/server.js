@@ -91451,7 +91451,7 @@ import uWS from "uWebSockets.js";
 // ../shared/src/constants.ts
 var isServer = typeof process !== "undefined" && process.env;
 var envTickRate = isServer && process.env.TICK_RATE ? parseInt(process.env.TICK_RATE) : void 0;
-var TICK_RATE = envTickRate && !isNaN(envTickRate) ? envTickRate : 27;
+var TICK_RATE = envTickRate && !isNaN(envTickRate) ? envTickRate : 15;
 var SPECTATOR_TEAM = -1;
 var TICK_MS = 1e3 / TICK_RATE;
 var PLAYER_SPEED = 6;
@@ -92252,10 +92252,10 @@ function hasLOS(from, to, boxes) {
   const wallDist = raycastWalls(from, dir, len, boxes);
   return wallDist >= len - 0.5;
 }
-function findNearestEnemy(bot, allPlayers) {
+function findNearestEnemy(bot, players) {
   let best = null;
   let bestDist = Infinity;
-  for (const p of allPlayers) {
+  for (const p of players.values()) {
     if (p.id === bot.id) continue;
     if (p.hp <= 0) continue;
     if (p.team === bot.team) continue;
@@ -92315,10 +92315,10 @@ function pickPatrolPoint(arenaHalf, from, boxes, nearestEnemyPos) {
   }
   return best;
 }
-function chooseTarget(bot, allPlayers, senseRange, boxes) {
+function chooseTarget(bot, players, senseRange, boxes) {
   let best = null;
   let bestDist = senseRange;
-  for (const p of allPlayers) {
+  for (const p of players.values()) {
     if (p.id === bot.id) continue;
     if (p.hp <= 0) continue;
     if (p.team === bot.team) continue;
@@ -92330,24 +92330,22 @@ function chooseTarget(bot, allPlayers, senseRange, boxes) {
   }
   return best;
 }
-function updateBot(bot, state, allPlayers, boxes, arenaHalf, dt, onShoot) {
+function updateBot(bot, state, players, boxes, arenaHalf, dt, onShoot) {
   const profile = BOT_PROFILES[state.profileIdx];
   const now = Date.now();
   state.shootCooldown = Math.max(0, state.shootCooldown - dt);
   state.jumpCooldown = Math.max(0, state.jumpCooldown - dt);
-  const allPlayersArr = [];
-  for (const p of allPlayers) allPlayersArr.push(p);
-  const nearestEnemy = findNearestEnemy(bot, allPlayersArr);
+  const nearestEnemy = findNearestEnemy(bot, players);
   let target = null;
   if (state.targetId) {
-    const cached = allPlayersArr.find((p) => p.id === state.targetId);
+    const cached = players.get(state.targetId);
     if (cached && cached.hp > 0 && cached.team !== bot.team) {
       target = cached;
     }
   }
   const shouldScan = !target || now - state.lastScanTime >= 150;
   if (shouldScan) {
-    target = chooseTarget(bot, allPlayersArr.values(), profile.senseRange, boxes);
+    target = chooseTarget(bot, players, profile.senseRange, boxes);
     state.lastScanTime = now;
     state.targetId = target ? target.id : null;
   }
@@ -92355,7 +92353,7 @@ function updateBot(bot, state, allPlayers, boxes, arenaHalf, dt, onShoot) {
   let heardEnemy = null;
   let heardDist = Infinity;
   if (!sees) {
-    for (const p of allPlayersArr) {
+    for (const p of players.values()) {
       if (p.id === bot.id || p.hp <= 0 || p.team === bot.team) continue;
       if (isPlayerMakingFootstepNoise(p)) {
         const d = dist3D(bot.position, p.position);
@@ -92742,7 +92740,7 @@ var BotManager = class {
       const aiInput = updateBot(
         player,
         state,
-        this.players.values(),
+        this.players,
         this.mapBoxes,
         this.getArenaHalf(),
         dt,
@@ -93063,6 +93061,9 @@ function applyDamage(ctx, shooter, target, multiplier, bodyPart = "torso", hitX 
       t.hp = MAX_HP;
       t.armor = MAX_ARMOR;
       t.position = ctx.randomSpawn(t.team);
+      t.velocityY = 0;
+      t.velocityX = 0;
+      t.velocityZ = 0;
       t.spawnProtectedUntil = Date.now() + SPAWN_PROTECTION_MS;
       t.ammo = WEAPONS[getTeamWeapon(t.team)].magazineSize;
       t.reloadingUntil = 0;
@@ -93107,6 +93108,10 @@ var Room = class {
     this.mapData = getMapData(mapName);
     this.mapBoxes = loadBoxes(this.mapData);
     this.pickups.load(this.mapData);
+    const ground = this.mapData.objects.find((o) => o.type === "ground");
+    if (ground?.size && ground.size.length >= 2) {
+      this.arenaHalf = Math.min(ground.size[0], ground.size[1]) / 2;
+    }
     this.bots = new BotManager(
       this.id,
       this.players,
@@ -93157,6 +93162,7 @@ var Room = class {
   maxPlayers = 10;
   mapData;
   mapBoxes;
+  arenaHalf = 20;
   tickInterval;
   respawnTimers = /* @__PURE__ */ new Set();
   destroyed = false;
@@ -93184,17 +93190,34 @@ var Room = class {
   }
   // ── Spawn & team helpers ──────────────────────────────────────────
   getArenaHalf() {
-    const ground = this.mapData.objects.find((o) => o.type === "ground");
-    if (ground?.size && ground.size.length >= 2) {
-      return Math.min(ground.size[0], ground.size[1]) / 2;
-    }
-    return 20;
+    return this.arenaHalf;
   }
   randomSpawn(team = 0) {
     const teamKey = team === 0 ? "blue" : "red";
     const spawns = this.mapData.spawnPoints[teamKey] || this.mapData.spawnPoints.blue || [[0, 1, 0]];
-    const sp = spawns[Math.floor(Math.random() * spawns.length)];
-    return { x: sp[0], y: sp[1], z: sp[2] };
+    let bestSp = spawns[Math.floor(Math.random() * spawns.length)];
+    let bestDist = -1;
+    for (let attempts = 0; attempts < 4; attempts++) {
+      const candidate = spawns[Math.floor(Math.random() * spawns.length)];
+      let closestPlayerDistSq = Infinity;
+      for (const p of this.players.values()) {
+        if (p.hp <= 0 || p.team === -1) continue;
+        const dx = p.position.x - candidate[0];
+        const dz = p.position.z - candidate[2];
+        const distSq = dx * dx + dz * dz;
+        if (distSq < closestPlayerDistSq) {
+          closestPlayerDistSq = distSq;
+        }
+      }
+      if (closestPlayerDistSq > bestDist) {
+        bestDist = closestPlayerDistSq;
+        bestSp = candidate;
+      }
+      if (closestPlayerDistSq > 4) break;
+    }
+    const ox = (Math.random() - 0.5) * 0.5;
+    const oz = (Math.random() - 0.5) * 0.5;
+    return { x: bestSp[0] + ox, y: bestSp[1], z: bestSp[2] + oz };
   }
   /** Spectator spawn: high above the map center, looking around freely. */
   spectatorSpawn() {
@@ -93300,6 +93323,14 @@ var Room = class {
     const buf = encode(data);
     for (const p of this.players.values()) {
       if (!p.ws) continue;
+      if (p.lastPingTime > 150) {
+        const throttleLimit = p.lastPingTime > 400 ? 200 : 100;
+        const now = Date.now();
+        if (p.stateThrottleMs && now - p.stateThrottleMs < throttleLimit) {
+          continue;
+        }
+        p.stateThrottleMs = now;
+      }
       try {
         if (p.ws.getBufferedAmount() > 0) {
           continue;
@@ -93337,9 +93368,8 @@ var Room = class {
     };
     this.send(ws, { ...joinPacket, mapData: this.mapData });
     for (const p of this.players.values()) {
-      if (p.id !== id && p.ws) this.send(p.ws, joinPacket);
+      if (p.ws && p.id !== player.id) this.send(p.ws, joinPacket);
     }
-    console.log(`[Room ${this.id}] Player ${id} (${username}) joined as SPECTATOR (${this.players.size}/${this.maxPlayers})`);
     const humansBefore = Array.from(this.players.values()).filter((p) => !p.isBot && p.id !== id).length;
     if (humansBefore === 0) {
       this.rounds.reset();
@@ -93383,7 +93413,13 @@ var Room = class {
     const missedCount = currentSeq - lastSeq - 1;
     if (missedCount > 0 && packet.history) {
       for (let seq = lastSeq + 1; seq < currentSeq; seq++) {
-        const hist = packet.history.find((h) => h.seq === seq);
+        let hist = void 0;
+        for (let i = 0; i < packet.history.length; i++) {
+          if (packet.history[i].seq === seq) {
+            hist = packet.history[i];
+            break;
+          }
+        }
         if (hist) {
           const histInput = {
             forward: hist.forward,
@@ -93488,7 +93524,7 @@ var Room = class {
         hp: Math.round(p.hp),
         armor: Math.round(p.armor),
         team: p.team,
-        anim: this.getAnim(p),
+        anim: this.getAnim(p, now),
         kills: p.kills,
         deaths: p.deaths,
         assists: p.assists || 0,
@@ -93502,22 +93538,25 @@ var Room = class {
         country: p.country
       };
     }
-    const inactivePickups = this.pickups.pickups.filter((p) => !p.active);
+    let inactiveCount = 0;
+    for (const p of this.pickups.pickups) {
+      if (!p.active) inactiveCount++;
+    }
     const state = {
       type: "game_state" /* GameState */,
       tick: now,
       players: playersArr,
       roundEndsAt: this.rounds.endsAt
     };
-    if (inactivePickups.length > 0 || this.lastBroadcastPickup) {
+    if (inactiveCount > 0 || this.lastBroadcastPickup) {
       state.pickups = this.pickups.pickups.map((p) => ({ id: p.id, active: p.active }));
-      this.lastBroadcastPickup = inactivePickups.length > 0;
+      this.lastBroadcastPickup = inactiveCount > 0;
     }
     this.broadcastBinary(state);
     this.lagComp.snapshot(this.players.values(), now);
   }
   /** Compute animation name from movement state. */
-  getAnim(p) {
+  getAnim(p, now) {
     if (p.hp <= 0) return "die";
     if (!p.grounded) return "Jump";
     const { input } = p;
@@ -93525,7 +93564,7 @@ var Room = class {
     const vz = p.velocityZ ?? 0;
     const speedSq = vx * vx + vz * vz;
     const moving = speedSq > 0.5;
-    const shooting = Date.now() - p.lastShootTime < 300;
+    const shooting = now - p.lastShootTime < 300;
     if (input.crouch && moving) return "crouch-walk";
     if (input.crouch) return "crouch";
     if (!moving) return shooting ? "holding-both-shoot" : "holding-both";
@@ -93573,7 +93612,17 @@ var PACKETS_PER_SEC_LOBBY = 30;
 var connsByIp = /* @__PURE__ */ new Map();
 var connectTimes = /* @__PURE__ */ new Map();
 var tempBans = /* @__PURE__ */ new Map();
-function ipFromRes(res) {
+function ipFromRes(res, req) {
+  if (req) {
+    const xForwardedFor = req.getHeader("x-forwarded-for");
+    if (xForwardedFor) {
+      const comma = xForwardedFor.indexOf(",");
+      const ip = comma >= 0 ? xForwardedFor.slice(0, comma).trim() : xForwardedFor.trim();
+      if (ip) return ip;
+    }
+    const xRealIp = req.getHeader("x-real-ip");
+    if (xRealIp) return xRealIp.trim();
+  }
   const addr = Buffer.from(res.getRemoteAddressAsText()).toString();
   const colon = addr.lastIndexOf(":");
   return colon >= 0 ? addr.slice(0, colon) : addr;
@@ -93959,7 +94008,7 @@ app.options("/*", (res, req) => {
 var ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
 app.ws("/*", {
   compression: uWS.DISABLED,
-  maxPayloadLength: 1024 * 1024,
+  maxPayloadLength: 64 * 1024,
   upgrade: (res, req, context) => {
     const origin = req.getHeader("origin");
     if (ALLOWED_ORIGINS.length > 0 && origin && !ALLOWED_ORIGINS.includes(origin)) {
@@ -93967,7 +94016,7 @@ app.ws("/*", {
       res.writeStatus("403").end();
       return;
     }
-    const ip = ipFromRes(res);
+    const ip = ipFromRes(res, req);
     const now = Date.now();
     const bannedUntil = tempBans.get(ip);
     if (bannedUntil) {
@@ -94131,6 +94180,12 @@ app.ws("/*", {
               pendingPlayer.reconnectTimeout = void 0;
             }
             pendingPlayer.ws = ws;
+            pendingPlayer.lastSeq = 0;
+            pendingPlayer.input.forward = false;
+            pendingPlayer.input.backward = false;
+            pendingPlayer.input.left = false;
+            pendingPlayer.input.right = false;
+            pendingPlayer.input.jump = false;
             ws.getUserData().id = pendingPlayer.id;
             ws.getUserData().roomId = pendingRoom.id;
             delete userData.pendingReconnectPlayerId;
@@ -94242,13 +94297,10 @@ app.ws("/*", {
         break;
       case "set_skin" /* SetSkin */:
         if (typeof packet.skin === "string" && packet.skin.length < 32) {
-          console.log(`[skins-debug] SetSkin received for player ${player.username} (ID: ${player.id}): ${packet.skin}`);
           if (packet.skin === "default") {
             player.skin = "default";
-            console.log(`[skins-debug] Applied default skin directly for player ${player.username}`);
           } else if (player.token && player.token.startsWith("guest_")) {
             player.skin = "default";
-            console.log(`[skins-debug] Guest player ${player.username} restricted to default skin`);
           } else {
             const skinToSet = packet.skin;
             const targetPlayerId = player.id;
@@ -94258,11 +94310,9 @@ app.ws("/*", {
               const currentPlayer = currentRoom?.players.get(targetPlayerId);
               if (currentPlayer) {
                 const purchased = user?.purchasedSkins || ["default"];
-                console.log(`[skins-debug] User ${currentPlayer.username} purchased skins: ${JSON.stringify(purchased)}`);
                 if (purchased.includes(skinToSet)) {
                   currentPlayer.skin = skinToSet;
                   player.skin = skinToSet;
-                  console.log(`[skins-debug] Verified and set skin to ${skinToSet} for player ${currentPlayer.username}`);
                 } else {
                   console.warn(`[skins] Player ${currentPlayer.username} unauthorized skin ${skinToSet}`);
                   currentPlayer.skin = "default";

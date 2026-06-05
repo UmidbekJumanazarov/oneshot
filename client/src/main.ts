@@ -2969,8 +2969,11 @@ async function startGameAfterJoin() {
     const px = hitX ?? remote?.root.position.x ?? 0;
     const py = hitY ?? ((remote?.root.position.y ?? 0) + 1.5);
     const pz = hitZ ?? remote?.root.position.z ?? 0;
-    hud.showHitMarker();
     hud.showDamageNumber(damage, bodyPart === 'head');
+    hud.showDamageNumber3D(px, py, pz, damage, bodyPart === 'head');
+    if (bodyPart) {
+      hud.showHitBoneLabel(px, py, pz, bodyPart);
+    }
   };
   network.onKill = (killerId, victimId, isHeadshot, assistId) => hud.addKill(killerId, victimId, isHeadshot, assistId);
   network.onDamaged = (fromX, fromZ) => {

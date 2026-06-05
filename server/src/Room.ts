@@ -31,6 +31,7 @@ export class Room {
 
   public mapData: MapData;
   private mapBoxes: AABB[];
+  private arenaHalf: number = 20;
   private tickInterval: NodeJS.Timeout;
   private respawnTimers = new Set<NodeJS.Timeout>();
   private destroyed = false;
@@ -58,6 +59,11 @@ export class Room {
     this.mapData = getMapData(mapName)!;
     this.mapBoxes = loadBoxes(this.mapData);
     this.pickups.load(this.mapData);
+    
+    const ground = this.mapData.objects.find(o => o.type === 'ground');
+    if (ground?.size && ground.size.length >= 2) {
+      this.arenaHalf = Math.min(ground.size[0], ground.size[1]) / 2;
+    }
 
     this.bots = new BotManager(
       this.id, this.players, botCount, this.maxPlayers, this.nextPlayerIdRef,
@@ -110,18 +116,40 @@ export class Room {
   // ── Spawn & team helpers ──────────────────────────────────────────
 
   private getArenaHalf(): number {
-    const ground = this.mapData.objects.find(o => o.type === 'ground');
-    if (ground?.size && ground.size.length >= 2) {
-      return Math.min(ground.size[0], ground.size[1]) / 2;
-    }
-    return 20;
+    return this.arenaHalf;
   }
 
   randomSpawn(team: number = 0): Vec3 {
     const teamKey = team === 0 ? 'blue' : 'red';
     const spawns = this.mapData.spawnPoints[teamKey] || this.mapData.spawnPoints.blue || [[0, 1, 0]];
-    const sp = spawns[Math.floor(Math.random() * spawns.length)];
-    return { x: sp[0], y: sp[1], z: sp[2] };
+    
+    let bestSp = spawns[Math.floor(Math.random() * spawns.length)];
+    let bestDist = -1;
+
+    for (let attempts = 0; attempts < 4; attempts++) {
+      const candidate = spawns[Math.floor(Math.random() * spawns.length)];
+      let closestPlayerDistSq = Infinity;
+      
+      for (const p of this.players.values()) {
+        if (p.hp <= 0 || p.team === -1) continue;
+        const dx = p.position.x - candidate[0];
+        const dz = p.position.z - candidate[2];
+        const distSq = dx * dx + dz * dz;
+        if (distSq < closestPlayerDistSq) {
+          closestPlayerDistSq = distSq;
+        }
+      }
+      
+      if (closestPlayerDistSq > bestDist) {
+        bestDist = closestPlayerDistSq;
+        bestSp = candidate;
+      }
+      if (closestPlayerDistSq > 4.0) break;
+    }
+
+    const ox = (Math.random() - 0.5) * 0.5;
+    const oz = (Math.random() - 0.5) * 0.5;
+    return { x: bestSp[0] + ox, y: bestSp[1], z: bestSp[2] + oz };
   }
 
   /** Spectator spawn: high above the map center, looking around freely. */
@@ -239,10 +267,23 @@ export class Room {
     for (const p of this.players.values()) {
       if (!p.ws) continue;
       
-      // Congestion control: if this client has unsent data in the TCP buffer,
+      // Congestion control: Adaptive tick rate for bad connections.
+      // If ping > 400ms, send GameState at 5Hz (200ms). If > 150ms, 10Hz (100ms).
+      // This prevents the OS TCP buffer from bloating to 5000ms+ on slow networks
+      // when rooms are full of bots (large GameState payloads).
+      if (p.lastPingTime > 150) {
+        const throttleLimit = p.lastPingTime > 400 ? 200 : 100;
+        const now = Date.now();
+        if (p.stateThrottleMs && now - p.stateThrottleMs < throttleLimit) {
+          continue;
+        }
+        p.stateThrottleMs = now;
+      }
+
+      // Congestion control: if this client has unsent data in the uWS buffer,
       // skip sending this GameState tick. GameState ticks are delta snapshots;
       // dropping intermediate ticks is much better than queueing them up and
-      // causing the client's latency to skyrocket to 5000ms+.
+      // causing the client's latency to skyrocket.
       try {
         if (p.ws.getBufferedAmount() > 0) {
           continue;
@@ -294,9 +335,8 @@ export class Room {
     this.send(ws, { ...joinPacket, mapData: this.mapData });
     // Other players don't need mapData (they already loaded it on their join)
     for (const p of this.players.values()) {
-      if (p.id !== id && p.ws) this.send(p.ws, joinPacket);
+      if (p.ws && p.id !== player.id) this.send(p.ws, joinPacket);
     }
-    console.log(`[Room ${this.id}] Player ${id} (${username}) joined as SPECTATOR (${this.players.size}/${this.maxPlayers})`);
 
     // If first human joins, reset round + scores
     const humansBefore = Array.from(this.players.values()).filter(p => !p.isBot && p.id !== id).length;
@@ -351,7 +391,13 @@ export class Room {
     const missedCount = currentSeq - lastSeq - 1;
     if (missedCount > 0 && packet.history) {
       for (let seq = lastSeq + 1; seq < currentSeq; seq++) {
-        const hist = packet.history.find(h => h.seq === seq);
+        let hist = undefined;
+        for (let i = 0; i < packet.history.length; i++) {
+          if (packet.history[i].seq === seq) {
+            hist = packet.history[i];
+            break;
+          }
+        }
         if (hist) {
           const histInput = {
             forward: hist.forward,
@@ -487,7 +533,7 @@ export class Room {
         rotationY: round3(p.rotationY),
         hp: Math.round(p.hp), armor: Math.round(p.armor),
         team: p.team,
-        anim: this.getAnim(p),
+        anim: this.getAnim(p, now),
         kills: p.kills, deaths: p.deaths,
         assists: p.assists || 0,
         username: p.username,
@@ -500,16 +546,20 @@ export class Room {
       };
     }
 
-    const inactivePickups = this.pickups.pickups.filter(p => !p.active);
+    let inactiveCount = 0;
+    for (const p of this.pickups.pickups) {
+      if (!p.active) inactiveCount++;
+    }
+
     const state: GameStatePacket = {
       type: PacketType.GameState,
       tick: now,
       players: playersArr,
       roundEndsAt: this.rounds.endsAt,
     };
-    if (inactivePickups.length > 0 || this.lastBroadcastPickup) {
+    if (inactiveCount > 0 || this.lastBroadcastPickup) {
       state.pickups = this.pickups.pickups.map(p => ({ id: p.id, active: p.active }));
-      this.lastBroadcastPickup = inactivePickups.length > 0;
+      this.lastBroadcastPickup = inactiveCount > 0;
     }
     this.broadcastBinary(state);
 
@@ -518,7 +568,7 @@ export class Room {
   }
 
   /** Compute animation name from movement state. */
-  private getAnim(p: Player): string {
+  private getAnim(p: Player, now: number): string {
     if (p.hp <= 0) return 'die';
     if (!p.grounded) return 'Jump';
     const { input } = p;
@@ -526,7 +576,7 @@ export class Room {
     const vz = (p as any).velocityZ ?? 0;
     const speedSq = vx * vx + vz * vz;
     const moving = speedSq > 0.5;
-    const shooting = Date.now() - p.lastShootTime < 300;
+    const shooting = now - p.lastShootTime < 300;
 
     if (input.crouch && moving) return 'crouch-walk';
     if (input.crouch) return 'crouch';

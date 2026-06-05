@@ -71,6 +71,8 @@ export interface Player {
   damageContributors?: Record<string, number>;
   // Assists count
   assists: number;
+  // Last time a GameState was sent (used for adaptive tick rate)
+  stateThrottleMs?: number;
 }
 
 export function isPlayerAuthorized(player: Player): boolean {

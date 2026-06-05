@@ -35,6 +35,9 @@ export class HUD {
   private hitmarkerEl!: HTMLElement;
   private dmgIndEl!: HTMLElement;
   private reloadRingEl!: HTMLElement;
+  private hpArmorEl!: HTMLElement;
+  private weaponAmmoEl!: HTMLElement;
+  private crosshairEl!: HTMLElement;
   private reOverlayEl!: HTMLElement;
 
   private damageVignette!: HTMLElement;
@@ -225,6 +228,9 @@ export class HUD {
     this.hitmarkerEl = this.hudEl.querySelector('#hud-hitmarker')!;
     this.dmgIndEl = this.hudEl.querySelector('#hud-dmg-indicator')!;
     this.reloadRingEl = this.hudEl.querySelector('#hud-reload-ring')!;
+    this.hpArmorEl = this.hudEl.querySelector('#hud-hp-armor')!;
+    this.weaponAmmoEl = this.hudEl.querySelector('#hud-weapon-ammo')!;
+    this.crosshairEl = this.hudEl.querySelector('#hud-crosshair')!;
 
     // Build Round End Overlay
     this.reOverlayEl = document.createElement('div');
@@ -1083,14 +1089,10 @@ export class HUD {
     // Spectator UI: hide all combat HUD elements, show 'press M' indicator
     const isSpec = this.network.myTeam === -1;
     const visibleForCombat = !isSpec;
-    const hpArmor = document.getElementById('hud-hp-armor');
-    const weaponAmmo = document.getElementById('hud-weapon-ammo');
-    const crosshair = document.getElementById('hud-crosshair');
-    const reloadRing = document.getElementById('hud-reload-ring');
-    if (hpArmor) hpArmor.style.display = visibleForCombat ? 'flex' : 'none';
-    if (weaponAmmo) weaponAmmo.style.display = visibleForCombat ? 'flex' : 'none';
-    if (crosshair) crosshair.style.display = visibleForCombat ? 'flex' : 'none';
-    if (reloadRing) reloadRing.style.display = visibleForCombat ? 'flex' : 'none';
+    if (this.hpArmorEl) this.hpArmorEl.style.display = visibleForCombat ? 'flex' : 'none';
+    if (this.weaponAmmoEl) this.weaponAmmoEl.style.display = visibleForCombat ? 'flex' : 'none';
+    if (this.crosshairEl) this.crosshairEl.style.display = visibleForCombat ? 'flex' : 'none';
+    if (this.reloadRingEl) this.reloadRingEl.style.display = visibleForCombat ? 'flex' : 'none';
 
     this.updateSpectatorBanner(isSpec);
 
@@ -1265,9 +1267,12 @@ export class HUD {
         const progress = this.shooting.getReloadProgress();
         const total = 24;
         const filledTicks = Math.floor(progress * total);
-        for (let i = 0; i < total; i++) {
-          const tick = document.getElementById(`hud-reload-tick-${i}`);
-          if (tick) tick.setAttribute('opacity', i < filledTicks ? '1' : '0.2');
+        if (filledTicks !== this._lastTickFilled) {
+          for (let i = 0; i < total; i++) {
+            const tick = document.getElementById(`hud-reload-tick-${i}`);
+            if (tick) tick.setAttribute('opacity', i < filledTicks ? '1' : '0.2');
+          }
+          this._lastTickFilled = filledTicks;
         }
       } else {
         this.reloadRingEl.classList.remove('active');

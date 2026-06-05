@@ -130,7 +130,7 @@ export class BotManager {
       if (!state) continue;
       const aiInput = updateBot(
         player, state,
-        this.players.values(),
+        this.players,
         this.mapBoxes,
         this.getArenaHalf(),
         dt,
