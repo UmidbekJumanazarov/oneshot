@@ -28,7 +28,7 @@ export enum PacketType {
   Streak = 'streak',
   ShotFired = 'shot_fired',
   ReloadStarted = 'reload_started',
-  MapsCatalog = 'maps_catalog',
+  ServerInfo = 'server_info',
   /** Sent by server when a reconnecting client's token matches a player in an
    *  active room. Client shows a modal asking the user to rejoin or leave. */
   ReconnectOffer = 'reconnect_offer',
@@ -114,12 +114,17 @@ export interface GameStatePacket {
 export interface PlayerJoinedPacket {
   type: PacketType.PlayerJoined;
   player: PlayerState;
+  /** Player metadata attached to the join packet so existing players know who joined */
+  metadata: {
+    username: string;
+    avatar?: string;
+    skin: string;
+    country: string;
+    team: number;
+    isBot: boolean;
+  };
+  /** Only used for the client joining (to know which map to load). */
   mapName?: string;
-  /** Full MapData JSON inlined when this is the joining player's own
-   *  packet (not when notifying others about an existing player joining).
-   *  Lets clients render the map without a separate /maps/...json fetch.
-   *  Maps are tiny (~5 KB), so embedding is cheaper than CDN round-trip. */
-  mapData?: MapData;
 }
 
 export interface PlayerLeftPacket {
@@ -307,9 +312,8 @@ export interface RoomListPacket {
 /** Sent once when the client connects: full MapData for every map the
  *  server knows about. Lets the client render visual top-down previews
  *  in the map-picker without per-map fetches. ~5 KB per map × N maps. */
-export interface MapsCatalogPacket {
-  type: PacketType.MapsCatalog;
-  maps: { [name: string]: MapData };
+export interface ServerInfoPacket {
+  type: PacketType.ServerInfo;
   /** Human-readable region label (e.g. "FRANKFURT", "MOSCOW"). Set
    *  via SERVER_REGION env var on the server. Surfaced in the lobby
    *  header so users know where the VDS is hosted. */
@@ -346,4 +350,4 @@ export interface ReconnectAcceptPacket {
 }
 
 export type ClientPacket = PlayerInputPacket | ShootPacket | PingPacket | HelloPacket | ListRoomsPacket | JoinRoomPacket | CreateRoomPacket | ReloadPacket | SetSkinPacket | ChooseTeamPacket | LeaveRoomPacket | ReconnectAcceptPacket;
-export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | PlayerMetadataPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket | RoundEndPacket | RoundStartPacket | RoomListPacket | StreakPacket | ShotFiredPacket | ReloadStartedPacket | MapsCatalogPacket | ReconnectOfferPacket;
+export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | PlayerMetadataPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket | RoundEndPacket | RoundStartPacket | RoomListPacket | StreakPacket | ShotFiredPacket | ReloadStartedPacket | ServerInfoPacket | ReconnectOfferPacket;

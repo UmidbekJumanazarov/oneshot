@@ -242,6 +242,13 @@ app.get('/api/me', (res, req) => {
   }
 });
 
+app.get('/api/maps', (res, req) => {
+  res.writeHeader('Content-Type', 'application/json');
+  res.writeHeader('Access-Control-Allow-Origin', '*');
+  res.writeHeader('Cache-Control', 'public, max-age=3600');
+  res.end(JSON.stringify(getMapsCatalog()));
+});
+
 app.get('/api/leaderboard', (res, req) => {
   res.writeHeader('Content-Type', 'application/json');
   res.writeHeader('Access-Control-Allow-Origin', '*');
@@ -531,8 +538,7 @@ app.ws<PlayerData>('/*', {
     // per-map fetches. ~5 KB × N maps, sent once.
     try {
       ws.send(JSON.stringify({
-        type: PacketType.MapsCatalog,
-        maps: getMapsCatalog(),
+        type: PacketType.ServerInfo,
         region: process.env.SERVER_REGION || 'LOCAL',
         tickRate: TICK_RATE,
       }), false);

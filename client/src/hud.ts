@@ -5,7 +5,7 @@ import { icon, fillIcons } from './icons.js';
 import { t } from './i18n.js';
 import { isMobile } from './touch.js';
 import { WEAPONS, getTeamWeapon } from 'shared';
-import { cameraSettings } from './camera.js';
+import { cameraSettings } from './settings.js';
 
 // Color palette (from old hitshot tactical HUD)
 const G = '#c3f400';   // primary green accent

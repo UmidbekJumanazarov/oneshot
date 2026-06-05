@@ -42,7 +42,8 @@ export class BotManager {
 
     const joinPacket: PlayerJoinedPacket = {
       type: PacketType.PlayerJoined,
-      player: { id, position: spawn, rotationY: 0, hp: MAX_HP, team, anim: 'idle', kills: 0, deaths: 0, username, isBot: true },
+      player: { id, position: spawn, rotationY: 0, hp: MAX_HP, anim: 'idle' },
+      metadata: { username, avatar: '', skin: 'default', country: 'XX', team, isBot: true },
       mapName: this.getMapName(),
     };
     for (const p of this.players.values()) {

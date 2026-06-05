@@ -59,11 +59,21 @@ export async function loadMap(scene: Scene, mapName: string, providedMapData?: M
   }
   mapObservers.length = 0;
 
-  // Map data MUST come from the server's PlayerJoined packet.
-  // (We deleted /maps/ from the client bundle — single source of truth
-  // is now server/maps/, broadcast over WebSocket.)
   if (!providedMapData) {
-    throw new Error(`loadMap('${mapName}') called without map data — server must inline it in PlayerJoined`);
+    const serverUrl = (import.meta.env.VITE_SERVER_URL as string | undefined) || '';
+    const httpUrl = serverUrl 
+      ? serverUrl.replace('ws://', 'http://').replace('wss://', 'https://')
+      : `http://${location.hostname}:9001`;
+    try {
+      const res = await fetch(`${httpUrl}/api/maps`);
+      const catalog = await res.json();
+      providedMapData = catalog[mapName];
+    } catch (err) {
+      throw new Error(`loadMap('${mapName}') failed to fetch map data: ${err}`);
+    }
+    if (!providedMapData) {
+      throw new Error(`loadMap('${mapName}') called without map data — map not found in catalog`);
+    }
   }
   const mapData = providedMapData;
 

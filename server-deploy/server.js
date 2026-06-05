@@ -3114,7 +3114,7 @@ var require_verify = __commonJS({
     var JsonWebTokenError = require_JsonWebTokenError();
     var NotBeforeError = require_NotBeforeError();
     var TokenExpiredError = require_TokenExpiredError();
-    var decode = require_decode();
+    var decode2 = require_decode();
     var timespan = require_timespan();
     var validateAsymmetricKey = require_validateAsymmetricKey();
     var PS_SUPPORTED = require_psSupported();
@@ -3168,7 +3168,7 @@ var require_verify = __commonJS({
       }
       let decodedToken;
       try {
-        decodedToken = decode(jwtString, { complete: true });
+        decodedToken = decode2(jwtString, { complete: true });
       } catch (err) {
         return done(err);
       }
@@ -9377,7 +9377,7 @@ var require_lib2 = __commonJS({
       var trail = encoder.end();
       return trail && trail.length > 0 ? Buffer2.concat([res, trail]) : res;
     };
-    iconv.decode = function decode(buf, encoding, options) {
+    iconv.decode = function decode2(buf, encoding, options) {
       if (typeof buf === "string") {
         if (!iconv.skipDecodeWarning) {
           console.error("Iconv-lite warning: decode()-ing strings is deprecated. Refer to https://github.com/ashtuchkin/iconv-lite/wiki/Use-Buffers-when-decoding");
@@ -38517,7 +38517,7 @@ var require_punycode = __commonJS({
       }
       return floor(k + (baseMinusTMin + 1) * delta / (delta + skew));
     };
-    var decode = function(input) {
+    var decode2 = function(input) {
       const output = [];
       const inputLength = input.length;
       let i = 0;
@@ -38629,7 +38629,7 @@ var require_punycode = __commonJS({
     };
     var toUnicode = function(input) {
       return mapDomain(input, function(string) {
-        return regexPunycode.test(string) ? decode(string.slice(4).toLowerCase()) : string;
+        return regexPunycode.test(string) ? decode2(string.slice(4).toLowerCase()) : string;
       });
     };
     var toASCII = function(input) {
@@ -38655,7 +38655,7 @@ var require_punycode = __commonJS({
         "decode": ucs2decode,
         "encode": ucs2encode
       },
-      "decode": decode,
+      "decode": decode2,
       "encode": encode2,
       "toASCII": toASCII,
       "toUnicode": toUnicode
@@ -91447,6 +91447,7 @@ init_env();
 var import_jsonwebtoken = __toESM(require_jsonwebtoken(), 1);
 var import_google_auth_library = __toESM(require_src6(), 1);
 import uWS from "uWebSockets.js";
+import { decode } from "@msgpack/msgpack";
 
 // ../shared/src/constants.ts
 var isServer = typeof process !== "undefined" && process.env;
@@ -92664,7 +92665,8 @@ var BotManager = class {
     this.states.set(id, state);
     const joinPacket = {
       type: "player_joined" /* PlayerJoined */,
-      player: { id, position: spawn, rotationY: 0, hp: MAX_HP, team, anim: "idle", kills: 0, deaths: 0, username, isBot: true },
+      player: { id, position: spawn, rotationY: 0, hp: MAX_HP, anim: "idle" },
+      metadata: { username, avatar: "", skin: "default", country: "XX", team, isBot: true },
       mapName: this.getMapName()
     };
     for (const p of this.players.values()) {
@@ -92796,6 +92798,8 @@ var RoundManager = class {
     for (const p of this.players.values()) {
       p.kills = 0;
       p.deaths = 0;
+      p.assists = 0;
+      this.broadcast({ type: "player_metadata" /* PlayerMetadata */, id: p.id, kills: 0, deaths: 0, assists: 0 });
     }
   }
   getTeamScores() {
@@ -92855,6 +92859,8 @@ var RoundManager = class {
         p.currentStreak = 0;
         p.multiKillCount = 0;
         p.lastKillTime = 0;
+        p.assists = 0;
+        this.broadcast({ type: "player_metadata" /* PlayerMetadata */, id: p.id, kills: 0, deaths: 0, assists: 0 });
         if (p.team === -1) continue;
         p.hp = MAX_HP;
         p.armor = MAX_ARMOR;
@@ -93025,11 +93031,14 @@ function applyDamage(ctx, shooter, target, multiplier, bodyPart = "torso", hitX 
     }
     target.damageContributors = {};
     target.deaths++;
+    ctx.broadcastMetadata(target);
     shooter.kills++;
+    ctx.broadcastMetadata(shooter);
     if (assistId) {
       const assistant = ctx.players.get(assistId);
       if (assistant) {
         assistant.assists = (assistant.assists || 0) + 1;
+        ctx.broadcastMetadata(assistant);
       }
     }
     if (!shooter.isBot) {
@@ -93099,6 +93108,7 @@ function emitStreak(ctx, player, kind) {
 
 // src/Room.ts
 init_db();
+var MAX_INPUT_QUEUE = 10;
 var Room = class {
   constructor(id, name, mapName, botCount = 0, durationMs = ROUND_DURATION_MS, hpRegen = true) {
     this.id = id;
@@ -93150,7 +93160,8 @@ var Room = class {
       firstBloodClaimedRef: this.rounds.firstBloodClaimedRef,
       randomSpawn: (t) => this.randomSpawn(t),
       send: (ws, d) => this.send(ws, d),
-      broadcast: (d) => this.broadcast(d)
+      broadcast: (d) => this.broadcast(d),
+      broadcastMetadata: (p) => this.broadcastMetadata(p)
     };
     this.tickInterval = setInterval(() => this.tick(), TICK_MS);
   }
@@ -93267,6 +93278,7 @@ var Room = class {
     player.deaths = 0;
     player.currentStreak = 0;
     player.multiKillCount = 0;
+    this.broadcastMetadata(player);
     if (requestedTeam === SPECTATOR_TEAM) {
       player.hp = 0;
       player.armor = 0;
@@ -93363,12 +93375,31 @@ var Room = class {
     this.players.set(id, player);
     const joinPacket = {
       type: "player_joined" /* PlayerJoined */,
-      player: { id, position: spawn, rotationY: 0, hp: 0, team, anim: "idle", kills: 0, deaths: 0, username, avatar, isBot: false, country: player.country },
+      player: { id, position: spawn, rotationY: 0, hp: 0, anim: "idle" },
+      metadata: { username, avatar, skin: player.skin, country: player.country || "XX", team, isBot: false },
       mapName: this.mapName
     };
-    this.send(ws, { ...joinPacket, mapData: this.mapData });
+    this.send(ws, joinPacket);
     for (const p of this.players.values()) {
-      if (p.ws && p.id !== player.id) this.send(p.ws, joinPacket);
+      if (p.ws && p.id !== player.id) {
+        this.send(p.ws, joinPacket);
+      }
+      if (p.id !== player.id) {
+        this.send(ws, {
+          type: "player_metadata" /* PlayerMetadata */,
+          id: p.id,
+          username: p.username,
+          avatar: p.avatar,
+          skin: p.skin,
+          country: p.country,
+          isBot: p.isBot,
+          team: p.team,
+          kills: p.kills,
+          deaths: p.deaths,
+          assists: p.assists || 0,
+          ping: p.lastPingTime
+        });
+      }
     }
     const humansBefore = Array.from(this.players.values()).filter((p) => !p.isBot && p.id !== id).length;
     if (humansBefore === 0) {
@@ -93406,13 +93437,41 @@ var Room = class {
     }
     const currentSeq = packet.seq;
     const lastSeq = player.lastSeq || 0;
-    if (currentSeq <= lastSeq) {
+    if (!Number.isFinite(currentSeq) || currentSeq <= lastSeq) {
       return;
     }
     if (!player.inputQueue) {
       player.inputQueue = [];
     }
-    player.inputQueue.push(packet);
+    const queue = player.inputQueue;
+    const queuedSeqs = new Set(queue.map((p) => p.seq));
+    const enqueue = (pkt) => {
+      if (!Number.isFinite(pkt.seq) || pkt.seq <= lastSeq || queuedSeqs.has(pkt.seq)) return;
+      queue.push(pkt);
+      queuedSeqs.add(pkt.seq);
+    };
+    if (Array.isArray(packet.history)) {
+      for (const h of packet.history) {
+        if (!h || h.seq >= currentSeq) continue;
+        enqueue({
+          type: "player_input" /* PlayerInput */,
+          seq: h.seq,
+          forward: h.forward,
+          backward: h.backward,
+          left: h.left,
+          right: h.right,
+          jump: h.jump,
+          sprint: h.sprint,
+          crouch: h.crouch,
+          rotationY: h.rotationY
+        });
+      }
+    }
+    enqueue(packet);
+    queue.sort((a, b) => a.seq - b.seq);
+    if (queue.length > MAX_INPUT_QUEUE) {
+      queue.splice(0, queue.length - MAX_INPUT_QUEUE);
+    }
   }
   processPlayerInput(player, packet, fixedDt) {
     const input = validateInput(packet);
@@ -93434,6 +93493,23 @@ var Room = class {
     handleShoot(this.combatCtx, shooter, packet);
   }
   // ── Tick loop ─────────────────────────────────────────────────────
+  broadcastMetadata(player) {
+    const packet = {
+      type: "player_metadata" /* PlayerMetadata */,
+      id: player.id,
+      username: player.username,
+      avatar: player.avatar,
+      skin: player.skin,
+      country: player.country,
+      isBot: player.isBot,
+      team: player.team,
+      kills: player.kills,
+      deaths: player.deaths,
+      assists: player.assists || 0,
+      ping: player.lastPingTime
+    };
+    this.broadcast(packet);
+  }
   tick() {
     if (this.destroyed) return;
     const dt = TICK_MS / 1e3;
@@ -93511,19 +93587,9 @@ var Room = class {
         rotationY: round3(p.rotationY),
         hp: Math.round(p.hp),
         armor: Math.round(p.armor),
-        team: p.team,
         anim: this.getAnim(p, now),
-        kills: p.kills,
-        deaths: p.deaths,
-        assists: p.assists || 0,
-        username: p.username,
-        ping: p.lastPingTime,
         seq: p.lastSeq,
-        protected: now < p.spawnProtectedUntil,
-        skin: p.skin,
-        avatar: p.avatar,
-        isBot: p.isBot,
-        country: p.country
+        protected: now < p.spawnProtectedUntil
       };
     }
     let inactiveCount = 0;
@@ -93789,6 +93855,12 @@ app.get("/api/me", (res, req) => {
     res.writeStatus("401").end(JSON.stringify({ error: "Invalid token" }));
   }
 });
+app.get("/api/maps", (res, req) => {
+  res.writeHeader("Content-Type", "application/json");
+  res.writeHeader("Access-Control-Allow-Origin", "*");
+  res.writeHeader("Cache-Control", "public, max-age=3600");
+  res.end(JSON.stringify(getMapsCatalog()));
+});
 app.get("/api/leaderboard", (res, req) => {
   res.writeHeader("Content-Type", "application/json");
   res.writeHeader("Access-Control-Allow-Origin", "*");
@@ -94047,8 +94119,7 @@ app.ws("/*", {
     pendingClients.set(ws, { username: "Player", lastCreate: 0 });
     try {
       ws.send(JSON.stringify({
-        type: "maps_catalog" /* MapsCatalog */,
-        maps: getMapsCatalog(),
+        type: "server_info" /* ServerInfo */,
         region: process.env.SERVER_REGION || "LOCAL",
         tickRate: TICK_RATE
       }), false);
@@ -94060,9 +94131,10 @@ app.ws("/*", {
     let packet;
     try {
       if (isBinary) {
-        return;
+        packet = decode(new Uint8Array(message));
+      } else {
+        packet = JSON.parse(Buffer.from(message).toString());
       }
-      packet = JSON.parse(Buffer.from(message).toString());
     } catch {
       return;
     }
@@ -94287,8 +94359,10 @@ app.ws("/*", {
         if (typeof packet.skin === "string" && packet.skin.length < 32) {
           if (packet.skin === "default") {
             player.skin = "default";
+            room.broadcastMetadata(player);
           } else if (player.token && player.token.startsWith("guest_")) {
             player.skin = "default";
+            room.broadcastMetadata(player);
           } else {
             const skinToSet = packet.skin;
             const targetPlayerId = player.id;
@@ -94306,6 +94380,7 @@ app.ws("/*", {
                   currentPlayer.skin = "default";
                   player.skin = "default";
                 }
+                currentRoom?.broadcastMetadata(currentPlayer);
               }
             }).catch((err) => {
               console.error("[skins] error checking skin purchase", err);

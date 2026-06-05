@@ -282,12 +282,12 @@ export class NetworkClient {
         // the mapData on the very first join because currentMap defaults to
         // 'dustfield' — same as the actual map → no callback fired → loadMap
         // crashed with 'no map data'.
-        if (packet.mapData) {
-          this.currentMapData = packet.mapData;
-        }
-        if (packet.mapName && packet.mapName !== this.currentMap) {
-          this.currentMap = packet.mapName;
-          this.onMapChange?.(packet.mapName, packet.mapData);
+        if (packet.mapName) {
+          this.currentMapData = this.mapsCatalog[packet.mapName];
+          if (packet.mapName !== this.currentMap) {
+            this.currentMap = packet.mapName;
+            this.onMapChange?.(packet.mapName, this.currentMapData);
+          }
         }
         break;
       case PacketType.PlayerSpawned:
@@ -346,14 +346,12 @@ export class NetworkClient {
       case PacketType.RoomList:
         this.onRoomList?.(packet.rooms, packet.maps);
         break;
-      case PacketType.MapsCatalog:
-        this.mapsCatalog = packet.maps;
+      case PacketType.ServerInfo:
         if (packet.region) this.serverRegion = packet.region;
         if (packet.tickRate) {
           this.tickMs = 1000 / packet.tickRate;
           console.log(`[network] Server configured tickRate: ${packet.tickRate} Hz (${this.tickMs.toFixed(1)} ms)`);
         }
-        this.onMapsCatalog?.(packet.maps);
         break;
       case PacketType.Streak:
         this.onStreak?.(packet.kind, packet.username, packet.playerId === this.myId);

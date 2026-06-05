@@ -4,30 +4,45 @@ import { setupLobbyDOM } from './ui/lobby.js';
 // Initialize the DOM elements before main.ts queries them
 setupLobbyDOM();
 
-import { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline, Matrix, Color3, MeshBuilder, StandardMaterial, DynamicTexture, Texture } from '@babylonjs/core';
-import '@babylonjs/loaders/glTF';
-import { createFPSCamera, cameraSettings, applyCameraSettings } from './camera.js';
-import { SpectatorCamera } from './spectator.js';
-import { loadMap, pickupMeshes, toggleCollisionDebug } from './map.js';
+import type { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline, Matrix, Color3, MeshBuilder, StandardMaterial, DynamicTexture, Texture } from '@babylonjs/core';
+
+import { cameraSettings } from './settings.js';
+import type { createFPSCamera, applyCameraSettings } from './camera.js';
+import type { SpectatorCamera } from './spectator.js';
+import type { loadMap, toggleCollisionDebug } from './map.js';
+let mapModule: any;
 import { drawMapPreview } from './mapPreview.js';
 import { NetworkClient } from './network.js';
-import { InputManager } from './input.js';
-import { PlayerRenderer } from './players.js';
-import { ShootingManager } from './shooting.js';
-import { HUD } from './hud.js';
+import type { InputManager } from './input.js';
+import type { PlayerRenderer } from './players.js';
+import type { ShootingManager } from './shooting.js';
+import type { HUD } from './hud.js';
 import { updateListener, uiHover, uiClick, playTakeDamage, playShootAt, playReloadAt } from './audio.js';
 import { icon, fillIcons } from './icons.js';
 import { fillTranslations, setLocale, getLocale, t } from './i18n.js';
 import { TouchManager, isMobile, touchSettings, setButtonScale, setupMobileOrientation, toggleButtonEditMode, ensureFullscreenLandscape } from './touch.js';
-import { getSkinPreviews } from './skinPreviews.js';
-import { applyTouchAim } from './camera.js';
+
+
 import { PacketType, RoomInfo, SKIN_PRICES } from 'shared';
 
-// Preallocated vectors for the per-frame audio listener update (avoid GC).
-const _audioFwd = new Vector3();
-const _FWD = Vector3.Forward();
+// Preallocated vectors for the per-frame audio listener update (avoid GC) are now inside startGameAfterJoin
 
 const network = new NetworkClient();
+
+const serverUrl = (import.meta.env.VITE_SERVER_URL as string | undefined) || '';
+const httpUrl = serverUrl 
+  ? serverUrl.replace('ws://', 'http://').replace('wss://', 'https://')
+  : `http://${location.hostname}:9001`;
+
+// Fetch map catalog via HTTP cache so WebSocket doesn't waste bandwidth
+fetch(`${httpUrl}/api/maps`)
+  .then(r => r.json())
+  .then(maps => {
+    network.mapsCatalog = maps;
+    const host = document.getElementById('lobby-create-host');
+    if (host && host.style.display !== 'none') renderMapPickerGrid();
+  })
+  .catch(err => console.error('Failed to load map catalog:', err));
 let gameStarted = false;
 let isLeavingRoom = false;
 
@@ -1351,7 +1366,7 @@ function renderSkinsPanelContent(host: HTMLElement, token: string | null, httpUr
   // If previews aren't cached yet, kick off the render and re-render the
   // panel when ready. The panel shows spinners in the meantime.
   if (!skinPreviewsCache) {
-    getSkinPreviews().then(previews => {
+    import('./skinPreviews.js').then(m => m.getSkinPreviews()).then(previews => {
       skinPreviewsCache = previews;
       // Re-render only if user is still on the skins panel
       if (host.style.display !== 'none') renderSkinsPanelContent(host, token, httpUrl);
@@ -2136,10 +2151,6 @@ function renderMapPickerGrid(): void {
 }
 
 // Refresh the picker if MapsCatalog arrives after the panel is already open.
-network.onMapsCatalog = () => {
-  const host = document.getElementById('lobby-create-host');
-  if (host && host.style.display !== 'none') renderMapPickerGrid();
-};
 function closeCreatePanel(): void {
   const host = document.getElementById('lobby-create-host');
   const roomArea = document.getElementById('room-area');
@@ -2562,6 +2573,22 @@ let lobbyRefreshInterval: number = window.setInterval(() => {
 
 async function startGameAfterJoin() {
   if (gameStarted) return;
+
+  // --- DYNAMIC IMPORTS FOR BABYLON CORE ---
+  const { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline, Matrix, Color3, MeshBuilder, StandardMaterial, DynamicTexture, Texture } = await import('@babylonjs/core');
+  await import('@babylonjs/loaders/glTF');
+  const { createFPSCamera, applyCameraSettings, applyTouchAim } = await import('./camera.js');
+  const { SpectatorCamera } = await import('./spectator.js');
+  const mapModule = await import('./map.js');
+  const loadMap = mapModule.loadMap;
+  const toggleCollisionDebug = mapModule.toggleCollisionDebug;
+  // mapModule.pickupMeshes will be accessed via mapModule.pickupMeshes
+  const { InputManager } = await import('./input.js');
+  const { PlayerRenderer } = await import('./players.js');
+  const { ShootingManager } = await import('./shooting.js');
+  const { HUD } = await import('./hud.js');
+  // ----------------------------------------
+
   gameStarted = true;
   (window as any).__gameStarted = true;
 
@@ -2796,6 +2823,8 @@ async function startGameAfterJoin() {
   setLoaderText('BUILDING WORLD', 'loading map...', 2);
 
   const engine = new Engine(canvas, true);
+  const _audioFwd = new Vector3();
+  const _FWD = Vector3.Forward();
   // Use device pixel ratio for crisp rendering on high-DPI displays.
   // Note: setHardwareScalingLevel(0.5) means render at 2x canvas size (=4x pixels)
   // so we cap aggressively on mobile and on Apple Silicon retinas.
@@ -2954,7 +2983,7 @@ async function startGameAfterJoin() {
     gameCanvas.addEventListener('click', () => enterFullscreen(), { once: false });
   }
   // Also try immediately (works if called within user gesture context)
-  enterFullscreen();
+  // enterFullscreen();
 
   // When fullscreen exits (Esc), re-enable beforeunload guard so Ctrl+W still warns
   document.addEventListener('fullscreenchange', () => {
@@ -3029,7 +3058,7 @@ async function startGameAfterJoin() {
   };
   network.onPickupState = (pickups) => {
     for (const p of pickups) {
-      const mesh = pickupMeshes.get(p.id);
+      const mesh = mapModule.pickupMeshes.get(p.id);
       if (mesh) mesh.setEnabled(p.active);
     }
   };
@@ -3079,7 +3108,7 @@ async function startGameAfterJoin() {
   window.addEventListener('orientationchange', triggerResize);
   document.addEventListener('fullscreenchange', triggerResize);
   canvas.addEventListener('click', () => {
-    if (!pauseVisible && !isMobile) canvas.requestPointerLock();
+    if (!pauseVisible && !isMobile) (canvas.requestPointerLock() as any)?.catch?.(() => {});
   });
 
   // Pause menu - now on Babylon GUI via HUD
@@ -3088,7 +3117,7 @@ async function startGameAfterJoin() {
     pauseVisible = v;
     if (v) {
       hud.showPause(
-        () => { setPauseVisible(false); if (!isMobile) canvas.requestPointerLock(); },
+        () => { setPauseVisible(false); if (!isMobile) (canvas.requestPointerLock() as any)?.catch?.(() => {}); },
         () => { setPauseVisible(false); settingsReturnTo = 'pause'; openLobbySettings(); },
         () => { leaveRoomSoft(); },
         () => { setPauseVisible(false); showTeamSelect(); },
@@ -3141,7 +3170,7 @@ async function startGameAfterJoin() {
       e.preventDefault();
       if (pauseVisible) {
         setPauseVisible(false);
-        if (!isMobile) canvas.requestPointerLock();
+        if (!isMobile) (canvas.requestPointerLock() as any)?.catch?.(() => {});
       } else {
         setPauseVisible(true);
         document.exitPointerLock();

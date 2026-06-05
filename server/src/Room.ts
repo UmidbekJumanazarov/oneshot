@@ -5,7 +5,7 @@ import {
   PlayerInputPacket, ShootPacket, MapData,
   Vec3, TICK_MS, MAX_HP, MAX_ARMOR, WEAPONS, getTeamWeapon,
   ROUND_DURATION_MS, SPECTATOR_TEAM,
-  loadBoxes, AABB,
+  loadBoxes, AABB, PlayerMetadataPacket,
   simulateMovement, validateInput,
 } from 'shared';
 import { type Player, type PlayerData, SPAWN_PROTECTION_MS, round2, round3, isPlayerAuthorized } from './types.js';
@@ -331,12 +331,11 @@ export class Room {
 
     const joinPacket: PlayerJoinedPacket = {
       type: PacketType.PlayerJoined,
-      player: { id, position: spawn, rotationY: 0, hp: 0, team, anim: 'idle', kills: 0, deaths: 0, username, avatar, isBot: false, country: player.country },
+      player: { id, position: spawn, rotationY: 0, hp: 0, anim: 'idle' },
+      metadata: { username, avatar, skin: player.skin, country: player.country || 'XX', team, isBot: false },
       mapName: this.mapName,
     };
-    // Send the joining player a fattened packet with the full mapData
-    // inlined so they can render the map without a separate fetch.
-    this.send(ws, { ...joinPacket, mapData: this.mapData });
+    this.send(ws, joinPacket);
     // Other players don't need mapData (they already loaded it on their join)
     for (const p of this.players.values()) {
       if (p.ws && p.id !== player.id) {
