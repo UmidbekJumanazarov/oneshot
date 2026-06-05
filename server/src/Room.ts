@@ -30,6 +30,8 @@ export class Room {
   public players = new Map<string, Player>();
   public mapName: string;
   public maxPlayers = 10;
+  public blueScore = 0;
+  public redScore = 0;
 
   public mapData: MapData;
   private mapBoxes: AABB[];
@@ -85,6 +87,8 @@ export class Room {
       (d) => this.broadcast(d),
       () => this.destroyed,
       () => this.pickups.load(this.mapData),
+      () => ({ blue: this.blueScore, red: this.redScore }),
+      () => { this.blueScore = 0; this.redScore = 0; }
     );
 
     this.combatCtx = {
@@ -94,6 +98,10 @@ export class Room {
       randomSpawn: (t) => this.randomSpawn(t),
       send: (ws, d) => this.send(ws, d), broadcast: (d) => this.broadcast(d),
       broadcastMetadata: (p) => this.broadcastMetadata(p),
+      onPlayerKilled: (shooter, target) => {
+        if (shooter.team === 0) this.blueScore++;
+        else if (shooter.team === 1) this.redScore++;
+      }
     };
 
     this.tickInterval = setInterval(() => this.tick(), TICK_MS);
@@ -601,6 +609,8 @@ export class Room {
       tick: now,
       players: playersArr,
       roundEndsAt: this.rounds.endsAt,
+      blueScore: this.blueScore,
+      redScore: this.redScore,
     };
     if (inactiveCount > 0 || this.lastBroadcastPickup) {
       state.pickups = this.pickups.pickups.map(p => ({ id: p.id, active: p.active }));

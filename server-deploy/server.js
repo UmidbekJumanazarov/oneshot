@@ -92767,7 +92767,7 @@ var BotManager = class {
 
 // src/RoundManager.ts
 var RoundManager = class {
-  constructor(players, durationMs, getMapName, randomSpawn, broadcast, isDestroyed, onPickupReset) {
+  constructor(players, durationMs, getMapName, randomSpawn, broadcast, isDestroyed, onPickupReset, getPersistentTeamScores, onRoundReset) {
     this.players = players;
     this.durationMs = durationMs;
     this.getMapName = getMapName;
@@ -92775,6 +92775,8 @@ var RoundManager = class {
     this.broadcast = broadcast;
     this.isDestroyed = isDestroyed;
     this.onPickupReset = onPickupReset;
+    this.getPersistentTeamScores = getPersistentTeamScores;
+    this.onRoundReset = onRoundReset;
     this.endsAt = Date.now() + durationMs;
   }
   players;
@@ -92784,6 +92786,8 @@ var RoundManager = class {
   broadcast;
   isDestroyed;
   onPickupReset;
+  getPersistentTeamScores;
+  onRoundReset;
   endsAt;
   active = true;
   firstBloodClaimedRef = { value: false };
@@ -92795,6 +92799,7 @@ var RoundManager = class {
     this.endsAt = Date.now() + this.durationMs;
     this.active = true;
     this.firstBloodClaimedRef.value = false;
+    this.onRoundReset();
     for (const p of this.players.values()) {
       p.kills = 0;
       p.deaths = 0;
@@ -92802,20 +92807,12 @@ var RoundManager = class {
       this.broadcast({ type: "player_metadata" /* PlayerMetadata */, id: p.id, kills: 0, deaths: 0, assists: 0 });
     }
   }
-  getTeamScores() {
-    let blue = 0, red = 0;
-    for (const p of this.players.values()) {
-      if (p.team === 0) blue += p.kills;
-      else if (p.team === 1) red += p.kills;
-    }
-    return { blue, red };
-  }
   /** Per-tick: end round if timer expired. Schedules new round. */
   tick() {
     if (!this.active) return;
     if (Date.now() < this.endsAt) return;
     this.active = false;
-    const { blue, red } = this.getTeamScores();
+    const { blue, red } = this.getPersistentTeamScores();
     const winnerTeam = blue >= red ? 0 : 1;
     for (const p of this.players.values()) {
       if (!p.isBot && p.team !== -1) {
@@ -92852,6 +92849,7 @@ var RoundManager = class {
       this.endTimer = null;
       if (this.isDestroyed() || this.players.size === 0) return;
       this.onPickupReset();
+      this.onRoundReset();
       const now = Date.now();
       for (const p of this.players.values()) {
         p.kills = 0;
@@ -93034,6 +93032,7 @@ function applyDamage(ctx, shooter, target, multiplier, bodyPart = "torso", hitX 
     ctx.broadcastMetadata(target);
     shooter.kills++;
     ctx.broadcastMetadata(shooter);
+    ctx.onPlayerKilled?.(shooter, target);
     if (assistId) {
       const assistant = ctx.players.get(assistId);
       if (assistant) {
@@ -93148,7 +93147,12 @@ var Room = class {
       (team) => this.randomSpawn(team),
       (d) => this.broadcast(d),
       () => this.destroyed,
-      () => this.pickups.load(this.mapData)
+      () => this.pickups.load(this.mapData),
+      () => ({ blue: this.blueScore, red: this.redScore }),
+      () => {
+        this.blueScore = 0;
+        this.redScore = 0;
+      }
     );
     this.combatCtx = {
       id: this.id,
@@ -93161,7 +93165,11 @@ var Room = class {
       randomSpawn: (t) => this.randomSpawn(t),
       send: (ws, d) => this.send(ws, d),
       broadcast: (d) => this.broadcast(d),
-      broadcastMetadata: (p) => this.broadcastMetadata(p)
+      broadcastMetadata: (p) => this.broadcastMetadata(p),
+      onPlayerKilled: (shooter, target) => {
+        if (shooter.team === 0) this.blueScore++;
+        else if (shooter.team === 1) this.redScore++;
+      }
     };
     this.tickInterval = setInterval(() => this.tick(), TICK_MS);
   }
@@ -93171,6 +93179,8 @@ var Room = class {
   players = /* @__PURE__ */ new Map();
   mapName;
   maxPlayers = 10;
+  blueScore = 0;
+  redScore = 0;
   mapData;
   mapBoxes;
   arenaHalf = 20;
@@ -93600,7 +93610,9 @@ var Room = class {
       type: "game_state" /* GameState */,
       tick: now,
       players: playersArr,
-      roundEndsAt: this.rounds.endsAt
+      roundEndsAt: this.rounds.endsAt,
+      blueScore: this.blueScore,
+      redScore: this.redScore
     };
     if (inactiveCount > 0 || this.lastBroadcastPickup) {
       state.pickups = this.pickups.pickups.map((p) => ({ id: p.id, active: p.active }));
@@ -94263,6 +94275,14 @@ app.ws("/*", {
                 kills: pendingPlayer.kills,
                 deaths: pendingPlayer.deaths,
                 username: pendingPlayer.username,
+                isBot: pendingPlayer.isBot
+              },
+              metadata: {
+                username: pendingPlayer.username,
+                avatar: pendingPlayer.avatar || "",
+                skin: pendingPlayer.skin || "default",
+                country: pendingPlayer.country || "XX",
+                team: pendingPlayer.team,
                 isBot: pendingPlayer.isBot
               },
               mapName: pendingRoom.mapName,

@@ -22,6 +22,7 @@ export interface CombatContext {
   send: (ws: any, data: object) => void;
   broadcast: (data: object) => void;
   broadcastMetadata: (player: Player) => void;
+  onPlayerKilled?: (shooter: Player, target: Player) => void;
 }
 
 const STREAK_KINDS = ['double_kill','triple_kill','multi_kill','killing_spree','unstoppable','godlike','headshot','first_blood'] as const;
@@ -208,6 +209,7 @@ function applyDamage(
     ctx.broadcastMetadata(target);
     shooter.kills++;
     ctx.broadcastMetadata(shooter);
+    ctx.onPlayerKilled?.(shooter, target);
     if (assistId) {
       const assistant = ctx.players.get(assistId);
       if (assistant) {

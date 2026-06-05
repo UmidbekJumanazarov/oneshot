@@ -66,6 +66,8 @@ export class NetworkClient {
   public myCountry?: string;
   public ping: number = 0;
   public roundEndsAt: number = 0;
+  public blueScore: number = 0;
+  public redScore: number = 0;
   public isDuplicateLogin: boolean = false;
   public tickMs: number = TICK_MS;
   private pingInterval: number = 0;
@@ -76,6 +78,7 @@ export class NetworkClient {
   public smoothedJitter: number = 0;
   public latestTick: number = 0;
   public stateQueue: GameStatePacket[] = [];
+  public smoothedClockOffset: number = 0;
 
   public getInterpolationDelay(): number {
     // 2 ticks of buffer. On a bad connection this will cause visual stuttering, 
@@ -242,6 +245,8 @@ export class NetworkClient {
         }
         if (packet.pickups) this.onPickupState?.(packet.pickups);
         if (packet.roundEndsAt) this.roundEndsAt = packet.roundEndsAt;
+        if (packet.blueScore !== undefined) this.blueScore = packet.blueScore;
+        if (packet.redScore !== undefined) this.redScore = packet.redScore;
         break;
       }
       case PacketType.PlayerMetadata: {
@@ -267,7 +272,7 @@ export class NetworkClient {
       case PacketType.PlayerJoined:
         if (!this.myId) {
           this.myId = packet.player.id;
-          this.myTeam = packet.player.team;
+          this.myTeam = packet.metadata.team;
           this.mySpawn = packet.player.position;
           // SetSkin is sent later, when the player picks a real team
           // (skipped if they joined as spectator team -1).
@@ -276,6 +281,16 @@ export class NetworkClient {
             const skin = localStorage.getItem(`skin_${teamKey}`) || 'default';
             this.send({ type: PacketType.SetSkin, skin });
           }
+        } else if (packet.player.id !== this.myId) {
+          // Another player joined. Store their metadata so we know their name/skin.
+          this.players.set(packet.player.id, {
+            ...packet.player,
+            ...packet.metadata,
+            kills: 0,
+            deaths: 0,
+            assists: 0,
+            ping: 0,
+          } as unknown as PlayerState);
         }
         // Always cache fresh mapData when provided (server is source of truth).
         // Previously gated on 'mapName !== currentMap', which silently dropped

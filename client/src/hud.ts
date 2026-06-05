@@ -969,11 +969,8 @@ export class HUD {
       } as any);
     }
 
-    let blueScore = 0, redScore = 0;
-    for (const p of players) {
-      if (p.team === 0) blueScore += p.kills || 0;
-      else redScore += p.kills || 0;
-    }
+    const blueScore = this.network.blueScore;
+    const redScore = this.network.redScore;
 
     // Update top HUD score bar (DOM)
     if (this._lastBlueScore !== blueScore) { this.scoreBlueEl.textContent = String(blueScore); this._lastBlueScore = blueScore; }

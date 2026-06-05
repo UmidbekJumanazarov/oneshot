@@ -96,10 +96,12 @@ const TOUCH_BUTTON_KEYS: Array<{ id: string; key: string }> = [
 
 let editModeActive = false;
 let editOverlay: HTMLElement | null = null;
+let onExitCallback: (() => void) | null = null;
 
 /** Toggle edit mode for button positioning. */
-export function toggleButtonEditMode(): void {
+export function toggleButtonEditMode(onExit?: () => void): void {
   if (!isMobile) return;
+  if (onExit) onExitCallback = onExit;
   editModeActive ? exitEditMode() : enterEditMode();
 }
 
@@ -154,6 +156,11 @@ function exitEditMode(): void {
     // Drag listeners are bound with named handlers in dataset for cleanup
     const cleanup = (el as any).__editCleanup;
     if (cleanup) cleanup();
+  }
+  if (onExitCallback) {
+    const cb = onExitCallback;
+    onExitCallback = null;
+    cb();
   }
 }
 

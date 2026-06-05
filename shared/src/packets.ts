@@ -109,6 +109,8 @@ export interface GameStatePacket {
   players: PlayerState[];
   pickups?: { id: string; active: boolean }[];
   roundEndsAt?: number;
+  blueScore?: number;
+  redScore?: number;
 }
 
 export interface PlayerJoinedPacket {

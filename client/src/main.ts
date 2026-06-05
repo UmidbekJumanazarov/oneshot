@@ -865,7 +865,9 @@ function openLobbySettings(): void {
         screens.settings.style.display = 'none';
         if (hidePauseMenu) hidePauseMenu();
         if (activePauseOverlay) activePauseOverlay.style.display = 'none';
-        toggleButtonEditMode();
+        toggleButtonEditMode(() => {
+          screens.settings.style.display = 'flex';
+        });
       });
     } else {
       const sens = container.querySelector('#ls-sens-slider') as HTMLInputElement;
@@ -3186,9 +3188,11 @@ async function startGameAfterJoin() {
       }
     }
     if (e.key === 'F4') {
-      // Toggle collision-AABB wireframe debug overlay (yellow boxes)
-      e.preventDefault();
-      toggleCollisionDebug(scene);
+      if (import.meta.env.DEV) {
+        // Toggle collision-AABB wireframe debug overlay (yellow boxes)
+        e.preventDefault();
+        toggleCollisionDebug(scene);
+      }
     }
   });
 

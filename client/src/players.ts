@@ -1,4 +1,4 @@
-import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion, SceneLoader } from '@babylonjs/core';
+import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion, SceneLoader, BoundingInfo } from '@babylonjs/core';
 import { AdvancedDynamicTexture, TextBlock, Rectangle } from '@babylonjs/gui';
 import {
   PlayerState, PLAYER_HEIGHT, PLAYER_CROUCH_HEIGHT, PLAYER_RADIUS, MAX_HP,
@@ -43,7 +43,9 @@ export interface RemotePlayer {
   snapshotY: number[];
   snapshotZ: number[];
   snapshotRotY: number[];
+  snapshotAnim: string[];
   pendingRespawn?: boolean;
+  spawnTick?: number;
   spawnTime?: number;
   hp: number;
   anims: Map<string, AnimationGroup>;
@@ -120,55 +122,57 @@ export class PlayerRenderer {
 
   constructor(private scene: Scene, private network: NetworkClient, private models: AssetContainer[]) {
     this.keyDownHandler = (e) => {
-      if (e.key === 'F3') {
-        e.preventDefault();
-        DEBUG_SERVER_CAPSULE = !DEBUG_SERVER_CAPSULE;
-        for (const r of this.remotePlayers.values()) {
-          if (r.serverCapsule) {
-            // serverCapsule is actually a TransformNode parent of head/torso/legs meshes
-            const node = r.serverCapsule as unknown as TransformNode;
-            for (const child of node.getChildMeshes()) {
-              child.isVisible = DEBUG_SERVER_CAPSULE;
-            }
-          }
-        }
-        // Dump per-player diagnostics so we can spot team-specific differences
-        if (DEBUG_SERVER_CAPSULE) {
-          for (const [id, state] of this.network.players) {
-            const r = this.remotePlayers.get(id);
-            const hipPos = r?.bones.hips?.getAbsolutePosition();
-            // Compute actual mesh bounding center in world space
-            let meshCenter = { x: 0, y: 0, z: 0 };
-            if (r && r.bodyMeshes.length > 0) {
-              let cx = 0, cy = 0, cz = 0, n = 0;
-              for (const m of r.bodyMeshes) {
-                m.computeWorldMatrix(true);
-                const bb = m.getBoundingInfo().boundingBox.centerWorld;
-                cx += bb.x; cy += bb.y; cz += bb.z; n++;
+      if (import.meta.env.DEV) {
+        if (e.key === 'F3') {
+          e.preventDefault();
+          DEBUG_SERVER_CAPSULE = !DEBUG_SERVER_CAPSULE;
+          for (const r of this.remotePlayers.values()) {
+            if (r.serverCapsule) {
+              // serverCapsule is actually a TransformNode parent of head/torso/legs meshes
+              const node = r.serverCapsule as unknown as TransformNode;
+              for (const child of node.getChildMeshes()) {
+                child.isVisible = DEBUG_SERVER_CAPSULE;
               }
-              if (n > 0) meshCenter = { x: cx/n, y: cy/n, z: cz/n };
             }
-            console.log(
-              `[hbdbg] ${state.username || id} team:${state.team}`,
-              `serverPos:(${state.position.x.toFixed(2)},${state.position.y.toFixed(2)},${state.position.z.toFixed(2)})`,
-              `clientRoot:(${r?.root.position.x.toFixed(2)},${r?.root.position.y.toFixed(2)},${r?.root.position.z.toFixed(2)})`,
-              `hipWorld:(${hipPos?.x.toFixed(2)},${hipPos?.y.toFixed(2)},${hipPos?.z.toFixed(2)})`,
-              `meshCenter:(${meshCenter.x.toFixed(2)},${meshCenter.y.toFixed(2)},${meshCenter.z.toFixed(2)})`,
-            );
           }
+          // Dump per-player diagnostics so we can spot team-specific differences
+          if (DEBUG_SERVER_CAPSULE) {
+            for (const [id, state] of this.network.players) {
+              const r = this.remotePlayers.get(id);
+              const hipPos = r?.bones.hips?.getAbsolutePosition();
+              // Compute actual mesh bounding center in world space
+              let meshCenter = { x: 0, y: 0, z: 0 };
+              if (r && r.bodyMeshes.length > 0) {
+                let cx = 0, cy = 0, cz = 0, n = 0;
+                for (const m of r.bodyMeshes) {
+                  m.computeWorldMatrix(true);
+                  const bb = m.getBoundingInfo().boundingBox.centerWorld;
+                  cx += bb.x; cy += bb.y; cz += bb.z; n++;
+                }
+                if (n > 0) meshCenter = { x: cx/n, y: cy/n, z: cz/n };
+              }
+              console.log(
+                `[hbdbg] ${state.username || id} team:${state.team}`,
+                `serverPos:(${state.position.x.toFixed(2)},${state.position.y.toFixed(2)},${state.position.z.toFixed(2)})`,
+                `clientRoot:(${r?.root.position.x.toFixed(2)},${r?.root.position.y.toFixed(2)},${r?.root.position.z.toFixed(2)})`,
+                `hipWorld:(${hipPos?.x.toFixed(2)},${hipPos?.y.toFixed(2)},${hipPos?.z.toFixed(2)})`,
+                `meshCenter:(${meshCenter.x.toFixed(2)},${meshCenter.y.toFixed(2)},${meshCenter.z.toFixed(2)})`,
+              );
+            }
+          }
+          console.log('Debug server hitbox:', DEBUG_SERVER_CAPSULE);
         }
-        console.log('Debug server hitbox:', DEBUG_SERVER_CAPSULE);
+        // F5/F6: nudge hitbox left/right; F7/F8: nudge backward/forward
+        const STEP = 0.02;
+        if (e.key === 'F5') { e.preventDefault(); runtimeHitboxOffsetX -= STEP; console.log('hitbox offset X (left/right):', runtimeHitboxOffsetX.toFixed(3), 'Z:', runtimeHitboxOffsetZ.toFixed(3)); }
+        if (e.key === 'F6') { e.preventDefault(); runtimeHitboxOffsetX += STEP; console.log('hitbox offset X (left/right):', runtimeHitboxOffsetX.toFixed(3), 'Z:', runtimeHitboxOffsetZ.toFixed(3)); }
+        if (e.key === 'F7') { e.preventDefault(); runtimeHitboxOffsetZ -= STEP; console.log('hitbox offset Z (back/fwd):', runtimeHitboxOffsetZ.toFixed(3), 'X:', runtimeHitboxOffsetX.toFixed(3)); }
+        if (e.key === 'F8') { e.preventDefault(); runtimeHitboxOffsetZ += STEP; console.log('hitbox offset Z (back/fwd):', runtimeHitboxOffsetZ.toFixed(3), 'X:', runtimeHitboxOffsetX.toFixed(3)); }
+        // F9/F10: rotate offset frame ±0.1 rad (~5.7°) - to match model's "forward"
+        const YAW_STEP = 0.1;
+        if (e.key === 'F9')  { e.preventDefault(); runtimeYawOffset -= YAW_STEP; console.log('yaw offset:', runtimeYawOffset.toFixed(3), 'rad =', (runtimeYawOffset * 180 / Math.PI).toFixed(1), '°'); }
+        if (e.key === 'F10') { e.preventDefault(); runtimeYawOffset += YAW_STEP; console.log('yaw offset:', runtimeYawOffset.toFixed(3), 'rad =', (runtimeYawOffset * 180 / Math.PI).toFixed(1), '°'); }
       }
-      // F5/F6: nudge hitbox left/right; F7/F8: nudge backward/forward
-      const STEP = 0.02;
-      if (e.key === 'F5') { e.preventDefault(); runtimeHitboxOffsetX -= STEP; console.log('hitbox offset X (left/right):', runtimeHitboxOffsetX.toFixed(3), 'Z:', runtimeHitboxOffsetZ.toFixed(3)); }
-      if (e.key === 'F6') { e.preventDefault(); runtimeHitboxOffsetX += STEP; console.log('hitbox offset X (left/right):', runtimeHitboxOffsetX.toFixed(3), 'Z:', runtimeHitboxOffsetZ.toFixed(3)); }
-      if (e.key === 'F7') { e.preventDefault(); runtimeHitboxOffsetZ -= STEP; console.log('hitbox offset Z (back/fwd):', runtimeHitboxOffsetZ.toFixed(3), 'X:', runtimeHitboxOffsetX.toFixed(3)); }
-      if (e.key === 'F8') { e.preventDefault(); runtimeHitboxOffsetZ += STEP; console.log('hitbox offset Z (back/fwd):', runtimeHitboxOffsetZ.toFixed(3), 'X:', runtimeHitboxOffsetX.toFixed(3)); }
-      // F9/F10: rotate offset frame ±0.1 rad (~5.7°) - to match model's "forward"
-      const YAW_STEP = 0.1;
-      if (e.key === 'F9')  { e.preventDefault(); runtimeYawOffset -= YAW_STEP; console.log('yaw offset:', runtimeYawOffset.toFixed(3), 'rad =', (runtimeYawOffset * 180 / Math.PI).toFixed(1), '°'); }
-      if (e.key === 'F10') { e.preventDefault(); runtimeYawOffset += YAW_STEP; console.log('yaw offset:', runtimeYawOffset.toFixed(3), 'rad =', (runtimeYawOffset * 180 / Math.PI).toFixed(1), '°'); }
     };
     window.addEventListener('keydown', this.keyDownHandler);
   }
@@ -626,18 +630,17 @@ export class PlayerRenderer {
     const latestTick = this.network.latestTick;
 
     if (latestTick > 0) {
-      if (this.clientServerTime === 0) {
+      if (this.clientServerTime === 0 || isNaN(this.clientServerTime)) {
         this.clientServerTime = latestTick - this.currentInterpolationDelay;
       } else {
-        // Advance time smoothly by dt
-        this.clientServerTime += dt * 1000;
-        
-        // Target render time based on last packet arrival
-        const timeSinceLastPacket = performance.now() - (this.network as any).lastGameStateTime;
-        const targetRenderTime = latestTick + timeSinceLastPacket - this.currentInterpolationDelay;
+        // Target render time based on smoothed clock offset (immune to arrival jitter)
+        const estimatedServerTime = performance.now() + ((this.network as any).smoothedClockOffset || 0);
+        const targetRenderTime = estimatedServerTime - this.currentInterpolationDelay;
         
         // Smoothly blend to correct any drift
-        this.clientServerTime += (targetRenderTime - this.clientServerTime) * Math.min(1, dt * 5.0);
+        if (!isNaN(targetRenderTime)) {
+          this.clientServerTime += (targetRenderTime - this.clientServerTime) * Math.min(1, dt * 5.0);
+        }
       }
     }
 
@@ -723,11 +726,13 @@ export class PlayerRenderer {
           snapshotY: [],
           snapshotZ: [],
           snapshotRotY: [],
+          snapshotAnim: [],
           hp: state.hp,
           anims: new Map(),
           currentAnim: '',
           deathTime: 0,
           spawnTime: performance.now(),
+          spawnTick: 0,
           feetLift: 0,
           nextStepAt: 0,
           weaponMesh: null,
@@ -760,11 +765,23 @@ export class PlayerRenderer {
           if (gl) {
             for (const m of bodyMeshes) gl.addExcludedMesh(m);
           }
-          // Skip per-frame frustum culling for skinned meshes (expensive to compute
-          // proper bounds with skeleton). Players are usually visible anyway.
+          // Prevent frustum culling from hiding animated player models by setting a large local bounding box.
+          // This avoids the texture-breaking issues of alwaysSelectAsActiveMesh = true.
+          const isDead = state.hp <= 0;
+          const localMin = new Vector3(-10, -10, -10);
+          const localMax = new Vector3(10, 10, 10);
+          const largeBounds = new BoundingInfo(localMin, localMax);
           for (const m of bodyMeshes) {
-            // m.alwaysSelectAsActiveMesh = true; // disabled - was breaking textures
+            m.setBoundingInfo(largeBounds);
             m.isPickable = false;
+            m.setEnabled(!isDead);
+            m.isVisible = !isDead;
+          }
+          if (weaponMesh) {
+            weaponMesh.setEnabled(!isDead);
+            for (const child of weaponMesh.getChildMeshes()) {
+              child.setEnabled(!isDead);
+            }
           }
           // Apply team-specific texture (cyborg for blue=0, skater for red=1)
           const teamTex = this.getTeamTexture(state.team);
@@ -832,6 +849,7 @@ export class PlayerRenderer {
         } else if (remote.hp <= 0 && state.hp > 0) {
           // Respawned - mark as pending, hide everything until teleport snap happens
           remote.pendingRespawn = true;
+          remote.spawnTick = this.network.latestTick;
           // Keep deathTime > 0 so the fade out logic doesn't suddenly restore alpha
           for (const m of remote.bodyMeshes) {
             if ((m as any).getClassName?.() === 'InstancedMesh') continue;
@@ -863,42 +881,7 @@ export class PlayerRenderer {
           }
         }
 
-        // Switch animation only if alive
-        if (!isDead) {
-          const targetAnim = state.anim || 'idle';
-          if (remote.currentAnim !== targetAnim) {
-            this.playAnim(remote, targetAnim);
-          }
-          // Footsteps for remote players (spatial audio)
-          // Skip own player, dead players, and crouching players (stealth)
-          if (id !== this.network.myId) {
-            const isRunning = targetAnim.startsWith('run_');
-            // Note: crouch-walk is intentionally silent (stealth movement)
-            if (isRunning) {
-              const now = performance.now();
-              if (now >= remote.nextStepAt) {
-                // Distance cull: skip if too far (>25m camera)
-                const cam = this.scene.activeCamera;
-                if (cam) {
-                  const dx = remote.root.position.x - cam.position.x;
-                  const dy = remote.root.position.y - cam.position.y;
-                  const dz = remote.root.position.z - cam.position.z;
-                  const distSq = dx*dx + dy*dy + dz*dz;
-                  if (distSq < 625) { // 25m squared
-                    playStepAt(
-                      remote.root.position.x,
-                      remote.root.position.y,
-                      remote.root.position.z,
-                    );
-                  }
-                }
-                remote.nextStepAt = now + 350;
-              }
-            } else {
-              remote.nextStepAt = 0;
-            }
-          }
-        }
+
       }
     }
 
@@ -914,13 +897,14 @@ export class PlayerRenderer {
           const isDead = p.hp <= 0;
           const targetY = groundY + (isDead ? 0 : remote.feetLift);
 
-          const times = remote.snapshotTimes;
+           const times = remote.snapshotTimes;
           if (times.length === 0 || times[times.length - 1] < snapTime) {
             remote.snapshotTimes.push(snapTime);
             remote.snapshotX.push(p.position.x);
             remote.snapshotY.push(targetY);
             remote.snapshotZ.push(p.position.z);
             remote.snapshotRotY.push(p.rotationY);
+            remote.snapshotAnim.push(p.anim || 'idle');
           }
           // Optimize shifting by finding how many elements to remove instead of calling shift() in a loop
           let removeCount = 0;
@@ -933,6 +917,7 @@ export class PlayerRenderer {
             remote.snapshotY.splice(0, removeCount);
             remote.snapshotZ.splice(0, removeCount);
             remote.snapshotRotY.splice(0, removeCount);
+            remote.snapshotAnim.splice(0, removeCount);
           }
         }
       }
@@ -971,6 +956,7 @@ export class PlayerRenderer {
       const times = remote.snapshotTimes;
       let interpX = remote.targetPos.x, interpY = remote.targetPos.y, interpZ = remote.targetPos.z;
       let interpRotY = remote.targetRotY;
+      let interpAnim = 'idle';
       if (times.length >= 2) {
         const latestIdx = times.length - 1;
         if (renderTime <= times[0]) {
@@ -979,6 +965,7 @@ export class PlayerRenderer {
           interpY = remote.snapshotY[0];
           interpZ = remote.snapshotZ[0];
           interpRotY = remote.snapshotRotY[0];
+          interpAnim = remote.snapshotAnim[0];
         } else if (renderTime >= times[latestIdx]) {
           // Beyond newest snapshot — extrapolate from last 2 to keep moving
           // smoothly if a packet was delayed (cap extrapolation to 75ms so
@@ -995,11 +982,13 @@ export class PlayerRenderer {
             while (dy > Math.PI) dy -= Math.PI * 2;
             while (dy < -Math.PI) dy += Math.PI * 2;
             interpRotY = remote.snapshotRotY[prev] + dy * a;
+            interpAnim = remote.snapshotAnim[latestIdx];
           } else {
             interpX = remote.snapshotX[latestIdx];
             interpY = remote.snapshotY[latestIdx];
             interpZ = remote.snapshotZ[latestIdx];
             interpRotY = remote.snapshotRotY[latestIdx];
+            interpAnim = remote.snapshotAnim[latestIdx];
           }
         } else {
           // Find the two snapshots bracketing renderTime
@@ -1018,6 +1007,7 @@ export class PlayerRenderer {
             interpY = remote.snapshotY[i + 1];
             interpZ = remote.snapshotZ[i + 1];
             interpRotY = remote.snapshotRotY[i + 1];
+            interpAnim = remote.snapshotAnim[i + 1];
           } else {
             const a = dtSnap > 0 ? (renderTime - t0) / dtSnap : 1;
             interpX = remote.snapshotX[i] + (remote.snapshotX[i + 1] - remote.snapshotX[i]) * a;
@@ -1027,6 +1017,7 @@ export class PlayerRenderer {
             while (dy > Math.PI) dy -= Math.PI * 2;
             while (dy < -Math.PI) dy += Math.PI * 2;
             interpRotY = remote.snapshotRotY[i] + dy * a;
+            interpAnim = a < 0.5 ? remote.snapshotAnim[i] : remote.snapshotAnim[i + 1];
           }
         }
       } else if (times.length === 1) {
@@ -1034,6 +1025,10 @@ export class PlayerRenderer {
         interpY = remote.snapshotY[0];
         interpZ = remote.snapshotZ[0];
         interpRotY = remote.snapshotRotY[0];
+        interpAnim = remote.snapshotAnim[0];
+      } else {
+        const state = this.network.players.get(id);
+        interpAnim = state?.anim || 'idle';
       }
 
       // Smoothly blend the position to prevent teleports under packet loss / jitter.
@@ -1044,11 +1039,13 @@ export class PlayerRenderer {
       const dz = interpZ - currentPos.z;
       const distSq = dx * dx + dy * dy + dz * dz;
 
-      if (distSq > 4.0) {
+      const canSpawn = remote.pendingRespawn && (renderTime >= (remote.spawnTick || 0) || distSq > 4.0);
+
+      if (distSq > 4.0 || canSpawn) {
         remote.root.position.set(interpX, interpY, interpZ);
         remote.root.rotation.y = interpRotY;
         
-        if (remote.pendingRespawn) {
+        if (canSpawn) {
           remote.pendingRespawn = false;
           remote.deathTime = 0;
           remote.spawnTime = performance.now();
@@ -1058,6 +1055,16 @@ export class PlayerRenderer {
             m.setEnabled(true);
             m.isVisible = true;
             m.visibility = 1;
+          }
+          if (remote.weaponMesh) {
+            remote.weaponMesh.setEnabled(true);
+            remote.weaponMesh.isVisible = true;
+            remote.weaponMesh.visibility = 1;
+            for (const child of remote.weaponMesh.getChildMeshes()) {
+              child.setEnabled(true);
+              child.isVisible = true;
+              child.visibility = 1;
+            }
           }
           remote.namePlane.visibility = 1;
           const ctrl = this.nameControls.get(id);
@@ -1075,17 +1082,46 @@ export class PlayerRenderer {
           this.playAnim(remote, 'idle');
         }
       } else {
-        // Fast lerp to mask 15Hz discrete movement while preventing ice-skating (50% per frame)
-        const fastLerp = Math.min(1, dt * 30);
-        const nextX = currentPos.x + dx * fastLerp;
-        const nextY = currentPos.y + dy * fastLerp;
-        const nextZ = currentPos.z + dz * fastLerp;
-        remote.root.position.set(nextX, nextY, nextZ);
-        
-        let dry = interpRotY - remote.root.rotation.y;
-        while (dry > Math.PI) dry -= Math.PI * 2;
-        while (dry < -Math.PI) dry += Math.PI * 2;
-        remote.root.rotation.y += dry * fastLerp;
+        remote.root.position.set(interpX, interpY, interpZ);
+        remote.root.rotation.y = interpRotY;
+      }
+
+      // Switch animation and handle footsteps in sync with interpolation
+      const isDead = remote.hp <= 0;
+      if (!isDead) {
+        const targetAnim = interpAnim;
+        if (remote.currentAnim !== targetAnim) {
+          this.playAnim(remote, targetAnim);
+        }
+        // Footsteps for remote players (spatial audio)
+        // Skip own player, dead players, and crouching players (stealth)
+        if (id !== this.network.myId) {
+          const isRunning = targetAnim.startsWith('run_');
+          // Note: crouch-walk is intentionally silent (stealth movement)
+          if (isRunning) {
+            const now = performance.now();
+            if (now >= remote.nextStepAt) {
+              // Distance cull: skip if too far (>25m camera)
+              const cam = this.scene.activeCamera;
+              if (cam) {
+                const dx2 = remote.root.position.x - cam.position.x;
+                const dy2 = remote.root.position.y - cam.position.y;
+                const dz2 = remote.root.position.z - cam.position.z;
+                const dSq = dx2*dx2 + dy2*dy2 + dz2*dz2;
+                if (dSq < 625) { // 25m squared
+                  playStepAt(
+                    remote.root.position.x,
+                    remote.root.position.y,
+                    remote.root.position.z,
+                  );
+                }
+              }
+              remote.nextStepAt = now + 350;
+            }
+          } else {
+            remote.nextStepAt = 0;
+          }
+        }
       }
 
       // Death fade computed FIRST so it runs even for far/behind dead players.
@@ -1127,6 +1163,14 @@ export class PlayerRenderer {
             if ((m as any).getClassName?.() === 'InstancedMesh') continue;
             m.visibility = deathFadeAlpha;
             if (deathFadeDone) m.setEnabled(false);
+          }
+          if (remote.weaponMesh) {
+            remote.weaponMesh.visibility = deathFadeAlpha;
+            if (deathFadeDone) remote.weaponMesh.setEnabled(false);
+            for (const child of remote.weaponMesh.getChildMeshes()) {
+              child.visibility = deathFadeAlpha;
+              if (deathFadeDone) child.setEnabled(false);
+            }
           }
         }
         remote.namePlane.visibility = guiFadeAlpha;

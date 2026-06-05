@@ -711,6 +711,14 @@ app.ws<PlayerData>('/*', {
                 username: pendingPlayer.username,
                 isBot: pendingPlayer.isBot,
               },
+              metadata: {
+                username: pendingPlayer.username,
+                avatar: pendingPlayer.avatar || '',
+                skin: pendingPlayer.skin || 'default',
+                country: pendingPlayer.country || 'XX',
+                team: pendingPlayer.team,
+                isBot: pendingPlayer.isBot,
+              },
               mapName: pendingRoom.mapName,
               mapData: pendingRoom.mapData,
             };

@@ -19,6 +19,8 @@ export class RoundManager {
     private broadcast: (data: object) => void,
     private isDestroyed: () => boolean,
     private onPickupReset: () => void,
+    private getPersistentTeamScores: () => { blue: number; red: number },
+    private onRoundReset: () => void,
   ) {
     this.endsAt = Date.now() + durationMs;
   }
@@ -31,6 +33,7 @@ export class RoundManager {
     this.endsAt = Date.now() + this.durationMs;
     this.active = true;
     this.firstBloodClaimedRef.value = false;
+    this.onRoundReset();
     for (const p of this.players.values()) {
       p.kills = 0;
       p.deaths = 0;
@@ -39,23 +42,13 @@ export class RoundManager {
     }
   }
 
-  private getTeamScores(): { blue: number; red: number } {
-    let blue = 0, red = 0;
-    for (const p of this.players.values()) {
-      if (p.team === 0) blue += p.kills;
-      else if (p.team === 1) red += p.kills;
-      // team -1 (spectators) are skipped
-    }
-    return { blue, red };
-  }
-
   /** Per-tick: end round if timer expired. Schedules new round. */
   tick(): void {
     if (!this.active) return;
     if (Date.now() < this.endsAt) return;
 
     this.active = false;
-    const { blue, red } = this.getTeamScores();
+    const { blue, red } = this.getPersistentTeamScores();
     const winnerTeam = blue >= red ? 0 : 1;
 
     // Record wins/losses in session for active human players
@@ -91,6 +84,7 @@ export class RoundManager {
       if (this.isDestroyed() || this.players.size === 0) return;
 
       this.onPickupReset();
+      this.onRoundReset();
       const now = Date.now();
       for (const p of this.players.values()) {
         p.kills = 0; p.deaths = 0;
