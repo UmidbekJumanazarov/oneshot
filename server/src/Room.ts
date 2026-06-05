@@ -385,39 +385,15 @@ export class Room {
       return;
     }
 
-    const fixedDt = TICK_MS / 1000;
-
-    // 1. Process any missed ticks using redundant input history (packet loss recovery)
-    const missedCount = currentSeq - lastSeq - 1;
-    if (missedCount > 0 && packet.history) {
-      for (let seq = lastSeq + 1; seq < currentSeq; seq++) {
-        let hist = undefined;
-        for (let i = 0; i < packet.history.length; i++) {
-          if (packet.history[i].seq === seq) {
-            hist = packet.history[i];
-            break;
-          }
-        }
-        if (hist) {
-          const histInput = {
-            forward: hist.forward,
-            backward: hist.backward,
-            left: hist.left,
-            right: hist.right,
-            jump: hist.jump,
-            sprint: hist.sprint,
-            crouch: hist.crouch,
-          };
-          player.rotationY = hist.rotationY;
-          simulateMovement(player, histInput, fixedDt, this.mapBoxes);
-        } else {
-          // Fallback if missed tick input is not in history: simulate with last known inputs
-          simulateMovement(player, player.input, fixedDt, this.mapBoxes);
-        }
-      }
+    // Initialize queue if missing
+    if (!(player as any).inputQueue) {
+      (player as any).inputQueue = [];
     }
+    
+    (player as any).inputQueue.push(packet);
+  }
 
-    // 2. Validate and simulate the current tick input
+  private processPlayerInput(player: Player, packet: PlayerInputPacket, fixedDt: number): void {
     const input = validateInput(packet);
     if (input) {
       player.input = input;
@@ -428,8 +404,7 @@ export class Room {
       }
       simulateMovement(player, player.input, fixedDt, this.mapBoxes);
     }
-
-    player.lastSeq = currentSeq;
+    player.lastSeq = packet.seq;
   }
 
   handleReload(player: Player): void {
@@ -494,10 +469,24 @@ export class Room {
         player.input.left = false; player.input.right = false;
         player.input.jump = false; player.input.sprint = false; player.input.crouch = false;
       }
-      // Only simulate bots in the tick loop. Human player movement is 
-      // simulated on input receipt inside handleInput().
+      
       if (player.isBot) {
         simulateMovement(player, player.input, dt, this.mapBoxes);
+      } else {
+        const queue: PlayerInputPacket[] = (player as any).inputQueue;
+        if (queue && queue.length > 0) {
+          // Process at most 2 inputs per tick to catch up smoothly
+          const maxToProcess = queue.length >= 3 ? 2 : 1;
+          for (let i = 0; i < maxToProcess; i++) {
+            const pkt = queue.shift();
+            if (pkt) this.processPlayerInput(player, pkt, dt);
+          }
+        } else {
+          // If the client's packet is delayed, we freeze them on the server by NOT simulating.
+          // This ensures perfect 1:1 simulation with client prediction when the packet arrives.
+          // Since the client's interpolation timeline holds a 133ms buffer, the other players
+          // will not see this freeze unless the jitter exceeds 133ms.
+        }
       }
 
       const half = this.getArenaHalf();

@@ -67,9 +67,9 @@ export class NetworkClient {
   public stateQueue: GameStatePacket[] = [];
 
   public getInterpolationDelay(): number {
-    // 2 ticks of buffer + 3.0x jitter variance. Cap between 100ms and 750ms.
-    // Larger cap allows smooth play on extremely poor networks with high packet loss.
-    return Math.max(100, Math.min(750, this.tickMs * 2 + this.smoothedJitter * 3.0));
+    // 2 ticks of buffer. On a bad connection this will cause visual stuttering, 
+    // but it ensures we don't render players with 500ms+ delay.
+    return Math.max(100, this.tickMs * 2);
   }
 
   constructor() {
@@ -180,6 +180,14 @@ export class NetworkClient {
           const deviation = Math.abs(elapsed - this.tickMs);
           this.smoothedJitter = this.smoothedJitter * 0.9 + deviation * 0.1;
         }
+        const clockOffset = packet.tick - now;
+        if (this.smoothedClockOffset === 0) {
+          this.smoothedClockOffset = clockOffset;
+        } else {
+          // Smooth out event loop jitter and network arrival jitter
+          this.smoothedClockOffset = this.smoothedClockOffset * 0.95 + clockOffset * 0.05;
+        }
+        
         this.latestTick = packet.tick;
         this.lastGameStateTime = now;
         this.stateQueue.push(packet);

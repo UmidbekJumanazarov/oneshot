@@ -623,17 +623,19 @@ export class PlayerRenderer {
     const rate = targetDelay > this.currentInterpolationDelay ? 5.0 : 0.5;
     this.currentInterpolationDelay += (targetDelay - this.currentInterpolationDelay) * rate * dt;
 
-    // Update client-side server timeline estimation
     const latestTick = this.network.latestTick;
-    const latestServerTime = latestTick;
 
     if (latestTick > 0) {
       if (this.clientServerTime === 0) {
-        this.clientServerTime = latestServerTime - this.currentInterpolationDelay;
+        this.clientServerTime = latestTick - this.currentInterpolationDelay;
       } else {
-        // Advance time smoothly by dt, then gently pull toward target
+        // Advance time smoothly by dt
         this.clientServerTime += dt * 1000;
-        const targetRenderTime = latestServerTime - this.currentInterpolationDelay;
+        
+        // Target render time based on last packet arrival
+        const timeSinceLastPacket = performance.now() - (this.network as any).lastGameStateTime;
+        const targetRenderTime = latestTick + timeSinceLastPacket - this.currentInterpolationDelay;
+        
         // Smoothly blend to correct any drift
         this.clientServerTime += (targetRenderTime - this.clientServerTime) * Math.min(1, dt * 5.0);
       }
@@ -1005,7 +1007,7 @@ export class PlayerRenderer {
           while (i > 0 && times[i] > renderTime) i--;
           if (i >= latestIdx) i = latestIdx - 1;
           const t0 = times[i], t1 = times[i + 1];
-          const dt = t1 - t0;
+          const dtSnap = t1 - t0;
           
           const snapDistSq = Math.pow(remote.snapshotX[i + 1] - remote.snapshotX[i], 2)
                            + Math.pow(remote.snapshotY[i + 1] - remote.snapshotY[i], 2)
@@ -1017,7 +1019,7 @@ export class PlayerRenderer {
             interpZ = remote.snapshotZ[i + 1];
             interpRotY = remote.snapshotRotY[i + 1];
           } else {
-            const a = dt > 0 ? (renderTime - t0) / dt : 1;
+            const a = dtSnap > 0 ? (renderTime - t0) / dtSnap : 1;
             interpX = remote.snapshotX[i] + (remote.snapshotX[i + 1] - remote.snapshotX[i]) * a;
             interpY = remote.snapshotY[i] + (remote.snapshotY[i + 1] - remote.snapshotY[i]) * a;
             interpZ = remote.snapshotZ[i] + (remote.snapshotZ[i + 1] - remote.snapshotZ[i]) * a;
@@ -1033,6 +1035,7 @@ export class PlayerRenderer {
         interpZ = remote.snapshotZ[0];
         interpRotY = remote.snapshotRotY[0];
       }
+
       // Smoothly blend the position to prevent teleports under packet loss / jitter.
       // If the difference is huge (e.g. > 2 meters), snap immediately (prevents sliding on spawn/teleport).
       const currentPos = remote.root.position;
@@ -1072,15 +1075,17 @@ export class PlayerRenderer {
           this.playAnim(remote, 'idle');
         }
       } else {
-        const nextX = currentPos.x + dx * lerpFactor;
-        const nextY = currentPos.y + dy * lerpFactor;
-        const nextZ = currentPos.z + dz * lerpFactor;
+        // Fast lerp to mask 15Hz discrete movement while preventing ice-skating (50% per frame)
+        const fastLerp = Math.min(1, dt * 30);
+        const nextX = currentPos.x + dx * fastLerp;
+        const nextY = currentPos.y + dy * fastLerp;
+        const nextZ = currentPos.z + dz * fastLerp;
         remote.root.position.set(nextX, nextY, nextZ);
-
+        
         let dry = interpRotY - remote.root.rotation.y;
         while (dry > Math.PI) dry -= Math.PI * 2;
         while (dry < -Math.PI) dry += Math.PI * 2;
-        remote.root.rotation.y += dry * lerpFactor;
+        remote.root.rotation.y += dry * fastLerp;
       }
 
       // Death fade computed FIRST so it runs even for far/behind dead players.
