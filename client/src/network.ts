@@ -1,9 +1,18 @@
 import { ClientPacket, ServerPacket, PacketType, PlayerState, Vec3, RoomInfo, MapData, TICK_MS } from 'shared';
-import { decode } from '@msgpack/msgpack';
+import { decode, encode } from '@msgpack/msgpack';
 
 export type ReconcileCallback = (pos: Vec3, seq: number) => void;
 
 const MAX_PENDING = 32;
+const MAX_BUFFERED_BYTES = 48 * 1024;
+const RECONNECT_BASE_MS = 500;
+const RECONNECT_MAX_MS = 5000;
+
+function isRealtimePacket(packet: ClientPacket): boolean {
+  return packet.type === PacketType.PlayerInput ||
+    packet.type === PacketType.Ping ||
+    packet.type === PacketType.Shoot;
+}
 
 export class NetworkClient {
   private ws: WebSocket | null = null;
@@ -60,6 +69,8 @@ export class NetworkClient {
   public isDuplicateLogin: boolean = false;
   public tickMs: number = TICK_MS;
   private pingInterval: number = 0;
+  private reconnectTimer: number = 0;
+  private reconnectAttempts: number = 0;
   private pendingMessages: ClientPacket[] = [];
   private lastGameStateTime: number = 0;
   public smoothedJitter: number = 0;
@@ -92,6 +103,9 @@ export class NetworkClient {
   }
 
   private connect(): void {
+    if (this.ws && (this.ws.readyState === WebSocket.CONNECTING || this.ws.readyState === WebSocket.OPEN)) {
+      return;
+    }
     // Server URL priority:
     // 1. VITE_SERVER_URL env var (set in .env / Vercel env / Capacitor build)
     // 2. localStorage 'server_url' (for runtime override / mobile config)
@@ -106,9 +120,18 @@ export class NetworkClient {
 
     this.ws.onopen = () => {
       this.connected = true;
+      this.reconnectAttempts = 0;
+      if (this.reconnectTimer) {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = 0;
+      }
       this.players.clear();
       this.myId = '';
       this.myTeam = null;
+      const storedName = localStorage.getItem('username');
+      if (storedName && storedName !== 'undefined' && storedName !== 'null') {
+        this.username = storedName;
+      }
       let token = localStorage.getItem('jwt_token') || localStorage.getItem('guest_token') || undefined;
       if (!token) {
         token = 'guest_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
@@ -120,7 +143,7 @@ export class NetworkClient {
       if (this.pingInterval) clearInterval(this.pingInterval);
       this.pingInterval = window.setInterval(() => {
         this.send({ type: PacketType.Ping, t: performance.now(), ping: this.ping });
-      }, 250);
+      }, 1000);
       this.onConnect?.();
     };
 
@@ -165,7 +188,7 @@ export class NetworkClient {
         return;
       }
       this.onDisconnect?.();
-      setTimeout(() => this.connect(), 500);
+      this.scheduleReconnect();
     };
 
     this.ws.onerror = () => { /* errors trigger close */ };
@@ -199,19 +222,15 @@ export class NetworkClient {
         for (const p of packet.players) {
           if (p.id === this.myId) {
             this.myHp = p.hp;
-            this.myArmor = (p as any).armor ?? 0;
-            this.myKills = p.kills || 0;
-            this.myDeaths = p.deaths || 0;
-            this.myAssists = p.assists || 0;
-            this.myCountry = p.country;
-            // Detect team change (e.g. server-side ChooseTeam ack)
-            if (this.myTeam !== p.team) {
-              this.myTeam = p.team;
-              this.onTeamChange?.(p.team);
-            }
+            this.myArmor = p.armor ?? 0;
             this.onReconcile?.(p.position, p.seq || 0);
           } else {
-            this.players.set(p.id, p);
+            const existing = this.players.get(p.id);
+            if (existing) {
+              Object.assign(existing, p);
+            } else {
+              this.players.set(p.id, p as PlayerState);
+            }
           }
         }
         // Reuse a single Set across ticks (cleared each time) instead of
@@ -223,6 +242,26 @@ export class NetworkClient {
         }
         if (packet.pickups) this.onPickupState?.(packet.pickups);
         if (packet.roundEndsAt) this.roundEndsAt = packet.roundEndsAt;
+        break;
+      }
+      case PacketType.PlayerMetadata: {
+        if (packet.id === this.myId) {
+          if (packet.kills !== undefined) this.myKills = packet.kills;
+          if (packet.deaths !== undefined) this.myDeaths = packet.deaths;
+          if (packet.assists !== undefined) this.myAssists = packet.assists;
+          if (packet.country !== undefined) this.myCountry = packet.country;
+          if (packet.team !== undefined && this.myTeam !== packet.team) {
+            this.myTeam = packet.team;
+            this.onTeamChange?.(packet.team);
+          }
+        } else {
+          const existing = this.players.get(packet.id);
+          if (existing) {
+            Object.assign(existing, packet);
+          } else {
+            this.players.set(packet.id, packet as unknown as PlayerState);
+          }
+        }
         break;
       }
       case PacketType.PlayerJoined:
@@ -337,23 +376,53 @@ export class NetworkClient {
     }
   }
 
-  send(packet: ClientPacket): void {
+  send(packet: ClientPacket): boolean {
+    const realtime = isRealtimePacket(packet);
     if (this.ws?.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(packet));
-    } else {
+      if (realtime && this.ws.bufferedAmount > MAX_BUFFERED_BYTES) {
+        return false;
+      }
+      try {
+        this.ws.send(encode(packet));
+        return true;
+      } catch {
+        try {
+          this.ws.send(JSON.stringify(packet));
+          return true;
+        } catch {
+          return false;
+        }
+      }
+    } else if (!realtime) {
       this.pendingMessages.push(packet);
       // Cap to avoid unbounded growth
       if (this.pendingMessages.length > MAX_PENDING) {
         this.pendingMessages = this.pendingMessages.slice(-MAX_PENDING);
       }
     }
+    return false;
   }
 
   private flushPending(): void {
     if (this.ws?.readyState !== WebSocket.OPEN) return;
     for (const p of this.pendingMessages) {
-      this.ws.send(JSON.stringify(p));
+      try {
+        this.ws.send(encode(p));
+      } catch {
+        try { this.ws.send(JSON.stringify(p)); } catch {}
+      }
     }
     this.pendingMessages = [];
+  }
+
+  private scheduleReconnect(): void {
+    if (this.reconnectTimer) return;
+    const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * Math.pow(2, this.reconnectAttempts));
+    this.reconnectAttempts = Math.min(this.reconnectAttempts + 1, 4);
+    const jitter = Math.floor(Math.random() * 250);
+    this.reconnectTimer = window.setTimeout(() => {
+      this.reconnectTimer = 0;
+      this.connect();
+    }, delay + jitter);
   }
 }

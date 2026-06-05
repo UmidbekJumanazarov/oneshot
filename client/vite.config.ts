@@ -3,6 +3,8 @@ import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import obfuscator from 'rollup-plugin-obfuscator';
 
+const shouldObfuscate = process.env.VITE_OBFUSCATE === '1' || process.env.OBFUSCATE === '1';
+
 /**
  * Dev-only plugin: serves /editor.html, /weapon-editor.html, /weapon-editor-3p.html
  * from /dev-tools/ directory. These tools are NOT shipped to production.
@@ -79,12 +81,25 @@ export default defineConfig({
   optimizeDeps: {
     include: ['@babylonjs/loaders/glTF'],
   },
-  plugins: [devToolsPlugin(), obfuscatePlugin()],
+  plugins: [
+    devToolsPlugin(),
+    ...(shouldObfuscate ? [obfuscatePlugin()] : []),
+  ],
   build: {
     // Aggressive minification: drop console + debugger statements, mangle props
     minify: 'esbuild',
     sourcemap: false,  // explicit — never ship source maps in prod
     target: 'es2020',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/@babylonjs/gui')) return 'babylon-gui';
+          if (id.includes('node_modules/@babylonjs/loaders')) return 'babylon-loaders';
+          if (id.includes('node_modules/@babylonjs/core')) return 'babylon-core';
+          if (id.includes('node_modules/@msgpack')) return 'msgpack';
+        },
+      },
+    },
   },
   esbuild: {
     drop: ['console', 'debugger'],

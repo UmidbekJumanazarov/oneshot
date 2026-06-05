@@ -34,6 +34,8 @@ export class RoundManager {
     for (const p of this.players.values()) {
       p.kills = 0;
       p.deaths = 0;
+      p.assists = 0;
+      this.broadcast({ type: PacketType.PlayerMetadata, id: p.id, kills: 0, deaths: 0, assists: 0 });
     }
   }
 
@@ -95,6 +97,8 @@ export class RoundManager {
         p.currentStreak = 0;
         p.multiKillCount = 0;
         p.lastKillTime = 0;
+        p.assists = 0;
+        this.broadcast({ type: PacketType.PlayerMetadata, id: p.id, kills: 0, deaths: 0, assists: 0 });
         // Spectators stay as spectators — no respawn, no HP, no ammo refresh
         if (p.team === -1) continue;
         p.hp = MAX_HP; p.armor = MAX_ARMOR;

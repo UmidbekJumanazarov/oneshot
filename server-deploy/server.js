@@ -93409,34 +93409,12 @@ var Room = class {
     if (currentSeq <= lastSeq) {
       return;
     }
-    const fixedDt = TICK_MS / 1e3;
-    const missedCount = currentSeq - lastSeq - 1;
-    if (missedCount > 0 && packet.history) {
-      for (let seq = lastSeq + 1; seq < currentSeq; seq++) {
-        let hist = void 0;
-        for (let i = 0; i < packet.history.length; i++) {
-          if (packet.history[i].seq === seq) {
-            hist = packet.history[i];
-            break;
-          }
-        }
-        if (hist) {
-          const histInput = {
-            forward: hist.forward,
-            backward: hist.backward,
-            left: hist.left,
-            right: hist.right,
-            jump: hist.jump,
-            sprint: hist.sprint,
-            crouch: hist.crouch
-          };
-          player.rotationY = hist.rotationY;
-          simulateMovement(player, histInput, fixedDt, this.mapBoxes);
-        } else {
-          simulateMovement(player, player.input, fixedDt, this.mapBoxes);
-        }
-      }
+    if (!player.inputQueue) {
+      player.inputQueue = [];
     }
+    player.inputQueue.push(packet);
+  }
+  processPlayerInput(player, packet, fixedDt) {
     const input = validateInput(packet);
     if (input) {
       player.input = input;
@@ -93447,7 +93425,7 @@ var Room = class {
       }
       simulateMovement(player, player.input, fixedDt, this.mapBoxes);
     }
-    player.lastSeq = currentSeq;
+    player.lastSeq = packet.seq;
   }
   handleReload(player) {
     handleReload(player, this.players, (d) => this.broadcast(d));
@@ -93498,6 +93476,16 @@ var Room = class {
       }
       if (player.isBot) {
         simulateMovement(player, player.input, dt, this.mapBoxes);
+      } else {
+        const queue = player.inputQueue;
+        if (queue && queue.length > 0) {
+          const maxToProcess = queue.length >= 3 ? 2 : 1;
+          for (let i2 = 0; i2 < maxToProcess; i2++) {
+            const pkt = queue.shift();
+            if (pkt) this.processPlayerInput(player, pkt, dt);
+          }
+        } else {
+        }
       }
       const half = this.getArenaHalf();
       if (Math.abs(player.position.x) > half + 5 || Math.abs(player.position.z) > half + 5 || player.position.y < -10) {

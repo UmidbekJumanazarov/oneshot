@@ -24,6 +24,8 @@ export { MAPS } from './maps.js';
 export { getMapsCatalog } from './maps.js';
 export type { PlayerData };
 
+const MAX_INPUT_QUEUE = 10;
+
 export class Room {
   public players = new Map<string, Player>();
   public mapName: string;
@@ -91,6 +93,7 @@ export class Room {
       firstBloodClaimedRef: this.rounds.firstBloodClaimedRef,
       randomSpawn: (t) => this.randomSpawn(t),
       send: (ws, d) => this.send(ws, d), broadcast: (d) => this.broadcast(d),
+      broadcastMetadata: (p) => this.broadcastMetadata(p),
     };
 
     this.tickInterval = setInterval(() => this.tick(), TICK_MS);
@@ -208,6 +211,7 @@ export class Room {
     player.deaths = 0;
     player.currentStreak = 0;
     player.multiKillCount = 0;
+    this.broadcastMetadata(player);
 
     if (requestedTeam === SPECTATOR_TEAM) {
       // Becoming spectator: hide body, no HP
@@ -335,7 +339,26 @@ export class Room {
     this.send(ws, { ...joinPacket, mapData: this.mapData });
     // Other players don't need mapData (they already loaded it on their join)
     for (const p of this.players.values()) {
-      if (p.ws && p.id !== player.id) this.send(p.ws, joinPacket);
+      if (p.ws && p.id !== player.id) {
+        this.send(p.ws, joinPacket);
+      }
+      // Send the existing player's metadata to the newly joined player
+      if (p.id !== player.id) {
+        this.send(ws, {
+          type: PacketType.PlayerMetadata,
+          id: p.id,
+          username: p.username,
+          avatar: p.avatar,
+          skin: p.skin,
+          country: p.country,
+          isBot: p.isBot,
+          team: p.team,
+          kills: p.kills,
+          deaths: p.deaths,
+          assists: p.assists || 0,
+          ping: p.lastPingTime,
+        });
+      }
     }
 
     // If first human joins, reset round + scores
@@ -380,7 +403,7 @@ export class Room {
     const currentSeq = packet.seq;
     const lastSeq = player.lastSeq || 0;
 
-    if (currentSeq <= lastSeq) {
+    if (!Number.isFinite(currentSeq) || currentSeq <= lastSeq) {
       // Out-of-order or duplicate packet, ignore
       return;
     }
@@ -389,8 +412,36 @@ export class Room {
     if (!(player as any).inputQueue) {
       (player as any).inputQueue = [];
     }
-    
-    (player as any).inputQueue.push(packet);
+    const queue: PlayerInputPacket[] = (player as any).inputQueue;
+    const queuedSeqs = new Set(queue.map(p => p.seq));
+    const enqueue = (pkt: PlayerInputPacket) => {
+      if (!Number.isFinite(pkt.seq) || pkt.seq <= lastSeq || queuedSeqs.has(pkt.seq)) return;
+      queue.push(pkt);
+      queuedSeqs.add(pkt.seq);
+    };
+
+    if (Array.isArray(packet.history)) {
+      for (const h of packet.history) {
+        if (!h || h.seq >= currentSeq) continue;
+        enqueue({
+          type: PacketType.PlayerInput,
+          seq: h.seq,
+          forward: h.forward,
+          backward: h.backward,
+          left: h.left,
+          right: h.right,
+          jump: h.jump,
+          sprint: h.sprint,
+          crouch: h.crouch,
+          rotationY: h.rotationY,
+        });
+      }
+    }
+    enqueue(packet);
+    queue.sort((a, b) => a.seq - b.seq);
+    if (queue.length > MAX_INPUT_QUEUE) {
+      queue.splice(0, queue.length - MAX_INPUT_QUEUE);
+    }
   }
 
   private processPlayerInput(player: Player, packet: PlayerInputPacket, fixedDt: number): void {
@@ -416,6 +467,24 @@ export class Room {
   }
 
   // ── Tick loop ─────────────────────────────────────────────────────
+
+  public broadcastMetadata(player: Player): void {
+    const packet: PlayerMetadataPacket = {
+      type: PacketType.PlayerMetadata,
+      id: player.id,
+      username: player.username,
+      avatar: player.avatar,
+      skin: player.skin,
+      country: player.country,
+      isBot: player.isBot,
+      team: player.team,
+      kills: player.kills,
+      deaths: player.deaths,
+      assists: player.assists || 0,
+      ping: player.lastPingTime,
+    };
+    this.broadcast(packet);
+  }
 
   private tick(): void {
     if (this.destroyed) return;
@@ -459,9 +528,7 @@ export class Room {
 
     // Movement + boundary clamp + HP regen
     for (const player of this.players.values()) {
-      // Spectators: skip server-side simulation entirely. They control
-      // their own camera client-side (free-cam) and don't interact with
-      // the world. Position is kept at the spectator spawn for stability.
+      // Spectators: skip server-side simulation entirely.
       if (player.team === -1) continue;
 
       if (player.hp <= 0) {
@@ -482,10 +549,7 @@ export class Room {
             if (pkt) this.processPlayerInput(player, pkt, dt);
           }
         } else {
-          // If the client's packet is delayed, we freeze them on the server by NOT simulating.
-          // This ensures perfect 1:1 simulation with client prediction when the packet arrives.
-          // Since the client's interpolation timeline holds a 133ms buffer, the other players
-          // will not see this freeze unless the jitter exceeds 133ms.
+          // Empty queue -> wait for inputs to arrive (jitter buffer stall)
         }
       }
 
@@ -520,18 +584,11 @@ export class Room {
         id: p.id,
         position: { x: round3(p.position.x), y: round3(p.position.y), z: round3(p.position.z) },
         rotationY: round3(p.rotationY),
-        hp: Math.round(p.hp), armor: Math.round(p.armor),
-        team: p.team,
+        hp: Math.round(p.hp), 
+        armor: Math.round(p.armor),
         anim: this.getAnim(p, now),
-        kills: p.kills, deaths: p.deaths,
-        assists: p.assists || 0,
-        username: p.username,
-        ping: p.lastPingTime, seq: p.lastSeq,
+        seq: p.lastSeq,
         protected: now < p.spawnProtectedUntil,
-        skin: p.skin,
-        avatar: p.avatar,
-        isBot: p.isBot,
-        country: p.country,
       };
     }
 

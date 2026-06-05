@@ -47,8 +47,26 @@ const PRELOAD_ASSETS = [
   '/models/Textures/skaterFemaleA.png',
 ];
 function preloadAssets() {
-  for (const url of PRELOAD_ASSETS) {
-    fetch(url, { cache: 'force-cache' }).catch(() => {});
+  const connection = (navigator as any).connection;
+  const effectiveType = String(connection?.effectiveType || '');
+  const saveData = !!connection?.saveData;
+  const slowConnection = saveData || effectiveType === 'slow-2g' || effectiveType === '2g';
+  if (slowConnection) return;
+
+  const start = async () => {
+    for (const url of PRELOAD_ASSETS) {
+      try {
+        await fetch(url, { cache: 'force-cache', priority: 'low' } as RequestInit & { priority: 'low' });
+      } catch {}
+      await new Promise(r => setTimeout(r, 250));
+    }
+  };
+
+  const requestIdle = (window as any).requestIdleCallback as undefined | ((cb: () => void, opts?: { timeout: number }) => number);
+  if (requestIdle) {
+    requestIdle(() => { void start(); }, { timeout: 4000 });
+  } else {
+    window.setTimeout(() => { void start(); }, 2500);
   }
 }
 preloadAssets();
@@ -3279,4 +3297,3 @@ document.body.addEventListener('click', (e) => {
     if (modal) modal.style.display = 'none';
   }
 });
-

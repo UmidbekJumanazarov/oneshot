@@ -16,6 +16,7 @@ export enum PacketType {
   GameState = 'game_state',
   PlayerJoined = 'player_joined',
   PlayerLeft = 'player_left',
+  PlayerMetadata = 'player_metadata',
   HitConfirm = 'hit_confirm',
   PlayerDied = 'player_died',
   PlayerSpawned = 'player_spawned',
@@ -82,19 +83,24 @@ export interface PlayerState {
   rotationY: number;
   hp: number;
   armor?: number;
-  team: number;
   anim: string;
-  kills: number;
-  deaths: number;
-  username?: string;
-  ping?: number;
   seq?: number;
   protected?: boolean;
-  skin?: string;
+}
+
+export interface PlayerMetadataPacket {
+  type: PacketType.PlayerMetadata;
+  id: string;
+  username?: string;
   avatar?: string;
-  isBot?: boolean;
+  skin?: string;
   country?: string;
+  isBot?: boolean;
+  team?: number;
+  kills?: number;
+  deaths?: number;
   assists?: number;
+  ping?: number;
 }
 
 export interface GameStatePacket {
@@ -340,4 +346,4 @@ export interface ReconnectAcceptPacket {
 }
 
 export type ClientPacket = PlayerInputPacket | ShootPacket | PingPacket | HelloPacket | ListRoomsPacket | JoinRoomPacket | CreateRoomPacket | ReloadPacket | SetSkinPacket | ChooseTeamPacket | LeaveRoomPacket | ReconnectAcceptPacket;
-export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket | RoundEndPacket | RoundStartPacket | RoomListPacket | StreakPacket | ShotFiredPacket | ReloadStartedPacket | MapsCatalogPacket | ReconnectOfferPacket;
+export type ServerPacket = GameStatePacket | PlayerJoinedPacket | PlayerLeftPacket | PlayerMetadataPacket | HitConfirmPacket | PlayerDiedPacket | PlayerSpawnedPacket | PongPacket | DamagedPacket | RoundEndPacket | RoundStartPacket | RoomListPacket | StreakPacket | ShotFiredPacket | ReloadStartedPacket | MapsCatalogPacket | ReconnectOfferPacket;

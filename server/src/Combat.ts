@@ -21,6 +21,7 @@ export interface CombatContext {
   randomSpawn: (team: number) => Vec3;
   send: (ws: any, data: object) => void;
   broadcast: (data: object) => void;
+  broadcastMetadata: (player: Player) => void;
 }
 
 const STREAK_KINDS = ['double_kill','triple_kill','multi_kill','killing_spree','unstoppable','godlike','headshot','first_blood'] as const;
@@ -204,11 +205,14 @@ function applyDamage(
     target.damageContributors = {};
 
     target.deaths++;
+    ctx.broadcastMetadata(target);
     shooter.kills++;
+    ctx.broadcastMetadata(shooter);
     if (assistId) {
       const assistant = ctx.players.get(assistId);
       if (assistant) {
         assistant.assists = (assistant.assists || 0) + 1;
+        ctx.broadcastMetadata(assistant);
       }
     }
 

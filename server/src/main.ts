@@ -1,6 +1,7 @@
 import './env.js';
 import uWS from 'uWebSockets.js';
 import jwt from 'jsonwebtoken';
+import { decode } from '@msgpack/msgpack';
 import { OAuth2Client } from 'google-auth-library';
 import { PacketType, ClientPacket, RoomInfo, SPECTATOR_TEAM, SKIN_PRICES, TICK_RATE } from 'shared';
 import { Room, type PlayerData, MAPS, getMapsCatalog } from './Room.js';
@@ -544,10 +545,10 @@ app.ws<PlayerData>('/*', {
     let packet: ClientPacket;
     try {
       if (isBinary) {
-        // Binary not used from client→server yet, but support if needed
-        return;
+        packet = decode(new Uint8Array(message)) as ClientPacket;
+      } else {
+        packet = JSON.parse(Buffer.from(message).toString()) as ClientPacket;
       }
-      packet = JSON.parse(Buffer.from(message).toString()) as ClientPacket;
     } catch { return; }
     if (!packet || typeof packet !== 'object' || typeof packet.type !== 'string') return;
 
@@ -811,8 +812,10 @@ app.ws<PlayerData>('/*', {
         if (typeof packet.skin === 'string' && packet.skin.length < 32) {
           if (packet.skin === 'default') {
             player.skin = 'default';
+            room.broadcastMetadata(player);
           } else if (player.token && player.token.startsWith('guest_')) {
             player.skin = 'default';
+            room.broadcastMetadata(player);
           } else {
             const skinToSet = packet.skin;
             const targetPlayerId = player.id;
@@ -830,6 +833,7 @@ app.ws<PlayerData>('/*', {
                   currentPlayer.skin = 'default';
                   player.skin = 'default';
                 }
+                currentRoom?.broadcastMetadata(currentPlayer);
               }
             }).catch(err => {
               console.error('[skins] error checking skin purchase', err);
