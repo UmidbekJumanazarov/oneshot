@@ -1449,7 +1449,8 @@ export class PlayerRenderer {
         node.position.set(rp.x, rp.y - remote.feetLift + PLAYER_HEIGHT, rp.z);
       }
 
-      const hpPct = Math.max(0, remote.hp / MAX_HP);
+      // Clamp: a mega pickup lifts HP to 150 and the bar used to overflow its frame
+      const hpPct = Math.min(1, Math.max(0, remote.hp / MAX_HP));
       const hpUI = this.hpBarControls.get(id);
       if (hpUI) {
         // Width (88px max) + color: only touch the GUI when HP changes

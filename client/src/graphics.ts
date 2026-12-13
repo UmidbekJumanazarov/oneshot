@@ -23,6 +23,7 @@ import {
 } from '@babylonjs/core';
 
 import { GfxSetting, GfxLevel, getGfxSetting, setGfxSetting, resolveGfxLevel } from './gfxSettings.js';
+import { Atmosphere } from './atmosphere.js';
 export type { GfxSetting, GfxLevel };
 
 type DeviceKind = 'mobile' | 'apple' | 'desktop';
@@ -44,6 +45,8 @@ export interface GraphicsOptions {
   setBlobShadows: (on: boolean) => void;
   /** Turn normal maps on map surfaces on/off. */
   setMapNormalMaps: (on: boolean) => void;
+  /** Current map name (picks the weather: snow on ice maps, dust elsewhere). */
+  getMapName: () => string | null | undefined;
 }
 
 export class GraphicsManager {
@@ -54,6 +57,7 @@ export class GraphicsManager {
   private sky: Mesh | null = null;
   private mapSet = new Set<AbstractMesh>();
   private device: DeviceKind;
+  private atmosphere: Atmosphere;
 
   // Dynamic resolution state (auto only)
   private baseScaling = 1;     // hardware scaling level at full quality
@@ -71,6 +75,7 @@ export class GraphicsManager {
     private opts: GraphicsOptions,
   ) {
     this.device = opts.isMobile ? 'mobile' : opts.isApple ? 'apple' : 'desktop';
+    this.atmosphere = new Atmosphere(scene, camera);
 
     // Sun shadow camera sits up the light direction, above the map.
     this.sun.position = this.sun.direction.scale(-60);
@@ -127,12 +132,14 @@ export class GraphicsManager {
     ip.vignetteStretch = 0.3;
     ip.vignetteColor = new Color4(0, 0, 0, 0);
     ip.vignetteBlendMode = ImageProcessingConfiguration.VIGNETTEMODE_MULTIPLY;
+    this.atmosphere.update(this.opts.getMapName(), level);
   }
 
   /** Call after every map (re)load: rebuilds shadows, sky and fog colors. */
   onMapBuilt(): void {
     this.buildSky();
     this.setupShadows();
+    this.atmosphere.update(this.opts.getMapName(), this.level);
   }
 
   // ── Resolution ────────────────────────────────────────────────────

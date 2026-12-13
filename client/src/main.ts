@@ -2945,6 +2945,7 @@ async function startGameAfterJoin() {
     getMapMeshes: () => mapModule.getMapMeshes(),
     setBlobShadows: (on) => { blobShadowsOn = on; playerRendererRef?.setBlobShadows(on); },
     setMapNormalMaps: (on) => mapModule.setMapNormalMaps(scene, on),
+    getMapName: () => network.currentMap,
   });
   gfx.apply(getGfxSetting());
   console.log('Loading map:', network.currentMap);
