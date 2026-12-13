@@ -49,12 +49,16 @@ export class RoundManager {
 
     this.active = false;
     const { blue, red } = this.getPersistentTeamScores();
-    const winnerTeam = blue >= red ? 0 : 1;
+    // -1 = draw (equal score). Previously a tie, even 0:0, went to blue.
+    const winnerTeam = blue > red ? 0 : red > blue ? 1 : -1;
 
     // Record wins/losses in session for active human players
     for (const p of this.players.values()) {
       if (!p.isBot && p.team !== -1) {
-        if (p.team === winnerTeam) {
+        if (winnerTeam === -1) {
+          // Draw: no win or loss on record, participation coins only
+          p.sessionCoins += COIN_REWARD_LOSS;
+        } else if (p.team === winnerTeam) {
           p.wins++;
           p.sessionCoins += COIN_REWARD_WIN;
         } else {
@@ -100,6 +104,16 @@ export class RoundManager {
         p.spawnProtectedUntil = now + SPAWN_PROTECTION_MS;
         p.ammo = WEAPONS[getTeamWeapon(p.team)].magazineSize;
         p.reloadingUntil = 0;
+        p.velocityY = 0;
+        (p as any).velocityX = 0;
+        (p as any).velocityZ = 0;
+        // Tell clients about the teleport. Without this the client kept its
+        // old position (sliding/snapping via reconciliation), its old ammo
+        // count and, if dead at round end, the death screen.
+        this.broadcast({
+          type: PacketType.PlayerSpawned,
+          player: { id: p.id, position: p.position, rotationY: p.rotationY, hp: p.hp, team: p.team, anim: 'idle', kills: 0, deaths: 0, username: p.username, isBot: p.isBot },
+        });
       }
       this.firstBloodClaimedRef.value = false;
       this.endsAt = Date.now() + this.durationMs;

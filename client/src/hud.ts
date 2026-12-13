@@ -404,7 +404,8 @@ export class HUD {
     // Hide touch controls during round end
     document.querySelectorAll<HTMLElement>('#touch-fire,#touch-jump,#touch-reload,#touch-crouch,#touch-joystick,#mobile-menu-btn').forEach(el => el.style.display = 'none');
     
-    const winnerName = winnerTeam === 0 ? t('blue').toUpperCase() : t('red').toUpperCase();
+    const isDraw = winnerTeam !== 0 && winnerTeam !== 1;
+    const winnerName = isDraw ? t('draw').toUpperCase() : winnerTeam === 0 ? t('blue').toUpperCase() : t('red').toUpperCase();
     const labelEl = this.reOverlayEl.querySelector('#hud-re-label') as HTMLElement;
     const titleEl = this.reOverlayEl.querySelector('#hud-re-title') as HTMLElement;
     const subEl = this.reOverlayEl.querySelector('#hud-re-subtitle') as HTMLElement;
@@ -412,14 +413,15 @@ export class HUD {
     const reRedEl = this.reOverlayEl.querySelector('#hud-re-score-red') as HTMLElement;
     const rowsEl = this.reOverlayEl.querySelector('#hud-re-players') as HTMLElement;
 
+    const accent = isDraw ? '#e0e0e0' : winnerTeam === 0 ? B : O;
     labelEl.textContent = t('roundComplete').toUpperCase();
     titleEl.textContent = winnerName;
-    titleEl.style.color = winnerTeam === 0 ? B : O;
-    titleEl.style.textShadow = `0 0 20px ${winnerTeam === 0 ? B : O}`;
-    subEl.textContent = t('teamWins').toUpperCase();
+    titleEl.style.color = accent;
+    titleEl.style.textShadow = `0 0 20px ${accent}`;
+    subEl.textContent = isDraw ? t('drawSub').toUpperCase() : t('teamWins').toUpperCase();
 
     // Dynamic background based on winning team
-    this.reOverlayEl.style.background = `radial-gradient(circle at center, transparent 20%, ${winnerTeam === 0 ? 'rgba(79,195,247,0.15)' : 'rgba(255,87,26,0.15)'} 100%)`;
+    this.reOverlayEl.style.background = `radial-gradient(circle at center, transparent 20%, ${isDraw ? 'rgba(220,220,220,0.10)' : winnerTeam === 0 ? 'rgba(79,195,247,0.15)' : 'rgba(255,87,26,0.15)'} 100%)`;
 
     // Populate rows
     rowsEl.innerHTML = '';

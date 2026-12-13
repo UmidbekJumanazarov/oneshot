@@ -119,6 +119,14 @@ export class GraphicsManager {
     this.opts.setBlobShadows(level !== 'high');
     // Normal maps: a second texture fetch per pixel on map surfaces.
     this.opts.setMapNormalMaps(level !== 'low');
+    // Soft darkening toward the screen corners draws the eye to the
+    // crosshair. Part of the same in-shader image processing: no extra pass.
+    const ip = this.scene.imageProcessingConfiguration;
+    ip.vignetteEnabled = level !== 'low';
+    ip.vignetteWeight = 1.6;
+    ip.vignetteStretch = 0.3;
+    ip.vignetteColor = new Color4(0, 0, 0, 0);
+    ip.vignetteBlendMode = ImageProcessingConfiguration.VIGNETTEMODE_MULTIPLY;
   }
 
   /** Call after every map (re)load: rebuilds shadows, sky and fog colors. */

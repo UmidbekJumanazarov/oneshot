@@ -249,6 +249,7 @@ export interface TopPlayerInfo {
 
 export interface RoundEndPacket {
   type: PacketType.RoundEnd;
+  /** 0 = blue, 1 = red, -1 = draw */
   winnerTeam: number;
   blueScore: number;
   redScore: number;

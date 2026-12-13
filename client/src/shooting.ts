@@ -5,6 +5,8 @@ import { PacketType, ShootPacket, WEAPONS, getTeamWeapon } from 'shared';
 import { playShoot, playReload } from './audio.js';
 import { applyWeaponSkin, getTeamSkin, mergeWeaponMeshes } from './weaponSkins.js';
 import { PlayerRenderer } from './players.js';
+import { ImpactEffects } from './impacts.js';
+import { getMapMeshes } from './map.js';
 
 // W() removed - use this.W() class method below
 
@@ -18,6 +20,7 @@ export class ShootingManager {
   private armsLoading = false;
   private muzzlePoint: TransformNode | null = null;
   private tracerSystem: ParticleSystem | null = null;
+  private impacts: ImpactEffects | null = null;
   public touch: { isFiring(): boolean; consumeReload(): boolean } | null = null;
 
   // AK-47 state
@@ -56,6 +59,7 @@ export class ShootingManager {
 
   constructor(private scene: Scene, private camera: UniversalCamera, private network: NetworkClient, private playerRenderer: PlayerRenderer) {
     this.initTracerSystem();
+    this.impacts = new ImpactEffects(scene, getMapMeshes, () => this.enemyPositions());
     
     this.mouseDownHandler = (e) => {
       if (this.disposed) return;
@@ -563,8 +567,11 @@ export class ShootingManager {
 
     const origin = this.camera.position;
 
+    // Wall impact (dust, sparks, bullet hole); also tells the tracer where to stop
+    const impact = this.impacts?.onShot(origin, dir, this.W().range) ?? null;
+
     // Spawn bullet tracer
-    this.spawnTracer(dir);
+    this.spawnTracer(dir, impact ? impact.distance : Infinity);
 
     const packet: ShootPacket = {
       type: PacketType.Shoot,
@@ -605,7 +612,7 @@ export class ShootingManager {
     this.tracerSystem = ps;
   }
 
-  private spawnTracer(direction: Vector3): void {
+  private spawnTracer(direction: Vector3, maxDist = Infinity): void {
     if (!this.tracerSystem) return;
     const start = this.muzzlePoint
       ? this.muzzlePoint.getAbsolutePosition()
@@ -618,6 +625,10 @@ export class ShootingManager {
     ps.direction2 = direction.scale(speed);
     ps.minEmitPower = speed;
     ps.maxEmitPower = speed;
+    // Die at the wall instead of flying through it (life 0.10-0.16 s = 20-32 m)
+    const lifeCap = maxDist / speed;
+    ps.minLifeTime = Math.min(0.10, lifeCap);
+    ps.maxLifeTime = Math.min(0.16, lifeCap);
     ps.manualEmitCount = 1;
   }
 
@@ -699,6 +710,26 @@ export class ShootingManager {
     if (this.tracerSystem) {
       this.tracerSystem.dispose();
       this.tracerSystem = null;
+    }
+    if (this.impacts) {
+      this.impacts.dispose();
+      this.impacts = null;
+    }
+  }
+
+  /** Remove bullet holes (map change / new round). */
+  clearImpacts(): void {
+    this.impacts?.clearHoles();
+  }
+
+  private *enemyPositions(): Iterable<{ x: number; y: number; z: number }> {
+    const myTeam = this.network.myTeam;
+    for (const [id, st] of this.network.players) {
+      if (id === this.network.myId) continue;
+      if (!st || (st as any).hp <= 0) continue;
+      const team = (st as any).team;
+      if (team === -1 || team === myTeam) continue;
+      yield st.position;
     }
   }
 }

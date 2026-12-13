@@ -2597,6 +2597,13 @@ let lobbyRefreshInterval: number = window.setInterval(() => {
 async function startGameAfterJoin() {
   if (gameStarted) return;
 
+  // Window/document listeners for this match are removed in __cleanupGame.
+  // Previously they piled up across matches: after leaving, Esc still drove the
+  // old (disposed) pause menu and leaving fullscreen re-armed the
+  // "leave site?" prompt in the lobby.
+  const gameListeners = new AbortController();
+  const gameSignal = gameListeners.signal;
+
   // --- DYNAMIC IMPORTS FOR BABYLON CORE ---
   const { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline, Matrix, Color3, MeshBuilder, StandardMaterial, DynamicTexture, Texture } = await import('@babylonjs/core');
   await import('@babylonjs/loaders/glTF');
@@ -3000,7 +3007,7 @@ async function startGameAfterJoin() {
   // The canvas click (pointer lock) counts as such a gesture.
   const gameCanvas = document.querySelector('canvas');
   if (gameCanvas) {
-    gameCanvas.addEventListener('click', () => enterFullscreen(), { once: false });
+    gameCanvas.addEventListener('click', () => enterFullscreen(), { signal: gameSignal });
   }
   // Also try immediately (works if called within user gesture context)
   // enterFullscreen();
@@ -3008,7 +3015,7 @@ async function startGameAfterJoin() {
   // When fullscreen exits (Esc), re-enable beforeunload guard so Ctrl+W still warns
   document.addEventListener('fullscreenchange', () => {
     window.onbeforeunload = document.fullscreenElement ? null : () => '';
-  });
+  }, { signal: gameSignal });
   // Initial state: if not fullscreen yet, protect with beforeunload
   if (!document.fullscreenElement) window.onbeforeunload = () => '';
 
@@ -3048,13 +3055,14 @@ async function startGameAfterJoin() {
     playTakeDamage();
     if ('vibrate' in navigator) navigator.vibrate(50);
   };
-  network.onRoundEnd = (winner, blue, red) => hud.showRoundEnd(winner, blue, red);
+  // Round end UI is drawn once, from the detailed callback (it used to run twice per round end)
+  network.onRoundEnd = null;
   network.onRoundEndDetail = (winner, blue, red, topPlayers, mvpId) => hud.showRoundEnd(winner, blue, red, topPlayers, mvpId);
   network.onStreak = (kind, username, isMe) => hud.showStreak(kind, username, isMe);
   network.onRemoteShot = (pos, team) => playShootAt(pos.x, pos.y + 1, pos.z, team);
   network.onRemoteReload = (pos) => playReloadAt(pos.x, pos.y + 1, pos.z);
-  network.onRoundStart = () => hud.hideRoundEnd();
-  network.onMapChange = (mapName, mapData) => loadMap(scene, mapName, mapData).then(() => gfx.onMapBuilt());
+  network.onRoundStart = () => { hud.hideRoundEnd(); shooting.clearImpacts(); };
+  network.onMapChange = (mapName, mapData) => { shooting.clearImpacts(); return loadMap(scene, mapName, mapData).then(() => gfx.onMapBuilt()); };
   network.onRespawn = (pos) => {
     camera.position.set(pos.x, pos.y, pos.z);
     // Face map center
@@ -3124,12 +3132,12 @@ async function startGameAfterJoin() {
     engine.resize();
     setTimeout(() => engine.resize(), 200);
   };
-  window.addEventListener('resize', triggerResize);
-  window.addEventListener('orientationchange', triggerResize);
-  document.addEventListener('fullscreenchange', triggerResize);
+  window.addEventListener('resize', triggerResize, { signal: gameSignal });
+  window.addEventListener('orientationchange', triggerResize, { signal: gameSignal });
+  document.addEventListener('fullscreenchange', triggerResize, { signal: gameSignal });
   canvas.addEventListener('click', () => {
     if (!pauseVisible && !isMobile) (canvas.requestPointerLock() as any)?.catch?.(() => {});
-  });
+  }, { signal: gameSignal });
 
   // Pause menu - now on Babylon GUI via HUD
   let pauseVisible = false;
@@ -3212,12 +3220,13 @@ async function startGameAfterJoin() {
         toggleCollisionDebug(scene);
       }
     }
-  });
+  }, { signal: gameSignal });
 
   // Soft-leave hook: leaveRoomSoft() calls this to dispose Babylon and
   // tear down the game's DOM overlays. After this runs, page can return
   // to lobby without reload — fullscreen + landscape lock stay intact.
   (window as any).__cleanupGame = () => {
+    gameListeners.abort();
     try { engine.stopRenderLoop(); } catch {}
     
     // Dispose input handlers and mobile touch overlays
