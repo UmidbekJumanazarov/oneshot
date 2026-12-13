@@ -1,4 +1,4 @@
-import { ClientPacket, ServerPacket, PacketType, PlayerState, Vec3, RoomInfo, MapData, TICK_MS } from 'shared';
+import { ClientPacket, ServerPacket, PacketType, PlayerState, Vec3, RoomInfo, MapData, TICK_MS, GameStatePacket, expandGameState } from 'shared';
 import { decode, encode } from '@msgpack/msgpack';
 
 export type ReconcileCallback = (pos: Vec3, seq: number) => void;
@@ -200,6 +200,8 @@ export class NetworkClient {
   private handlePacket(packet: ServerPacket): void {
     switch (packet.type) {
       case PacketType.GameState: {
+        // Server sends players as compact arrays (`pc`); rebuild `players`.
+        expandGameState(packet);
         const now = performance.now();
         if (this.lastGameStateTime > 0) {
           const elapsed = now - this.lastGameStateTime;

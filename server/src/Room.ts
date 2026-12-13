@@ -7,6 +7,7 @@ import {
   ROUND_DURATION_MS, SPECTATOR_TEAM,
   loadBoxes, AABB, PlayerMetadataPacket,
   simulateMovement, validateInput,
+  packPlayerState, CompactPlayerState,
 } from 'shared';
 import { type Player, type PlayerData, SPAWN_PROTECTION_MS, round2, round3, isPlayerAuthorized } from './types.js';
 import { getMapData } from './maps.js';
@@ -583,20 +584,14 @@ export class Room {
 
     if (this.players.size === 0) return;
 
-    // Build state snapshot
-    const playersArr = new Array(this.players.size);
+    // Build state snapshot (compact wire format, see packPlayerState)
+    const pc = new Array<CompactPlayerState>(this.players.size);
     let i = 0;
     for (const p of this.players.values()) {
-      playersArr[i++] = {
-        id: p.id,
-        position: { x: round3(p.position.x), y: round3(p.position.y), z: round3(p.position.z) },
-        rotationY: round3(p.rotationY),
-        hp: Math.round(p.hp), 
-        armor: Math.round(p.armor),
-        anim: this.getAnim(p, now),
-        seq: p.lastSeq,
-        protected: now < p.spawnProtectedUntil,
-      };
+      pc[i++] = packPlayerState(
+        p.id, p.position.x, p.position.y, p.position.z, p.rotationY,
+        p.hp, p.armor, this.getAnim(p, now), p.lastSeq, now < p.spawnProtectedUntil,
+      );
     }
 
     let inactiveCount = 0;
@@ -604,14 +599,15 @@ export class Room {
       if (!p.active) inactiveCount++;
     }
 
-    const state: GameStatePacket = {
+    // `players` is omitted on the wire: clients rebuild it from `pc`.
+    const state = {
       type: PacketType.GameState,
       tick: now,
-      players: playersArr,
+      pc,
       roundEndsAt: this.rounds.endsAt,
       blueScore: this.blueScore,
       redScore: this.redScore,
-    };
+    } as Omit<GameStatePacket, 'players'>;
     if (inactiveCount > 0 || this.lastBroadcastPickup) {
       state.pickups = this.pickups.pickups.map(p => ({ id: p.id, active: p.active }));
       this.lastBroadcastPickup = inactiveCount > 0;

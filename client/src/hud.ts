@@ -507,6 +507,20 @@ export class HUD {
     el.style.opacity = '0';
   }
 
+  // The world-label GUI layer is a fullscreen texture composited every
+  // frame; keep it disabled while no damage number / hit label is alive.
+  private worldLabelCount = 0;
+  private worldLabelAdded(): void {
+    this.worldLabelCount++;
+    const layer = (this.worldGui as any)?.layer;
+    if (layer) layer.isEnabled = true;
+  }
+  private worldLabelRemoved(): void {
+    this.worldLabelCount = Math.max(0, this.worldLabelCount - 1);
+    const layer = (this.worldGui as any)?.layer;
+    if (layer && this.worldLabelCount === 0) layer.isEnabled = false;
+  }
+
   /**
    * 3D damage number: spawns a Babylon GUI text linked to a world point that
    * was provided by the server. Floats up + fades out over ~700ms.
@@ -519,11 +533,12 @@ export class HUD {
       this.worldGui.idealWidth = 1280;
     }
     const { TextBlock } = await import('@babylonjs/gui');
-    const { MeshBuilder } = await import('@babylonjs/core');
-    const anchor = MeshBuilder.CreatePlane(`dmgAnchor_${Date.now()}_${Math.random()}`, { size: 0.01 }, this.scene);
-    anchor.isVisible = false;
-    anchor.isPickable = false;
+    // Plain TransformNode anchor (was an invisible plane mesh per hit:
+    // geometry + a scene mesh to cull every frame for nothing).
+    const { TransformNode } = await import('@babylonjs/core');
+    const anchor = new TransformNode('dmgAnchor', this.scene);
     anchor.position.set(x, y, z);
+    this.worldLabelAdded();
 
     const tb = new TextBlock();
     tb.text = isHeadshot ? `${damage}!` : String(damage);
@@ -547,7 +562,7 @@ export class HUD {
       tb.linkOffsetY = -t * 60; // float up 60px
       tb.alpha = 1 - t;
       if (t < 1) requestAnimationFrame(animate);
-      else { tb.dispose(); anchor.dispose(); }
+      else { tb.dispose(); anchor.dispose(); this.worldLabelRemoved(); }
     };
     animate();
   }
@@ -563,11 +578,12 @@ export class HUD {
       this.worldGui.idealWidth = 1280;
     }
     const { TextBlock } = await import('@babylonjs/gui');
-    const { MeshBuilder } = await import('@babylonjs/core');
-    const anchor = MeshBuilder.CreatePlane(`hbAnchor_${Date.now()}_${Math.random()}`, { size: 0.01 }, this.scene);
-    anchor.isVisible = false;
-    anchor.isPickable = false;
+    // Plain TransformNode anchor (was an invisible plane mesh per hit:
+    // geometry + a scene mesh to cull every frame for nothing).
+    const { TransformNode } = await import('@babylonjs/core');
+    const anchor = new TransformNode('hbAnchor', this.scene);
     anchor.position.set(x, y, z);
+    this.worldLabelAdded();
 
     const labels: Record<typeof bodyPart, string> = { head: 'HEAD', torso: 'BODY', legs: 'LEG' };
     const colors: Record<typeof bodyPart, string> = { head: '#ff3030', torso: '#ffd700', legs: '#ff8b50' };
@@ -592,7 +608,7 @@ export class HUD {
       tb.alpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3; // hold then fade
       tb.linkOffsetX = 30 + t * 12;
       if (t < 1) requestAnimationFrame(animate);
-      else { tb.dispose(); anchor.dispose(); }
+      else { tb.dispose(); anchor.dispose(); this.worldLabelRemoved(); }
     };
     animate();
   }
@@ -1082,14 +1098,22 @@ export class HUD {
     if (redRows) renderRows(redRows, redPlayers, '#ff571a');
   }
 
+  private lastCombatVisible: boolean | null = null;
+
   update(engine: Engine): void {
     // Spectator UI: hide all combat HUD elements, show 'press M' indicator
     const isSpec = this.network.myTeam === -1;
     const visibleForCombat = !isSpec;
-    if (this.hpArmorEl) this.hpArmorEl.style.display = visibleForCombat ? 'flex' : 'none';
-    if (this.weaponAmmoEl) this.weaponAmmoEl.style.display = visibleForCombat ? 'flex' : 'none';
-    if (this.crosshairEl) this.crosshairEl.style.display = visibleForCombat ? 'flex' : 'none';
-    if (this.reloadRingEl) this.reloadRingEl.style.display = visibleForCombat ? 'flex' : 'none';
+    // Only write DOM styles when spectator state flips (was 4 style writes
+    // per frame; style writes can trigger style recalc on mobile browsers).
+    if (this.lastCombatVisible !== visibleForCombat) {
+      this.lastCombatVisible = visibleForCombat;
+      const disp = visibleForCombat ? 'flex' : 'none';
+      if (this.hpArmorEl) this.hpArmorEl.style.display = disp;
+      if (this.weaponAmmoEl) this.weaponAmmoEl.style.display = disp;
+      if (this.crosshairEl) this.crosshairEl.style.display = disp;
+      if (this.reloadRingEl) this.reloadRingEl.style.display = disp;
+    }
 
     this.updateSpectatorBanner(isSpec);
 

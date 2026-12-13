@@ -1,4 +1,4 @@
-import { Scene, DynamicTexture, Color3 } from '@babylonjs/core';
+import { Scene, DynamicTexture, Color3, Mesh, Material, BaseTexture } from '@babylonjs/core';
 
 export const SKINS = [
   'default', 'camo', 'carbon', 'gold', 'stealth',
@@ -483,48 +483,139 @@ export function makeWeaponTexture(scene: Scene, team: number, skin: string = 'de
   return tex;
 }
 
-/** Apply skin texture + materials to all weapon meshes. */
-export function applyWeaponSkin(scene: Scene, meshes: any[], team: number, skin: string): void {
-  const tex = makeWeaponTexture(scene, team, skin);
-  const isNeon = skin.startsWith('neon');
-  for (const m of meshes) {
-    let mat = m.material as any;
-    if (!mat) continue;
+// ─── Shared skin resources ──────────────────────────────────────────
+// Every remote player's weapon used to get its own 256px procedural
+// DynamicTexture (thousands of canvas ops + a GPU upload) and one cloned
+// material PER SUB-MESH (the AK has 8). Both are identical for a given
+// team+skin, so they are now built once per scene and shared.
+// Shared objects get a no-op dispose(): players call
+// weaponMesh.dispose(false, true) on leave, which would otherwise destroy
+// the texture/material other weapons still use (the old "white weapon"
+// bug). They are really disposed together with their scene.
+const sceneTexCache = new WeakMap<Scene, Map<string, DynamicTexture>>();
+const sceneMatCache = new WeakMap<Scene, Map<string, Material>>();
 
-    // Clone the material so that each weapon mesh instance has its own material.
-    // Without this, multiple bots/players instantiated from the cached weapon GLB container
-    // share the same material reference. Changing textures or disposing of one player's
-    // skin texture causes all other weapons sharing that material to render as solid white.
-    const cloned = mat.clone(`${mat.name}_skinned_${team}_${skin}`);
-    m.material = cloned;
-    mat = cloned;
+function protectShared(obj: Material | BaseTexture, scene: Scene): void {
+  const realDispose = obj.dispose.bind(obj);
+  (obj as any).__sharedWeaponSkin = true;
+  (obj as any).dispose = () => { /* shared: disposed with the scene */ };
+  scene.onDisposeObservable.addOnce(() => { try { realDispose(); } catch {} });
+}
 
-    if ('albedoTexture' in mat) {
-      mat.albedoTexture = tex;
-      if (mat.albedoColor) mat.albedoColor.set(1, 1, 1);
-      if ('metallic' in mat) mat.metallic = 0.8;
-      if ('roughness' in mat) mat.roughness = 0.45;
-      if (isNeon) {
-        mat.emissiveTexture = tex;
-        mat.emissiveColor = new Color3(1, 1, 1);
-        if ('emissiveIntensity' in mat) mat.emissiveIntensity = 1.0;
-      } else {
-        mat.emissiveTexture = null;
-        mat.emissiveColor = new Color3(0, 0, 0);
-      }
-    } else if ('diffuseTexture' in mat) {
-      mat.diffuseTexture = tex;
-      if (mat.diffuseColor) mat.diffuseColor.set(1, 1, 1);
-      if ('specularPower' in mat) mat.specularPower = 64;
-      if (isNeon) {
-        mat.emissiveTexture = tex;
-        mat.emissiveColor = new Color3(1, 1, 1);
-      } else {
-        mat.emissiveTexture = null;
-        mat.emissiveColor = new Color3(0, 0, 0);
-      }
+/** Cached (per scene/team/skin) procedural weapon texture. Never dispose the result. */
+export function getWeaponTexture(scene: Scene, team: number, skin: string): DynamicTexture {
+  let cache = sceneTexCache.get(scene);
+  if (!cache) { cache = new Map(); sceneTexCache.set(scene, cache); }
+  const key = `${team}|${skin}`;
+  let tex = cache.get(key);
+  if (!tex) {
+    tex = makeWeaponTexture(scene, team, skin);
+    protectShared(tex, scene);
+    cache.set(key, tex);
+  }
+  return tex;
+}
+
+function configureSkinMaterial(mat: any, tex: DynamicTexture, isNeon: boolean): void {
+  if ('albedoTexture' in mat) {
+    mat.albedoTexture = tex;
+    if (mat.albedoColor) mat.albedoColor.set(1, 1, 1);
+    if ('metallic' in mat) mat.metallic = 0.8;
+    if ('roughness' in mat) mat.roughness = 0.45;
+    if (isNeon) {
+      mat.emissiveTexture = tex;
+      mat.emissiveColor = new Color3(1, 1, 1);
+      if ('emissiveIntensity' in mat) mat.emissiveIntensity = 1.0;
+    } else {
+      mat.emissiveTexture = null;
+      mat.emissiveColor = new Color3(0, 0, 0);
+    }
+  } else if ('diffuseTexture' in mat) {
+    mat.diffuseTexture = tex;
+    if (mat.diffuseColor) mat.diffuseColor.set(1, 1, 1);
+    if ('specularPower' in mat) mat.specularPower = 64;
+    if (isNeon) {
+      mat.emissiveTexture = tex;
+      mat.emissiveColor = new Color3(1, 1, 1);
+    } else {
+      mat.emissiveTexture = null;
+      mat.emissiveColor = new Color3(0, 0, 0);
     }
   }
+}
+
+/**
+ * Apply skin texture + material to all weapon meshes. All meshes end up
+ * with ONE material (every sub-mesh got identical settings anyway), which
+ * lets callers merge them into a single draw call (mergeWeaponMeshes).
+ *
+ * shared=true (default, 3rd-person weapons): the material is cached per
+ * scene/team/skin and reused by every player with that skin.
+ * shared=false (first-person weapon): a private clone, so per-view flags
+ * like needDepthPrePass don't leak onto other players' weapons.
+ */
+export function applyWeaponSkin(scene: Scene, meshes: any[], team: number, skin: string, shared: boolean = true): void {
+  const first = meshes.find(m => m.material);
+  if (!first) return;
+  const base = first.material as any;
+  const tex = getWeaponTexture(scene, team, skin);
+  const isNeon = skin.startsWith('neon');
+
+  let mat: any;
+  if (shared) {
+    let cache = sceneMatCache.get(scene);
+    if (!cache) { cache = new Map(); sceneMatCache.set(scene, cache); }
+    const key = `${team}|${skin}|${base.getClassName?.()}|${base.name}`;
+    mat = cache.get(key);
+    if (!mat) {
+      mat = base.clone(`weaponSkin_${team}_${skin}`);
+      configureSkinMaterial(mat, tex, isNeon);
+      protectShared(mat, scene);
+      cache.set(key, mat);
+    }
+  } else {
+    mat = base.clone(`${base.name}_skinned_${team}_${skin}`);
+    configureSkinMaterial(mat, tex, isNeon);
+  }
+  const replaced = new Set<any>();
+  for (const m of meshes) {
+    if (!m.material) continue;
+    if (m.material !== mat) replaced.add(m.material);
+    m.material = mat;
+  }
+  // The replaced materials were per-instance clones made by
+  // instantiateModelsToScene(…, cloneMaterials=true) and are now unused;
+  // they used to pile up in scene.materials for every spawned weapon.
+  // (Shared skin materials ignore dispose(); preview scenes pass
+  // shared=false and manage their own materials.)
+  if (shared) {
+    for (const old of replaced) {
+      if (old.__sharedWeaponSkin) continue;
+      if (scene.meshes.some(m => m.material === old)) continue;
+      try { old.dispose(false, false); } catch {}
+    }
+  }
+}
+
+/**
+ * Merge static weapon sub-meshes that share one material into a single
+ * mesh (AK: 8 draw calls -> 1). Each mesh's current world matrix is baked
+ * into the vertices, so call this while the parent chain above the
+ * meshes is at identity (fresh, unattached root). Returns null when
+ * there is nothing to merge or materials differ.
+ */
+export function mergeWeaponMeshes(meshes: Mesh[], name: string): Mesh | null {
+  const list = meshes.filter(m => m.getTotalVertices() > 0 && !m.skeleton);
+  if (list.length < 2) return null;
+  const mat = list[0].material;
+  if (!mat || list.some(m => m.material !== mat)) return null;
+  for (const m of list) m.computeWorldMatrix(true);
+  const merged = Mesh.MergeMeshes(list, true, true, undefined, false, false);
+  if (!merged) return null;
+  merged.name = name;
+  merged.material = mat;
+  merged.isPickable = false;
+  return merged;
 }
 
 /** Read selected skin from localStorage for a team. */

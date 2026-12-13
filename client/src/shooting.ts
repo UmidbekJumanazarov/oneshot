@@ -3,7 +3,7 @@ import '@babylonjs/loaders/glTF';
 import { NetworkClient } from './network.js';
 import { PacketType, ShootPacket, WEAPONS, getTeamWeapon } from 'shared';
 import { playShoot, playReload } from './audio.js';
-import { applyWeaponSkin, getTeamSkin } from './weaponSkins.js';
+import { applyWeaponSkin, getTeamSkin, mergeWeaponMeshes } from './weaponSkins.js';
 import { PlayerRenderer } from './players.js';
 
 // W() removed - use this.W() class method below
@@ -406,15 +406,16 @@ export class ShootingManager {
     const innerNode = new TransformNode('weaponInner', this.scene);
     innerNode.parent = weaponRoot;
     for (const node of winst.rootNodes) node.parent = innerNode;
-    const wmeshes = winst.rootNodes.flatMap(n => n.getChildMeshes());
+    let wmeshes = winst.rootNodes.flatMap(n => n.getChildMeshes());
+    // Apply procedural team-colored gun texture (skin from localStorage).
+    // Private material (shared=false): needDepthPrePass is FP-only.
+    const team = this.network.myTeam ?? 1;
+    const skin = getTeamSkin(team);
+    applyWeaponSkin(this.scene, wmeshes, team, skin, false);
     for (const m of wmeshes) {
       m.renderingGroupId = 1;
       if (m.material) m.material.needDepthPrePass = true;
     }
-    // Apply procedural team-colored gun texture (skin from localStorage)
-    const team = this.network.myTeam ?? 1;
-    const skin = getTeamSkin(team);
-    applyWeaponSkin(this.scene, wmeshes, team, skin);
     // Center model on bbox so transforms apply consistently
     if (wmeshes.length > 0) {
       weaponRoot.parent = null;
@@ -429,6 +430,15 @@ export class ShootingManager {
       if (minV && maxV) {
         const center = minV.add(maxV).scale(0.5);
         innerNode.position.subtractInPlace(center);
+      }
+      // Merge sub-meshes into one draw call while weaponRoot is detached
+      // and at identity (vertices are baked in weaponRoot space).
+      const merged = mergeWeaponMeshes(wmeshes as Mesh[], 'fpWeaponMesh');
+      if (merged) {
+        merged.renderingGroupId = 1;
+        merged.parent = weaponRoot;
+        innerNode.dispose(false, false);
+        wmeshes = [merged];
       }
       weaponRoot.parent = this.armsRoot;
     }

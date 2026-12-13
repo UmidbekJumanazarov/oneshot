@@ -185,7 +185,7 @@ export async function getSkinPreviews(): Promise<PreviewMap> {
 
         for (const skin of SKIN_NAMES) {
           // Apply skin to all meshes with materials
-          applyWeaponSkin(scene, meshes, teamId, skin);
+          applyWeaponSkin(scene, meshes, teamId, skin, false);
           // Generate skin texture once, then force-apply to ALL textures
           // properties Babylon materials might use. This catches materials
           // applyWeaponSkin doesn't recognize (e.g. some PBR variations).

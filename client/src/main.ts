@@ -4,9 +4,10 @@ import { setupLobbyDOM } from './ui/lobby.js';
 // Initialize the DOM elements before main.ts queries them
 setupLobbyDOM();
 
-import type { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, DefaultRenderingPipeline, Matrix, Color3, MeshBuilder, StandardMaterial, DynamicTexture, Texture } from '@babylonjs/core';
+import type { Engine, Scene, HemisphericLight, DirectionalLight, Vector3, SceneLoader, Matrix, Color3, MeshBuilder, StandardMaterial, DynamicTexture, Texture } from '@babylonjs/core';
 
 import { cameraSettings } from './settings.js';
+import { getGfxSetting, setGfxSetting, GfxSetting } from './gfxSettings.js';
 import type { createFPSCamera, applyCameraSettings } from './camera.js';
 import type { SpectatorCamera } from './spectator.js';
 import type { loadMap, toggleCollisionDebug } from './map.js';
@@ -665,6 +666,7 @@ function openLobbySettings(): void {
     </button>
   `;
 
+  const gfxCurrent = getGfxSetting();
   const game = `
     <div style="${sectionStyle}">
       <div style="${labelStyle}">${t('crosshair')}</div>
@@ -699,6 +701,15 @@ function openLobbySettings(): void {
           <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#666;letter-spacing:0.1em;">${t('custom')}</span>
         </label>
       </div>
+    </div>
+    <div style="${sectionStyle}">
+      <div style="${labelStyle}">${t('graphicsQuality')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${([['auto', t('gfxAuto')], ['low', t('gfxLow')], ['medium', t('gfxMedium')], ['high', t('gfxHigh')]] as const).map(([q, label]) => `
+          <button data-ls-gfx="${q}" style="flex:1;min-width:70px;padding:10px 6px;background:${gfxCurrent === q ? 'rgba(195,244,0,0.12)' : 'rgba(255,255,255,0.03)'};border:1px solid ${gfxCurrent === q ? '#c3f400' : 'rgba(255,255,255,0.05)'};border-radius:4px;color:${gfxCurrent === q ? '#c3f400' : '#666'};font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;letter-spacing:0.1em;cursor:pointer;text-transform:uppercase;min-height:40px;transition:all 0.1s;">${label}</button>
+        `).join('')}
+      </div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#666;letter-spacing:0.05em;margin-top:8px;">${t('gfxHint')}</div>
     </div>
   `;
 
@@ -901,6 +912,16 @@ function openLobbySettings(): void {
         cameraSettings.crosshairColor = color;
         localStorage.setItem('crosshair_color', color);
         (window as any).__hud?.rebuildCrosshair?.();
+        openLobbySettings();
+      });
+    });
+    // Graphics quality: stored, and applied live when a match is running
+    container.querySelectorAll<HTMLElement>('[data-ls-gfx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        uiClick();
+        const q = btn.dataset.lsGfx as GfxSetting;
+        setGfxSetting(q);
+        (window as any).__applyGraphicsQuality?.(q);
         openLobbySettings();
       });
     });
@@ -2825,26 +2846,19 @@ async function startGameAfterJoin() {
   setLoaderText('BUILDING WORLD', 'loading map...', 2);
 
   const engine = new Engine(canvas, true);
+  // Importing Babylon from the package root registers the IndexedDB
+  // offline provider, which makes every texture/model load first request a
+  // "<file>.manifest" (404 round-trip per asset) and caches into IndexedDB.
+  // Assets already carry ?v= cache-busting, so skip that entirely.
+  engine.enableOfflineSupport = false;
+  engine.disableManifestCheck = true;
   const _audioFwd = new Vector3();
   const _FWD = Vector3.Forward();
-  // Use device pixel ratio for crisp rendering on high-DPI displays.
-  // Note: setHardwareScalingLevel(0.5) means render at 2x canvas size (=4x pixels)
-  // so we cap aggressively on mobile and on Apple Silicon retinas.
-  const dpr = window.devicePixelRatio || 1;
   // Detect macOS / Apple Silicon (M-series) - Safari/WebKit on these reports
-  // platform 'MacIntel' even on M-series. Lower upscaling factor for M2 perf.
+  // platform 'MacIntel' even on M-series. Used by the graphics presets to
+  // keep fanless Macs at 1x resolution. (Render resolution itself is set by
+  // GraphicsManager.apply() below.)
   const isAppleSilicon = /Mac/.test(navigator.platform);
-  if (isMobile) {
-    // Mobile: cap DPR at 1.25 (was 1.5) - mobile GPUs really struggle past this
-    engine.setHardwareScalingLevel(1 / Math.min(1.25, dpr));
-  } else if (isAppleSilicon) {
-    // Apple Silicon (fanless): cap at 1.0x to prevent thermal throttle.
-    // Retina sharpness sacrificed for sustained performance.
-    engine.setHardwareScalingLevel(1 / Math.min(1.0, dpr));
-  } else {
-    // Desktop discrete GPU: render at full DPR (cap at 2 for 4K)
-    engine.setHardwareScalingLevel(1 / Math.min(2, dpr));
-  }
   const scene = new Scene(engine);
   scene.skipPointerMovePicking = true;
 
@@ -2913,20 +2927,21 @@ async function startGameAfterJoin() {
     updateActiveCamera();
   };
 
-  // DefaultRenderingPipeline: lighter setup. FXAA disabled when MSAA is on
-  // (redundant), reduced bloom kernel, kept image-processing tone.
-  if (!isMobile) {
-    const pipeline = new DefaultRenderingPipeline('pipeline', true, scene, [camera]);
-    pipeline.samples = isAppleSilicon ? 1 : 2; // No MSAA on fanless Apple Silicon
-    pipeline.fxaaEnabled = false;
-    pipeline.bloomEnabled = false;
-    pipeline.imageProcessing.contrast = 1.12;
-    pipeline.imageProcessing.exposure = 1.05;
-    pipeline.imageProcessing.toneMappingEnabled = true;
-    pipeline.sharpenEnabled = false;
-  }
+  // Graphics quality presets: resolution, shadows, post-processing, sky.
+  // (Replaces the old desktop-only DefaultRenderingPipeline; see graphics.ts.)
+  const { GraphicsManager } = await import('./graphics.js');
+  let blobShadowsOn = true;
+  let playerRendererRef: PlayerRenderer | null = null;
+  const gfx = new GraphicsManager(engine, scene, camera, sun, ambient, {
+    isMobile,
+    isApple: isAppleSilicon,
+    getMapMeshes: () => mapModule.getMapMeshes(),
+    setBlobShadows: (on) => { blobShadowsOn = on; playerRendererRef?.setBlobShadows(on); },
+  });
+  gfx.apply(getGfxSetting());
   console.log('Loading map:', network.currentMap);
   await loadMap(scene, network.currentMap || 'dustfield', network.currentMapData ?? undefined);
+  gfx.onMapBuilt();
 
   if (network.mySpawn) {
     camera.position.set(network.mySpawn.x, network.mySpawn.y, network.mySpawn.z);
@@ -2952,6 +2967,8 @@ async function startGameAfterJoin() {
 
   const input = new InputManager(camera, network);
   const playerRenderer = new PlayerRenderer(scene, network, models);
+  playerRendererRef = playerRenderer;
+  playerRenderer.setBlobShadows(blobShadowsOn);
   const shooting = new ShootingManager(scene, camera, network, playerRenderer);
   // Wait until arms + weapon GLBs are in the scene before hiding the loading
   // overlay. Without this the user briefly sees the world WITHOUT a weapon,
@@ -3036,7 +3053,7 @@ async function startGameAfterJoin() {
   network.onRemoteShot = (pos, team) => playShootAt(pos.x, pos.y + 1, pos.z, team);
   network.onRemoteReload = (pos) => playReloadAt(pos.x, pos.y + 1, pos.z);
   network.onRoundStart = () => hud.hideRoundEnd();
-  network.onMapChange = (mapName, mapData) => loadMap(scene, mapName, mapData);
+  network.onMapChange = (mapName, mapData) => loadMap(scene, mapName, mapData).then(() => gfx.onMapBuilt());
   network.onRespawn = (pos) => {
     camera.position.set(pos.x, pos.y, pos.z);
     // Face map center

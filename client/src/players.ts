@@ -1,4 +1,4 @@
-import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion, SceneLoader, BoundingInfo } from '@babylonjs/core';
+import { Scene, MeshBuilder, StandardMaterial, DynamicTexture, Texture, Color3, Vector3, Mesh, TransformNode, AssetContainer, AnimationGroup, Quaternion, SceneLoader, BoundingInfo, InstancedMesh } from '@babylonjs/core';
 import { AdvancedDynamicTexture, TextBlock, Rectangle } from '@babylonjs/gui';
 import {
   PlayerState, PLAYER_HEIGHT, PLAYER_CROUCH_HEIGHT, PLAYER_RADIUS, MAX_HP,
@@ -9,7 +9,7 @@ import {
 } from 'shared';
 import { NetworkClient } from './network.js';
 import { playShootAt, playStepAt } from './audio.js';
-import { applyWeaponSkin, getTeamSkin } from './weaponSkins.js';
+import { applyWeaponSkin, getTeamSkin, mergeWeaponMeshes } from './weaponSkins.js';
 import { getGlowLayer, getMapBoxes } from './map.js';
 import { raycastWalls } from 'shared';
 
@@ -56,6 +56,9 @@ export interface RemotePlayer {
   // Bone-attached weapon mesh. Stored separately because attachToBone
   // overrides parent → won't be cleaned up by root.dispose(true).
   weaponMesh: Mesh | null;
+  // Soft round shadow under the player (low/medium quality; instance of a
+  // shared quad, so all blobs are one draw call).
+  blob?: InstancedMesh;
   // Last skin applied to the weapon — used to detect server-side skin
   // changes (player picks a different skin after we've already
   // instantiated their model) so we can update the texture live.
@@ -390,6 +393,14 @@ export class PlayerRenderer {
     }
     // Apply skin texture (server-synced - whatever the player chose for themselves)
     applyWeaponSkin(this.scene, allMeshes, team, skin);
+    // Bake the weapon's sub-meshes (AK: 8) into one mesh -> 1 draw call per
+    // player instead of 8. weaponRoot is still at the origin with identity
+    // transform here, so the baked vertices are already in weaponRoot space.
+    const merged = mergeWeaponMeshes(allMeshes as Mesh[], `tpWeaponMesh_${weaponModel}`);
+    if (merged) {
+      merged.parent = weaponRoot;
+      innerNode.dispose(false, false); // only empty glTF transform nodes remain
+    }
     // Attach to bone via Babylon's API (mesh follows bone with skinning).
     // Note: attachToBone reassigns weaponRoot.parent to the bone — this means
     // playerRoot.dispose(true) won't cascade-dispose this weapon. Instead,
@@ -616,6 +627,81 @@ export class PlayerRenderer {
     }
 
     return { anims, bones, bodyMeshes, skeleton, mainMesh, feetLift, instNodes, baseInstX, baseInstZ, weaponMesh };
+  }
+
+  // ─── Blob shadows ─────────────────────────────────────────────────
+  private blobShadows = true;
+  private blobSource: Mesh | null = null;
+  private static readonly _blobO = { x: 0, y: 0, z: 0 };
+  private static readonly _blobD = { x: 0, y: -1, z: 0 };
+
+  /** Cheap round contact shadows under players (used when the quality
+   *  preset has no dynamic shadow map). */
+  setBlobShadows(on: boolean): void {
+    this.blobShadows = on;
+    if (!on) {
+      for (const r of this.remotePlayers.values()) {
+        if (r.blob) { r.blob.dispose(); r.blob = undefined; }
+      }
+    }
+  }
+
+  private getBlobSource(): Mesh {
+    if (this.blobSource && !this.blobSource.isDisposed()) return this.blobSource;
+    const size = 64;
+    const tex = new DynamicTexture('blobShadowTex', size, this.scene, true);
+    const ctx = tex.getContext() as CanvasRenderingContext2D;
+    const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    g.addColorStop(0, 'rgba(0,0,0,0.55)');
+    g.addColorStop(0.55, 'rgba(0,0,0,0.3)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    tex.hasAlpha = true;
+    tex.update();
+    const mat = new StandardMaterial('blobShadowMat', this.scene);
+    mat.diffuseTexture = tex;
+    mat.useAlphaFromDiffuseTexture = true;
+    mat.disableLighting = true;
+    mat.emissiveColor = new Color3(0, 0, 0);
+    mat.specularColor = new Color3(0, 0, 0);
+    mat.backFaceCulling = true;
+    mat.disableDepthWrite = true;
+    mat.zOffset = -2; // draw on top of the floor without z-fighting
+    mat.freeze();
+    const plane = MeshBuilder.CreateGround('blobShadowSrc', { width: 1.1, height: 1.1 }, this.scene);
+    plane.material = mat;
+    plane.isPickable = false;
+    plane.isVisible = false; // source only renders through its instances
+    this.blobSource = plane;
+    return plane;
+  }
+
+  private updateBlobShadow(id: string, remote: RemotePlayer, deathFadeDone: boolean): void {
+    if (!this.blobShadows || remote.bodyMeshes.length === 0 || id === this.network.myId) {
+      if (remote.blob && !this.blobShadows) { remote.blob.dispose(); remote.blob = undefined; }
+      return;
+    }
+    if (!remote.blob) {
+      remote.blob = this.getBlobSource().createInstance(`blob_${id}`);
+      remote.blob.isPickable = false;
+    }
+    const blob = remote.blob;
+    const show = remote.deathTime === 0 || !deathFadeDone;
+    if (blob.isEnabled() !== show) blob.setEnabled(show);
+    if (!show) return;
+    const rp = remote.root.position;
+    const feetY = rp.y - remote.feetLift;
+    // Floor under the player: nearest box top below the feet, else y=0.
+    const o = PlayerRenderer._blobO, d = PlayerRenderer._blobD;
+    o.x = rp.x; o.y = feetY + 0.1; o.z = rp.z;
+    const hit = raycastWalls(o, d, 30, getMapBoxes());
+    const floorY = Math.max(0, o.y - hit);
+    const h = Math.max(0, feetY - floorY);
+    const s = 1 / (1 + h * 0.6); // shrink while airborne
+    blob.position.set(rp.x, floorY + 0.02, rp.z);
+    blob.scaling.set(s, 1, s);
   }
 
   update(): void {
@@ -1186,6 +1272,8 @@ export class PlayerRenderer {
         remote.hpBarFill.visibility = guiFadeAlpha;
       }
 
+      this.updateBlobShadow(id, remote, deathFadeDone);
+
       // Distance + behind-camera early-out: skip expensive per-frame work for
       // far or off-screen players. Biggest perf win for matches with many bots.
       // Hysteresis prevents flicker/jumping at the threshold boundaries.
@@ -1285,6 +1373,9 @@ export class PlayerRenderer {
           const t = Math.min(1, (dist - baseDist) / 20);
           scale = 1 - t * 0.7;
         }
+        // Quantize to 0.05 steps: GUI setters early-out on equal values,
+        // so labels re-measure only when the step changes, not every frame.
+        scale = Math.round(scale * 20) / 20;
         ctrl.scaleX = scale;
         ctrl.scaleY = scale;
         // Scale link offsets too so the gap above the head shrinks with distance
@@ -1361,12 +1452,15 @@ export class PlayerRenderer {
       const hpPct = Math.max(0, remote.hp / MAX_HP);
       const hpUI = this.hpBarControls.get(id);
       if (hpUI) {
-        // Width animation from 88px max
-        hpUI.fill.width = `${Math.max(0, Math.round(88 * hpPct))}px`;
-        // Color
-        if (hpPct > 0.5) hpUI.fill.background = '#3eb84d';
-        else if (hpPct > 0.25) hpUI.fill.background = '#e6c12c';
-        else hpUI.fill.background = '#e63a2a';
+        // Width (88px max) + color: only touch the GUI when HP changes
+        // (was a new string + parse every frame for every player).
+        const fillPx = Math.max(0, Math.round(88 * hpPct));
+        const ui = hpUI as any;
+        if (ui._lastFillPx !== fillPx) {
+          ui._lastFillPx = fillPx;
+          hpUI.fill.widthInPixels = fillPx;
+          hpUI.fill.background = hpPct > 0.5 ? '#3eb84d' : hpPct > 0.25 ? '#e6c12c' : '#e63a2a';
+        }
         // Apply same distance scale as the name (so HP bar shrinks together)
         if (ctrl) {
           hpUI.bg.scaleX = ctrl.scaleX;
@@ -1397,6 +1491,7 @@ export class PlayerRenderer {
       try { remote.weaponMesh.dispose(false, true); } catch {}
       remote.weaponMesh = null;
     }
+    if (remote.blob) { remote.blob.dispose(); remote.blob = undefined; }
     remote.root.dispose(false, true);
     remote.namePlane.dispose();
     

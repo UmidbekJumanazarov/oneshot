@@ -1,6 +1,6 @@
 import {
   Scene, MeshBuilder, StandardMaterial, Color3, Color4, Vector3, Vector4, Mesh,
-  GlowLayer, Observer, AbstractMesh, DynamicTexture, Texture, VertexData, SceneLoader,
+  GlowLayer, Observer, AbstractMesh, DynamicTexture, Texture, VertexData, SceneLoader, VertexBuffer,
 } from '@babylonjs/core';
 import { loadBoxes, AABB, MapData } from 'shared';
 
@@ -12,7 +12,7 @@ let glowLayer: GlowLayer | null = null;
 export function getGlowLayer(): GlowLayer | null { return glowLayer; }
 export let currentMapBoxes: AABB[] = [];
 export function getMapBoxes(): AABB[] { return currentMapBoxes; }
-export const pickupMeshes = new Map<string, Mesh>();
+export const pickupMeshes = new Map<string, AbstractMesh>();
 
 // ─── Collision-box debug visualization (F4 toggle) ──────────────────
 // Draws each AABB the SERVER uses for collision/raycast as a yellow
@@ -151,6 +151,7 @@ async function buildMap(scene: Scene, mapData: MapData): Promise<void> {
     };
 
     const boxesByMat = new Map<StandardMaterial, Mesh[]>();
+    const rampMats = new Map<StandardMaterial, StandardMaterial>();
 
     for (let bi = 0; bi < boxObjects.length; bi++) {
       const obj = boxObjects[bi];
@@ -374,8 +375,13 @@ async function buildMap(scene: Scene, mapData: MapData): Promise<void> {
 
       // Handle material and merging (skip ramps to avoid geometry corruption during merge)
       if (obj.shape === 'ramp') {
-        const rampMat = mat.clone(`${mat.name}_ramp`) as StandardMaterial;
-        rampMat.backFaceCulling = false;
+        // One double-sided clone per base material (was one per ramp).
+        let rampMat = rampMats.get(mat);
+        if (!rampMat) {
+          rampMat = mat.clone(`${mat.name}_ramp`) as StandardMaterial;
+          rampMat.backFaceCulling = false;
+          rampMats.set(mat, rampMat);
+        }
         box.material = rampMat;
         box.freezeWorldMatrix();
         mapMeshes.push(box);
@@ -402,7 +408,7 @@ async function buildMap(scene: Scene, mapData: MapData): Promise<void> {
         mapMeshes.push(merged);
       }
     }
-    for (const m of [...wallMats, ...crateMats]) m.freeze();
+    for (const m of [...wallMats, ...crateMats, ...rampMats.values()]) m.freeze();
   }
 
   // BSP-imported maps: render the raw triangle mesh
@@ -433,101 +439,106 @@ async function buildMap(scene: Scene, mapData: MapData): Promise<void> {
   ground.isPickable = false;
   groundMat.freeze();
 
-  // Pickups (dispose children + materials)
-  for (const m of pickupMeshes.values()) m.dispose(false, true);
+  // Pickups. Visuals are instances of shared source meshes (one draw call
+  // per pickup type instead of ~5 meshes + 2 materials per pickup), so they
+  // are disposed WITHOUT their (shared) materials and are not in mapMeshes.
+  for (const m of pickupMeshes.values()) m.dispose(false, false);
   pickupMeshes.clear();
 
+  const animated: { root: AbstractMesh; baseY: number; startTime: number }[] = [];
   for (const pickup of mapData.pickups || []) {
     const isMega = pickup.type === 'mega';
     const root = createPickupVisual(scene, pickup.id, isMega);
     root.position = new Vector3(pickup.pos[0], pickup.pos[1], pickup.pos[2]);
-
-    const baseY = pickup.pos[1];
-    const startTime = performance.now() + Math.random() * 1000;
+    animated.push({ root, baseY: pickup.pos[1], startTime: performance.now() + Math.random() * 1000 });
+    pickupMeshes.set(pickup.id, root);
+  }
+  // One observer animates every pickup (was one observer per pickup).
+  if (animated.length > 0) {
     const obs = scene.onBeforeRenderObservable.add(() => {
-      if (root.isDisposed() || !root.isEnabled()) return;
-      root.rotation.y += 0.02;
-      const t = (performance.now() - startTime) / 1000;
-      root.position.y = baseY + Math.sin(t * 2) * 0.15;
+      const now = performance.now();
+      for (const a of animated) {
+        if (a.root.isDisposed() || !a.root.isEnabled()) continue;
+        a.root.rotation.y += 0.02;
+        a.root.position.y = a.baseY + Math.sin((now - a.startTime) / 1000 * 2) * 0.15;
+      }
     });
     if (obs) mapObservers.push(obs);
-
-    pickupMeshes.set(pickup.id, root);
-    mapMeshes.push(root);
   }
 }
 
-function createPickupVisual(scene: Scene, id: string, isMega: boolean): Mesh {
-  if (isMega) {
-    const sphere = MeshBuilder.CreateSphere(`mega_${id}`, { diameter: 0.7, segments: 16 }, scene);
-    const mat = new StandardMaterial(`megaMat_${id}`, scene);
-    mat.diffuseColor = new Color3(0, 0, 0);
-    mat.emissiveColor = new Color3(1, 0.7, 0.2);
-    mat.specularColor = new Color3(0, 0, 0);
-    mat.disableLighting = true;
-    sphere.material = mat;
-    sphere.isPickable = false;
+interface PickupSources { health: Mesh; mega: Mesh; megaRing: Mesh }
+const pickupSourceCache = new WeakMap<Scene, PickupSources>();
 
-    const ring = MeshBuilder.CreateTorus(`megaRing_${id}`, { diameter: 1.0, thickness: 0.05, tessellation: 32 }, scene);
-    const ringMat = new StandardMaterial(`megaRingMat_${id}`, scene);
-    ringMat.diffuseColor = new Color3(0, 0, 0);
-    ringMat.emissiveColor = new Color3(1, 0.5, 0);
-    ringMat.specularColor = new Color3(0, 0, 0);
-    ringMat.disableLighting = true;
-    ringMat.alpha = 0.7;
-    ring.material = ringMat;
+/** Hidden source meshes (built once per scene) that pickups instance. */
+function getPickupSources(scene: Scene): PickupSources {
+  const cached = pickupSourceCache.get(scene);
+  if (cached && !cached.health.isDisposed()) return cached;
+
+  const unlit = (name: string, emissive: Color3) => {
+    const m = new StandardMaterial(name, scene);
+    m.diffuseColor = new Color3(0, 0, 0);
+    m.emissiveColor = emissive;
+    m.specularColor = new Color3(0, 0, 0);
+    m.disableLighting = true;
+    return m;
+  };
+
+  // Health kit: white box + green plus on both sides, baked into ONE mesh
+  // with vertex colors (unlit: final color = emissive(1) * vertexColor).
+  const colorize = (mesh: Mesh, c: Color3) => {
+    const n = mesh.getTotalVertices();
+    const cols = new Array(n * 4);
+    for (let i = 0; i < n; i++) { cols[i * 4] = c.r; cols[i * 4 + 1] = c.g; cols[i * 4 + 2] = c.b; cols[i * 4 + 3] = 1; }
+    mesh.setVerticesData(VertexBuffer.ColorKind, cols);
+  };
+  const white = new Color3(0.85, 0.85, 0.85), green = new Color3(0.2, 0.85, 0.25);
+  const parts: Mesh[] = [];
+  const body = MeshBuilder.CreateBox('healthSrcBody', { width: 0.5, height: 0.5, depth: 0.5 }, scene);
+  colorize(body, white); parts.push(body);
+  for (const z of [0.26, -0.26]) {
+    const v = MeshBuilder.CreateBox('healthSrcV', { width: 0.12, height: 0.36, depth: 0.05 }, scene);
+    v.position.z = z; colorize(v, green); parts.push(v);
+    const h = MeshBuilder.CreateBox('healthSrcH', { width: 0.36, height: 0.12, depth: 0.05 }, scene);
+    h.position.z = z; colorize(h, green); parts.push(h);
+  }
+  const health = Mesh.MergeMeshes(parts, true, false)!;
+  health.name = 'healthPickupSrc';
+  health.material = unlit('healthPickupMat', new Color3(1, 1, 1));
+  (health.material as StandardMaterial).freeze();
+
+  const mega = MeshBuilder.CreateSphere('megaPickupSrc', { diameter: 0.7, segments: 16 }, scene);
+  mega.material = unlit('megaPickupMat', new Color3(1, 0.7, 0.2));
+  (mega.material as StandardMaterial).freeze();
+  const megaRing = MeshBuilder.CreateTorus('megaRingSrc', { diameter: 1.0, thickness: 0.05, tessellation: 32 }, scene);
+  const ringMat = unlit('megaRingMat', new Color3(1, 0.5, 0));
+  ringMat.alpha = 0.7;
+  megaRing.material = ringMat;
+  ringMat.freeze();
+
+  for (const src of [health, mega, megaRing]) {
+    src.isPickable = false;
+    // Invisible source: still drawn for its instances, never by itself.
+    src.isVisible = false;
+    if (glowLayer) glowLayer.addExcludedMesh(src);
+  }
+  const res = { health, mega, megaRing };
+  pickupSourceCache.set(scene, res);
+  return res;
+}
+
+function createPickupVisual(scene: Scene, id: string, isMega: boolean): AbstractMesh {
+  const src = getPickupSources(scene);
+  if (isMega) {
+    const sphere = src.mega.createInstance(`mega_${id}`);
+    sphere.isPickable = false;
+    const ring = src.megaRing.createInstance(`megaRing_${id}`);
     ring.parent = sphere;
     ring.isPickable = false;
-
-    // Exclude pickup meshes from glow layer (no neon halo)
-    if (glowLayer) {
-      glowLayer.addExcludedMesh(sphere);
-      glowLayer.addExcludedMesh(ring);
-    }
-
     return sphere;
   }
-
-  const root = MeshBuilder.CreateBox(`health_${id}`, { width: 0.5, height: 0.5, depth: 0.5 }, scene);
-  const baseMat = new StandardMaterial(`healthMat_${id}`, scene);
-  baseMat.diffuseColor = new Color3(0, 0, 0);
-  baseMat.emissiveColor = new Color3(0.85, 0.85, 0.85);
-  baseMat.specularColor = new Color3(0, 0, 0);
-  baseMat.disableLighting = true;
-  root.material = baseMat;
+  const root = src.health.createInstance(`health_${id}`);
   root.isPickable = false;
-
-  const plusMat = new StandardMaterial(`healthPlus_${id}`, scene);
-  plusMat.diffuseColor = new Color3(0, 0, 0);
-  plusMat.emissiveColor = new Color3(0.2, 0.85, 0.25);
-  plusMat.specularColor = new Color3(0, 0, 0);
-  plusMat.disableLighting = true;
-
-  const vBar = MeshBuilder.CreateBox(`healthV_${id}`, { width: 0.12, height: 0.36, depth: 0.05 }, scene);
-  vBar.material = plusMat;
-  vBar.isPickable = false;
-  vBar.parent = root;
-  vBar.position.z = 0.26;
-
-  const hBar = MeshBuilder.CreateBox(`healthH_${id}`, { width: 0.36, height: 0.12, depth: 0.05 }, scene);
-  hBar.material = plusMat;
-  hBar.isPickable = false;
-  hBar.parent = root;
-  hBar.position.z = 0.26;
-
-  const vBarBack = vBar.clone(`healthVb_${id}`);
-  vBarBack.position.z = -0.26;
-  vBarBack.parent = root;
-  const hBarBack = hBar.clone(`healthHb_${id}`);
-  hBarBack.position.z = -0.26;
-  hBarBack.parent = root;
-
-  // Exclude health pickup from glow
-  if (glowLayer) {
-    glowLayer.addExcludedMesh(root);
-    for (const child of root.getChildMeshes()) glowLayer.addExcludedMesh(child as Mesh);
-  }
-
   return root;
 }
 

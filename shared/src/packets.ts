@@ -106,11 +106,76 @@ export interface PlayerMetadataPacket {
 export interface GameStatePacket {
   type: PacketType.GameState;
   tick: number;
+  /** Decoded player list. On the wire the server sends `pc` (compact
+   *  arrays) instead; the client expands it into `players` on receipt
+   *  (see expandGameState). Old-format packets still carry `players`. */
   players: PlayerState[];
+  pc?: CompactPlayerState[];
   pickups?: { id: string; active: boolean }[];
   roundEndsAt?: number;
   blueScore?: number;
   redScore?: number;
+}
+
+// ─── Compact GameState encoding ─────────────────────────────────────
+// msgpack stores non-integer numbers as float64 (9 bytes) and every
+// object key as a string, so `{ position: {x,y,z}, anim: 'run_forward' }`
+// costs ~120 bytes per player per tick. Sending each player as a flat
+// array of small integers (positions in mm, rotation in milli-radians,
+// anim as an index) cuts the GameState packet by ~75% with the same
+// precision the old round3() gave.
+
+/** Animation names the server can send. Index in this list goes on the wire. */
+export const ANIM_NAMES = [
+  'idle', 'holding-both', 'holding-both-shoot',
+  'run_forward', 'run_backward', 'run_left', 'run_right',
+  'crouch', 'crouch-walk', 'Jump', 'die', 'walk', 'sprint',
+] as const;
+const ANIM_INDEX: Record<string, number> = Object.create(null);
+ANIM_NAMES.forEach((n, i) => { ANIM_INDEX[n] = i; });
+
+/** [id, x_mm, y_mm, z_mm, rotY_mrad, hp, armor, animIdx, seq, flags] — flags bit0 = spawn-protected */
+export type CompactPlayerState = [string, number, number, number, number, number, number, number, number, number];
+
+export function packPlayerState(
+  id: string, x: number, y: number, z: number, rotY: number,
+  hp: number, armor: number, anim: string, seq: number, isProtected: boolean,
+): CompactPlayerState {
+  return [
+    id,
+    Math.round(x * 1000), Math.round(y * 1000), Math.round(z * 1000),
+    Math.round(rotY * 1000),
+    Math.round(hp), Math.round(armor),
+    ANIM_INDEX[anim] ?? 0,
+    seq | 0,
+    isProtected ? 1 : 0,
+  ];
+}
+
+export function unpackPlayerState(a: CompactPlayerState): PlayerState {
+  return {
+    id: a[0],
+    position: { x: a[1] / 1000, y: a[2] / 1000, z: a[3] / 1000 },
+    rotationY: a[4] / 1000,
+    hp: a[5],
+    armor: a[6],
+    anim: ANIM_NAMES[a[7]] ?? 'idle',
+    seq: a[8],
+    protected: (a[9] & 1) === 1,
+  };
+}
+
+/** Fill `packet.players` from the compact `pc` field (no-op for old-format packets). */
+export function expandGameState(packet: GameStatePacket): GameStatePacket {
+  if (packet.pc) {
+    const out = new Array<PlayerState>(packet.pc.length);
+    for (let i = 0; i < packet.pc.length; i++) out[i] = unpackPlayerState(packet.pc[i]);
+    packet.players = out;
+    delete packet.pc;
+  } else if (!packet.players) {
+    packet.players = [];
+  }
+  return packet;
 }
 
 export interface PlayerJoinedPacket {
