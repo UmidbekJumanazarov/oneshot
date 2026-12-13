@@ -228,8 +228,11 @@ export class InputManager {
     // Compare server position with the predicted position at that sequence number
     const historicalPos = this.history[matchIdx].state.position;
     const dx = historicalPos.x - serverPos.x;
+    const dy = historicalPos.y - serverPos.y;
     const dz = historicalPos.z - serverPos.z;
-    const dist = Math.sqrt(dx * dx + dz * dz);
+    // Height counts too: a missed landing/jump desync used to go uncorrected
+    // until the horizontal error grew.
+    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
     // If the prediction error is significant, correct and replay
     if (dist > 0.05) {

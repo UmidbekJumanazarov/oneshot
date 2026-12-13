@@ -23,6 +23,8 @@ export interface CombatContext {
   broadcast: (data: object) => void;
   broadcastMetadata: (player: Player) => void;
   onPlayerKilled?: (shooter: Player, target: Player) => void;
+  /** False during the round-end intermission: no shots, no kills. */
+  isCombatActive?: () => boolean;
 }
 
 const STREAK_KINDS = ['double_kill','triple_kill','multi_kill','killing_spree','unstoppable','godlike','headshot','first_blood'] as const;
@@ -45,6 +47,8 @@ export function handleShoot(ctx: CombatContext, shooter: Player, packet: ShootPa
   if (shooter.hp <= 0) return;
   // Spectators cannot fire (no HP, no body, just observing)
   if (shooter.team === -1) return;
+  // Round over: freeze combat until the next RoundStart
+  if (ctx.isCombatActive && !ctx.isCombatActive()) return;
   const now = Date.now();
   // Reload checks
   if (shooter.reloadingUntil > now) return;
@@ -161,10 +165,13 @@ function applyDamage(
   const weapon = WEAPONS[getTeamWeapon(shooter.team)];
   const rawDmg = weapon.damage * multiplier;
 
+  // Armor soaks ARMOR_ABSORB of the hit, but never more than it has left
+  // (previously 1 point of armor still halved a full headshot).
   let hpDmg = rawDmg;
   if (target.armor > 0) {
-    hpDmg = rawDmg * (1 - ARMOR_ABSORB);
-    target.armor = Math.max(0, target.armor - rawDmg * (1 - ARMOR_ABSORB));
+    const absorbed = Math.min(target.armor, rawDmg * ARMOR_ABSORB);
+    hpDmg = rawDmg - absorbed;
+    target.armor = Math.max(0, target.armor - absorbed);
   }
   const dmg = Math.round(hpDmg);
   target.hp = Math.max(0, target.hp - dmg);
@@ -247,6 +254,9 @@ function applyDamage(
       if (ctx.destroyed) return;
       const t = ctx.players.get(targetId);
       if (!t) return;
+      // Already revived by a RoundStart (or moved to spectators) meanwhile:
+      // don't teleport them a second time mid-round.
+      if (t.hp > 0 || t.team === -1) return;
       t.hp = MAX_HP;
       t.armor = MAX_ARMOR;
       t.position = ctx.randomSpawn(t.team);

@@ -102,7 +102,8 @@ export class Room {
       onPlayerKilled: (shooter, target) => {
         if (shooter.team === 0) this.blueScore++;
         else if (shooter.team === 1) this.redScore++;
-      }
+      },
+      isCombatActive: () => this.rounds.active,
     };
 
     this.tickInterval = setInterval(() => this.tick(), TICK_MS);

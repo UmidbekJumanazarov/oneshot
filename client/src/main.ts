@@ -2937,6 +2937,7 @@ async function startGameAfterJoin() {
     isApple: isAppleSilicon,
     getMapMeshes: () => mapModule.getMapMeshes(),
     setBlobShadows: (on) => { blobShadowsOn = on; playerRendererRef?.setBlobShadows(on); },
+    setMapNormalMaps: (on) => mapModule.setMapNormalMaps(scene, on),
   });
   gfx.apply(getGfxSetting());
   console.log('Loading map:', network.currentMap);

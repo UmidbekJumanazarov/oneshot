@@ -42,6 +42,8 @@ export interface GraphicsOptions {
   getMapMeshes: () => AbstractMesh[];
   /** Turn the cheap blob shadows under players on/off. */
   setBlobShadows: (on: boolean) => void;
+  /** Turn normal maps on map surfaces on/off. */
+  setMapNormalMaps: (on: boolean) => void;
 }
 
 export class GraphicsManager {
@@ -115,6 +117,8 @@ export class GraphicsManager {
     // Shadows
     this.setupShadows();
     this.opts.setBlobShadows(level !== 'high');
+    // Normal maps: a second texture fetch per pixel on map surfaces.
+    this.opts.setMapNormalMaps(level !== 'low');
   }
 
   /** Call after every map (re)load: rebuilds shadows, sky and fog colors. */

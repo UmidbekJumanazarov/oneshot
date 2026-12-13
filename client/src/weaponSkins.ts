@@ -520,7 +520,7 @@ function configureSkinMaterial(mat: any, tex: DynamicTexture, isNeon: boolean): 
   if ('albedoTexture' in mat) {
     mat.albedoTexture = tex;
     if (mat.albedoColor) mat.albedoColor.set(1, 1, 1);
-    if ('metallic' in mat) mat.metallic = 0.8;
+    if ('metallic' in mat) mat.metallic = 0.3; // was 0.8: with no environment map, PBR metal kept only 20% of the albedo → near-black guns
     if ('roughness' in mat) mat.roughness = 0.45;
     if (isNeon) {
       mat.emissiveTexture = tex;
