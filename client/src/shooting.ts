@@ -567,6 +567,9 @@ export class ShootingManager {
 
     const origin = this.camera.position;
 
+    // Muzzle flash at the gun tip
+    if (this.muzzlePoint) this.impacts?.muzzleFlashLocal(this.muzzlePoint.getAbsolutePosition());
+
     // Wall impact (dust, sparks, bullet hole); also tells the tracer where to stop
     const impact = this.impacts?.onShot(origin, dir, this.W().range) ?? null;
 
@@ -715,6 +718,18 @@ export class ShootingManager {
       this.impacts.dispose();
       this.impacts = null;
     }
+  }
+
+  /** Effects for server events: a confirmed hit and another player's shot. */
+  showPlayerHit(x: number, y: number, z: number, headshot: boolean): void {
+    this.impacts?.onPlayerHit(x, y, z, headshot);
+  }
+  showRemoteMuzzleFlash(shooterId: string | undefined): void {
+    if (!shooterId || !this.impacts) return;
+    const remote = this.playerRenderer.getRemotePlayers().get(shooterId);
+    const w = remote?.weaponMesh;
+    if (!w || w.isDisposed() || !w.isEnabled()) return;
+    this.impacts.muzzleFlashRemote(w.getBoundingInfo().boundingBox.centerWorld);
   }
 
   /** Remove bullet holes (map change / new round). */

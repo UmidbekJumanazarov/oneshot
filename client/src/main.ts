@@ -3045,6 +3045,7 @@ async function startGameAfterJoin() {
     const pz = hitZ ?? remote?.root.position.z ?? 0;
     hud.showDamageNumber(damage, bodyPart === 'head');
     hud.showDamageNumber3D(px, py, pz, damage, bodyPart === 'head');
+    shooting.showPlayerHit(px, py, pz, bodyPart === 'head');
     if (bodyPart) {
       hud.showHitBoneLabel(px, py, pz, bodyPart);
     }
@@ -3059,7 +3060,7 @@ async function startGameAfterJoin() {
   network.onRoundEnd = null;
   network.onRoundEndDetail = (winner, blue, red, topPlayers, mvpId) => hud.showRoundEnd(winner, blue, red, topPlayers, mvpId);
   network.onStreak = (kind, username, isMe) => hud.showStreak(kind, username, isMe);
-  network.onRemoteShot = (pos, team) => playShootAt(pos.x, pos.y + 1, pos.z, team);
+  network.onRemoteShot = (pos, team, shooterId) => { playShootAt(pos.x, pos.y + 1, pos.z, team); shooting.showRemoteMuzzleFlash(shooterId); };
   network.onRemoteReload = (pos) => playReloadAt(pos.x, pos.y + 1, pos.z);
   network.onRoundStart = () => { hud.hideRoundEnd(); shooting.clearImpacts(); };
   network.onMapChange = (mapName, mapData) => { shooting.clearImpacts(); return loadMap(scene, mapName, mapData).then(() => gfx.onMapBuilt()); };

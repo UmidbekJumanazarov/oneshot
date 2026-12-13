@@ -25,6 +25,9 @@ export interface ImpactHit {
 export class ImpactEffects {
   private dust: ParticleSystem;
   private sparks: ParticleSystem;
+  private hitPuff: ParticleSystem;
+  private flashLocal: ParticleSystem;
+  private flashRemote: ParticleSystem;
   private holeSource: Mesh;
   private holes: InstancedMesh[] = [];
   private holeIdx = 0;
@@ -81,6 +84,34 @@ export class ImpactEffects {
     sparks.start();
     this.sparks = sparks;
 
+    // Hit on a player: short dark-red mist (no gore, reads well on any skin)
+    const puff = new ParticleSystem('hitPuff', 80, scene);
+    puff.particleTexture = soft;
+    puff.emitter = Vector3.Zero();
+    puff.minEmitBox = new Vector3(-0.04, -0.04, -0.04);
+    puff.maxEmitBox = new Vector3(0.04, 0.04, 0.04);
+    puff.color1 = new Color4(0.75, 0.08, 0.06, 0.85);
+    puff.color2 = new Color4(0.5, 0.05, 0.04, 0.7);
+    puff.colorDead = new Color4(0.3, 0.02, 0.02, 0);
+    puff.minSize = 0.06; puff.maxSize = 0.16;
+    puff.minLifeTime = 0.18; puff.maxLifeTime = 0.35;
+    puff.minEmitPower = 0.8; puff.maxEmitPower = 2.0;
+    puff.direction1 = new Vector3(-1, -0.3, -1);
+    puff.direction2 = new Vector3(1, 1, 1);
+    puff.gravity = new Vector3(0, -4, 0);
+    puff.emitRate = 0;
+    puff.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    puff.addSizeGradient(0, 0.7);
+    puff.addSizeGradient(1, 1.5);
+    puff.start();
+    this.hitPuff = puff;
+
+    // Muzzle flashes: one bright additive particle, ~50 ms.
+    // The local one draws in rendering group 1 together with the first-person gun.
+    this.flashLocal = makeFlash(scene, 'muzzleFlashLocal', hard, 0.22, 0.32);
+    this.flashLocal.renderingGroupId = 1;
+    this.flashRemote = makeFlash(scene, 'muzzleFlashRemote', hard, 0.35, 0.5);
+
     // Bullet hole: dark scorched centre fading to transparent
     const holeTex = new DynamicTexture('bulletHoleTex', { width: 64, height: 64 }, scene, true);
     const ctx = holeTex.getContext() as CanvasRenderingContext2D;
@@ -135,6 +166,24 @@ export class ImpactEffects {
     return hit;
   }
 
+  /** Server-confirmed hit on a player at this point. */
+  onPlayerHit(x: number, y: number, z: number, headshot: boolean): void {
+    (this.hitPuff.emitter as Vector3).set(x, y, z);
+    this.hitPuff.manualEmitCount = headshot ? 14 : 8;
+  }
+
+  /** Flash at the first-person muzzle. */
+  muzzleFlashLocal(pos: Vector3): void {
+    (this.flashLocal.emitter as Vector3).copyFrom(pos);
+    this.flashLocal.manualEmitCount = 1;
+  }
+
+  /** Flash at another player's gun. */
+  muzzleFlashRemote(pos: Vector3): void {
+    (this.flashRemote.emitter as Vector3).copyFrom(pos);
+    this.flashRemote.manualEmitCount = 1;
+  }
+
   /** Remove all bullet holes (new map / new round). */
   clearHoles(): void {
     for (const h of this.holes) h.setEnabled(false);
@@ -143,6 +192,9 @@ export class ImpactEffects {
   dispose(): void {
     this.dust.dispose();
     this.sparks.dispose();
+    this.hitPuff.dispose();
+    this.flashLocal.dispose();
+    this.flashRemote.dispose();
     for (const h of this.holes) h.dispose();
     this.holes = [];
     const mat = this.holeSource.material;
@@ -246,4 +298,27 @@ function makeRadialTexture(scene: Scene, name: string, size: number, hardCore: b
   tex.update();
   tex.hasAlpha = true;
   return tex;
+}
+
+function makeFlash(scene: Scene, name: string, tex: DynamicTexture, minSize: number, maxSize: number): ParticleSystem {
+  const ps = new ParticleSystem(name, 8, scene);
+  ps.particleTexture = tex;
+  ps.emitter = Vector3.Zero();
+  ps.minEmitBox = Vector3.Zero();
+  ps.maxEmitBox = Vector3.Zero();
+  ps.color1 = new Color4(1, 0.92, 0.6, 1);
+  ps.color2 = new Color4(1, 0.75, 0.35, 1);
+  ps.colorDead = new Color4(1, 0.5, 0.1, 0);
+  ps.minSize = minSize; ps.maxSize = maxSize;
+  ps.minLifeTime = 0.04; ps.maxLifeTime = 0.06;
+  ps.minEmitPower = 0; ps.maxEmitPower = 0;
+  ps.direction1 = Vector3.Zero();
+  ps.direction2 = Vector3.Zero();
+  ps.gravity = Vector3.Zero();
+  ps.minAngularSpeed = 0; ps.maxAngularSpeed = 0;
+  ps.minInitialRotation = 0; ps.maxInitialRotation = Math.PI * 2;
+  ps.emitRate = 0;
+  ps.blendMode = ParticleSystem.BLENDMODE_ADD;
+  ps.start();
+  return ps;
 }

@@ -65,6 +65,9 @@ export function handleShoot(ctx: CombatContext, shooter: Player, packet: ShootPa
   if (now - shooter.lastShootTime < minInterval) return;
   shooter.lastShootTime = now;
   shooter.shotsFired++;
+  // Firing ends your own spawn protection: before, a freshly spawned player
+  // could shoot for 2 s while being impossible to hit.
+  if (shooter.spawnProtectedUntil > now) shooter.spawnProtectedUntil = 0;
   shooter.ammo--;
   if (shooter.ammo <= 0) {
     shooter.reloadingUntil = now + WEAPONS[getTeamWeapon(shooter.team)].reloadTimeMs;

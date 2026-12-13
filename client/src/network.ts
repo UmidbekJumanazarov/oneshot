@@ -52,7 +52,7 @@ export class NetworkClient {
   public onMyDeath: ((killerName: string) => void) | null = null;
   public onPickupState: ((pickups: { id: string; active: boolean }[]) => void) | null = null;
   public onStreak: ((kind: string, username: string, isMe: boolean) => void) | null = null;
-  public onRemoteShot: ((pos: { x: number; y: number; z: number }, team: number) => void) | null = null;
+  public onRemoteShot: ((pos: { x: number; y: number; z: number }, team: number, shooterId?: string) => void) | null = null;
   public onRemoteReload: ((pos: { x: number; y: number; z: number }) => void) | null = null;
   public onRoundEndDetail: ((winnerTeam: number, blue: number, red: number, topPlayers?: any[], mvpId?: string) => void) | null = null;
   /** Called when server offers a reconnect to a previous game session.
@@ -377,7 +377,7 @@ export class NetworkClient {
         if (packet.shooterId !== this.myId) {
           const shooter = this.players.get(packet.shooterId);
           const t = shooter?.team ?? 1;
-          this.onRemoteShot?.(packet.pos, t);
+          this.onRemoteShot?.(packet.pos, t, packet.shooterId);
         }
         break;
       case PacketType.ReloadStarted:

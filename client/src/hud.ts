@@ -367,7 +367,7 @@ export class HUD {
           </div>
         </div>
         <div class="hud-death-timer-box">
-          <span class="hud-death-timer-label">${t('respawnIn') || 'RESPAWN IN'}</span>
+          <span class="hud-death-timer-label">${t('respawningIn')}</span>
           <span id="death-timer" class="hud-death-timer-val"></span>
         </div>
       `;
